@@ -16,10 +16,10 @@ export function HabitCard({ habit, onToggle, disabled }: HabitCardProps) {
   const progressPercentage = (habit.completedThisMonth / habit.monthlyGoal) * 100;
 
   return (
-    <Card 
+    <Card
       className={cn(
         "overflow-hidden transition-all duration-300",
-        habit.completedToday && "bg-gradient-to-br from-primary-50/50 to-transparent dark:from-primary-950/30 dark:to-transparent ring-1 ring-primary-200/50 dark:ring-primary-800/50"
+        habit.completedToday && "bg-primary-50 dark:bg-primary-950/20 border-primary-200 dark:border-primary-800"
       )}
     >
       <div className="p-4">
