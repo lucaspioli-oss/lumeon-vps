@@ -39,7 +39,7 @@ export default function WelcomePage() {
                 "px-4 py-2 text-sm text-zinc-300"
               )}
             >
-              Login
+              Entrar
             </Link>
             <Link 
               href="/cadastro"

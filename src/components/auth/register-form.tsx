@@ -62,7 +62,7 @@ export function RegisterForm() {
         />
 
         <Input
-          label="Email"
+          label="E-mail"
           type="email"
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}

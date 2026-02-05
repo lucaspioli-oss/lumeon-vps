@@ -14,8 +14,10 @@ import { REWARDS } from "@/lib/constants";
 import { Plus, DollarSign, UtensilsCrossed, CheckSquare, Target } from "lucide-react";
 import Link from "next/link";
 import type { HabitWithProgress, UserStats, Day, Toast } from "@/types";
+import { useRewardSound } from "@/lib/hooks/use-reward-sound";
 
 export default function TodayPage() {
+  const { playRewardSound } = useRewardSound();
   const [habits, setHabits] = useState<HabitWithProgress[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [day, setDay] = useState<Day | null>(null);
@@ -69,7 +71,15 @@ export default function TodayPage() {
 
   const handleCheckIn = async () => {
     // Optimistic update
-    setDay((prev) => (prev ? { ...prev, status: "active" } : { date: today, status: "active", userId: "" }));
+    setDay((prev) => (prev ? { ...prev, status: "active" } : {
+      id: `temp-${Date.now()}`,
+      date: today,
+      status: "active",
+      checkInAt: new Date(),
+      checkOutAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }));
 
     try {
       await fetch("/api/day/check-in", {
@@ -77,6 +87,7 @@ export default function TodayPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date: today }),
       });
+      playRewardSound();
       addToast("Dia iniciado! Vamos arrasar!");
     } catch (error) {
       console.error("Error checking in:", error);
@@ -102,6 +113,7 @@ export default function TodayPage() {
         setIsLevelUpOpen(true);
       }
 
+      playRewardSound();
       if (data.allCompleted) {
         addToast("Dia perfeito! Bônus ganho!", REWARDS.ALL_HABITS_BONUS.xp, REWARDS.ALL_HABITS_BONUS.coins);
       } else {
@@ -114,6 +126,24 @@ export default function TodayPage() {
       setStats(statsData);
     } catch (error) {
       console.error("Error checking out:", error);
+      loadData(); // Rollback
+    }
+  };
+
+  const handleUndoCheckout = async () => {
+    // Optimistic update
+    setDay((prev) => (prev ? { ...prev, status: "active", checkOutAt: null } : null));
+
+    try {
+      await fetch("/api/day/undo-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: today }),
+      });
+      addToast("Dia reaberto! Continue suas atividades!");
+      loadData();
+    } catch (error) {
+      console.error("Error undoing checkout:", error);
       loadData(); // Rollback
     }
   };
@@ -135,6 +165,7 @@ export default function TodayPage() {
       const data = await res.json();
 
       if (data.completed) {
+        playRewardSound();
         addToast("Hábito completado!", REWARDS.HABIT_COMPLETE.xp, REWARDS.HABIT_COMPLETE.coins);
 
         if (data.leveledUp) {
@@ -161,6 +192,9 @@ export default function TodayPage() {
   };
 
   const handleTransactionSuccess = async (message: string, xp?: number, coins?: number) => {
+    if (xp || coins) {
+      playRewardSound();
+    }
     addToast(message, xp, coins);
     setFinanceRefreshKey(prev => prev + 1);
     // Atualiza apenas stats em vez de tudo
@@ -172,6 +206,9 @@ export default function TodayPage() {
   };
 
   const handleMealSuccess = async (message: string, xp?: number, coins?: number) => {
+    if (xp || coins) {
+      playRewardSound();
+    }
     addToast(message, xp, coins);
     setMealRefreshKey(prev => prev + 1);
     // Atualiza apenas stats em vez de tudo
@@ -239,6 +276,7 @@ export default function TodayPage() {
           globalStreak={stats?.globalStreak || 0}
           onCheckIn={handleCheckIn}
           onCheckOut={handleCheckOut}
+          onUndoCheckout={handleUndoCheckout}
           todayDisplay={todayDisplay}
         />
 
@@ -250,7 +288,7 @@ export default function TodayPage() {
           <div className="grid grid-cols-2 gap-3">
             <Button
               onClick={() => setIsTaskFormOpen(true)}
-              variant="outline"
+              variant="secondary"
               className="h-auto py-4 flex flex-col items-center gap-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 hover:border-primary-500 transition-all"
             >
               <CheckSquare className="w-6 h-6 text-primary-600" />
@@ -259,7 +297,7 @@ export default function TodayPage() {
 
             <Button
               onClick={() => setIsTransactionFormOpen(true)}
-              variant="outline"
+              variant="secondary"
               className="h-auto py-4 flex flex-col items-center gap-2 hover:bg-green-50 dark:hover:bg-green-900/20 hover:border-green-500 transition-all"
             >
               <DollarSign className="w-6 h-6 text-green-600" />
@@ -268,7 +306,7 @@ export default function TodayPage() {
 
             <Button
               onClick={() => setIsMealFormOpen(true)}
-              variant="outline"
+              variant="secondary"
               className="h-auto py-4 flex flex-col items-center gap-2 hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:border-orange-500 transition-all"
             >
               <UtensilsCrossed className="w-6 h-6 text-orange-600" />
@@ -277,7 +315,7 @@ export default function TodayPage() {
 
             <Button
               onClick={() => setIsTaskFormOpen(true)}
-              variant="outline"
+              variant="secondary"
               className="h-auto py-4 flex flex-col items-center gap-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-500 transition-all"
             >
               <Plus className="w-6 h-6 text-blue-600" />
@@ -314,7 +352,7 @@ export default function TodayPage() {
                 <Target className="w-12 h-12 text-zinc-300 dark:text-zinc-700 mx-auto mb-3" />
                 <p className="text-zinc-500 mb-4">Nenhum hábito criado ainda</p>
                 <Link href="/habits">
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="secondary" size="sm" className="gap-2">
                     <Plus className="w-4 h-4" />
                     Criar Primeiro Hábito
                   </Button>

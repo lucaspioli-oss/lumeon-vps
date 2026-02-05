@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Header } from "@/components/layout";
 import { Button, Card, Input } from "@/components/ui";
-import { Save, Moon, Sun } from "lucide-react";
+import { Save } from "lucide-react";
 import type { Settings, UserStats } from "@/types";
 
 export default function SettingsPage() {
@@ -11,7 +11,6 @@ export default function SettingsPage() {
   const [stats, setStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -32,10 +31,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadData();
-    // Check for dark mode preference
-    if (typeof window !== "undefined") {
-      setDarkMode(document.documentElement.classList.contains("dark"));
-    }
   }, [loadData]);
 
   const handleSave = async () => {
@@ -57,18 +52,6 @@ export default function SettingsPage() {
     }
   };
 
-  const toggleDarkMode = () => {
-    const newMode = !darkMode;
-    setDarkMode(newMode);
-    if (newMode) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -82,10 +65,10 @@ export default function SettingsPage() {
       <Header title="Configurações" />
 
       <main className="max-w-md mx-auto px-4 py-6 space-y-6">
-        {/* Day Schedule */}
+        {/* Horários do Dia */}
         <Card className="p-4">
           <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">
-            Day Schedule
+            Horários do Dia
           </h3>
           <div className="space-y-4">
             <Input
@@ -106,48 +89,15 @@ export default function SettingsPage() {
             />
             <Button onClick={handleSave} disabled={saving} className="w-full gap-2">
               <Save className="w-4 h-4" />
-              {saving ? "Saving..." : "Salvar Horário"}
+              {saving ? "Salvando..." : "Salvar Horário"}
             </Button>
           </div>
-        </Card>
-
-        {/* Appearance */}
-        <Card className="p-4">
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">
-            Appearance
-          </h3>
-          <button
-            onClick={toggleDarkMode}
-            className="w-full flex items-center justify-between p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              {darkMode ? (
-                <Moon className="w-5 h-5 text-purple-500" />
-              ) : (
-                <Sun className="w-5 h-5 text-yellow-500" />
-              )}
-              <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                {darkMode ? "Dark Mode" : "Light Mode"}
-              </span>
-            </div>
-            <div
-              className={`w-12 h-6 rounded-full relative transition-colors ${
-                darkMode ? "bg-purple-500" : "bg-zinc-300"
-              }`}
-            >
-              <div
-                className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                  darkMode ? "translate-x-7" : "translate-x-1"
-                }`}
-              />
-            </div>
-          </button>
         </Card>
 
         {/* Stats */}
         <Card className="p-4">
           <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">
-            Your Stats
+            Suas Estatísticas
           </h3>
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
@@ -168,7 +118,7 @@ export default function SettingsPage() {
         {/* About */}
         <Card className="p-4">
           <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
-            Sobre LifeQuest Planner
+            Sobre o LifeQuest Planner
           </h3>
           <p className="text-sm text-zinc-500">
             Um rastreador de hábitos gamificado para ajudá-lo a criar melhores hábitos, um dia de cada vez.

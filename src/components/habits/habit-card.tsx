@@ -19,7 +19,7 @@ export function HabitCard({ habit, onToggle, disabled }: HabitCardProps) {
     <Card
       className={cn(
         "overflow-hidden transition-all duration-300",
-        habit.completedToday && "bg-primary-50 dark:bg-primary-950/20 border-primary-200 dark:border-primary-800"
+        habit.completedToday && "border-primary-300 dark:border-primary-700"
       )}
     >
       <div className="p-4">
@@ -33,22 +33,25 @@ export function HabitCard({ habit, onToggle, disabled }: HabitCardProps) {
               {habit.icon}
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className={cn(
-                "font-semibold truncate transition-colors",
-                habit.completedToday 
-                  ? "text-primary-700 dark:text-primary-300" 
-                  : "text-zinc-900 dark:text-zinc-100"
-              )}>
+              <h3
+                className={cn(
+                  "font-semibold truncate transition-colors",
+                  habit.completedToday
+                    ? "text-primary-700 dark:text-primary-300"
+                    : "text-zinc-900 dark:text-zinc-100"
+                )}
+                title={habit.name}
+              >
                 {habit.name}
               </h3>
-              <div className="flex items-center gap-3 mt-1">
-                <span className="text-sm text-zinc-500">
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="text-sm text-zinc-500 whitespace-nowrap">
                   {habit.completedThisMonth}/{habit.monthlyGoal}
                 </span>
                 {habit.streak > 0 && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/30">
-                    <Flame className="w-3.5 h-3.5 text-orange-500" />
-                    <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/30 flex-shrink-0">
+                    <Flame className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-orange-600 dark:text-orange-400 whitespace-nowrap">
                       {habit.streak}
                     </span>
                   </span>
@@ -90,10 +93,10 @@ export function HabitCard({ habit, onToggle, disabled }: HabitCardProps) {
         <button
           onClick={() => onToggle(habit.id)}
           disabled={disabled}
-          className="w-full py-2 px-4 bg-primary-50/50 dark:bg-primary-900/20 border-t border-primary-100 dark:border-primary-800/50 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-100/50 dark:hover:bg-primary-900/30 flex items-center justify-center gap-2 transition-colors"
+          className="w-full py-2 px-4 bg-primary-50/50 dark:bg-primary-900/20 border-t border-primary-100 dark:border-primary-800/50 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-100/50 dark:hover:bg-primary-900/30 flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
         >
-          <Undo2 className="w-4 h-4" />
-          Undo
+          <Undo2 className="w-4 h-4 flex-shrink-0" />
+          Desfazer
         </button>
       )}
     </Card>

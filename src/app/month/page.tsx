@@ -86,7 +86,7 @@ export default function MonthPage() {
     if (wasCompleted) {
       setCompletions(prev => prev.filter(c => !(c.habitId === habitId && c.date === date)));
     } else {
-      setCompletions(prev => [...prev, { id: `temp-${Date.now()}`, habitId, date, userId: "" }]);
+      setCompletions(prev => [...prev, { id: `temp-${Date.now()}`, habitId, date, createdAt: new Date() }]);
     }
 
     try {

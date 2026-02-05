@@ -12,6 +12,7 @@ interface MissionCardProps {
   globalStreak: number;
   onCheckIn: () => void;
   onCheckOut: () => void;
+  onUndoCheckout?: () => void;
   todayDisplay: string;
 }
 
@@ -22,6 +23,7 @@ export function MissionCard({
   globalStreak,
   onCheckIn,
   onCheckOut,
+  onUndoCheckout,
   todayDisplay,
 }: MissionCardProps) {
   const percentage = totalHabits > 0 ? (completedHabits / totalHabits) * 100 : 0;
@@ -33,8 +35,8 @@ export function MissionCard({
     <Card
       className={cn(
         "relative overflow-hidden border-2 transition-all",
-        isActive && "border-primary-500 bg-gradient-to-br from-primary-50 to-white dark:from-primary-950/20 dark:to-zinc-900",
-        isCompleted && "border-green-500 bg-gradient-to-br from-green-50 to-white dark:from-green-950/20 dark:to-zinc-900",
+        isActive && "border-primary-500",
+        isCompleted && "border-green-500",
         isPending && "border-zinc-300 dark:border-zinc-700"
       )}
     >
@@ -45,16 +47,16 @@ export function MissionCard({
 
       <div className="relative p-6 space-y-4">
         {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1">
               <Target className={cn(
-                "w-6 h-6",
+                "w-6 h-6 flex-shrink-0",
                 isActive && "text-primary-600",
                 isCompleted && "text-green-600",
                 isPending && "text-zinc-400"
               )} />
-              <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                 Missão do Dia
               </h2>
             </div>
@@ -62,11 +64,11 @@ export function MissionCard({
           </div>
 
           {globalStreak > 0 && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full">
-              <Flame className="w-5 h-5 text-orange-500" />
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full flex-shrink-0">
+              <Flame className="w-5 h-5 text-orange-500 flex-shrink-0" />
               <div className="text-right">
-                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium">Sequência</p>
-                <p className="text-lg font-bold text-orange-600 dark:text-orange-400">{globalStreak}</p>
+                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium whitespace-nowrap">Sequência</p>
+                <p className="text-lg font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">{globalStreak}</p>
               </div>
             </div>
           )}
@@ -76,9 +78,9 @@ export function MissionCard({
         <div className="space-y-3">
           {isActive && (
             <>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-600 dark:text-zinc-400">Progresso de hoje</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="flex items-center justify-between text-sm gap-2">
+                <span className="text-zinc-600 dark:text-zinc-400 whitespace-nowrap">Progresso de hoje</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
                   {completedHabits} de {totalHabits} hábitos
                 </span>
               </div>
@@ -87,16 +89,16 @@ export function MissionCard({
                   className={cn(
                     "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
                     percentage === 100
-                      ? "bg-gradient-to-r from-green-500 to-emerald-500"
-                      : "bg-gradient-to-r from-primary-500 to-primary-600"
+                      ? "bg-green-500"
+                      : "bg-primary-500"
                   )}
                   style={{ width: `${percentage}%` }}
                 />
               </div>
               {percentage === 100 && (
                 <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span className="text-sm font-medium">Todos os hábitos completados! 🎉</span>
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  <span className="text-sm font-medium break-words">Todos os hábitos completados! 🎉</span>
                 </div>
               )}
             </>
@@ -104,10 +106,10 @@ export function MissionCard({
 
           {isCompleted && (
             <div className="flex items-center gap-3 p-3 bg-green-100 dark:bg-green-900/20 rounded-lg">
-              <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
-              <div>
+              <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400 flex-shrink-0" />
+              <div className="min-w-0">
                 <p className="font-semibold text-green-700 dark:text-green-300">Dia concluído!</p>
-                <p className="text-sm text-green-600 dark:text-green-400">Você arrasou hoje! 🚀</p>
+                <p className="text-sm text-green-600 dark:text-green-400 leading-snug">Você arrasou hoje! 🚀</p>
               </div>
             </div>
           )}
@@ -143,6 +145,18 @@ export function MissionCard({
             >
               <Square className="w-5 h-5" />
               Finalizar Missão
+            </Button>
+          )}
+
+          {isCompleted && onUndoCheckout && (
+            <Button
+              onClick={onUndoCheckout}
+              size="lg"
+              variant="ghost"
+              className="w-full gap-2 text-base font-medium border-2 border-dashed border-zinc-300 dark:border-zinc-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20"
+            >
+              <Play className="w-5 h-5" />
+              Ainda não terminei o dia
             </Button>
           )}
         </div>

@@ -6,7 +6,7 @@ import { calculateLevel } from "@/lib/levels";
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -14,11 +14,12 @@ export async function PUT(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { id } = await params;
     const body = await request.json();
     const { title, date, type, priority, time, completed } = body;
 
     const existing = await prisma.task.findFirst({
-      where: { id: params.id, userId: session.user.id },
+      where: { id, userId: session.user.id },
     });
 
     if (!existing) {
@@ -28,8 +29,12 @@ export async function PUT(
     const wasCompleted = existing.completed;
     const isNowCompleted = completed === true;
 
+    // Verifica se a tarefa é de hoje
+    const today = new Date().toISOString().split("T")[0];
+    const isToday = date === today;
+
     const task = await prisma.task.update({
-      where: { id: params.id },
+      where: { id },
       data: {
         title,
         date,
@@ -44,7 +49,8 @@ export async function PUT(
     let xp = 0;
     let coins = 0;
 
-    if (isNowCompleted && !wasCompleted) {
+    // Só dá XP/coins se completar pela primeira vez E for tarefa de hoje
+    if (isNowCompleted && !wasCompleted && isToday) {
       const currentStats = await prisma.userStats.findUnique({
         where: { userId: session.user.id },
       });
@@ -83,7 +89,7 @@ export async function PUT(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -91,8 +97,9 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { id } = await params;
     const existing = await prisma.task.findFirst({
-      where: { id: params.id, userId: session.user.id },
+      where: { id, userId: session.user.id },
     });
 
     if (!existing) {
@@ -100,7 +107,7 @@ export async function DELETE(
     }
 
     await prisma.task.delete({
-      where: { id: params.id },
+      where: { id },
     });
 
     return NextResponse.json({ success: true });

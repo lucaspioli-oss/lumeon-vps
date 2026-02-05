@@ -15,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="antialiased min-h-screen bg-zinc-50 dark:bg-zinc-950">
+      <body className="antialiased min-h-screen bg-zinc-950">
         <DynamicBackground />
         <div className="pb-20 relative">
           {children}

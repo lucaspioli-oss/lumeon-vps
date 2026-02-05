@@ -167,7 +167,7 @@ export default function HabitsPage() {
                 type="number"
                 min={1}
                 max={31}
-                value={formData.monthlyGoal}
+                value={formData.monthlyMeta}
                 onChange={(e) =>
                   setFormData({ ...formData, monthlyMeta: parseInt(e.target.value) || 30 })
                 }
@@ -175,11 +175,11 @@ export default function HabitsPage() {
 
               <div className="flex gap-2">
                 <Button type="button" variant="secondary" onClick={resetForm} className="flex-1">
-                  Cancel
+                  Cancelar
                 </Button>
                 <Button type="submit" className="flex-1 gap-2">
                   <Check className="w-4 h-4" />
-                  {editingId ? "Update" : "Create"}
+                  {editingId ? "Atualizar" : "Criar"}
                 </Button>
               </div>
             </form>
