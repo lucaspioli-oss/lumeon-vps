@@ -55,42 +55,42 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey }: FinanceQuickC
 
   return (
     <Card className="p-4">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <DollarSign className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Finanças</h3>
+      <div className="flex items-center justify-between mb-3 gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <DollarSign className="w-5 h-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">Finanças</h3>
         </div>
         <button
           onClick={onAddTransaction}
-          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"
         >
-          <Plus className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
+          <Plus className="w-4 h-4 text-zinc-600 dark:text-zinc-400 flex-shrink-0" />
         </button>
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-zinc-600 dark:text-zinc-400">Saldo do mês</span>
-          <span className={"text-lg font-bold " + balanceColor}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-zinc-600 dark:text-zinc-400 flex-shrink-0">Saldo do mês</span>
+          <span className={"text-lg font-bold whitespace-nowrap " + balanceColor}>
             {formatCurrency(balance)}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2 mt-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-green-600" />
-            <div>
-              <p className="text-xs text-zinc-500">Receitas</p>
-              <p className="text-sm font-semibold text-green-600">
+          <div className="flex items-center gap-2 min-w-0">
+            <TrendingUp className="w-4 h-4 text-green-600 flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs text-zinc-500 whitespace-nowrap">Receitas</p>
+              <p className="text-sm font-semibold text-green-600 whitespace-nowrap truncate" title={formatCurrency(summary?.totalIncome ?? 0)}>
                 {formatCurrency(summary?.totalIncome ?? 0)}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <TrendingDown className="w-4 h-4 text-red-600" />
-            <div>
-              <p className="text-xs text-zinc-500">Despesas</p>
-              <p className="text-sm font-semibold text-red-600">
+          <div className="flex items-center gap-2 min-w-0">
+            <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs text-zinc-500 whitespace-nowrap">Despesas</p>
+              <p className="text-sm font-semibold text-red-600 whitespace-nowrap truncate" title={formatCurrency(summary?.totalExpense ?? 0)}>
                 {formatCurrency(summary?.totalExpense ?? 0)}
               </p>
             </div>
@@ -98,9 +98,9 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey }: FinanceQuickC
         </div>
 
         <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-zinc-500">Gasto hoje</span>
-            <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-zinc-500 whitespace-nowrap">Gasto hoje</span>
+            <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
               {formatCurrency(summary?.todayExpense ?? 0)}
             </span>
           </div>

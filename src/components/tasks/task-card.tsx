@@ -52,18 +52,19 @@ export function TaskCard({ task, onToggle, onDelete, isDragging }: TaskCardProps
         <div className="flex-1 min-w-0">
           <p
             className={cn(
-              "text-sm font-medium",
+              "text-sm font-medium break-words line-clamp-2",
               task.completed
                 ? "line-through text-zinc-500"
                 : "text-zinc-900 dark:text-zinc-100"
             )}
+            title={task.title}
           >
             {task.title}
           </p>
           {task.time && (
             <div className="flex items-center gap-1 mt-1 text-xs text-zinc-500">
-              <Clock className="w-3 h-3" />
-              {task.time}
+              <Clock className="w-3 h-3 flex-shrink-0" />
+              <span className="whitespace-nowrap">{task.time}</span>
             </div>
           )}
         </div>

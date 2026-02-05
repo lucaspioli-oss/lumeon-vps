@@ -13,14 +13,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="space-y-1">
         {label && (
-          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 break-words">
             {label}
           </label>
         )}
         <input
           ref={ref}
           className={cn(
-            "w-full px-4 py-2 rounded-xl border transition-colors",
+            "w-full px-4 py-2 rounded-xl border transition-colors min-h-[40px]",
             "bg-white dark:bg-zinc-800",
             "border-zinc-300 dark:border-zinc-600",
             "text-zinc-900 dark:text-zinc-100",
@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
           {...props}
         />
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p className="text-sm text-red-500 break-words">{error}</p>}
       </div>
     );
   }

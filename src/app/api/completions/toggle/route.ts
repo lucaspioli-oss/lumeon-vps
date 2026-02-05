@@ -14,6 +14,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { habitId, date } = body;
 
+    // Verifica se a data é hoje
+    const today = new Date().toISOString().split("T")[0];
+    const isToday = date === today;
+
     const existing = await prisma.completion.findFirst({
       where: { habitId, date, userId: session.user.id },
     });
@@ -29,25 +33,28 @@ export async function POST(request: NextRequest) {
       await prisma.completion.delete({
         where: { id: existing.id },
       });
-      
-      const newXp = Math.max(0, previousXp - REWARDS.HABIT_COMPLETE.xp);
-      const { level, title } = calculateLevel(newXp);
-      
-      await prisma.userStats.upsert({
-        where: { userId: session.user.id },
-        create: { userId: session.user.id, totalXp: 0, totalCoins: 0, globalStreak: 0, level: 1, title: "Iniciante" },
-        update: {
-          totalXp: { decrement: REWARDS.HABIT_COMPLETE.xp },
-          totalCoins: { decrement: REWARDS.HABIT_COMPLETE.coins },
-          level,
-          title,
-        },
-      });
-      
+
+      // Só remove XP/coins se for de hoje
+      if (isToday) {
+        const newXp = Math.max(0, previousXp - REWARDS.HABIT_COMPLETE.xp);
+        const { level, title } = calculateLevel(newXp);
+
+        await prisma.userStats.upsert({
+          where: { userId: session.user.id },
+          create: { userId: session.user.id, totalXp: 0, totalCoins: 0, globalStreak: 0, level: 1, title: "Iniciante" },
+          update: {
+            totalXp: { decrement: REWARDS.HABIT_COMPLETE.xp },
+            totalCoins: { decrement: REWARDS.HABIT_COMPLETE.coins },
+            level,
+            title,
+          },
+        });
+      }
+
       return NextResponse.json({
         completed: false,
-        xp: -REWARDS.HABIT_COMPLETE.xp,
-        coins: -REWARDS.HABIT_COMPLETE.coins,
+        xp: isToday ? -REWARDS.HABIT_COMPLETE.xp : 0,
+        coins: isToday ? -REWARDS.HABIT_COMPLETE.coins : 0,
         leveledUp: false,
       });
     } else {
@@ -55,33 +62,38 @@ export async function POST(request: NextRequest) {
       await prisma.completion.create({
         data: { habitId, date, userId: session.user.id },
       });
-      
-      const newXp = previousXp + REWARDS.HABIT_COMPLETE.xp;
-      const { level, title } = calculateLevel(newXp);
-      const levelUpInfo = checkLevelUp(previousXp, newXp);
-      
-      await prisma.userStats.upsert({
-        where: { userId: session.user.id },
-        create: {
-          userId: session.user.id,
-          totalXp: REWARDS.HABIT_COMPLETE.xp,
-          totalCoins: REWARDS.HABIT_COMPLETE.coins,
-          globalStreak: 0,
-          level,
-          title,
-        },
-        update: {
-          totalXp: { increment: REWARDS.HABIT_COMPLETE.xp },
-          totalCoins: { increment: REWARDS.HABIT_COMPLETE.coins },
-          level,
-          title,
-        },
-      });
-      
+
+      let levelUpInfo = { leveledUp: false, newLevel: 0, newTitle: "" };
+
+      // Só dá XP/coins se for de hoje
+      if (isToday) {
+        const newXp = previousXp + REWARDS.HABIT_COMPLETE.xp;
+        const { level, title } = calculateLevel(newXp);
+        levelUpInfo = checkLevelUp(previousXp, newXp);
+
+        await prisma.userStats.upsert({
+          where: { userId: session.user.id },
+          create: {
+            userId: session.user.id,
+            totalXp: REWARDS.HABIT_COMPLETE.xp,
+            totalCoins: REWARDS.HABIT_COMPLETE.coins,
+            globalStreak: 0,
+            level,
+            title,
+          },
+          update: {
+            totalXp: { increment: REWARDS.HABIT_COMPLETE.xp },
+            totalCoins: { increment: REWARDS.HABIT_COMPLETE.coins },
+            level,
+            title,
+          },
+        });
+      }
+
       return NextResponse.json({
         completed: true,
-        xp: REWARDS.HABIT_COMPLETE.xp,
-        coins: REWARDS.HABIT_COMPLETE.coins,
+        xp: isToday ? REWARDS.HABIT_COMPLETE.xp : 0,
+        coins: isToday ? REWARDS.HABIT_COMPLETE.coins : 0,
         leveledUp: levelUpInfo.leveledUp,
         newLevel: levelUpInfo.newLevel,
         newTitle: levelUpInfo.newTitle,

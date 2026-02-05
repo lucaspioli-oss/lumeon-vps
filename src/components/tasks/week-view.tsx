@@ -90,7 +90,7 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4">
       {weekDays.map((day) => {
         const dayTasks = getTasksForDate(day);
         const completedCount = dayTasks.filter((t) => t.completed).length;
@@ -98,14 +98,14 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
         return (
           <div
             key={day.toISOString()}
-            className={`bg-zinc-50 dark:bg-zinc-900 rounded-lg p-4 min-h-[300px] ${
+            className={`bg-zinc-50 dark:bg-zinc-900 rounded-lg p-4 min-h-[200px] max-h-[500px] overflow-y-auto ${
               isToday(day) ? "ring-2 ring-primary-500" : ""
             }`}
           >
-            <div className="flex items-center justify-between mb-4">
-              <div>
+            <div className="flex items-center justify-between mb-4 gap-2">
+              <div className="min-w-0 flex-1">
                 <h3
-                  className={`text-sm font-bold ${
+                  className={`text-sm font-bold truncate ${
                     isToday(day)
                       ? "text-primary-600 dark:text-primary-400"
                       : "text-zinc-900 dark:text-zinc-100"
@@ -113,18 +113,18 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
                 >
                   {format(day, "EEE", { locale: ptBR })}
                 </h3>
-                <p className="text-xs text-zinc-500">{format(day, "dd/MM")}</p>
+                <p className="text-xs text-zinc-500 whitespace-nowrap">{format(day, "dd/MM")}</p>
               </div>
               <button
                 onClick={() => onAddTask(format(day, "yyyy-MM-dd"))}
-                className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"
               >
-                <Plus className="w-4 h-4 text-zinc-600 dark:text-zinc-400" />
+                <Plus className="w-4 h-4 text-zinc-600 dark:text-zinc-400 flex-shrink-0" />
               </button>
             </div>
 
             {dayTasks.length > 0 && (
-              <div className="mb-3 text-xs text-zinc-500">
+              <div className="mb-3 text-xs text-zinc-500 whitespace-nowrap">
                 {completedCount}/{dayTasks.length} concluídas
               </div>
             )}

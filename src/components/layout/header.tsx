@@ -29,13 +29,13 @@ export function Header({ stats, title }: HeaderProps) {
         ) : (
           <div className="space-y-2">
             {/* Linha 1: Nível + Stats + Settings */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
                 {/* Nível e Título */}
                 {levelInfo && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-100 dark:bg-primary-900/30">
-                    <Shield className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                    <span className="text-sm font-bold text-primary-700 dark:text-primary-300">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex-shrink-0">
+                    <Shield className="w-4 h-4 text-primary-600 dark:text-primary-400 flex-shrink-0" />
+                    <span className="text-sm font-bold text-primary-700 dark:text-primary-300 whitespace-nowrap">
                       {levelInfo.level}
                     </span>
                   </div>
@@ -43,26 +43,26 @@ export function Header({ stats, title }: HeaderProps) {
 
                 {/* Streak */}
                 {stats && stats.globalStreak > 0 && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 shadow-sm shadow-orange-500/30">
-                    <Flame className="w-4 h-4 text-white" />
-                    <span className="text-sm font-bold text-white">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 shadow-sm shadow-orange-500/30 flex-shrink-0">
+                    <Flame className="w-4 h-4 text-white flex-shrink-0" />
+                    <span className="text-sm font-bold text-white whitespace-nowrap">
                       {stats.globalStreak}
                     </span>
                   </div>
                 )}
-                
+
                 {/* XP */}
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/30">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                  <span className="text-sm font-semibold text-purple-700 dark:text-purple-300">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex-shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 flex-shrink-0" />
+                  <span className="text-sm font-semibold text-purple-700 dark:text-purple-300 whitespace-nowrap">
                     {formatXp(stats?.totalXp ?? 0)}
                   </span>
                 </div>
-                
+
                 {/* Moedas */}
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-yellow-100 dark:bg-yellow-900/30">
-                  <Coins className="w-3.5 h-3.5 text-yellow-600 dark:text-yellow-400" />
-                  <span className="text-sm font-semibold text-yellow-700 dark:text-yellow-300">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex-shrink-0">
+                  <Coins className="w-3.5 h-3.5 text-yellow-600 dark:text-yellow-400 flex-shrink-0" />
+                  <span className="text-sm font-semibold text-yellow-700 dark:text-yellow-300 whitespace-nowrap">
                     {stats?.totalCoins ?? 0}
                   </span>
                 </div>
@@ -71,25 +71,25 @@ export function Header({ stats, title }: HeaderProps) {
               {/* Settings */}
               <Link
                 href="/settings"
-                className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"
               >
-                <Settings className="w-5 h-5 text-zinc-500" />
+                <Settings className="w-5 h-5 text-zinc-500 flex-shrink-0" />
               </Link>
             </div>
 
             {/* Linha 2: Barra de XP + Título */}
             {levelInfo && (
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 min-w-fit">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 whitespace-nowrap truncate max-w-[80px]" title={levelInfo.title}>
                   {levelInfo.title}
                 </span>
-                <div className="flex-1 h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+                <div className="flex-1 min-w-0 h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-500"
                     style={{ width: `${levelInfo.progressPercentage}%` }}
                   />
                 </div>
-                <span className="text-xs text-zinc-400 dark:text-zinc-500 min-w-fit">
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 whitespace-nowrap flex-shrink-0">
                   {levelInfo.xpProgress}/{levelInfo.xpNeeded}
                 </span>
               </div>

@@ -111,21 +111,28 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh }: MealFormProp
               Qualidade
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {MEAL_QUALITIES.map((mealQuality) => (
-                <button
-                  key={mealQuality.quality}
-                  type="button"
-                  onClick={() => setQuality(mealQuality.quality)}
-                  className={cn(
-                    "py-2 px-3 rounded-lg font-medium transition-colors text-sm",
-                    quality === mealQuality.quality
-                      ? `bg-${mealQuality.color}-600 text-white`
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-                  )}
-                >
-                  {mealQuality.emoji}
-                </button>
-              ))}
+              {MEAL_QUALITIES.map((mealQuality) => {
+                const bgColors = {
+                  green: "bg-green-600",
+                  yellow: "bg-yellow-600",
+                  red: "bg-red-600",
+                };
+                return (
+                  <button
+                    key={mealQuality.quality}
+                    type="button"
+                    onClick={() => setQuality(mealQuality.quality)}
+                    className={cn(
+                      "py-2 px-3 rounded-lg font-medium transition-colors text-sm",
+                      quality === mealQuality.quality
+                        ? `${bgColors[mealQuality.color as keyof typeof bgColors]} text-white`
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                    )}
+                  >
+                    {mealQuality.emoji}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

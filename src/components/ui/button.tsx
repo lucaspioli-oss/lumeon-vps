@@ -17,7 +17,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           "inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200",
           "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500",
           "disabled:opacity-50 disabled:cursor-not-allowed",
-          "active:scale-[0.98]",
+          "active:scale-[0.98] whitespace-nowrap",
           {
             "bg-primary-600 text-white hover:bg-primary-700": variant === "primary",
             "bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600":

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Trophy, Sparkles, Shield, X } from "lucide-react";
 import { Button } from "./button";
+import { useRewardSound } from "@/lib/hooks/use-reward-sound";
 
 interface LevelUpModalProps {
   isOpen: boolean;
@@ -15,10 +16,12 @@ interface LevelUpModalProps {
 export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProps) {
   const [show, setShow] = useState(false);
   const [confetti, setConfetti] = useState<Array<{ id: number; left: number; delay: number; duration: number }>>([]);
+  const { playRewardSound } = useRewardSound();
 
   useEffect(() => {
     if (isOpen) {
       setShow(true);
+      playRewardSound();
       // Generate confetti particles
       const particles = Array.from({ length: 50 }, (_, i) => ({
         id: i,
@@ -31,7 +34,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
       setShow(false);
       setConfetti([]);
     }
-  }, [isOpen]);
+  }, [isOpen, playRewardSound]);
 
   if (!isOpen && !show) return null;
 
@@ -109,7 +112,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
         {/* New Title */}
         <div className="text-center mb-6">
           <p className="text-zinc-400 text-sm mb-1">Novo título desbloqueado:</p>
-          <p className="text-2xl font-bold text-primary-300">{title}</p>
+          <p className="text-xl sm:text-2xl font-bold text-primary-300 break-words px-2">{title}</p>
         </div>
 
         {/* Sparkles */}
@@ -120,7 +123,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
         </div>
 
         {/* Message */}
-        <p className="text-center text-zinc-300 mb-6">
+        <p className="text-center text-zinc-300 mb-6 leading-relaxed break-words px-2">
           Você está evoluindo! Continue sua jornada rumo à grandeza. 🚀
         </p>
 

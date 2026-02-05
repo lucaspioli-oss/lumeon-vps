@@ -10,7 +10,7 @@ export function Card({ className, children, ...props }: CardProps) {
     <div
       className={cn(
         "bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800",
-        "shadow-sm",
+        "shadow-sm overflow-hidden",
         className
       )}
       {...props}
@@ -22,7 +22,7 @@ export function Card({ className, children, ...props }: CardProps) {
 
 export function CardHeader({ className, children, ...props }: CardProps) {
   return (
-    <div className={cn("px-4 py-3 border-b border-zinc-100 dark:border-zinc-800", className)} {...props}>
+    <div className={cn("px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 min-h-[48px] flex items-center", className)} {...props}>
       {children}
     </div>
   );
@@ -30,7 +30,7 @@ export function CardHeader({ className, children, ...props }: CardProps) {
 
 export function CardContent({ className, children, ...props }: CardProps) {
   return (
-    <div className={cn("p-4", className)} {...props}>
+    <div className={cn("p-4 break-words", className)} {...props}>
       {children}
     </div>
   );

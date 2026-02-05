@@ -97,21 +97,28 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormPr
               Prioridade
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {TASK_PRIORITIES.map((p) => (
-                <button
-                  key={p.priority}
-                  type="button"
-                  onClick={() => setPriority(p.priority as any)}
-                  className={cn(
-                    "py-2 px-3 rounded-lg font-medium transition-colors text-sm",
-                    priority === p.priority
-                      ? `bg-${p.color}-600 text-white`
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-                  )}
-                >
-                  {p.label}
-                </button>
-              ))}
+              {TASK_PRIORITIES.map((p) => {
+                const bgColors = {
+                  green: "bg-green-600",
+                  yellow: "bg-yellow-600",
+                  red: "bg-red-600",
+                };
+                return (
+                  <button
+                    key={p.priority}
+                    type="button"
+                    onClick={() => setPriority(p.priority as any)}
+                    className={cn(
+                      "py-2 px-3 rounded-lg font-medium transition-colors text-sm whitespace-nowrap",
+                      priority === p.priority
+                        ? `${bgColors[p.color as keyof typeof bgColors]} text-white`
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
