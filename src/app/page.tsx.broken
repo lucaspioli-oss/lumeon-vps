@@ -1,0 +1,244 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { Header } from "@/components/layout";
+import { HabitList } from "@/components/habits";
+import { Button, Card, Progress, ToastContainer } from "@/components/ui";
+import { format } from "date-fns";
+import { getTodayString, formatDate } from "@/lib/utils";
+import { REWARDS } from "@/lib/constants";
+import { Play, Square, Flame, Plus } from "lucide-react";
+import Link from "next/link";
+import type { HabitWithProgress, UserStats, Day, Toast } from "@/types";
+
+export default function TodayPage() {
+  const [habits, setHabits] = useState<HabitWithProgress[]>([]);
+  const [stats, setStats] = useState<UserStats | null>(null);
+  const [day, setDay] = useState<Day | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const today = getTodayString();
+  const todayDisplay = format(new Date(), "EEEE, MMM d");
+
+  const addToast = useCallback((message: string, xp?: number, coins?: number) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    setToasts((prev) => [...prev, { id, message, type: "success", xp, coins }]);
+  }, []);
+
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [habitsRes, statsRes, dayRes, completionsRes] = await Promise.all([
+        fetch("/api/habits"),
+        fetch("/api/stats"),
+        fetch(`/api/day?date=${today}`),
+        fetch(`/api/completions?date=${today}`),
+      ]);
+
+      const habitsData = await habitsRes.json();
+      const statsData = await statsRes.json();
+      const dayData = await dayRes.json();
+      const completionsData = await completionsRes.json();
+
+      // Calculate progress for each habit
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const monthCompletionsRes = await fetch(`/api/completions?year=${year}&month=${month}`);
+      const monthCompletions = await monthCompletionsRes.json();
+
+      const habitsWithProgress: HabitWithProgress[] = await Promise.all(
+        habitsData.map(async (habit: any) => {
+          const completedThisMonth = monthCompletions.filter((c: any) => c.habitId === habit.id).length;
+          const completedToday = completionsData.some((c: any) => c.habitId === habit.id);
+          const streakRes = await fetch(`/api/habits/${habit.id}/streak`);
+          const { streak } = await streakRes.json();
+
+          return {
+            ...habit,
+            completedThisMonth,
+            completedToday,
+            streak,
+          };
+        })
+      );
+
+      setHabits(habitsWithProgress);
+      setStats(statsData);
+      setDay(dayData);
+    } catch (error) {
+      console.error("Error loading data:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [today]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCheckIn = async () => {
+    try {
+      await fetch("/api/day/check-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: today }),
+      });
+      addToast("Day started! Let's crush it!");
+      loadData();
+    } catch (error) {
+      console.error("Error checking in:", error);
+    }
+  };
+
+  const handleCheckOut = async () => {
+    try {
+      const res = await fetch("/api/day/check-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: today }),
+      });
+      const data = await res.json();
+
+      if (data.allCompleted) {
+        addToast("Perfect day! Bonus earned!", REWARDS.ALL_HABITS_BONUS.xp, REWARDS.ALL_HABITS_BONUS.coins);
+      } else {
+        addToast(`Day complete! Streak: ${data.streak}`);
+      }
+      loadData();
+    } catch (error) {
+      console.error("Error checking out:", error);
+    }
+  };
+
+  const handleToggleHabit = async (habitId: string) => {
+    try {
+      const res = await fetch("/api/completions/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ habitId, date: today }),
+      });
+      const data = await res.json();
+
+      if (data.completed) {
+        addToast("Habit completed!", REWARDS.HABIT_COMPLETE.xp, REWARDS.HABIT_COMPLETE.coins);
+      }
+      loadData();
+    } catch (error) {
+      console.error("Error toggling habit:", error);
+    }
+  };
+
+  const completedCount = habits.filter((h) => h.completedToday).length;
+  const totalCount = habits.length;
+  const progressPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
+
+  const isDayActive = day?.status === "active";
+  const isDayCompleted = day?.status === "completed";
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Header stats={stats} />
+      <ToastContainer toasts={toasts} onClose={removeToast} />
+
+      <main className="max-w-md mx-auto px-4 py-6 space-y-6">
+        {/* Date and Check-in/out */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Today</h1>
+              <p className="text-zinc-500">{todayDisplay}</p>
+            </div>
+
+            {stats && stats.globalStreak > 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full">
+                <Flame className="w-4 h-4 text-orange-500" />
+                <span className="text-sm font-semibold text-orange-600 dark:text-orange-400">
+                  {stats.globalStreak} day streak
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Check-in/out button */}
+          {!isDayActive && !isDayCompleted && (
+            <Button onClick={handleCheckIn} size="lg" className="w-full gap-2">
+              <Play className="w-5 h-5" />
+              Start Day (Check-in)
+            </Button>
+          )}
+
+          {isDayActive && (
+            <Button onClick={handleCheckOut} size="lg" variant="secondary" className="w-full gap-2">
+              <Square className="w-5 h-5" />
+              End Day (Check-out)
+            </Button>
+          )}
+
+          {isDayCompleted && (
+            <Card className="p-4 bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800">
+              <p className="text-center text-primary-700 dark:text-primary-300 font-medium">
+                Day completed! Great job!
+              </p>
+            </Card>
+          )}
+        </div>
+
+        {/* Habits section */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              Habits
+            </h2>
+            <Link href="/habits">
+              <Button variant="ghost" size="sm" className="gap-1">
+                <Plus className="w-4 h-4" />
+                Manage
+              </Button>
+            </Link>
+          </div>
+
+          <HabitList
+            habits={habits}
+            onToggle={handleToggleHabit}
+            disabled={!isDayActive}
+          />
+        </div>
+
+        {/* Daily progress */}
+        {totalCount > 0 && (
+          <Card className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                Daily Progress
+              </span>
+              <span className="text-sm text-zinc-500">
+                {completedCount} of {totalCount} habits
+              </span>
+            </div>
+            <Progress value={progressPercentage} className="h-2" />
+            <p className="mt-2 text-xs text-zinc-500 text-center">
+              {progressPercentage === 100
+                ? "Amazing! All habits completed!"
+                : progressPercentage >= 50
+                ? "Great progress! Keep going!"
+                : "You got this! One habit at a time."}
+            </p>
+          </Card>
+        )}
+      </main>
+    </>
+  );
+}

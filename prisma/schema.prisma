@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(cuid())
+  name        String?
+  email       String       @unique
+  password    String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  habits       Habit[]
+  completions  Completion[]
+  days         Day[]
+  stats        UserStats?
+  settings     Settings?
+  transactions Transaction[]
+  categories   Category[]
+  meals        Meal[]
+  tasks        Task[]
+}
+
+model Habit {
+  id          String       @id @default(cuid())
+  name        String
+  icon        String       @default("🎯")
+  monthlyGoal Int          @default(30)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions Completion[]
+
+  @@index([userId])
+}
+
+model Day {
+  id         String    @id @default(cuid())
+  date       String    // YYYY-MM-DD format
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     String    @default("pending") // pending, active, completed
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+model Completion {
+  id        String   @id @default(cuid())
+  habitId   String
+  date      String   // YYYY-MM-DD format
+  createdAt DateTime @default(now())
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, date])
+  @@index([userId])
+}
+
+model UserStats {
+  id           String   @id @default(cuid())
+  totalXp      Int      @default(0)
+  totalCoins   Int      @default(0)
+  globalStreak Int      @default(0)
+  level        Int      @default(1)
+  title        String   @default("Iniciante")
+  updatedAt    DateTime @updatedAt
+
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Settings {
+  id           String @id @default(cuid())
+  checkInTime  String @default("06:00")
+  checkOutTime String @default("22:00")
+
+  userId       String @unique
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== MÓDULO FINANCEIRO ====================
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  emoji     String
+  color     String   // Tailwind color name (e.g., "orange", "blue")
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId    String?  // null = categoria padrão do sistema
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  transactions Transaction[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Transaction {
+  id         String   @id @default(cuid())
+  type       String   // "income" ou "expense"
+  amount     Float
+  date       String   // YYYY-MM-DD format
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([userId, categoryId])
+}
+
+// ==================== MÓDULO ALIMENTAÇÃO ====================
+
+model Meal {
+  id        String   @id @default(cuid())
+  date      String   // YYYY-MM-DD format
+  type      String   // "breakfast", "lunch", "dinner", "snack"
+  quality   String   // "healthy", "ok", "heavy"
+  time      String?  // HH:MM (opcional)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, type])
+  @@index([userId])
+  @@index([userId, date])
+}
+
+// ==================== MÓDULO TAREFAS ====================
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  date        String    // YYYY-MM-DD format
+  type        String    @default("normal") // "normal", "draggable", "recurring"
+  priority    String    @default("medium") // "low", "medium", "high"
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  position    Int?      // ordem dentro do dia
+  time        String?   // HH:MM (para tarefas com horário)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([userId, completed])
+}

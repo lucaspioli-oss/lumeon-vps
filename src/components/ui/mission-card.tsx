@@ -1,0 +1,152 @@
+"use client";
+
+import { Card } from "./card";
+import { Button } from "./button";
+import { Play, Square, CheckCircle2, Target, Flame, TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface MissionCardProps {
+  status: "pending" | "active" | "completed";
+  completedHabits: number;
+  totalHabits: number;
+  globalStreak: number;
+  onCheckIn: () => void;
+  onCheckOut: () => void;
+  todayDisplay: string;
+}
+
+export function MissionCard({
+  status,
+  completedHabits,
+  totalHabits,
+  globalStreak,
+  onCheckIn,
+  onCheckOut,
+  todayDisplay,
+}: MissionCardProps) {
+  const percentage = totalHabits > 0 ? (completedHabits / totalHabits) * 100 : 0;
+  const isPending = status === "pending";
+  const isActive = status === "active";
+  const isCompleted = status === "completed";
+
+  return (
+    <Card
+      className={cn(
+        "relative overflow-hidden border-2 transition-all",
+        isActive && "border-primary-500 bg-gradient-to-br from-primary-50 to-white dark:from-primary-950/20 dark:to-zinc-900",
+        isCompleted && "border-green-500 bg-gradient-to-br from-green-50 to-white dark:from-green-950/20 dark:to-zinc-900",
+        isPending && "border-zinc-300 dark:border-zinc-700"
+      )}
+    >
+      {/* Background decoration */}
+      <div className="absolute inset-0 opacity-5">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-primary-500 rounded-full blur-3xl" />
+      </div>
+
+      <div className="relative p-6 space-y-4">
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Target className={cn(
+                "w-6 h-6",
+                isActive && "text-primary-600",
+                isCompleted && "text-green-600",
+                isPending && "text-zinc-400"
+              )} />
+              <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                Missão do Dia
+              </h2>
+            </div>
+            <p className="text-sm text-zinc-500">{todayDisplay}</p>
+          </div>
+
+          {globalStreak > 0 && (
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full">
+              <Flame className="w-5 h-5 text-orange-500" />
+              <div className="text-right">
+                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium">Sequência</p>
+                <p className="text-lg font-bold text-orange-600 dark:text-orange-400">{globalStreak}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Status & Progress */}
+        <div className="space-y-3">
+          {isActive && (
+            <>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-600 dark:text-zinc-400">Progresso de hoje</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {completedHabits} de {totalHabits} hábitos
+                </span>
+              </div>
+              <div className="relative h-3 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
+                    percentage === 100
+                      ? "bg-gradient-to-r from-green-500 to-emerald-500"
+                      : "bg-gradient-to-r from-primary-500 to-primary-600"
+                  )}
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+              {percentage === 100 && (
+                <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span className="text-sm font-medium">Todos os hábitos completados! 🎉</span>
+                </div>
+              )}
+            </>
+          )}
+
+          {isCompleted && (
+            <div className="flex items-center gap-3 p-3 bg-green-100 dark:bg-green-900/20 rounded-lg">
+              <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
+              <div>
+                <p className="font-semibold text-green-700 dark:text-green-300">Dia concluído!</p>
+                <p className="text-sm text-green-600 dark:text-green-400">Você arrasou hoje! 🚀</p>
+              </div>
+            </div>
+          )}
+
+          {isPending && (
+            <div className="flex items-center gap-3 p-3 bg-zinc-100 dark:bg-zinc-800 rounded-lg">
+              <TrendingUp className="w-6 h-6 text-zinc-500" />
+              <div>
+                <p className="font-semibold text-zinc-700 dark:text-zinc-300">Pronto para começar?</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  {totalHabits} hábitos aguardando você hoje
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* CTA */}
+        <div>
+          {isPending && (
+            <Button onClick={onCheckIn} size="lg" className="w-full gap-2 text-base font-semibold shadow-lg">
+              <Play className="w-5 h-5" />
+              Iniciar Missão do Dia
+            </Button>
+          )}
+
+          {isActive && (
+            <Button
+              onClick={onCheckOut}
+              size="lg"
+              variant="secondary"
+              className="w-full gap-2 text-base font-semibold shadow-lg"
+            >
+              <Square className="w-5 h-5" />
+              Finalizar Missão
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}

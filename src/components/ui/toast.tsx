@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect } from "react";
+import { cn } from "@/lib/utils";
+import { X, Sparkles, Coins, Trophy } from "lucide-react";
+import type { Toast as ToastType } from "@/types";
+
+interface ToastProps {
+  toast: ToastType;
+  onClose: (id: string) => void;
+}
+
+export function Toast({ toast, onClose }: ToastProps) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onClose(toast.id);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [toast.id, onClose]);
+
+  const isBonus = (toast.xp && toast.xp >= 10) || (toast.coins && toast.coins >= 2);
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm",
+        "animate-in slide-in-from-top-2 fade-in duration-300",
+        isBonus
+          ? "bg-gradient-to-r from-primary-600 to-green-600 text-white border-2 border-primary-300 shadow-xl shadow-primary-500/50"
+          : "bg-zinc-900/95 text-white border border-zinc-700"
+      )}
+    >
+      {isBonus && (
+        <div className="flex-shrink-0">
+          <Trophy className="w-5 h-5 text-yellow-300 animate-pulse" />
+        </div>
+      )}
+      <div className="flex-1">
+        <p className={cn(
+          "text-sm font-medium",
+          isBonus && "font-semibold"
+        )}>{toast.message}</p>
+        {(toast.xp || toast.coins) && (
+          <div className="flex items-center gap-3 mt-1">
+            {toast.xp && (
+              <span className={cn(
+                "flex items-center gap-1 text-xs font-semibold",
+                isBonus ? "text-purple-200" : "text-purple-400"
+              )}>
+                <Sparkles className="w-3 h-3" />+{toast.xp} XP
+              </span>
+            )}
+            {toast.coins && (
+              <span className={cn(
+                "flex items-center gap-1 text-xs font-semibold",
+                isBonus ? "text-yellow-200" : "text-yellow-400"
+              )}>
+                <Coins className="w-3 h-3" />+{toast.coins}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      <button 
+        onClick={() => onClose(toast.id)} 
+        className={cn(
+          "p-1 rounded transition-colors",
+          isBonus 
+            ? "hover:bg-white/20" 
+            : "hover:bg-zinc-800"
+        )}
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+interface ToastContainerProps {
+  toasts: ToastType[];
+  onClose: (id: string) => void;
+}
+
+export function ToastContainer({ toasts, onClose }: ToastContainerProps) {
+  return (
+    <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
+      {toasts.map((toast) => (
+        <Toast key={toast.id} toast={toast} onClose={onClose} />
+      ))}
+    </div>
+  );
+}

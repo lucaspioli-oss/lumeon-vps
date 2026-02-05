@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { Settings, Sparkles, Coins, Flame, Shield } from "lucide-react";
+import { getLevelInfo, formatXp } from "@/lib/levels";
+import type { UserStats } from "@/types";
+
+interface HeaderProps {
+  stats?: UserStats | null;
+  title?: string;
+}
+
+export function Header({ stats, title }: HeaderProps) {
+  const levelInfo = stats ? getLevelInfo(stats.totalXp) : null;
+
+  return (
+    <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-lg border-b border-zinc-200 dark:border-zinc-800 shadow-sm">
+      <div className="max-w-md mx-auto px-4 py-3">
+        {title ? (
+          <div className="flex items-center justify-between">
+            <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h1>
+            <Link
+              href="/settings"
+              className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              <Settings className="w-5 h-5 text-zinc-500" />
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {/* Linha 1: Nível + Stats + Settings */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                {/* Nível e Título */}
+                {levelInfo && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-100 dark:bg-primary-900/30">
+                    <Shield className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                    <span className="text-sm font-bold text-primary-700 dark:text-primary-300">
+                      {levelInfo.level}
+                    </span>
+                  </div>
+                )}
+
+                {/* Streak */}
+                {stats && stats.globalStreak > 0 && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 shadow-sm shadow-orange-500/30">
+                    <Flame className="w-4 h-4 text-white" />
+                    <span className="text-sm font-bold text-white">
+                      {stats.globalStreak}
+                    </span>
+                  </div>
+                )}
+                
+                {/* XP */}
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span className="text-sm font-semibold text-purple-700 dark:text-purple-300">
+                    {formatXp(stats?.totalXp ?? 0)}
+                  </span>
+                </div>
+                
+                {/* Moedas */}
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-yellow-100 dark:bg-yellow-900/30">
+                  <Coins className="w-3.5 h-3.5 text-yellow-600 dark:text-yellow-400" />
+                  <span className="text-sm font-semibold text-yellow-700 dark:text-yellow-300">
+                    {stats?.totalCoins ?? 0}
+                  </span>
+                </div>
+              </div>
+
+              {/* Settings */}
+              <Link
+                href="/settings"
+                className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <Settings className="w-5 h-5 text-zinc-500" />
+              </Link>
+            </div>
+
+            {/* Linha 2: Barra de XP + Título */}
+            {levelInfo && (
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 min-w-fit">
+                  {levelInfo.title}
+                </span>
+                <div className="flex-1 h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-500"
+                    style={{ width: `${levelInfo.progressPercentage}%` }}
+                  />
+                </div>
+                <span className="text-xs text-zinc-400 dark:text-zinc-500 min-w-fit">
+                  {levelInfo.xpProgress}/{levelInfo.xpNeeded}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,31 @@
+"use client";
+
+import { HabitCard } from "./habit-card";
+import type { HabitWithProgress } from "@/types";
+
+interface HabitListProps {
+  habits: HabitWithProgress[];
+  onToggle: (habitId: string) => void;
+  disabled?: boolean;
+}
+
+export function HabitList({ habits, onToggle, disabled }: HabitListProps) {
+  if (habits.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-zinc-500 dark:text-zinc-400">Nenhum hábito ainda.</p>
+        <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-1">
+          Adicione alguns hábitos para começar a rastrear!
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {habits.map((habit) => (
+        <HabitCard key={habit.id} habit={habit} onToggle={onToggle} disabled={disabled} />
+      ))}
+    </div>
+  );
+}
