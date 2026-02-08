@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getTodayString, formatDate } from "@/lib/utils";
 import { auth } from "@/lib/auth";
+import { getServerDate, getServerYesterday } from "@/lib/server-date";
+import { format } from "date-fns";
 
 export async function GET(
   request: NextRequest,
@@ -15,30 +16,39 @@ export async function GET(
 
     const { id } = await params;
 
+    // Buscar frequência do hábito
+    const habit = await prisma.habit.findFirst({
+      where: { id, userId: session.user.id },
+      select: { dailyFrequency: true },
+    });
+    const freq = habit?.dailyFrequency ?? 1;
+
     const completions = await prisma.completion.findMany({
       where: { habitId: id, userId: session.user.id },
       orderBy: { date: "desc" },
     });
 
-    if (completions.length === 0) {
+    // Filtrar apenas dias fully done (count >= freq)
+    const fullyDone = completions.filter(c => (c.count ?? 1) >= freq);
+
+    if (fullyDone.length === 0) {
       return NextResponse.json({ streak: 0 });
     }
 
     let streak = 0;
     let currentDate = new Date();
-    const today = getTodayString();
+    const today = getServerDate();
+    const yesterday = getServerYesterday();
 
-    if (completions[0].date !== today) {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      if (completions[0].date !== formatDate(yesterday)) {
+    if (fullyDone[0].date !== today) {
+      if (fullyDone[0].date !== yesterday) {
         return NextResponse.json({ streak: 0 });
       }
-      currentDate = yesterday;
+      currentDate.setDate(currentDate.getDate() - 1);
     }
 
-    for (const completion of completions) {
-      const expectedDate = formatDate(currentDate);
+    for (const completion of fullyDone) {
+      const expectedDate = format(currentDate, "yyyy-MM-dd");
       if (completion.date === expectedDate) {
         streak++;
         currentDate.setDate(currentDate.getDate() - 1);

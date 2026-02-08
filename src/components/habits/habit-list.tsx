@@ -5,11 +5,12 @@ import type { HabitWithProgress } from "@/types";
 
 interface HabitListProps {
   habits: HabitWithProgress[];
-  onToggle: (habitId: string) => void;
+  onToggle: (habitId: string, action: "increment" | "undo") => void;
   disabled?: boolean;
+  serverDate?: string;
 }
 
-export function HabitList({ habits, onToggle, disabled }: HabitListProps) {
+export function HabitList({ habits, onToggle, disabled, serverDate }: HabitListProps) {
   if (habits.length === 0) {
     return (
       <div className="text-center py-12">
@@ -24,7 +25,7 @@ export function HabitList({ habits, onToggle, disabled }: HabitListProps) {
   return (
     <div className="space-y-3">
       {habits.map((habit) => (
-        <HabitCard key={habit.id} habit={habit} onToggle={onToggle} disabled={disabled} />
+        <HabitCard key={habit.id} habit={habit} onToggle={onToggle} disabled={disabled} serverDate={serverDate} />
       ))}
     </div>
   );

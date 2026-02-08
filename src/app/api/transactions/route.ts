@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
+import { getServerDate } from "@/lib/server-date";
 
 // GET /api/transactions - Retorna transações filtradas por data
 export async function GET(request: NextRequest) {
@@ -56,10 +57,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { type, amount, date, note, categoryId } = body;
+    const { type, amount, note, categoryId } = body;
+    // SEGURANÇA: Ignora data do cliente, usa data do servidor
+    const date = getServerDate();
 
     // Validação básica
-    if (!type || !amount || !date || !categoryId) {
+    if (!type || !amount || !categoryId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 

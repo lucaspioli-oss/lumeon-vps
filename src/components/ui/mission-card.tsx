@@ -2,7 +2,7 @@
 
 import { Card } from "./card";
 import { Button } from "./button";
-import { Play, Square, CheckCircle2, Target, Flame, TrendingUp } from "lucide-react";
+import { Play, Square, CheckCircle2, Target, Flame, TrendingUp, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MissionCardProps {
@@ -13,6 +13,7 @@ interface MissionCardProps {
   onCheckIn: () => void;
   onCheckOut: () => void;
   onUndoCheckout?: () => void;
+  onCancelCheckIn?: () => void;
   todayDisplay: string;
 }
 
@@ -24,6 +25,7 @@ export function MissionCard({
   onCheckIn,
   onCheckOut,
   onUndoCheckout,
+  onCancelCheckIn,
   todayDisplay,
 }: MissionCardProps) {
   const percentage = totalHabits > 0 ? (completedHabits / totalHabits) * 100 : 0;
@@ -35,7 +37,7 @@ export function MissionCard({
     <Card
       className={cn(
         "relative overflow-hidden border-2 transition-all",
-        isActive && "border-primary-500",
+        isActive && "border-primary-500 shadow-[0_0_16px_var(--glow-primary)]",
         isCompleted && "border-green-500",
         isPending && "border-zinc-300 dark:border-zinc-700"
       )}
@@ -45,46 +47,46 @@ export function MissionCard({
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary-500 rounded-full blur-3xl" />
       </div>
 
-      <div className="relative p-6 space-y-4">
+      <div className="relative p-6 lg:p-6 space-y-5">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-3 mb-2">
               <Target className={cn(
-                "w-6 h-6 flex-shrink-0",
+                "w-7 h-7 lg:w-6 lg:h-6 flex-shrink-0",
                 isActive && "text-primary-600",
                 isCompleted && "text-green-600",
                 isPending && "text-zinc-400"
               )} />
-              <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-2xl lg:text-xl font-bold text-zinc-900 dark:text-zinc-100">
                 Missão do Dia
               </h2>
             </div>
-            <p className="text-sm text-zinc-500">{todayDisplay}</p>
+            <p className="text-base lg:text-sm text-zinc-500 ml-10 lg:ml-0">{todayDisplay}</p>
           </div>
 
           {globalStreak > 0 && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full flex-shrink-0">
-              <Flame className="w-5 h-5 text-orange-500 flex-shrink-0" />
+            <div className="flex items-center gap-2.5 px-4 py-2 lg:px-3 lg:py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full flex-shrink-0">
+              <Flame className="w-6 h-6 lg:w-5 lg:h-5 text-orange-500 flex-shrink-0" />
               <div className="text-right">
                 <p className="text-xs text-orange-600 dark:text-orange-400 font-medium whitespace-nowrap">Sequência</p>
-                <p className="text-lg font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">{globalStreak}</p>
+                <p className="text-xl lg:text-lg font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">{globalStreak}</p>
               </div>
             </div>
           )}
         </div>
 
         {/* Status & Progress */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {isActive && (
             <>
-              <div className="flex items-center justify-between text-sm gap-2">
+              <div className="flex items-center justify-between text-base lg:text-sm gap-3">
                 <span className="text-zinc-600 dark:text-zinc-400 whitespace-nowrap">Progresso de hoje</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+                <span className="font-bold lg:font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap text-lg lg:text-base">
                   {completedHabits} de {totalHabits} hábitos
                 </span>
               </div>
-              <div className="relative h-3 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+              <div className="relative h-3.5 lg:h-3 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                 <div
                   className={cn(
                     "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
@@ -96,30 +98,30 @@ export function MissionCard({
                 />
               </div>
               {percentage === 100 && (
-                <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
-                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                  <span className="text-sm font-medium break-words">Todos os hábitos completados! 🎉</span>
+                <div className="flex items-center gap-2.5 text-green-600 dark:text-green-400 p-3 lg:p-0 bg-green-50 dark:bg-green-900/20 lg:bg-transparent rounded-lg">
+                  <CheckCircle2 className="w-5 h-5 lg:w-4 lg:h-4 flex-shrink-0" />
+                  <span className="text-base lg:text-sm font-medium break-words">Todos os hábitos completados! 🎉</span>
                 </div>
               )}
             </>
           )}
 
           {isCompleted && (
-            <div className="flex items-center gap-3 p-3 bg-green-100 dark:bg-green-900/20 rounded-lg">
-              <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400 flex-shrink-0" />
+            <div className="flex items-center gap-4 p-4 lg:p-3 border-2 border-green-500 rounded-xl lg:rounded-lg">
+              <CheckCircle2 className="w-7 h-7 lg:w-6 lg:h-6 text-green-600 dark:text-green-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="font-semibold text-green-700 dark:text-green-300">Dia concluído!</p>
-                <p className="text-sm text-green-600 dark:text-green-400 leading-snug">Você arrasou hoje! 🚀</p>
+                <p className="font-bold lg:font-semibold text-green-700 dark:text-green-300 text-base lg:text-sm">Dia concluído!</p>
+                <p className="text-base lg:text-sm text-green-600 dark:text-green-400 leading-relaxed lg:leading-snug">Você arrasou hoje! 🚀</p>
               </div>
             </div>
           )}
 
           {isPending && (
-            <div className="flex items-center gap-3 p-3 bg-zinc-100 dark:bg-zinc-800 rounded-lg">
-              <TrendingUp className="w-6 h-6 text-zinc-500" />
+            <div className="flex items-center gap-4 p-4 lg:p-3 bg-zinc-100 dark:bg-zinc-800 rounded-xl lg:rounded-lg">
+              <TrendingUp className="w-7 h-7 lg:w-6 lg:h-6 text-zinc-500 flex-shrink-0" />
               <div>
-                <p className="font-semibold text-zinc-700 dark:text-zinc-300">Pronto para começar?</p>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="font-bold lg:font-semibold text-zinc-700 dark:text-zinc-300 text-base lg:text-sm">Pronto para começar?</p>
+                <p className="text-base lg:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed lg:leading-snug">
                   {totalHabits} hábitos aguardando você hoje
                 </p>
               </div>
@@ -130,22 +132,35 @@ export function MissionCard({
         {/* CTA */}
         <div>
           {isPending && (
-            <Button onClick={onCheckIn} size="lg" className="w-full gap-2 text-base font-semibold shadow-lg">
-              <Play className="w-5 h-5" />
+            <Button onClick={onCheckIn} size="lg" className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0">
+              <Play className="w-6 h-6 lg:w-5 lg:h-5" />
               Iniciar Missão do Dia
             </Button>
           )}
 
           {isActive && (
-            <Button
-              onClick={onCheckOut}
-              size="lg"
-              variant="secondary"
-              className="w-full gap-2 text-base font-semibold shadow-lg"
-            >
-              <Square className="w-5 h-5" />
-              Finalizar Missão
-            </Button>
+            <div className="space-y-2">
+              <Button
+                onClick={onCheckOut}
+                size="lg"
+                variant="secondary"
+                className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0"
+              >
+                <Square className="w-6 h-6 lg:w-5 lg:h-5" />
+                Finalizar Missão
+              </Button>
+              {onCancelCheckIn && (
+                <Button
+                  onClick={onCancelCheckIn}
+                  size="sm"
+                  variant="ghost"
+                  className="w-full gap-2 text-sm text-zinc-500 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400"
+                >
+                  <Undo2 className="w-4 h-4" />
+                  Cancelar Check-in
+                </Button>
+              )}
+            </div>
           )}
 
           {isCompleted && onUndoCheckout && (
@@ -153,9 +168,9 @@ export function MissionCard({
               onClick={onUndoCheckout}
               size="lg"
               variant="ghost"
-              className="w-full gap-2 text-base font-medium border-2 border-dashed border-zinc-300 dark:border-zinc-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20"
+              className="w-full gap-3 text-lg lg:text-base font-medium border-2 border-dashed border-zinc-300 dark:border-zinc-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 py-4 lg:py-3 min-h-[56px] lg:min-h-0"
             >
-              <Play className="w-5 h-5" />
+              <Play className="w-6 h-6 lg:w-5 lg:h-5" />
               Ainda não terminei o dia
             </Button>
           )}

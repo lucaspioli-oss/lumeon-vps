@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { formatDate } from "@/lib/utils";
 import { REWARDS } from "@/lib/constants";
 import { auth } from "@/lib/auth";
 import { checkLevelUp, calculateLevel } from "@/lib/levels";
+import { getServerDate, getServerYesterday } from "@/lib/server-date";
+import { getCheckOutMessage } from "@/lib/time-messages";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,8 +13,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { date } = body;
+    // SEGURANÇA: Ignora data do cliente, usa data do servidor
+    const date = getServerDate();
 
     const [habits, completions] = await Promise.all([
       prisma.habit.findMany({ where: { userId: session.user.id } }),
@@ -21,11 +22,13 @@ export async function POST(request: NextRequest) {
     ]);
 
     const allCompleted =
-      habits.length > 0 && habits.every((h) => completions.some((c) => c.habitId === h.id));
+      habits.length > 0 && habits.every((h) => {
+        const completion = completions.find((c) => c.habitId === h.id);
+        if (!completion) return false;
+        return (completion.count ?? 1) >= (h.dailyFrequency ?? 1);
+      });
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = formatDate(yesterday);
+    const yesterdayStr = getServerYesterday();
     const yesterdayDay = await prisma.day.findFirst({ 
       where: { date: yesterdayStr, userId: session.user.id } 
     });
@@ -79,13 +82,22 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ 
-      day, 
-      allCompleted, 
+    // Gera mensagem baseada no horário configurado vs horário real
+    const settings = await prisma.settings.findUnique({
+      where: { userId: session.user.id },
+    });
+    const checkOutTime = settings?.checkOutTime || "22:00";
+    const now = new Date();
+    const timeMessage = getCheckOutMessage(now, checkOutTime, allCompleted);
+
+    return NextResponse.json({
+      day,
+      allCompleted,
       streak: newStreak,
       leveledUp: levelUpInfo.leveledUp,
       newLevel: levelUpInfo.newLevel,
       newTitle: levelUpInfo.newTitle,
+      timeMessage,
     });
   } catch (error) {
     return NextResponse.json({ error: "Failed to check out" }, { status: 500 });

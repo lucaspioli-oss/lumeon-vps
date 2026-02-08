@@ -67,7 +67,7 @@ export default function WelcomePage() {
           
           <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight">
             Transforme Hábitos em{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-emerald-400">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-rose-300">
               Conquistas
             </span>
           </h1>
@@ -238,7 +238,7 @@ export default function WelcomePage() {
       {/* CTA Section */}
       <section className="py-20 px-6">
         <div className="max-w-4xl mx-auto">
-          <Card className="p-12 bg-gradient-to-br from-primary-500/20 to-emerald-500/10 border-primary-500/30 text-center">
+          <Card className="p-12 bg-gradient-to-br from-primary-500/20 to-rose-500/10 border-primary-500/30 text-center">
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
               Pronto para começar sua jornada?
             </h2>

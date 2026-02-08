@@ -1,0 +1,102 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+/**
+ * PATCH /api/pluggy/accounts
+ * Atualiza campos manuais da conta (ex: billDueDay)
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { accountId, billDueDay } = body;
+
+    if (!accountId) {
+      return NextResponse.json({ error: "accountId obrigatório" }, { status: 400 });
+    }
+
+    // Verify ownership
+    const account = await prisma.pluggyAccount.findFirst({
+      where: {
+        id: accountId,
+        pluggyItem: { userId: session.user.id },
+      },
+    });
+
+    if (!account) {
+      return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
+    }
+
+    const updated = await prisma.pluggyAccount.update({
+      where: { id: accountId },
+      data: {
+        billDueDay: billDueDay != null ? Math.min(31, Math.max(1, Number(billDueDay))) : null,
+      },
+    });
+
+    return NextResponse.json({ success: true, account: updated });
+  } catch (error) {
+    console.error("[Pluggy] Erro ao atualizar conta:", error);
+    return NextResponse.json({ error: "Falha ao atualizar" }, { status: 500 });
+  }
+}
+
+/**
+ * GET /api/pluggy/accounts
+ * Lista todas as contas bancárias conectadas do usuário
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const itemId = searchParams.get("itemId");
+
+    const accounts = await prisma.pluggyAccount.findMany({
+      where: {
+        pluggyItem: {
+          userId: session.user.id,
+          ...(itemId ? { id: itemId } : {}),
+        },
+      },
+      include: {
+        pluggyItem: {
+          select: {
+            id: true,
+            connectorName: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // Calcular totais
+    const totalBalance = accounts
+      .filter((a) => a.type === "BANK")
+      .reduce((sum, a) => sum + a.balance, 0);
+
+    const totalCreditUsed = accounts
+      .filter((a) => a.type === "CREDIT")
+      .reduce((sum, a) => sum + Math.abs(a.balance), 0);
+
+    return NextResponse.json({
+      accounts,
+      summary: { totalBalance, totalCreditUsed },
+    });
+  } catch (error) {
+    console.error("[Pluggy] Erro ao listar contas:", error);
+    return NextResponse.json(
+      { error: "Falha ao listar contas" },
+      { status: 500 }
+    );
+  }
+}

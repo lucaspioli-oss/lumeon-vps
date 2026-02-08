@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
+import { getServerDate } from "@/lib/server-date";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,8 +12,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { date } = body;
+    // SEGURANÇA: Ignora data do cliente, usa data do servidor
+    const date = getServerDate();
 
     const existingDay = await prisma.day.findFirst({
       where: { date, userId: session.user.id }

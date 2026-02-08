@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { getServerDate } from "@/lib/server-date";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,53 +11,208 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const period = searchParams.get("period") || "week"; // day, week, month, year
+    const period = searchParams.get("period") || "week";
+    const monthParam = searchParams.get("month");
+    const today = getServerDate();
 
-    const now = new Date();
-    let startDate: Date;
-    let groupBy: "day" | "week" | "month";
+    let startDateStr: string;
+    let endDate: string | undefined;
+    let groupBy: "day" | "month";
 
-    switch (period) {
-      case "day":
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-        groupBy = "day";
-        break;
-      case "week":
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
-        groupBy = "day";
-        break;
-      case "month":
-        startDate = new Date(now.getFullYear(), now.getMonth() - 6, 1);
-        groupBy = "month";
-        break;
-      case "year":
-        startDate = new Date(now.getFullYear() - 1, 0, 1);
-        groupBy = "month";
-        break;
-      default:
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
-        groupBy = "day";
+    if (period === "custom") {
+      // Custom range: use startDate/endDate directly
+      startDateStr = searchParams.get("startDate") || today;
+      endDate = searchParams.get("endDate") || today;
+      // Auto-detect grouping: > 60 days → month, otherwise day
+      const diffMs = new Date(endDate).getTime() - new Date(startDateStr).getTime();
+      groupBy = diffMs > 60 * 24 * 60 * 60 * 1000 ? "month" : "day";
+    } else if (period === "thismonth") {
+      // Specific month: first to last day
+      const mp = monthParam && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.substring(0, 7);
+      const [year, mon] = mp.split("-").map(Number);
+      startDateStr = `${year}-${String(mon).padStart(2, "0")}-01`;
+      const lastDay = new Date(year, mon, 0).getDate();
+      endDate = `${year}-${String(mon).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      groupBy = "day";
+    } else {
+      // Reference date: for "today" use actual today, otherwise last day of selected month
+      let ref: Date;
+      if (period === "today") {
+        const [y, m, d] = today.split("-").map(Number);
+        ref = new Date(y, m - 1, d);
+      } else if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+        const [year, mon] = monthParam.split("-").map(Number);
+        ref = new Date(year, mon, 0);
+      } else {
+        ref = new Date();
+      }
+
+      switch (period) {
+        case "today":
+          startDateStr = today;
+          endDate = today;
+          groupBy = "day";
+          break;
+        case "day": {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 6);
+          startDateStr = s.toISOString().split("T")[0];
+          endDate = ref.toISOString().split("T")[0];
+          groupBy = "day";
+          break;
+        }
+        case "week": {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 29);
+          startDateStr = s.toISOString().split("T")[0];
+          endDate = ref.toISOString().split("T")[0];
+          groupBy = "day";
+          break;
+        }
+        case "month": {
+          const s = new Date(ref.getFullYear(), ref.getMonth() - 5, 1);
+          startDateStr = s.toISOString().split("T")[0];
+          endDate = ref.toISOString().split("T")[0];
+          groupBy = "month";
+          break;
+        }
+        case "year": {
+          const s = new Date(ref.getFullYear() - 1, ref.getMonth(), ref.getDate() + 1);
+          startDateStr = s.toISOString().split("T")[0];
+          endDate = ref.toISOString().split("T")[0];
+          groupBy = "month";
+          break;
+        }
+        default: {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 29);
+          startDateStr = s.toISOString().split("T")[0];
+          endDate = ref.toISOString().split("T")[0];
+          groupBy = "day";
+        }
+      }
     }
 
-    const startDateStr = startDate.toISOString().split("T")[0];
-
+    // 1. Manual transactions
     const transactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
         date: {
           gte: startDateStr,
+          ...(endDate ? { lte: endDate } : {}),
         },
       },
-      orderBy: {
-        date: "asc",
-      },
+      orderBy: { date: "asc" },
     });
+
+    // 2. Pluggy transactions (only unlinked to avoid double-counting)
+    const pluggyTransactions = await prisma.pluggyTransaction.findMany({
+      where: {
+        transactionId: null,
+        date: {
+          gte: startDateStr,
+          ...(endDate ? { lte: endDate } : {}),
+        },
+        pluggyAccount: {
+          pluggyItem: {
+            userId: session.user.id,
+            status: { not: "DISCONNECTED" },
+          },
+        },
+      },
+      orderBy: { date: "asc" },
+    });
+
+    // Normalize into a unified format
+    interface NormalizedTx {
+      date: string;
+      type: "income" | "expense";
+      amount: number;
+      categoryName: string | null;
+      categoryEmoji: string | null;
+      categoryColor: string | null;
+      macroGroupId: string | null; // Only set for AI-classified transactions
+    }
+
+    const allTransactions: NormalizedTx[] = [];
+
+    // Add manual transactions
+    const manualCategoryIds = [...new Set(transactions.map((t) => t.categoryId))];
+    const categories = manualCategoryIds.length > 0
+      ? await prisma.category.findMany({
+          where: { id: { in: manualCategoryIds } },
+        })
+      : [];
+    const categoryById = new Map(categories.map((c) => [c.id, c]));
+
+    for (const t of transactions) {
+      const cat = categoryById.get(t.categoryId);
+      allTransactions.push({
+        date: t.date,
+        type: t.type as "income" | "expense",
+        amount: t.amount,
+        categoryName: cat?.name ?? null,
+        categoryEmoji: cat?.emoji ?? null,
+        categoryColor: cat?.color ?? null,
+        macroGroupId: null,
+      });
+    }
+
+    // Pluggy category translation (shared map)
+    const { translatePluggyCategory } = await import("@/lib/pluggy-categories");
+    const { getGroupById } = await import("@/lib/category-groups");
+
+    // Load merchant cache for AI-classified macro groups
+    const merchantCache = await prisma.merchantCategory.findMany({
+      where: { userId: session.user.id },
+    });
+    const merchantByCategory = new Map(
+      merchantCache.map((m) => [m.aiCategory, m.macroGroup])
+    );
+
+    // Add Pluggy transactions (map CREDIT→income, DEBIT→expense)
+    // Use AI category when available, fallback to Pluggy category translation
+    for (const pt of pluggyTransactions) {
+      let catName: string;
+      let catEmoji: string;
+      let catColor: string;
+      let macroGroupId: string | null = null;
+
+      if (pt.aiCategory) {
+        catName = pt.aiCategory;
+        catEmoji = pt.aiEmoji || "🤖";
+        macroGroupId = merchantByCategory.get(pt.aiCategory) || null;
+        // Use macro group color for consistency
+        if (macroGroupId) {
+          const group = getGroupById(macroGroupId);
+          catColor = group.color;
+        } else {
+          const mapped = translatePluggyCategory(pt.category);
+          catColor = mapped.color;
+        }
+      } else {
+        const mapped = translatePluggyCategory(pt.category);
+        catName = mapped.name;
+        catEmoji = mapped.emoji;
+        catColor = mapped.color;
+      }
+
+      allTransactions.push({
+        date: pt.date,
+        type: pt.type === "CREDIT" ? "income" : "expense",
+        amount: Math.abs(pt.amount),
+        categoryName: catName,
+        categoryEmoji: catEmoji,
+        categoryColor: catColor,
+        macroGroupId,
+      });
+    }
+
+    // Sort all by date
+    allTransactions.sort((a, b) => a.date.localeCompare(b.date));
 
     // Group by date and calculate running balance
     const dataMap = new Map<string, { income: number; expense: number; balance: number }>();
     let runningBalance = 0;
 
-    transactions.forEach((t) => {
+    for (const t of allTransactions) {
       const key = groupBy === "month" ? t.date.substring(0, 7) : t.date;
       const existing = dataMap.get(key) || { income: 0, expense: 0, balance: 0 };
 
@@ -70,7 +226,7 @@ export async function GET(request: NextRequest) {
 
       existing.balance = runningBalance;
       dataMap.set(key, existing);
-    });
+    }
 
     // Convert to array
     const chartData = Array.from(dataMap.entries())
@@ -80,33 +236,21 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    // Get category breakdown
-    const categories = await prisma.transaction.findMany({
-      where: {
-        userId: session.user.id,
-        type: "expense",
-        date: {
-          gte: startDateStr,
-        },
-      },
-      include: {
-        category: true,
-      },
-    });
-
+    // Category breakdown (expenses only, merged)
     const categoryMap = new Map<string, { name: string; emoji: string; amount: number; color: string }>();
 
-    categories.forEach((t) => {
-      const key = t.category.name;
-      const existing = categoryMap.get(key) || {
-        name: t.category.name,
-        emoji: t.category.emoji,
+    for (const t of allTransactions) {
+      if (t.type !== "expense") continue;
+      const catName = t.categoryName || "Outros";
+      const existing = categoryMap.get(catName) || {
+        name: catName,
+        emoji: t.categoryEmoji || "📦",
         amount: 0,
-        color: t.category.color,
+        color: t.categoryColor || "#6366f1",
       };
       existing.amount += t.amount;
-      categoryMap.set(key, existing);
-    });
+      categoryMap.set(catName, existing);
+    }
 
     const categoryData = Array.from(categoryMap.values())
       .sort((a, b) => b.amount - a.amount);
@@ -117,9 +261,62 @@ export async function GET(request: NextRequest) {
       percentage: totalExpense > 0 ? (c.amount / totalExpense) * 100 : 0,
     }));
 
+    // Group breakdown (macro categories)
+    const { getCategoryGroup } = await import("@/lib/category-groups");
+
+    const groupMap = new Map<string, {
+      id: string;
+      name: string;
+      emoji: string;
+      color: string;
+      amount: number;
+      subcategories: { name: string; emoji: string; amount: number; color: string; percentage: number }[];
+    }>();
+
+    // Build a map of AI category name → macroGroupId from the normalized transactions
+    const aiCategoryToGroup = new Map<string, string>();
+    for (const t of allTransactions) {
+      if (t.macroGroupId && t.categoryName) {
+        aiCategoryToGroup.set(t.categoryName, t.macroGroupId);
+      }
+    }
+
+    for (const cat of categoryBreakdown) {
+      // Use AI macro group if available, otherwise fall back to static lookup
+      const aiGroup = aiCategoryToGroup.get(cat.name);
+      const macro = aiGroup ? getGroupById(aiGroup) : getCategoryGroup(cat.name);
+      const existing = groupMap.get(macro.id) || {
+        id: macro.id,
+        name: macro.name,
+        emoji: macro.emoji,
+        color: macro.color,
+        amount: 0,
+        subcategories: [],
+      };
+      existing.amount += cat.amount;
+      existing.subcategories.push({
+        name: cat.name,
+        emoji: cat.emoji,
+        amount: cat.amount,
+        color: cat.color,
+        percentage: cat.percentage,
+      });
+      groupMap.set(macro.id, existing);
+    }
+
+    const groupData = Array.from(groupMap.values())
+      .sort((a, b) => b.amount - a.amount);
+
+    const groupBreakdown = groupData.map((g) => ({
+      ...g,
+      percentage: totalExpense > 0 ? (g.amount / totalExpense) * 100 : 0,
+      subcategories: g.subcategories.sort((a, b) => b.amount - a.amount),
+    }));
+
     return NextResponse.json({
       chartData,
       categoryBreakdown,
+      groupBreakdown,
     });
   } catch (error) {
     console.error("Error fetching chart data:", error);

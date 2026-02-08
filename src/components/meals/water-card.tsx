@@ -1,0 +1,236 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Droplet, Plus, Minus, Trophy } from "lucide-react";
+import { WATER_QUICK_ADD } from "@/lib/constants";
+
+interface WaterCardProps {
+  onRefresh?: () => void;
+  refreshKey?: number;
+}
+
+interface WaterIntake {
+  milliliters: number;
+  goalReached: boolean;
+  date: string;
+}
+
+export function WaterCard({ onRefresh, refreshKey }: WaterCardProps) {
+  const [water, setWater] = useState<WaterIntake>({
+    milliliters: 0,
+    goalReached: false,
+    date: "",
+  });
+  const [waterGoalMl, setWaterGoalMl] = useState(2500); // meta padrão
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    loadWater();
+    loadSettings();
+  }, [refreshKey]);
+
+  const loadSettings = async () => {
+    try {
+      const res = await fetch("/api/settings");
+      const data = await res.json();
+      if (data.waterGoalMl) {
+        setWaterGoalMl(data.waterGoalMl);
+      }
+    } catch (error) {
+      console.error("Error loading settings:", error);
+    }
+  };
+
+  const loadWater = async () => {
+    try {
+      const res = await fetch(`/api/water`);
+      const data = await res.json();
+      setWater(data);
+    } catch (error) {
+      console.error("Error loading water intake:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addWater = async (ml: number) => {
+    setAdding(true);
+    try {
+      const res = await fetch("/api/water", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          milliliters: ml,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to add water");
+
+      const data = await res.json();
+      setWater(data.waterIntake);
+
+      // Notificar recompensas
+      if (data.xp || data.coins) {
+        // Aqui você pode adicionar um toast se quiser
+        console.log(`+${data.xp} XP, +${data.coins} coins`);
+      }
+
+      if (data.leveledUp) {
+        console.log(`Level up! New level: ${data.newLevel} - ${data.newTitle}`);
+      }
+
+      onRefresh?.();
+    } catch (error) {
+      console.error("Error adding water:", error);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const removeWater = async (ml: number) => {
+    if (water.milliliters === 0) return;
+
+    setAdding(true);
+    try {
+      const res = await fetch(
+        `/api/water?milliliters=${ml}`,
+        { method: "DELETE" }
+      );
+
+      if (!res.ok) throw new Error("Failed to remove water");
+
+      const data = await res.json();
+      setWater(data);
+      onRefresh?.();
+    } catch (error) {
+      console.error("Error removing water:", error);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const liters = water.milliliters / 1000;
+  const goalLiters = waterGoalMl / 1000;
+  const percentage = Math.min((water.milliliters / waterGoalMl) * 100, 100);
+
+  if (loading) {
+    return (
+      <Card className="p-4">
+        <div className="animate-pulse">
+          <div className="h-5 bg-zinc-200 dark:bg-zinc-700 rounded w-32 mb-3" />
+          <div className="h-8 bg-zinc-200 dark:bg-zinc-700 rounded w-24" />
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className={`p-5 transition-all ${water.goalReached ? 'border-2 border-blue-400 dark:border-blue-600' : ''}`}>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <div className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${
+            water.goalReached
+              ? 'bg-blue-100 dark:bg-blue-900/30'
+              : 'bg-cyan-100 dark:bg-cyan-900/30'
+          }`}>
+            <Droplet className={`w-5 h-5 ${
+              water.goalReached
+                ? 'text-blue-600 dark:text-blue-400'
+                : 'text-cyan-600 dark:text-cyan-400'
+            }`} />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              Hidratação
+            </h3>
+            {water.goalReached && (
+              <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
+                <Trophy className="w-3 h-3" />
+                <span className="font-medium">Meta atingida!</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Progresso */}
+      <div className="mb-4">
+        <div className="flex items-baseline justify-between mb-2">
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">Hoje</span>
+          <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+            {liters.toFixed(1)}L <span className="text-sm text-zinc-500">/ {goalLiters}L</span>
+          </span>
+        </div>
+
+        {/* Barra de progresso */}
+        <div className="relative h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
+          <div
+            className={`h-full transition-all duration-500 rounded-full ${
+              water.goalReached
+                ? 'bg-gradient-to-r from-blue-500 to-cyan-400'
+                : 'bg-gradient-to-r from-cyan-500 to-blue-400'
+            }`}
+            style={{ width: `${percentage}%` }}
+          />
+        </div>
+        <div className="text-xs text-center text-zinc-500 mt-1">
+          {percentage.toFixed(0)}%
+        </div>
+      </div>
+
+      {/* Botões de adição rápida */}
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-2">
+          Adicionar:
+        </p>
+        <div className="grid grid-cols-4 gap-2">
+          {WATER_QUICK_ADD.map(({ ml, label }) => (
+            <Button
+              key={ml}
+              size="sm"
+              variant="secondary"
+              onClick={() => addWater(ml)}
+              disabled={adding}
+              className="text-xs"
+            >
+              <Plus className="w-3 h-3 mr-1" />
+              {label}
+            </Button>
+          ))}
+        </div>
+
+        {/* Botão de remover */}
+        {water.milliliters > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => removeWater(250)}
+            disabled={adding}
+            className="w-full text-xs text-zinc-600 dark:text-zinc-400"
+          >
+            <Minus className="w-3 h-3 mr-1" />
+            Remover 250ml
+          </Button>
+        )}
+      </div>
+
+      {/* Insights */}
+      {water.milliliters > 0 && (
+        <div className="mt-4 p-3 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800">
+          <p className="text-xs text-cyan-700 dark:text-cyan-400">
+            {water.goalReached ? (
+              <>🎉 Parabéns! Você está bem hidratado hoje!</>
+            ) : percentage >= 50 ? (
+              <>💪 Continue assim! Você está no caminho certo.</>
+            ) : (
+              <>💧 Lembre-se de beber água regularmente ao longo do dia!</>
+            )}
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}

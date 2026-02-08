@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
+import { getServerDate } from "@/lib/server-date";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,24 +13,25 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const date = searchParams.get("date");
     const week = searchParams.get("week");
+    // SEGURANÇA: Usa data do servidor
+    const date = getServerDate();
 
     let whereClause: any = { userId: session.user.id };
 
-    if (date) {
-      whereClause.date = date;
-    } else if (week) {
+    if (week) {
       const [year, weekNum] = week.split("-W");
       const firstDayOfYear = new Date(parseInt(year), 0, 1);
       const daysOffset = (parseInt(weekNum) - 1) * 7;
       const startDate = new Date(firstDayOfYear.getTime() + daysOffset * 24 * 60 * 60 * 1000);
       const endDate = new Date(startDate.getTime() + 6 * 24 * 60 * 60 * 1000);
-      
+
       whereClause.date = {
         gte: startDate.toISOString().split("T")[0],
         lte: endDate.toISOString().split("T")[0],
       };
+    } else {
+      whereClause.date = date;
     }
 
     const tasks = await prisma.task.findMany({
@@ -55,9 +57,14 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, date, type, priority, time } = body;
+    const { title, type, priority, time } = body;
+    // Permite data do cliente para tarefas/eventos futuros, fallback para data do servidor
+    const serverDate = getServerDate();
+    const date = body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date >= serverDate
+      ? body.date
+      : serverDate;
 
-    if (!title || !date) {
+    if (!title) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 

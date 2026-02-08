@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { X, Sparkles, Coins, Trophy } from "lucide-react";
 import type { Toast as ToastType } from "@/types";
+import { ConfettiExplosion } from "./confetti";
 
 interface ToastProps {
   toast: ToastType;
@@ -23,13 +24,15 @@ export function Toast({ toast, onClose }: ToastProps) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm",
+        "relative flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm",
         "animate-in slide-in-from-top-2 fade-in duration-300",
         isBonus
-          ? "bg-gradient-to-r from-primary-600 to-green-600 text-white border-2 border-primary-300 shadow-xl shadow-primary-500/50"
+          ? "bg-gradient-to-r from-primary-600 to-rose-600 text-white border-2 border-primary-300 shadow-xl shadow-primary-500/50"
           : "bg-zinc-900/95 text-white border border-zinc-700"
       )}
     >
+      {/* Confetti quando ganhar XP */}
+      {toast.xp && <ConfettiExplosion />}
       {isBonus && (
         <div className="flex-shrink-0">
           <Trophy className="w-5 h-5 text-yellow-300 animate-pulse" />

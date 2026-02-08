@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button, Input } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { X, Plus, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
@@ -11,9 +12,11 @@ interface TransactionFormProps {
   onClose: () => void;
   onSuccess: (message: string, xp?: number, coins?: number) => void;
   onRefresh: () => void;
+  prefillAmount?: number;
+  prefillNote?: string;
 }
 
-export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh }: TransactionFormProps) {
+export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefillAmount, prefillNote }: TransactionFormProps) {
   const [type, setType] = useState<"income" | "expense">("expense");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -24,8 +27,10 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh }: Trans
   useEffect(() => {
     if (isOpen) {
       loadCategories();
+      if (prefillAmount) setAmount(String(prefillAmount));
+      if (prefillNote) setNote(prefillNote);
     }
-  }, [isOpen]);
+  }, [isOpen, prefillAmount, prefillNote]);
 
   const loadCategories = async () => {
     try {
@@ -45,14 +50,12 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh }: Trans
     setLoading(true);
 
     try {
-      const today = new Date().toISOString().split("T")[0];
       const res = await fetch("/api/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type,
           amount: parseFloat(amount),
-          date: today,
           note,
           categoryId,
         }),

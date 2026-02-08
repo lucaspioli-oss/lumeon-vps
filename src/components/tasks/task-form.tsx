@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Input } from "@/components/ui";
-import { X } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { X, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TASK_PRIORITIES } from "@/lib/constants";
 
@@ -16,23 +17,29 @@ interface TaskFormProps {
 export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormProps) {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");
+  const [date, setDate] = useState(defaultDate || "");
   const [time, setTime] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && defaultDate) {
+      setDate(defaultDate);
+    }
+  }, [isOpen, defaultDate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const date = defaultDate || new Date().toISOString().split("T")[0];
       const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          date,
           priority,
           time,
+          date: date || undefined,
           type: "normal",
         }),
       });
@@ -51,11 +58,14 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormPr
   const handleClose = () => {
     setTitle("");
     setPriority("medium");
+    setDate(defaultDate || "");
     setTime("");
     onClose();
   };
 
   if (!isOpen) return null;
+
+  const todayStr = new Date().toISOString().split("T")[0];
 
   return (
     <div
@@ -68,7 +78,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormPr
       >
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            Nova Tarefa
+            Nova Tarefa / Evento
           </h2>
           <button
             onClick={handleClose}
@@ -87,7 +97,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormPr
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Responder emails"
+              placeholder="Ex: Reunião com equipe, Consulta médica..."
               required
             />
           </div>
@@ -122,15 +132,32 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate }: TaskFormPr
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Horário (opcional)
-            </label>
-            <Input
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                <CalendarDays className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
+                Data
+              </label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                min={todayStr}
+                className="w-full h-10 px-3 text-sm rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+              <p className="text-[10px] text-zinc-500 mt-1">Padrão: hoje</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                Horário
+              </label>
+              <Input
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+              <p className="text-[10px] text-zinc-500 mt-1">Opcional</p>
+            </div>
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>

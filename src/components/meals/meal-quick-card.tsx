@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui";
+import { Card } from "@/components/ui/card";
 import { Utensils, Plus } from "lucide-react";
 import type { MealSummary } from "@/types";
 
@@ -42,47 +42,49 @@ export function MealQuickCard({ onAddMeal, refreshKey }: MealQuickCardProps) {
   }
 
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between mb-3 gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Utensils className="w-5 h-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">Alimentação</h3>
+    <Card className="p-5">
+      <div className="flex items-center justify-between mb-4 gap-2">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+            <Utensils className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0" />
+          </div>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Alimentação</h3>
         </div>
         <button
           onClick={onAddMeal}
-          className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"
+          className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"
         >
-          <Plus className="w-4 h-4 text-zinc-600 dark:text-zinc-400 flex-shrink-0" />
+          <Plus className="w-5 h-5 text-zinc-600 dark:text-zinc-400 flex-shrink-0" />
         </button>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-zinc-600 dark:text-zinc-400 whitespace-nowrap">Refeições hoje</span>
-          <span className="text-lg font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
-            {summary?.mealsToday ?? 0}
+      <div className="space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">Refeições Hoje</span>
+          <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+            {summary?.mealsToday ?? 0} / 4
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 mt-3">
-          <div className="text-center min-w-0">
-            <div className="text-2xl mb-1">🟢</div>
-            <p className="text-xs text-zinc-500 whitespace-nowrap truncate">Saudável</p>
-            <p className="text-sm font-semibold text-green-600">
+        <div className="grid grid-cols-3 gap-3 pt-2">
+          <div className="p-3 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
+            <div className="text-3xl mb-2">🟢</div>
+            <p className="text-xs text-green-700 dark:text-green-400 font-medium mb-1">Saudável</p>
+            <p className="text-xl font-bold text-green-600 dark:text-green-400">
               {summary?.healthyCount ?? 0}
             </p>
           </div>
-          <div className="text-center min-w-0">
-            <div className="text-2xl mb-1">🟡</div>
-            <p className="text-xs text-zinc-500 whitespace-nowrap truncate">OK</p>
-            <p className="text-sm font-semibold text-yellow-600">
+          <div className="p-3 rounded-xl bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-center">
+            <div className="text-3xl mb-2">🟡</div>
+            <p className="text-xs text-yellow-700 dark:text-yellow-400 font-medium mb-1">OK</p>
+            <p className="text-xl font-bold text-yellow-600 dark:text-yellow-400">
               {summary?.okCount ?? 0}
             </p>
           </div>
-          <div className="text-center min-w-0">
-            <div className="text-2xl mb-1">🔴</div>
-            <p className="text-xs text-zinc-500 whitespace-nowrap truncate">Pesado</p>
-            <p className="text-sm font-semibold text-red-600">
+          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-center">
+            <div className="text-3xl mb-2">🔴</div>
+            <p className="text-xs text-red-700 dark:text-red-400 font-medium mb-1">Pesado</p>
+            <p className="text-xl font-bold text-red-600 dark:text-red-400">
               {summary?.heavyCount ?? 0}
             </p>
           </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, Progress } from "@/components/ui";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { CheckSquare, Plus } from "lucide-react";
 import type { TaskSummary } from "@/types";
 

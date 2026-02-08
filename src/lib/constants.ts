@@ -28,7 +28,32 @@ export const REWARDS = {
     xp: 3,
     coins: 0,
   },
+  WATER_GLASS: {
+    xp: 1,
+    coins: 0,
+  },
+  WATER_GOAL_REACHED: {
+    xp: 5,
+    coins: 1,
+  },
+  REMINDER_RESOLVE: {
+    xp: 3,
+    coins: 0,
+  },
 } as const;
+
+// ==================== META DE ÁGUA ====================
+
+export const WATER_GOAL_ML = 2500; // meta diária em ml (2.5 litros)
+export const WATER_GOAL_LITERS = 2.5; // meta diária em litros
+
+// Opções rápidas para adicionar água
+export const WATER_QUICK_ADD = [
+  { ml: 250, label: "250ml" },
+  { ml: 500, label: "500ml" },
+  { ml: 750, label: "750ml" },
+  { ml: 1000, label: "1L" },
+] as const;
 
 // Default settings
 export const DEFAULT_SETTINGS = {
@@ -76,14 +101,14 @@ export const XP_PER_LEVEL_AFTER_10 = 500;
 // ==================== CATEGORIAS FINANCEIRAS ====================
 
 export const DEFAULT_CATEGORIES = [
-  { name: "Alimentação", emoji: "🍔", color: "orange" },
-  { name: "Transporte", emoji: "🚗", color: "blue" },
-  { name: "Moradia", emoji: "🏠", color: "amber" },
-  { name: "Saúde", emoji: "💊", color: "green" },
-  { name: "Lazer", emoji: "🎮", color: "purple" },
-  { name: "Educação", emoji: "📚", color: "cyan" },
-  { name: "Compras", emoji: "🛒", color: "pink" },
-  { name: "Outros", emoji: "📦", color: "zinc" },
+  { name: "Alimentação", emoji: "🍔", color: "orange", group: "alimentacao" },
+  { name: "Transporte", emoji: "🚗", color: "blue", group: "transporte" },
+  { name: "Moradia", emoji: "🏠", color: "amber", group: "moradia" },
+  { name: "Saúde", emoji: "💊", color: "green", group: "saude" },
+  { name: "Lazer", emoji: "🎮", color: "purple", group: "lazer" },
+  { name: "Educação", emoji: "📚", color: "cyan", group: "educacao" },
+  { name: "Compras", emoji: "🛒", color: "pink", group: "compras" },
+  { name: "Outros", emoji: "📦", color: "zinc", group: "outros" },
 ] as const;
 
 // ==================== TIPOS DE REFEIÇÃO ====================

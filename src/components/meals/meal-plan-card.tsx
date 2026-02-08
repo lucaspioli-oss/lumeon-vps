@@ -1,0 +1,529 @@
+"use client";
+
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Sparkles,
+  Coffee,
+  Utensils,
+  Moon,
+  Apple,
+  ChevronDown,
+  ShoppingCart,
+  Lightbulb,
+  RefreshCw,
+  Settings2,
+  Trash2,
+  BookOpen,
+  AlertTriangle,
+  Plus,
+  Loader2,
+  Flame,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { MealPlanJson, MealPlanMeal, MealPlanOption } from "@/types/meal-plan";
+
+interface QuickAddPayload {
+  mealType: string;
+  optionTitle: string;
+  items: string[];
+  macros: {
+    caloriesKcal?: number;
+    proteinG?: number;
+    carbsG?: number;
+    fatG?: number;
+  };
+}
+
+interface MealPlanCardProps {
+  loading: boolean;
+  hasPlan: boolean;
+  plan: MealPlanJson | null;
+  onCreatePlan: () => void;
+  onAdjust: () => void;
+  onRegenerate: () => void;
+  onDelete: () => void;
+  onQuickAdd?: (payload: QuickAddPayload) => Promise<void>;
+  generationCount?: number;
+  adjustmentCount?: number;
+  maxGenerations?: number;
+  maxAdjustments?: number;
+  dailyCalories?: number;
+  dailyProteinG?: number;
+  dailyCarbsG?: number;
+  dailyFatG?: number;
+  quickAddLoading?: string | null;
+  onDismiss?: () => void;
+}
+
+const MEAL_ICONS: Record<string, typeof Coffee> = {
+  breakfast: Coffee,
+  lunch: Utensils,
+  dinner: Moon,
+  snack: Apple,
+};
+
+const MEAL_COLORS: Record<string, string> = {
+  breakfast: "text-amber-500",
+  lunch: "text-blue-500",
+  dinner: "text-purple-500",
+  snack: "text-green-500",
+};
+
+function MacrosPill({ option }: { option: MealPlanOption }) {
+  if (!option.estimatedCalories && !option.estimatedProteinG) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2 text-[11px] text-zinc-500">
+      {option.estimatedCalories != null && (
+        <span className="flex items-center gap-0.5">
+          <Flame className="w-3 h-3 text-orange-400" />
+          {option.estimatedCalories} kcal
+        </span>
+      )}
+      {option.estimatedProteinG != null && (
+        <span>{option.estimatedProteinG}g prot</span>
+      )}
+      {option.estimatedCarbsG != null && (
+        <span>{option.estimatedCarbsG}g carb</span>
+      )}
+      {option.estimatedFatG != null && (
+        <span>{option.estimatedFatG}g fat</span>
+      )}
+    </div>
+  );
+}
+
+function MealSection({
+  meal,
+  onQuickAdd,
+  quickAddLoading,
+}: {
+  meal: MealPlanMeal;
+  onQuickAdd?: (payload: QuickAddPayload) => Promise<void>;
+  quickAddLoading?: string | null;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const Icon = MEAL_ICONS[meal.type] || Utensils;
+  const color = MEAL_COLORS[meal.type] || "text-primary-500";
+
+  return (
+    <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center justify-between w-full p-4 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              "w-9 h-9 rounded-lg flex items-center justify-center",
+              "bg-zinc-100 dark:bg-zinc-800"
+            )}
+          >
+            <Icon className={cn("w-5 h-5", color)} />
+          </div>
+          <div>
+            <h4 className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">
+              {meal.label}
+            </h4>
+            <p className="text-xs text-zinc-500">
+              {meal.options.length} opções
+            </p>
+          </div>
+        </div>
+        <ChevronDown
+          className={cn(
+            "w-5 h-5 text-zinc-400 transition-transform duration-200",
+            isOpen && "rotate-180"
+          )}
+        />
+      </button>
+
+      {isOpen && (
+        <div className="px-4 pb-4 space-y-3">
+          {meal.options.map((option, idx) => {
+            const optionKey = `${meal.type}-${idx}`;
+            const isAdding = quickAddLoading === optionKey;
+
+            return (
+              <div
+                key={idx}
+                className="bg-zinc-50 dark:bg-zinc-800/50 rounded-lg p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h5 className="text-sm font-semibold text-primary-500 mb-2 flex-1">
+                    {option.title}
+                  </h5>
+                  {onQuickAdd && (
+                    <button
+                      onClick={() =>
+                        onQuickAdd({
+                          mealType: meal.type,
+                          optionTitle: option.title,
+                          items: option.items,
+                          macros: {
+                            caloriesKcal: option.estimatedCalories,
+                            proteinG: option.estimatedProteinG,
+                            carbsG: option.estimatedCarbsG,
+                            fatG: option.estimatedFatG,
+                          },
+                        })
+                      }
+                      disabled={!!quickAddLoading}
+                      title="Registrar refeição"
+                      className={cn(
+                        "flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-all",
+                        "bg-primary-500/10 hover:bg-primary-500/20 text-primary-500",
+                        "disabled:opacity-50"
+                      )}
+                    >
+                      {isAdding ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+                <ul className="space-y-1">
+                  {option.items.map((item, i) => (
+                    <li
+                      key={i}
+                      className="text-sm text-zinc-700 dark:text-zinc-300 flex items-start gap-2"
+                    >
+                      <span className="text-primary-500 mt-0.5 text-xs">&#9679;</span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                {option.portionNotes && (
+                  <p className="text-xs text-zinc-500 mt-2 italic">
+                    {option.portionNotes}
+                  </p>
+                )}
+                <MacrosPill option={option} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CollapsibleList({
+  title,
+  icon: Icon,
+  items,
+  defaultOpen = false,
+}: {
+  title: string;
+  icon: typeof Lightbulb;
+  items: string[];
+  defaultOpen?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center justify-between w-full p-4 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Icon className="w-4 h-4 text-primary-500" />
+          <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+            {title}
+          </span>
+        </div>
+        <ChevronDown
+          className={cn(
+            "w-4 h-4 text-zinc-400 transition-transform duration-200",
+            isOpen && "rotate-180"
+          )}
+        />
+      </button>
+      {isOpen && (
+        <div className="px-4 pb-4">
+          <ul className="space-y-1.5">
+            {items.map((item, idx) => (
+              <li
+                key={idx}
+                className="text-sm text-zinc-700 dark:text-zinc-300 flex items-start gap-2"
+              >
+                <span className="text-primary-500 mt-0.5 text-xs">&#9679;</span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeleteConfirmModal({
+  isOpen,
+  onClose,
+  onConfirm,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-sm p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+            <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
+          </div>
+          <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+            Excluir plano?
+          </h3>
+        </div>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6">
+          Tem certeza que deseja excluir o seu plano alimentar? Esta ação não pode ser desfeita.
+        </p>
+        <div className="flex gap-3">
+          <Button variant="secondary" onClick={onClose} className="flex-1">
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={onConfirm} className="flex-1">
+            Excluir
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MealPlanCard({
+  loading,
+  hasPlan,
+  plan,
+  onCreatePlan,
+  onAdjust,
+  onRegenerate,
+  onDelete,
+  onQuickAdd,
+  generationCount = 0,
+  adjustmentCount = 0,
+  maxGenerations = 3,
+  maxAdjustments = 3,
+  dailyCalories,
+  dailyProteinG,
+  dailyCarbsG,
+  dailyFatG,
+  quickAddLoading,
+  onDismiss,
+}: MealPlanCardProps) {
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const canRegenerate = generationCount < maxGenerations;
+  const canAdjust = adjustmentCount < maxAdjustments;
+
+  // STATE 0: Loading
+  if (loading) {
+    return (
+      <Card className="p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Skeleton className="w-5 h-5 rounded" />
+          <Skeleton className="h-5 w-48" />
+        </div>
+        <Skeleton className="h-4 w-full mb-2" />
+        <Skeleton className="h-4 w-3/4 mb-4" />
+        <Skeleton className="h-10 w-40" />
+      </Card>
+    );
+  }
+
+  // STATE 1: No plan
+  if (!hasPlan || !plan) {
+    return (
+      <Card className="relative p-6 border-2 border-dashed border-zinc-300 dark:border-zinc-700">
+        {onDismiss && (
+          <button
+            onClick={onDismiss}
+            title="Ocultar planejamento alimentar"
+            className="absolute top-3 right-3 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+        <div className="text-center py-4">
+          <div className="w-14 h-14 rounded-2xl bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mx-auto mb-4">
+            <Sparkles className="w-7 h-7 text-primary-500" />
+          </div>
+          <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-2">
+            Planejamento Alimentar Inteligente
+          </h3>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6 max-w-sm mx-auto">
+            Gere um plano simples de refeições baseado nos seus objetivos e preferências.
+          </p>
+          <Button onClick={onCreatePlan} className="gap-2 glow-sm">
+            <Sparkles className="w-4 h-4" />
+            Criar plano alimentar
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  // STATE 2: With plan
+  return (
+    <>
+      <DeleteConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={() => {
+          setShowDeleteModal(false);
+          onDelete();
+        }}
+      />
+
+      <Card className="p-6">
+        {/* Header */}
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-primary-500" />
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              Seu Plano Alimentar
+            </h3>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onAdjust}
+              disabled={!canAdjust}
+              title={canAdjust ? "Ajustar" : `Limite de ajustes atingido (${maxAdjustments}/${maxAdjustments})`}
+              className={cn(
+                "p-2 rounded-lg transition-colors",
+                canAdjust
+                  ? "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  : "opacity-40 cursor-not-allowed"
+              )}
+            >
+              <Settings2 className="w-4 h-4 text-zinc-500" />
+            </button>
+            <button
+              onClick={onRegenerate}
+              disabled={!canRegenerate}
+              title={canRegenerate ? "Regerar" : `Limite de gerações atingido (${maxGenerations}/${maxGenerations})`}
+              className={cn(
+                "p-2 rounded-lg transition-colors",
+                canRegenerate
+                  ? "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  : "opacity-40 cursor-not-allowed"
+              )}
+            >
+              <RefreshCw className="w-4 h-4 text-zinc-500" />
+            </button>
+            <button
+              onClick={() => setShowDeleteModal(true)}
+              title="Excluir"
+              className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+            >
+              <Trash2 className="w-4 h-4 text-zinc-500 hover:text-red-500" />
+            </button>
+          </div>
+        </div>
+
+        {/* Meta info */}
+        <div className="bg-zinc-50 dark:bg-zinc-800/50 rounded-xl p-3 mb-3">
+          <div className="flex items-center gap-4 text-sm flex-wrap">
+            <span className="text-zinc-600 dark:text-zinc-400">
+              <span className="font-medium text-zinc-900 dark:text-zinc-200">Objetivo:</span>{" "}
+              {plan.meta.objectiveLabel}
+            </span>
+            <span className="text-zinc-600 dark:text-zinc-400">
+              <span className="font-medium text-zinc-900 dark:text-zinc-200">Refeições:</span>{" "}
+              {plan.meta.mealsPerDay}/dia
+            </span>
+          </div>
+        </div>
+
+        {/* Daily macro target */}
+        {dailyCalories != null && dailyCalories > 0 && (
+          <div className="bg-primary-500/5 border border-primary-500/10 rounded-xl p-3 mb-3">
+            <p className="text-xs font-medium text-primary-400 mb-1">Meta Diária Calculada</p>
+            <div className="flex items-center gap-3 text-sm flex-wrap">
+              <span className="font-semibold text-zinc-100">
+                <Flame className="w-3.5 h-3.5 inline text-orange-400 mr-0.5" />
+                {dailyCalories} kcal
+              </span>
+              {dailyProteinG != null && (
+                <span className="text-zinc-400">{Math.round(dailyProteinG)}g prot</span>
+              )}
+              {dailyCarbsG != null && (
+                <span className="text-zinc-400">{Math.round(dailyCarbsG)}g carb</span>
+              )}
+              {dailyFatG != null && (
+                <span className="text-zinc-400">{Math.round(dailyFatG)}g fat</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Usage limits */}
+        <div className="flex items-center gap-3 text-xs text-zinc-500 mb-3">
+          <span>
+            Gerações: <span className="font-medium text-zinc-300">{generationCount}/{maxGenerations}</span>
+          </span>
+          <span className="text-zinc-700">|</span>
+          <span>
+            Ajustes: <span className="font-medium text-zinc-300">{adjustmentCount}/{maxAdjustments}</span>
+          </span>
+        </div>
+
+        {/* Disclaimer */}
+        <p className="text-xs text-zinc-400 dark:text-zinc-500 mb-4 italic">
+          {plan.meta.disclaimer}
+        </p>
+
+        {/* Meals accordion */}
+        <div className="space-y-2 mb-4">
+          {plan.meals.map((meal) => (
+            <MealSection
+              key={meal.type}
+              meal={meal}
+              onQuickAdd={onQuickAdd}
+              quickAddLoading={quickAddLoading}
+            />
+          ))}
+        </div>
+
+        {/* Extra sections */}
+        <div className="space-y-2">
+          <CollapsibleList
+            title="Dicas e Orientações"
+            icon={Lightbulb}
+            items={plan.guidelines}
+          />
+          <CollapsibleList
+            title="Substituições"
+            icon={BookOpen}
+            items={plan.substitutions}
+          />
+          <CollapsibleList
+            title="Lista de Compras"
+            icon={ShoppingCart}
+            items={plan.shoppingList}
+          />
+        </div>
+      </Card>
+    </>
+  );
+}

@@ -51,6 +51,9 @@ export async function PUT(
         name: body.name,
         icon: body.icon,
         monthlyGoal: body.monthlyGoal,
+        dailyFrequency: body.dailyFrequency !== undefined ? body.dailyFrequency : undefined,
+        category: body.category !== undefined ? body.category : undefined,
+        time: body.time !== undefined ? (body.time || null) : undefined,
       },
     });
     return NextResponse.json(habit);

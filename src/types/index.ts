@@ -3,6 +3,9 @@ export interface Habit {
   name: string;
   icon: string;
   monthlyGoal: number;
+  dailyFrequency: number;
+  category: string; // "general" | "medicine"
+  time?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +24,7 @@ export interface Completion {
   id: string;
   habitId: string;
   date: string;
+  count: number;
   createdAt: Date;
 }
 
@@ -38,12 +42,16 @@ export interface Settings {
   id: string;
   checkInTime: string;
   checkOutTime: string;
+  waterGoalMl: number;
+  mealPlanDismissed: boolean;
+  macrosDismissed: boolean;
 }
 
 export interface HabitWithProgress extends Habit {
   completedThisMonth: number;
   streak: number;
   completedToday: boolean;
+  completionCountToday: number;
 }
 
 export interface DayProgress {
@@ -92,8 +100,18 @@ export interface Transaction {
 export interface FinanceSummary {
   totalIncome: number;
   totalExpense: number;
-  balance: number;
+  periodBalance: number;
+  currentBalance: number;
   todayExpense: number;
+  bankBalance: number;
+}
+
+export interface CategoryBreakdown {
+  name: string;
+  emoji: string;
+  amount: number;
+  color: string;
+  percentage: number;
 }
 
 // ==================== MÓDULO ALIMENTAÇÃO ====================
@@ -118,6 +136,15 @@ export interface MealSummary {
   heavyCount: number;
 }
 
+export interface WaterIntake {
+  id: string;
+  date: string;
+  milliliters: number;
+  goalReached: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // ==================== MÓDULO TAREFAS ====================
 
 export type TaskType = "normal" | "draggable" | "recurring";
@@ -140,4 +167,78 @@ export interface TaskSummary {
   totalToday: number;
   completedToday: number;
   pendingToday: number;
+}
+
+// ==================== MÓDULO OPEN FINANCE (PLUGGY) ====================
+
+export type PluggyItemStatus = "CONNECTING" | "CONNECTED" | "UPDATING" | "ERROR" | "DISCONNECTED";
+
+export interface PluggyAccount {
+  id: string;
+  pluggyAccountId: string;
+  type: "BANK" | "CREDIT";
+  subtype: string | null;
+  name: string;
+  balance: number;
+  currencyCode: string;
+  creditLimit: number | null;
+  lastSyncAt: string | null;
+}
+
+export interface PluggyItem {
+  id: string;
+  pluggyItemId: string;
+  connectorName: string | null;
+  connectorId: number | null;
+  status: PluggyItemStatus;
+  lastSyncAt: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  accounts: PluggyAccount[];
+}
+
+export interface PluggyTransaction {
+  id: string;
+  pluggyTransactionId: string;
+  description: string;
+  descriptionRaw: string | null;
+  amount: number;
+  date: string;
+  type: "DEBIT" | "CREDIT";
+  status: "PENDING" | "POSTED";
+  category: string | null;
+  paymentMethod: string | null;
+  currencyCode: string;
+  aiCategory: string | null;
+  aiEmoji: string | null;
+  aiMerchant: string | null;
+  pluggyAccount: {
+    id: string;
+    name: string;
+    type: "BANK" | "CREDIT";
+    pluggyItem: { connectorName: string | null };
+  };
+}
+
+export interface PluggyAccountsSummary {
+  accounts: (PluggyAccount & {
+    pluggyItem: { id: string; connectorName: string | null; status: string };
+  })[];
+  summary: {
+    totalBalance: number;
+    totalCreditUsed: number;
+  };
+}
+
+// ==================== MÓDULO LEMBRETES ====================
+
+export interface Reminder {
+  id: string;
+  title: string;
+  note?: string | null;
+  amount?: number | null;
+  resolved: boolean;
+  resolvedAt?: Date | null;
+  createdAt: Date;
 }

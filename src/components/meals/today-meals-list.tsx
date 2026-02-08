@@ -1,0 +1,175 @@
+"use client";
+
+import { Card } from "@/components/ui/card";
+import { Coffee, Utensils, Moon, Apple, UtensilsCrossed, Pencil, Trash2 } from "lucide-react";
+
+interface MealItem {
+  id: string;
+  name: string;
+  portion?: string | null;
+  caloriesKcal?: number | null;
+  proteinG?: number | null;
+  carbsG?: number | null;
+  fatG?: number | null;
+}
+
+interface TodayMeal {
+  id: string;
+  type: string;
+  quality: string;
+  time?: string | null;
+  note?: string | null;
+  caloriesKcal?: number | null;
+  proteinG?: number | null;
+  carbsG?: number | null;
+  fatG?: number | null;
+  estimateSource?: string | null;
+  items?: MealItem[];
+}
+
+interface TodayMealsListProps {
+  meals: TodayMeal[];
+  onAddMeal: () => void;
+  onEdit?: (meal: TodayMeal) => void;
+  onDelete?: (mealId: string) => void;
+}
+
+const mealTypeConfig: Record<string, { label: string; icon: typeof Coffee }> = {
+  breakfast: { label: "Café da Manhã", icon: Coffee },
+  lunch: { label: "Almoço", icon: Utensils },
+  dinner: { label: "Jantar", icon: Moon },
+  snack: { label: "Lanche", icon: Apple },
+};
+
+const qualityConfig: Record<string, { label: string; dotColor: string; bgColor: string }> = {
+  healthy: { label: "Saudável", dotColor: "bg-green-500", bgColor: "bg-green-500/10 text-green-400" },
+  ok: { label: "Normal", dotColor: "bg-yellow-500", bgColor: "bg-yellow-500/10 text-yellow-400" },
+  heavy: { label: "Pesado", dotColor: "bg-orange-500", bgColor: "bg-orange-500/10 text-orange-400" },
+};
+
+export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMealsListProps) {
+  if (meals.length === 0) {
+    return (
+      <Card className="p-8 text-center">
+        <UtensilsCrossed className="w-10 h-10 mx-auto mb-3 text-zinc-600" />
+        <p className="text-zinc-400 mb-1">Nenhuma refeição registrada hoje</p>
+        <p className="text-xs text-zinc-600 mb-4">Comece registrando sua primeira refeição do dia</p>
+        <button
+          onClick={onAddMeal}
+          className="px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-500 transition-colors"
+        >
+          Registrar Refeição
+        </button>
+      </Card>
+    );
+  }
+
+  // Sort: breakfast → lunch → dinner → snack
+  const typeOrder = ["breakfast", "lunch", "dinner", "snack"];
+  const sorted = [...meals].sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-zinc-100">
+          Refeições de Hoje
+        </h2>
+        <span className="text-sm text-zinc-500">
+          {meals.length} / 4 refeições
+        </span>
+      </div>
+
+      {sorted.map((meal) => {
+        const typeConf = mealTypeConfig[meal.type] || { label: meal.type, icon: UtensilsCrossed };
+        const qualityConf = qualityConfig[meal.quality] || qualityConfig.ok;
+        const Icon = typeConf.icon;
+        const hasMacros = meal.caloriesKcal != null;
+
+        return (
+          <Card key={meal.id} className="p-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-primary-500/10">
+                <Icon className="w-5 h-5 text-primary-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-zinc-100 text-sm">{typeConf.label}</span>
+                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${qualityConf.bgColor}`}>
+                    {qualityConf.label}
+                  </span>
+                  {meal.time && (
+                    <span className="text-xs text-zinc-500">{meal.time}</span>
+                  )}
+                  <div className="flex items-center gap-1 ml-auto">
+                    {onEdit && (
+                      <button
+                        onClick={() => onEdit(meal)}
+                        title="Editar refeição"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        onClick={() => onDelete(meal.id)}
+                        title="Remover refeição"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-900/20 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Macros line */}
+                {hasMacros && (
+                  <div className="flex items-center gap-3 text-xs mb-1.5">
+                    <span className="font-semibold text-primary-400">
+                      {meal.caloriesKcal} kcal
+                    </span>
+                    {meal.proteinG != null && (
+                      <span className="text-zinc-500">
+                        P:<strong className="text-zinc-300">{meal.proteinG}g</strong>
+                      </span>
+                    )}
+                    {meal.carbsG != null && (
+                      <span className="text-zinc-500">
+                        C:<strong className="text-zinc-300">{meal.carbsG}g</strong>
+                      </span>
+                    )}
+                    {meal.fatG != null && (
+                      <span className="text-zinc-500">
+                        G:<strong className="text-zinc-300">{meal.fatG}g</strong>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Items list */}
+                {meal.items && meal.items.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {meal.items.map((item) => (
+                      <span
+                        key={item.id}
+                        className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700/50"
+                      >
+                        {item.name}
+                        {item.portion && <span className="text-zinc-600 ml-1">({item.portion})</span>}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Note (if no items) */}
+                {(!meal.items || meal.items.length === 0) && meal.note && (
+                  <p className="text-xs text-zinc-500 truncate mt-0.5">{meal.note}</p>
+                )}
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}

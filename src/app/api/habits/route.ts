@@ -32,6 +32,9 @@ export async function POST(request: NextRequest) {
         name: body.name,
         icon: body.icon || "🎯",
         monthlyGoal: body.monthlyGoal || 30,
+        dailyFrequency: body.dailyFrequency || 1,
+        category: body.category || "general",
+        time: body.time || null,
         userId: session.user.id,
       },
     });

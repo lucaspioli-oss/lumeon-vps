@@ -1,0 +1,146 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import {
+  generateMealPlanFromOnboarding,
+  upsertMealPlan,
+} from "@/server/mealPlan/generateMealPlan";
+import type { MealPlanOnboarding } from "@/types/meal-plan";
+
+const VALID_OBJECTIVES = ["emagrecer", "manter", "ganhar_massa", "energia", "equilibrar"];
+const VALID_MEALS_PER_DAY = [3, 4, 5];
+const VALID_DIETARY_STYLES = ["simples", "rapida", "barata", "variada"];
+const VALID_RESTRICTIONS = ["nenhuma", "vegetariano", "vegano", "lactose", "gluten", "outra"];
+
+function validateOnboarding(body: unknown): { valid: true; data: MealPlanOnboarding } | { valid: false; error: string } {
+  if (!body || typeof body !== "object") {
+    return { valid: false, error: "Body inválido" };
+  }
+
+  const b = body as Record<string, unknown>;
+
+  if (!b.objective || !VALID_OBJECTIVES.includes(b.objective as string)) {
+    return { valid: false, error: "Objetivo inválido" };
+  }
+
+  const mealsPerDay = Number(b.mealsPerDay);
+  if (!VALID_MEALS_PER_DAY.includes(mealsPerDay)) {
+    return { valid: false, error: "Número de refeições inválido (3, 4 ou 5)" };
+  }
+
+  if (b.heightCm !== undefined && b.heightCm !== null) {
+    const h = Number(b.heightCm);
+    if (isNaN(h) || h < 80 || h > 250) {
+      return { valid: false, error: "Altura deve ser entre 80 e 250 cm" };
+    }
+  }
+
+  if (b.weightKg !== undefined && b.weightKg !== null) {
+    const w = Number(b.weightKg);
+    if (isNaN(w) || w < 20 || w > 300) {
+      return { valid: false, error: "Peso deve ser entre 20 e 300 kg" };
+    }
+  }
+
+  if (b.age !== undefined && b.age !== null) {
+    const a = Number(b.age);
+    if (isNaN(a) || a < 10 || a > 120) {
+      return { valid: false, error: "Idade deve ser entre 10 e 120 anos" };
+    }
+  }
+
+  if (b.goalWeightKg !== undefined && b.goalWeightKg !== null) {
+    const g = Number(b.goalWeightKg);
+    if (isNaN(g) || g < 20 || g > 300) {
+      return { valid: false, error: "Peso meta deve ser entre 20 e 300 kg" };
+    }
+  }
+
+  if (b.deadlineWeeks !== undefined && b.deadlineWeeks !== null) {
+    const dw = Number(b.deadlineWeeks);
+    if (isNaN(dw) || dw < 4 || dw > 104) {
+      return { valid: false, error: "Prazo deve ser entre 4 e 104 semanas (1 mês a 2 anos)" };
+    }
+  }
+
+  const dietaryStyle = Array.isArray(b.dietaryStyle) ? b.dietaryStyle : [];
+  for (const s of dietaryStyle) {
+    if (!VALID_DIETARY_STYLES.includes(s as string)) {
+      return { valid: false, error: `Estilo alimentar inválido: ${s}` };
+    }
+  }
+
+  const restrictions = Array.isArray(b.restrictions) ? b.restrictions : [];
+  for (const r of restrictions) {
+    if (!VALID_RESTRICTIONS.includes(r as string)) {
+      return { valid: false, error: `Restrição inválida: ${r}` };
+    }
+  }
+
+  const notes = typeof b.notes === "string" ? b.notes.slice(0, 500) : undefined;
+
+  return {
+    valid: true,
+    data: {
+      objective: b.objective as MealPlanOnboarding["objective"],
+      mealsPerDay: mealsPerDay as MealPlanOnboarding["mealsPerDay"],
+      heightCm: b.heightCm != null ? Number(b.heightCm) : undefined,
+      weightKg: b.weightKg != null ? Number(b.weightKg) : undefined,
+      age: b.age != null ? Number(b.age) : undefined,
+      goalWeightKg: b.goalWeightKg != null ? Number(b.goalWeightKg) : undefined,
+      deadlineWeeks: b.deadlineWeeks != null ? Number(b.deadlineWeeks) : undefined,
+      dietaryStyle: dietaryStyle as MealPlanOnboarding["dietaryStyle"],
+      restrictions: restrictions as MealPlanOnboarding["restrictions"],
+      notes,
+      locale: "pt-BR",
+    },
+  };
+}
+
+// POST /api/meals/plan/generate - Gera um plano alimentar via OpenAI
+export async function POST(request: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!process.env.OPENAI_API_KEY) {
+      return NextResponse.json(
+        { error: "Serviço de IA não configurado" },
+        { status: 500 }
+      );
+    }
+
+    // Check generation limit
+    const existingPlan = await prisma.mealPlan.findUnique({
+      where: { userId: session.user.id },
+      select: { generationCount: true },
+    });
+
+    if (existingPlan && existingPlan.generationCount >= 3) {
+      return NextResponse.json(
+        { error: "Limite de gerações atingido (3/3). Exclua o plano atual e crie um novo." },
+        { status: 429 }
+      );
+    }
+
+    const body = await request.json();
+    const validation = validateOnboarding(body);
+
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+
+    const planJson = await generateMealPlanFromOnboarding(validation.data);
+    await upsertMealPlan(session.user.id, validation.data, planJson);
+
+    return NextResponse.json({ ok: true, plan: planJson });
+  } catch (error) {
+    console.error("[MealPlan Generate] Error:", error instanceof Error ? error.message : "unknown");
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Erro ao gerar plano alimentar" },
+      { status: 500 }
+    );
+  }
+}

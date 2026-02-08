@@ -58,11 +58,11 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
               animationDelay: `${particle.delay}s`,
               animationDuration: `${particle.duration}s`,
               backgroundColor: [
-                "#10b981", // green
-                "#3b82f6", // blue
-                "#f59e0b", // yellow
-                "#ef4444", // red
-                "#8b5cf6", // purple
+                "#dc2626", // crimson
+                "#f87171", // red light
+                "#f59e0b", // amber
+                "#fbbf24", // yellow
+                "#991b1b", // deep red
               ][particle.id % 5],
             }}
           />
@@ -90,7 +90,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
         <div className="flex justify-center mb-6">
           <div className="relative">
             <div className="absolute inset-0 bg-primary-500/30 rounded-full blur-2xl animate-pulse" />
-            <div className="relative bg-gradient-to-br from-yellow-400 to-primary-500 rounded-full p-6">
+            <div className="relative bg-gradient-to-br from-amber-400 to-primary-500 rounded-full p-6">
               <Trophy className="w-16 h-16 text-white" />
             </div>
           </div>
@@ -104,7 +104,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
         {/* Level Badge */}
         <div className="flex items-center justify-center gap-2 mb-4">
           <Shield className="w-6 h-6 text-primary-400" />
-          <span className="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-green-400">
+          <span className="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-rose-300">
             {level}
           </span>
         </div>
@@ -117,9 +117,9 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
 
         {/* Sparkles */}
         <div className="flex justify-center gap-2 mb-6">
-          <Sparkles className="w-5 h-5 text-yellow-400 animate-pulse" />
+          <Sparkles className="w-5 h-5 text-amber-400 animate-pulse" />
           <Sparkles className="w-5 h-5 text-primary-400 animate-pulse delay-75" />
-          <Sparkles className="w-5 h-5 text-green-400 animate-pulse delay-150" />
+          <Sparkles className="w-5 h-5 text-rose-300 animate-pulse delay-150" />
         </div>
 
         {/* Message */}
@@ -130,7 +130,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
         {/* Button */}
         <Button
           onClick={onClose}
-          className="w-full bg-gradient-to-r from-primary-600 to-green-600 hover:from-primary-500 hover:to-green-500 text-white font-semibold py-3"
+          className="w-full bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white font-semibold py-3 glow-sm"
         >
           Continuar Jornada
         </Button>

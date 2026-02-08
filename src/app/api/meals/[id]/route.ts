@@ -14,7 +14,7 @@ export async function PUT(
 
     const { id } = await params;
     const body = await request.json();
-    const { date, type, quality, time, note } = body;
+    const { date, type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;
 
     const existing = await prisma.meal.findFirst({
       where: { id, userId: session.user.id },
@@ -24,9 +24,39 @@ export async function PUT(
       return NextResponse.json({ error: "Meal not found" }, { status: 404 });
     }
 
+    // If items are provided, delete existing and recreate
+    if (Array.isArray(items)) {
+      await prisma.mealItemEstimate.deleteMany({ where: { mealId: id } });
+      if (items.length > 0) {
+        await prisma.mealItemEstimate.createMany({
+          data: items.map((item: { name: string; portion?: string; caloriesKcal?: number; proteinG?: number; carbsG?: number; fatG?: number }) => ({
+            mealId: id,
+            name: String(item.name),
+            portion: item.portion || null,
+            caloriesKcal: item.caloriesKcal != null ? Math.round(Number(item.caloriesKcal)) : null,
+            proteinG: item.proteinG != null ? Math.round(Number(item.proteinG) * 10) / 10 : null,
+            carbsG: item.carbsG != null ? Math.round(Number(item.carbsG) * 10) / 10 : null,
+            fatG: item.fatG != null ? Math.round(Number(item.fatG) * 10) / 10 : null,
+          })),
+        });
+      }
+    }
+
     const meal = await prisma.meal.update({
       where: { id },
-      data: { date, type, quality, time, note },
+      data: {
+        date,
+        type,
+        quality,
+        time,
+        note,
+        ...(caloriesKcal !== undefined ? { caloriesKcal: caloriesKcal != null ? Math.round(Number(caloriesKcal)) : null } : {}),
+        ...(proteinG !== undefined ? { proteinG: proteinG != null ? Math.round(Number(proteinG) * 10) / 10 : null } : {}),
+        ...(carbsG !== undefined ? { carbsG: carbsG != null ? Math.round(Number(carbsG) * 10) / 10 : null } : {}),
+        ...(fatG !== undefined ? { fatG: fatG != null ? Math.round(Number(fatG) * 10) / 10 : null } : {}),
+        ...(estimateSource !== undefined ? { estimateSource: estimateSource || null } : {}),
+        ...(estimateJson !== undefined ? { estimateJson: estimateJson || null } : {}),
+      },
     });
 
     return NextResponse.json(meal);

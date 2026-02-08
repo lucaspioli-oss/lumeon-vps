@@ -23,23 +23,23 @@ export function DynamicBackground() {
       <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
         {/* Gradientes animados (blobs) */}
         <div
-          className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-3xl opacity-20 dark:opacity-10"
+          className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-3xl opacity-15 dark:opacity-[0.06]"
           style={{
-            background: "radial-gradient(circle, #3b82f6 0%, transparent 70%)",
+            background: "radial-gradient(circle, #dc2626 0%, transparent 70%)",
             animation: reducedMotion ? "none" : "blob1 20s ease-in-out infinite",
           }}
         />
         <div
-          className="absolute bottom-0 left-0 w-[500px] h-[500px] rounded-full blur-3xl opacity-20 dark:opacity-10"
+          className="absolute bottom-0 left-0 w-[500px] h-[500px] rounded-full blur-3xl opacity-15 dark:opacity-[0.06]"
           style={{
-            background: "radial-gradient(circle, #8b5cf6 0%, transparent 70%)",
+            background: "radial-gradient(circle, #991b1b 0%, transparent 70%)",
             animation: reducedMotion ? "none" : "blob2 25s ease-in-out infinite",
           }}
         />
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] rounded-full blur-3xl opacity-15 dark:opacity-8"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] rounded-full blur-3xl opacity-10 dark:opacity-[0.04]"
           style={{
-            background: "radial-gradient(circle, #06b6d4 0%, transparent 70%)",
+            background: "radial-gradient(circle, #be123c 0%, transparent 70%)",
             animation: reducedMotion ? "none" : "blob3 30s ease-in-out infinite",
           }}
         />

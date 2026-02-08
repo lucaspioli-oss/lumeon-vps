@@ -3,8 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --background: #09090b;
-  --foreground: #fafafa;
+  --background: #0E0F12;
+  --foreground: #EDEDED;
+  --glow-primary: rgba(224, 43, 43, 0.15);
+  --glow-primary-intense: rgba(224, 43, 43, 0.3);
+  --glow-primary-max: rgba(224, 43, 43, 0.5);
+  --neon-red: rgba(255, 46, 46, 0.6);
+  --neon-red-soft: rgba(255, 46, 46, 0.2);
 }
 
 body {
@@ -75,8 +80,60 @@ body {
   }
 }
 
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 8px var(--glow-primary), 0 0 16px var(--glow-primary);
+  }
+  50% {
+    box-shadow: 0 0 12px var(--glow-primary-intense), 0 0 24px var(--glow-primary);
+  }
+}
+
+@keyframes glow-pulse-subtle {
+  0%, 100% {
+    box-shadow: 0 0 4px var(--glow-primary);
+  }
+  50% {
+    box-shadow: 0 0 8px var(--glow-primary-intense);
+  }
+}
+
+@keyframes neon-breathe {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px var(--neon-red-soft));
+  }
+  50% {
+    filter: drop-shadow(0 0 6px var(--neon-red));
+  }
+}
+
 /* Utility Classes for Text Overflow */
 @layer utilities {
+  /* Glow utilities */
+  .glow-sm {
+    box-shadow: 0 0 6px var(--glow-primary), 0 0 12px var(--glow-primary);
+  }
+
+  .glow-md {
+    box-shadow: 0 0 10px var(--glow-primary-intense), 0 0 20px var(--glow-primary);
+  }
+
+  .glow-lg {
+    box-shadow: 0 0 16px var(--glow-primary-intense), 0 0 32px var(--glow-primary);
+  }
+
+  .glow-pulse {
+    animation: glow-pulse 2s ease-in-out infinite;
+  }
+
+  .glow-pulse-subtle {
+    animation: glow-pulse-subtle 3s ease-in-out infinite;
+  }
+
+  .neon-breathe {
+    animation: neon-breathe 3s ease-in-out infinite;
+  }
+
   /* Hide scrollbar but keep functionality */
   .scrollbar-hide {
     -ms-overflow-style: none;
@@ -112,6 +169,127 @@ body {
     line-clamp: 3;
   }
 
+/* ═══════════════════════════════════════════════════════════════
+   Widget Resize - Adaptação dinâmica de conteúdo
+   Tiers: xs (<150px), sm (150-220px), md (220-350px)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── XS: Ultra Compacto (<150px) ───────────────────────────── */
+
+/* Padding */
+[data-widget-size="xs"] .p-3 { padding: 0.375rem; }
+[data-widget-size="xs"] .p-4 { padding: 0.5rem; }
+[data-widget-size="xs"] .p-5 { padding: 0.5rem; }
+[data-widget-size="xs"] .p-6 { padding: 0.5rem; }
+[data-widget-size="xs"] .px-4 { padding-left: 0.375rem; padding-right: 0.375rem; }
+
+/* Spacing (space-y) */
+[data-widget-size="xs"] .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
+[data-widget-size="xs"] .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
+[data-widget-size="xs"] .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
+[data-widget-size="xs"] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+
+/* Gap */
+[data-widget-size="xs"] .gap-2 { gap: 0.25rem; }
+[data-widget-size="xs"] .gap-3 { gap: 0.375rem; }
+[data-widget-size="xs"] .gap-4 { gap: 0.5rem; }
+
+/* Margins */
+[data-widget-size="xs"] .mb-1 { margin-bottom: 0; }
+[data-widget-size="xs"] .mb-2 { margin-bottom: 0.125rem; }
+[data-widget-size="xs"] .mb-3 { margin-bottom: 0.25rem; }
+[data-widget-size="xs"] .mb-4 { margin-bottom: 0.25rem; }
+[data-widget-size="xs"] .mt-2 { margin-top: 0.125rem; }
+[data-widget-size="xs"] .mt-4 { margin-top: 0.25rem; }
+[data-widget-size="xs"] .pt-2 { padding-top: 0.125rem; }
+[data-widget-size="xs"] .pt-3 { padding-top: 0.25rem; }
+
+/* Typography */
+[data-widget-size="xs"] .text-3xl { font-size: 1.125rem; line-height: 1.2; }
+[data-widget-size="xs"] .text-2xl { font-size: 1rem; line-height: 1.2; }
+[data-widget-size="xs"] .text-xl { font-size: 0.875rem; line-height: 1.2; }
+[data-widget-size="xs"] .text-lg { font-size: 0.8125rem; line-height: 1.2; }
+
+/* Icon/Badge sizes */
+[data-widget-size="xs"] .w-10.h-10 { width: 1.5rem; height: 1.5rem; }
+[data-widget-size="xs"] .w-7.h-7 { width: 1.125rem; height: 1.125rem; }
+[data-widget-size="xs"] .w-6.h-6 { width: 1rem; height: 1rem; }
+[data-widget-size="xs"] .w-5.h-5 { width: 0.875rem; height: 0.875rem; }
+
+/* Progress bars */
+[data-widget-size="xs"] .h-2 { height: 0.25rem; }
+[data-widget-size="xs"] .h-3 { height: 0.375rem; }
+
+/* Border radius reduction */
+[data-widget-size="xs"] .rounded-2xl { border-radius: 0.5rem; }
+[data-widget-size="xs"] .rounded-xl { border-radius: 0.375rem; }
+
+/* Grid compaction */
+[data-widget-size="xs"] .grid-cols-2 { gap: 0.25rem; }
+[data-widget-size="xs"] .grid-cols-3 { gap: 0.25rem; }
+[data-widget-size="xs"] .grid-cols-4 { gap: 0.25rem; }
+
+/* Button compaction */
+[data-widget-size="xs"] .py-4 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+[data-widget-size="xs"] .py-3 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+[data-widget-size="xs"] .min-h-\[56px\] { min-height: 0; }
+
+
+/* ── SM: Compacto (150-220px) ──────────────────────────────── */
+
+/* Padding */
+[data-widget-size="sm"] .p-4 { padding: 0.625rem; }
+[data-widget-size="sm"] .p-5 { padding: 0.75rem; }
+[data-widget-size="sm"] .p-6 { padding: 0.75rem; }
+
+/* Spacing */
+[data-widget-size="sm"] .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+[data-widget-size="sm"] .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+[data-widget-size="sm"] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+
+/* Gap */
+[data-widget-size="sm"] .gap-3 { gap: 0.5rem; }
+[data-widget-size="sm"] .gap-4 { gap: 0.5rem; }
+
+/* Margins */
+[data-widget-size="sm"] .mb-3 { margin-bottom: 0.375rem; }
+[data-widget-size="sm"] .mb-4 { margin-bottom: 0.5rem; }
+[data-widget-size="sm"] .mt-4 { margin-top: 0.5rem; }
+[data-widget-size="sm"] .pt-3 { padding-top: 0.375rem; }
+
+/* Typography */
+[data-widget-size="sm"] .text-3xl { font-size: 1.5rem; line-height: 1.25; }
+[data-widget-size="sm"] .text-2xl { font-size: 1.25rem; line-height: 1.25; }
+[data-widget-size="sm"] .text-xl { font-size: 1rem; line-height: 1.25; }
+[data-widget-size="sm"] .text-lg { font-size: 0.875rem; line-height: 1.25; }
+
+/* Icons */
+[data-widget-size="sm"] .w-10.h-10 { width: 2rem; height: 2rem; }
+[data-widget-size="sm"] .w-7.h-7 { width: 1.25rem; height: 1.25rem; }
+[data-widget-size="sm"] .w-6.h-6 { width: 1.125rem; height: 1.125rem; }
+
+/* Border radius */
+[data-widget-size="sm"] .rounded-2xl { border-radius: 0.75rem; }
+
+/* Button compaction */
+[data-widget-size="sm"] .py-4 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+[data-widget-size="sm"] .min-h-\[56px\] { min-height: 0; }
+
+
+/* ── MD: Redução leve (220-350px) ──────────────────────────── */
+
+/* Padding */
+[data-widget-size="md"] .p-5 { padding: 1rem; }
+[data-widget-size="md"] .p-6 { padding: 1rem; }
+
+/* Spacing */
+[data-widget-size="md"] .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+
+/* Typography */
+[data-widget-size="md"] .text-3xl { font-size: 1.75rem; line-height: 1.25; }
+
+/* ═══════════════════════════════════════════════════════════════ */
+
   /* Break words utility */
   .break-words {
     overflow-wrap: break-word;
@@ -132,4 +310,67 @@ body {
   .leading-relaxed {
     line-height: 1.625;
   }
+}
+
+/* Slide-in from right animation (Pomodoro widget) */
+@keyframes slide-in-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-from-right 300ms ease-out both;
+}
+
+/* Confetti Animation */
+@keyframes confetti {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x), var(--y)) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.animate-confetti {
+  animation: confetti 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* Dot Spinner Loading Animation */
+@keyframes dot-spin {
+  0%, 80%, 100% {
+    opacity: 0.12;
+    transform: rotate(var(--dot-angle)) translateY(-18px) scale(0.7);
+  }
+  40% {
+    opacity: 1;
+    transform: rotate(var(--dot-angle)) translateY(-18px) scale(1);
+  }
+}
+
+.dot-spinner {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+
+.dot-spinner__dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background-color: #E02B2B;
+  box-shadow: 0 0 6px rgba(224, 43, 43, 0.3);
+  animation: dot-spin 1.2s ease-in-out infinite;
 }

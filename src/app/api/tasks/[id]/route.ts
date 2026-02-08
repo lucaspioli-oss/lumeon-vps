@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
+import { getServerDate } from "@/lib/server-date";
 
 export async function PUT(
   request: NextRequest,
@@ -29,9 +30,9 @@ export async function PUT(
     const wasCompleted = existing.completed;
     const isNowCompleted = completed === true;
 
-    // Verifica se a tarefa é de hoje
-    const today = new Date().toISOString().split("T")[0];
-    const isToday = date === today;
+    // SEGURANÇA: Usa data do servidor
+    const today = getServerDate();
+    const isToday = existing.date === today;
 
     const task = await prisma.task.update({
       where: { id },

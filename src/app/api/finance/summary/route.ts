@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { getTodayString } from "@/lib/utils";
+import { getServerDate } from "@/lib/server-date";
 
-// GET /api/finance/summary - Retorna resumo financeiro do mês
+// GET /api/finance/summary - Resumo financeiro (manual + Pluggy mesclados)
+// Params: period (today|day|week|month|year), month (YYYY-MM)
+//
+// Receitas/Despesas/Resultado = filtrados pelo período selecionado
+// Saldo Atual = saldo REAL das contas bancárias + manual (sempre atual, não depende do período)
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
@@ -12,61 +16,175 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const month = searchParams.get("month"); // YYYY-MM
-    const today = getTodayString();
+    const period = searchParams.get("period") || "week";
+    const monthParam = searchParams.get("month");
+    const today = getServerDate(); // YYYY-MM-DD
 
-    let startDate: string;
-    let endDate: string;
+    // Period date range
+    let startDateStr: string;
+    let endDateStr: string | undefined;
 
-    if (month) {
-      const [year, monthNum] = month.split("-");
-      startDate = `${year}-${monthNum}-01`;
-      endDate = `${year}-${monthNum}-31`;
+    if (period === "custom") {
+      // Custom range: use startDate/endDate directly
+      startDateStr = searchParams.get("startDate") || today;
+      endDateStr = searchParams.get("endDate") || today;
+    } else if (period === "thismonth") {
+      // Specific month: first to last day
+      const mp = monthParam && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : today.substring(0, 7);
+      const [year, mon] = mp.split("-").map(Number);
+      startDateStr = `${year}-${String(mon).padStart(2, "0")}-01`;
+      const lastDay = new Date(year, mon, 0).getDate();
+      endDateStr = `${year}-${String(mon).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
     } else {
-      // Mês atual
-      const now = new Date();
-      const year = now.getFullYear();
-      const monthNum = String(now.getMonth() + 1).padStart(2, "0");
-      startDate = `${year}-${monthNum}-01`;
-      endDate = `${year}-${monthNum}-31`;
+      // Reference date: for "today" always use actual today, otherwise use last day of selected month
+      let ref: Date;
+      if (period === "today") {
+        const [y, m, d] = today.split("-").map(Number);
+        ref = new Date(y, m - 1, d);
+      } else if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+        const [year, mon] = monthParam.split("-").map(Number);
+        ref = new Date(year, mon, 0);
+      } else {
+        ref = new Date();
+      }
+
+      switch (period) {
+        case "today":
+          startDateStr = today;
+          endDateStr = today;
+          break;
+        case "day": {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 6);
+          startDateStr = s.toISOString().split("T")[0];
+          endDateStr = ref.toISOString().split("T")[0];
+          break;
+        }
+        case "week": {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 29);
+          startDateStr = s.toISOString().split("T")[0];
+          endDateStr = ref.toISOString().split("T")[0];
+          break;
+        }
+        case "month": {
+          const s = new Date(ref.getFullYear(), ref.getMonth() - 5, 1);
+          startDateStr = s.toISOString().split("T")[0];
+          endDateStr = ref.toISOString().split("T")[0];
+          break;
+        }
+        case "year": {
+          const s = new Date(ref.getFullYear() - 1, ref.getMonth(), ref.getDate() + 1);
+          startDateStr = s.toISOString().split("T")[0];
+          endDateStr = ref.toISOString().split("T")[0];
+          break;
+        }
+        default: {
+          const s = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - 29);
+          startDateStr = s.toISOString().split("T")[0];
+          endDateStr = ref.toISOString().split("T")[0];
+        }
+      }
     }
 
+    const dateFilter = {
+      gte: startDateStr,
+      ...(endDateStr ? { lte: endDateStr } : {}),
+    };
+
+    // === 1. Period income/expense (manual transactions) ===
     const transactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
-        date: {
-          gte: startDate,
-          lte: endDate,
+        date: dateFilter,
+      },
+    });
+
+    let totalIncome = transactions
+      .filter((t) => t.type === "income")
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    let totalExpense = transactions
+      .filter((t) => t.type === "expense")
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    // Today expense
+    let todayExpense = 0;
+    const todayInRange = today >= startDateStr && (!endDateStr || today <= endDateStr);
+
+    if (todayInRange) {
+      todayExpense = transactions
+        .filter((t) => t.date === today && t.type === "expense")
+        .reduce((sum, t) => sum + t.amount, 0);
+    }
+
+    // === 2. Period income/expense (Pluggy transactions, unlinked only) ===
+    const pluggyTransactions = await prisma.pluggyTransaction.findMany({
+      where: {
+        transactionId: null,
+        date: dateFilter,
+        pluggyAccount: {
+          pluggyItem: {
+            userId: session.user.id,
+            status: { not: "DISCONNECTED" },
+          },
         },
       },
     });
 
-    const todayTransactions = await prisma.transaction.findMany({
+    for (const pt of pluggyTransactions) {
+      if (pt.type === "CREDIT") {
+        totalIncome += Math.abs(pt.amount);
+      } else {
+        totalExpense += Math.abs(pt.amount);
+      }
+    }
+
+    if (todayInRange) {
+      todayExpense += pluggyTransactions
+        .filter((pt) => pt.date === today && pt.type === "DEBIT")
+        .reduce((sum, pt) => sum + Math.abs(pt.amount), 0);
+    }
+
+    // Resultado do período
+    const periodBalance = totalIncome - totalExpense;
+
+    // === 3. SALDO ATUAL (not period-dependent) ===
+    // Bank balance = sum of all connected BANK account balances
+    const bankAccounts = await prisma.pluggyAccount.findMany({
       where: {
-        userId: session.user.id,
-        date: today,
+        type: "BANK",
+        pluggyItem: {
+          userId: session.user.id,
+          status: { not: "DISCONNECTED" },
+        },
       },
+      select: { balance: true },
     });
 
-    const totalIncome = transactions
-      .filter((t) => t.type === "income")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const bankBalance = bankAccounts.reduce((sum, a) => sum + a.balance, 0);
 
-    const totalExpense = transactions
-      .filter((t) => t.type === "expense")
-      .reduce((sum, t) => sum + t.amount, 0);
+    // Manual-only balance = all manual transactions NOT linked to Pluggy
+    const allManualTransactions = await prisma.transaction.findMany({
+      where: {
+        userId: session.user.id,
+        pluggyTransaction: { is: null },
+      },
+      select: { type: true, amount: true },
+    });
 
-    const todayExpense = todayTransactions
-      .filter((t) => t.type === "expense")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const manualBalance = allManualTransactions.reduce((sum, t) => {
+      return sum + (t.type === "income" ? t.amount : -t.amount);
+    }, 0);
 
-    const balance = totalIncome - totalExpense;
+    // Total real balance = bank + manual
+    const currentBalance = bankBalance + manualBalance;
 
     return NextResponse.json({
       totalIncome,
       totalExpense,
-      balance,
+      periodBalance,
+      currentBalance,
       todayExpense,
+      bankBalance,
     });
   } catch (error) {
     console.error("Error fetching finance summary:", error);

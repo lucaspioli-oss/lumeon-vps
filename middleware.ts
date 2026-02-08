@@ -7,7 +7,7 @@ export default auth((req) => {
 
   // Rotas publicas que nao precisam de autenticacao
   const publicRoutes = ["/welcome", "/login", "/cadastro"]
-  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/api/auth")
+  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/api/auth") || pathname.startsWith("/api/pluggy/webhook")
 
   // Se esta logado e tenta acessar rotas publicas (exceto welcome), redireciona para home
   if (isLoggedIn && (pathname === "/login" || pathname === "/cadastro")) {

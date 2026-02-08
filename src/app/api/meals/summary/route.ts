@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { getTodayString } from "@/lib/utils";
+import { getServerDate } from "@/lib/server-date";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,8 +10,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { searchParams } = new URL(request.url);
-    const date = searchParams.get("date") || getTodayString();
+    // SEGURANÇA: Usa data do servidor
+    const date = getServerDate();
 
     const meals = await prisma.meal.findMany({
       where: {

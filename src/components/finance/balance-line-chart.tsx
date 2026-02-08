@@ -1,0 +1,304 @@
+"use client";
+
+import { useState, useRef, useCallback } from "react";
+
+interface BalanceLineChartProps {
+  data: { date: string; balance: number }[];
+  valuesHidden?: boolean;
+}
+
+export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      const svg = svgRef.current;
+      if (!svg || data.length < 2) return;
+      const W = 800, PL = 70, PR = 20;
+      const cW = W - PL - PR;
+      const rect = svg.getBoundingClientRect();
+      const mouseX = ((e.clientX - rect.left) / rect.width) * W;
+      let closest = 0;
+      let closestDist = Infinity;
+      for (let i = 0; i < data.length; i++) {
+        const px = PL + (i / Math.max(data.length - 1, 1)) * cW;
+        const dist = Math.abs(px - mouseX);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closest = i;
+        }
+      }
+      setHoverIdx(closest);
+    },
+    [data]
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    setHoverIdx(null);
+  }, []);
+
+  if (data.length === 0) {
+    return (
+      <div className="py-12 text-center text-zinc-500">
+        Nenhuma transacao registrada neste periodo
+      </div>
+    );
+  }
+
+  const W = 800, H = 200, PL = 70, PR = 20, PT = 20, PB = 30;
+  const cW = W - PL - PR;
+  const cH = H - PT - PB;
+
+  const values = data.map((d) => d.balance);
+  const minVal = Math.min(...values, 0);
+  const rangeMax = Math.max(...values, 0);
+  const range = rangeMax - minVal || 1;
+
+  const toX = (i: number) => PL + (i / Math.max(data.length - 1, 1)) * cW;
+  const toY = (v: number) => PT + cH - ((v - minVal) / range) * cH;
+
+  const pts = data.map((d, i) => ({ x: toX(i), y: toY(d.balance) }));
+  const linePath = pts.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(" ");
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${toY(Math.min(0, minVal))} L ${pts[0].x} ${toY(Math.min(0, minVal))} Z`;
+
+  const lastBalance = values[values.length - 1];
+  const lineColor = lastBalance >= 0 ? "#10b981" : "#ef4444";
+
+  // Y-axis ticks
+  const yTickCount = 4;
+  const yTicks: number[] = [];
+  for (let i = 0; i <= yTickCount; i++) {
+    yTicks.push(minVal + (range / yTickCount) * i);
+  }
+
+  // X-axis: show ~6 labels max
+  const xStep = Math.max(1, Math.ceil(data.length / 6));
+  const xLabelIndices = data.map((_, i) => i).filter((i) => i % xStep === 0 || i === data.length - 1);
+
+  const formatShort = (v: number) => {
+    if (valuesHidden) return "•••";
+    const abs = Math.abs(v);
+    if (abs >= 1000) return `${(v / 1000).toFixed(1)}k`;
+    return v.toFixed(0);
+  };
+
+  const formatCurrency = (v: number) =>
+    valuesHidden ? "R$ ••••" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+
+  const formatDate = (d: string) => {
+    const parts = d.split("-");
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
+    if (parts.length === 2) return `${parts[1]}/${parts[0]}`;
+    return d;
+  };
+
+  const formatDateFull = (d: string) => {
+    const parts = d.split("-");
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    if (parts.length === 2) return `${parts[1]}/${parts[0]}`;
+    return d;
+  };
+
+  // Zero line
+  const hasNegative = minVal < 0;
+  const zeroY = toY(0);
+
+  // Tooltip info
+  const hoverData = hoverIdx !== null ? data[hoverIdx] : null;
+  const hoverPt = hoverIdx !== null ? pts[hoverIdx] : null;
+  const hoverChange = hoverIdx !== null && hoverIdx > 0
+    ? data[hoverIdx].balance - data[hoverIdx - 1].balance
+    : null;
+
+  // Tooltip position (keep within bounds)
+  const tooltipW = 160;
+  const tooltipH = 62;
+  let tooltipX = hoverPt ? hoverPt.x - tooltipW / 2 : 0;
+  if (tooltipX < PL) tooltipX = PL;
+  if (tooltipX + tooltipW > W - PR) tooltipX = W - PR - tooltipW;
+  const tooltipY = hoverPt
+    ? hoverPt.y - tooltipH - 14 < PT
+      ? hoverPt.y + 14
+      : hoverPt.y - tooltipH - 14
+    : 0;
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full h-auto cursor-crosshair"
+      preserveAspectRatio="xMidYMid meet"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+    >
+      <defs>
+        <linearGradient id="blcGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={lineColor} stopOpacity="0.25" />
+          <stop offset="80%" stopColor={lineColor} stopOpacity="0.03" />
+          <stop offset="100%" stopColor={lineColor} stopOpacity="0" />
+        </linearGradient>
+        <filter id="blcGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <filter id="blcDotGlow" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="2" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Horizontal grid lines */}
+      {yTicks.map((v, i) => {
+        const y = toY(v);
+        return (
+          <g key={`yg-${i}`}>
+            <line x1={PL} y1={y} x2={W - PR} y2={y} stroke="#1A1B20" strokeWidth="0.8" />
+            <text x={PL - 8} y={y + 4} fill="#3A3D45" fontSize="11" fontFamily="system-ui" textAnchor="end">
+              {formatShort(v)}
+            </text>
+          </g>
+        );
+      })}
+
+      {/* Zero line */}
+      {hasNegative && zeroY >= PT && zeroY <= PT + cH && (
+        <line x1={PL} y1={zeroY} x2={W - PR} y2={zeroY} stroke="#3A3D45" strokeWidth="1" strokeDasharray="4 4" />
+      )}
+
+      {/* X-axis labels */}
+      {xLabelIndices.map((idx) => (
+        <text
+          key={`xl-${idx}`}
+          x={toX(idx)}
+          y={H - 5}
+          fill="#3A3D45"
+          fontSize="10"
+          fontFamily="system-ui"
+          textAnchor="middle"
+        >
+          {formatDate(data[idx].date)}
+        </text>
+      ))}
+
+      {/* Area fill */}
+      <path d={areaPath} fill="url(#blcGrad)" />
+
+      {/* Line */}
+      <path
+        d={linePath}
+        fill="none"
+        stroke={lineColor}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        filter="url(#blcGlow)"
+      />
+
+      {/* Dots (non-hovered) */}
+      {pts.map((p, i) => {
+        const isLast = i === pts.length - 1;
+        const isHovered = i === hoverIdx;
+        if (isHovered) return null;
+        return (
+          <g key={`dot-${i}`}>
+            <circle cx={p.x} cy={p.y} r={isLast ? 4.5 : 2.5} fill={lineColor} filter="url(#blcDotGlow)" />
+            {isLast && hoverIdx === null && (
+              <circle cx={p.x} cy={p.y} r="7" fill="none" stroke={lineColor} strokeWidth="1" opacity="0.4" />
+            )}
+          </g>
+        );
+      })}
+
+      {/* Last value label (hidden when hovering) */}
+      {hoverIdx === null && pts.length > 0 && (
+        <text
+          x={Math.min(pts[pts.length - 1].x, W - PR - 30)}
+          y={Math.max(pts[pts.length - 1].y - 12, PT + 5)}
+          fill={lineColor}
+          fontSize="12"
+          fontWeight="bold"
+          textAnchor="middle"
+          fontFamily="system-ui"
+        >
+          {formatShort(lastBalance)}
+        </text>
+      )}
+
+      {/* === Hover elements === */}
+      {hoverPt && hoverData && (
+        <>
+          {/* Vertical crosshair line */}
+          <line
+            x1={hoverPt.x}
+            y1={PT}
+            x2={hoverPt.x}
+            y2={PT + cH}
+            stroke="#555"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            opacity="0.6"
+          />
+
+          {/* Hover dot (bigger + ring) */}
+          <circle cx={hoverPt.x} cy={hoverPt.y} r="5" fill={lineColor} filter="url(#blcDotGlow)" />
+          <circle cx={hoverPt.x} cy={hoverPt.y} r="9" fill="none" stroke={lineColor} strokeWidth="1.5" opacity="0.5" />
+
+          {/* Tooltip box */}
+          <g>
+            <rect
+              x={tooltipX}
+              y={tooltipY}
+              width={tooltipW}
+              height={tooltipH}
+              rx="8"
+              fill="#18191E"
+              stroke="#2A2B32"
+              strokeWidth="1"
+              opacity="0.95"
+            />
+            {/* Date */}
+            <text
+              x={tooltipX + 12}
+              y={tooltipY + 18}
+              fill="#8A8F98"
+              fontSize="10"
+              fontFamily="system-ui"
+            >
+              {formatDateFull(hoverData.date)}
+            </text>
+            {/* Balance */}
+            <text
+              x={tooltipX + 12}
+              y={tooltipY + 36}
+              fill={hoverData.balance >= 0 ? "#10b981" : "#ef4444"}
+              fontSize="14"
+              fontWeight="bold"
+              fontFamily="system-ui"
+            >
+              {formatCurrency(hoverData.balance)}
+            </text>
+            {/* Change from previous */}
+            {hoverChange !== null && (
+              <text
+                x={tooltipX + 12}
+                y={tooltipY + 52}
+                fill={hoverChange >= 0 ? "#34d399" : "#f87171"}
+                fontSize="10"
+                fontFamily="system-ui"
+              >
+                {hoverChange >= 0 ? "+" : ""}{formatCurrency(hoverChange)} vs anterior
+              </text>
+            )}
+          </g>
+        </>
+      )}
+    </svg>
+  );
+}

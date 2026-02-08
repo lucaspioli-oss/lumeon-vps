@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
+import { getServerDate } from "@/lib/server-date";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,17 +12,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { searchParams } = new URL(request.url);
-    const date = searchParams.get("date");
+    // Aceita ?date=YYYY-MM-DD para consultar outro dia (leitura apenas)
+    const dateParam = request.nextUrl.searchParams.get("date");
+    const date = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : getServerDate();
 
-    let whereClause: any = { userId: session.user.id };
-    if (date) {
-      whereClause.date = date;
-    }
+    const whereClause: any = { userId: session.user.id, date };
 
     const meals = await prisma.meal.findMany({
       where: whereClause,
       orderBy: { createdAt: "desc" },
+      include: { items: true },
     });
 
     return NextResponse.json(meals);
@@ -39,9 +39,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date, type, quality, time, note } = body;
+    const { type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;
+    // SEGURANÇA: Ignora data do cliente, usa data do servidor
+    const date = getServerDate();
 
-    if (!date || !type || !quality) {
+    if (!type || !quality) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -52,7 +54,27 @@ export async function POST(request: NextRequest) {
         quality,
         time,
         note,
+        caloriesKcal: caloriesKcal != null ? Math.round(Number(caloriesKcal)) : null,
+        proteinG: proteinG != null ? Math.round(Number(proteinG) * 10) / 10 : null,
+        carbsG: carbsG != null ? Math.round(Number(carbsG) * 10) / 10 : null,
+        fatG: fatG != null ? Math.round(Number(fatG) * 10) / 10 : null,
+        estimateSource: estimateSource || null,
+        estimateJson: estimateJson || null,
         userId: session.user.id,
+        ...(Array.isArray(items) && items.length > 0
+          ? {
+              items: {
+                create: items.map((item: { name: string; portion?: string; caloriesKcal?: number; proteinG?: number; carbsG?: number; fatG?: number }) => ({
+                  name: String(item.name),
+                  portion: item.portion || null,
+                  caloriesKcal: item.caloriesKcal != null ? Math.round(Number(item.caloriesKcal)) : null,
+                  proteinG: item.proteinG != null ? Math.round(Number(item.proteinG) * 10) / 10 : null,
+                  carbsG: item.carbsG != null ? Math.round(Number(item.carbsG) * 10) / 10 : null,
+                  fatG: item.fatG != null ? Math.round(Number(item.fatG) * 10) / 10 : null,
+                })),
+              },
+            }
+          : {}),
       },
     });
 
@@ -86,8 +108,14 @@ export async function POST(request: NextRequest) {
       xp: REWARDS.MEAL_REGISTER.xp,
       coins: REWARDS.MEAL_REGISTER.coins,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Error creating meal:", error);
+    if (error && typeof error === "object" && "code" in error && (error as { code: string }).code === "P2002") {
+      return NextResponse.json(
+        { error: "Refeição deste tipo já registrada hoje." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: "Failed to create meal" }, { status: 500 });
   }
 }

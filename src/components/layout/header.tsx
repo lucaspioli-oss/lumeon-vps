@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Settings, Sparkles, Coins, Flame, Shield } from "lucide-react";
 import { getLevelInfo, formatXp } from "@/lib/levels";
+import { UserProfileMenu } from "@/components/profile/user-profile-menu";
 import type { UserStats } from "@/types";
 
 interface HeaderProps {
@@ -13,9 +14,41 @@ interface HeaderProps {
 export function Header({ stats, title }: HeaderProps) {
   const levelInfo = stats ? getLevelInfo(stats.totalXp) : null;
 
+  // Prepara dados para o UserProfileMenu
+  const userProfileData = stats
+    ? {
+        name: "Usuário", // TODO: pegar do session
+        level: levelInfo?.level ?? 1,
+        currentXp: levelInfo?.xpProgress ?? 0,
+        xpNeeded: levelInfo?.xpNeeded ?? 100,
+        xpProgress: levelInfo?.progressPercentage ?? 0,
+        totalXp: stats.totalXp,
+        totalCoins: stats.totalCoins,
+        globalStreak: stats.globalStreak,
+        title: levelInfo?.title ?? "Iniciante",
+      }
+    : null;
+
   return (
     <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-lg border-b border-zinc-200 dark:border-zinc-800 shadow-sm">
-      <div className="max-w-md mx-auto px-4 py-3">
+      {/* Desktop Header */}
+      <div className="hidden lg:block max-w-7xl mx-auto px-6 py-3">
+        <div className="flex items-center justify-between">
+          {title ? (
+            <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h1>
+          ) : (
+            <div className="flex items-center gap-4">
+              <h1 className="text-xl font-black text-zinc-900 dark:text-zinc-100">LifeQuest</h1>
+            </div>
+          )}
+
+          {/* User Profile Menu */}
+          {userProfileData && <UserProfileMenu user={userProfileData} />}
+        </div>
+      </div>
+
+      {/* Mobile Header */}
+      <div className="lg:hidden max-w-md mx-auto px-4 py-3">
         {title ? (
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h1>
