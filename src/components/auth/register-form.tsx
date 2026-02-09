@@ -92,15 +92,15 @@ export function RegisterForm() {
 
         {formData.password && (
           <div className="space-y-1 text-sm">
-            <div className={passwordChecks.minLength ? "text-primary-500 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
+            <div className={passwordChecks.minLength ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.minLength ? <Check size={14} /> : <X size={14} />}
               <span>Mínimo 8 caracteres</span>
             </div>
-            <div className={passwordChecks.hasUppercase ? "text-primary-500 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
+            <div className={passwordChecks.hasUppercase ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.hasUppercase ? <Check size={14} /> : <X size={14} />}
               <span>Uma letra maiúscula</span>
             </div>
-            <div className={passwordChecks.hasNumber ? "text-primary-500 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
+            <div className={passwordChecks.hasNumber ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.hasNumber ? <Check size={14} /> : <X size={14} />}
               <span>Um número</span>
             </div>

@@ -56,7 +56,7 @@ REGRAS DO JSON:
 
 export async function estimateFromPhoto(
   input: MealPhotoEstimateInput
-): Promise<MealPhotoEstimateResult> {
+): Promise<{ result: MealPhotoEstimateResult; usage: { inputTokens: number; outputTokens: number } }> {
   const plateSizeHint = PLATE_SIZE_HINTS[input.plateSize] || PLATE_SIZE_HINTS.medium;
 
   let userText = `Tamanho do prato: ${plateSizeHint}`;
@@ -64,7 +64,6 @@ export async function estimateFromPhoto(
     userText += `\nDescrição do usuário: ${input.description}`;
   }
 
-  // Ensure the image is a proper data URL
   let imageUrl = input.imageBase64;
   if (!imageUrl.startsWith("data:")) {
     imageUrl = `data:image/jpeg;base64,${imageUrl}`;
@@ -72,6 +71,8 @@ export async function estimateFromPhoto(
 
   let attempts = 0;
   const maxAttempts = 2;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
 
   while (attempts < maxAttempts) {
     attempts++;
@@ -104,11 +105,17 @@ export async function estimateFromPhoto(
         max_tokens: 2000,
       });
 
+      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+
       const raw = completion.choices[0]?.message?.content;
       if (!raw) throw new Error("Empty OpenAI response");
 
       const parsed = JSON.parse(raw);
-      return normalizeEstimateResult(parsed);
+      return {
+        result: normalizeEstimateResult(parsed),
+        usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens },
+      };
     } catch (error) {
       console.error(
         `[MealEstimate] Attempt ${attempts} failed:`,

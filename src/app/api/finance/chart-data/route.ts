@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
+import { getEffectiveType } from "@/lib/pluggy-filter";
 
 export async function GET(request: NextRequest) {
   try {
@@ -44,7 +45,8 @@ export async function GET(request: NextRequest) {
         const [year, mon] = monthParam.split("-").map(Number);
         ref = new Date(year, mon, 0);
       } else {
-        ref = new Date();
+        const [ty, tm, td] = today.split("-").map(Number);
+        ref = new Date(ty, tm - 1, td);
       }
 
       switch (period) {
@@ -117,6 +119,9 @@ export async function GET(request: NextRequest) {
           },
         },
       },
+      include: {
+        pluggyAccount: { select: { subtype: true } },
+      },
       orderBy: { date: "asc" },
     });
 
@@ -167,18 +172,32 @@ export async function GET(request: NextRequest) {
       merchantCache.map((m) => [m.aiCategory, m.macroGroup])
     );
 
-    // Add Pluggy transactions (map CREDIT→income, DEBIT→expense)
+    // Add Pluggy transactions (map CREDIT→income, DEBIT→expense, refund→negative expense)
+    // Skip internal transactions (credit card payments, etc.)
     // Use AI category when available, fallback to Pluggy category translation
     for (const pt of pluggyTransactions) {
+      const effType = getEffectiveType({
+        type: pt.type,
+        category: pt.category,
+        description: pt.description,
+        amount: pt.amount,
+        accountSubtype: pt.pluggyAccount.subtype,
+      });
+
+      // Skip internal transactions (credit card payments, etc.)
+      if (effType === null) continue;
+
       let catName: string;
       let catEmoji: string;
       let catColor: string;
       let macroGroupId: string | null = null;
 
-      if (pt.aiCategory) {
-        catName = pt.aiCategory;
+      // When AI says "Outros", prefer Pluggy's category (usually more specific)
+      const useAi = pt.aiCategory && pt.aiCategory !== "Outros";
+      if (useAi) {
+        catName = pt.aiCategory!;
         catEmoji = pt.aiEmoji || "🤖";
-        macroGroupId = merchantByCategory.get(pt.aiCategory) || null;
+        macroGroupId = merchantByCategory.get(pt.aiCategory!) || null;
         // Use macro group color for consistency
         if (macroGroupId) {
           const group = getGroupById(macroGroupId);
@@ -194,10 +213,14 @@ export async function GET(request: NextRequest) {
         catColor = mapped.color;
       }
 
+      // Refunds are negative expenses — they reduce category/period totals
+      const txType = effType === "refund" ? "expense" : effType;
+      const txAmount = effType === "refund" ? -Math.abs(pt.amount) : Math.abs(pt.amount);
+
       allTransactions.push({
         date: pt.date,
-        type: pt.type === "CREDIT" ? "income" : "expense",
-        amount: Math.abs(pt.amount),
+        type: txType,
+        amount: txAmount,
         categoryName: catName,
         categoryEmoji: catEmoji,
         categoryColor: catColor,
@@ -236,23 +259,25 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    // Category breakdown (expenses only, merged)
+    // Category breakdown (expenses only, merged, case-insensitive keys)
     const categoryMap = new Map<string, { name: string; emoji: string; amount: number; color: string }>();
 
     for (const t of allTransactions) {
       if (t.type !== "expense") continue;
       const catName = t.categoryName || "Outros";
-      const existing = categoryMap.get(catName) || {
+      const key = catName.toLowerCase();
+      const existing = categoryMap.get(key) || {
         name: catName,
         emoji: t.categoryEmoji || "📦",
         amount: 0,
         color: t.categoryColor || "#6366f1",
       };
       existing.amount += t.amount;
-      categoryMap.set(catName, existing);
+      categoryMap.set(key, existing);
     }
 
     const categoryData = Array.from(categoryMap.values())
+      .filter((c) => c.amount > 0) // Exclude refund-only or zero categories
       .sort((a, b) => b.amount - a.amount);
 
     const totalExpense = categoryData.reduce((sum, c) => sum + c.amount, 0);

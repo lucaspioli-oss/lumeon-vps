@@ -217,13 +217,20 @@ function validateMealPlanJson(data: unknown): MealPlanJson {
   };
 }
 
+export interface AiTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export async function generateMealPlanFromOnboarding(
   input: MealPlanOnboarding
-): Promise<MealPlanJson> {
+): Promise<{ plan: MealPlanJson; usage: AiTokenUsage }> {
   const userPrompt = buildPrompt(input);
 
   let attempts = 0;
   const maxAttempts = 2;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
 
   while (attempts < maxAttempts) {
     attempts++;
@@ -247,12 +254,15 @@ export async function generateMealPlanFromOnboarding(
         max_tokens: 10000,
       });
 
+      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+
       const raw = completion.choices[0]?.message?.content;
       if (!raw) throw new Error("Empty OpenAI response");
 
       const parsed = JSON.parse(raw);
       const validated = validateMealPlanJson(parsed);
-      return validated;
+      return { plan: validated, usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens } };
     } catch (error) {
       console.error(`[MealPlan] Attempt ${attempts} failed:`, error instanceof Error ? error.message : "unknown");
       if (attempts >= maxAttempts) {
@@ -283,9 +293,11 @@ REGRAS:
 export async function fineTuneMealPlan(
   existingPlan: MealPlanJson,
   adjustmentText: string
-): Promise<MealPlanJson> {
+): Promise<{ plan: MealPlanJson; usage: AiTokenUsage }> {
   let attempts = 0;
   const maxAttempts = 2;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
 
   while (attempts < maxAttempts) {
     attempts++;
@@ -308,12 +320,15 @@ export async function fineTuneMealPlan(
         max_tokens: 10000,
       });
 
+      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+
       const raw = completion.choices[0]?.message?.content;
       if (!raw) throw new Error("Empty OpenAI response");
 
       const parsed = JSON.parse(raw);
       const validated = validateMealPlanJson(parsed);
-      return validated;
+      return { plan: validated, usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens } };
     } catch (error) {
       console.error(`[MealPlan Adjust] Attempt ${attempts} failed:`, error instanceof Error ? error.message : "unknown");
       if (attempts >= maxAttempts) {

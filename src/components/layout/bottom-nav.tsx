@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTab, type TabId, PATH_TO_TAB } from "@/contexts/tab-context";
-import { Home, Calendar, BarChart3, DollarSign, UtensilsCrossed, Wrench } from "lucide-react";
+import { Home, Calendar, BarChart3, DollarSign, UtensilsCrossed, Wrench, Shield } from "lucide-react";
 
 const TAB_TO_PATH: Record<TabId, string> = {
   home: "/",
@@ -23,7 +23,11 @@ const navItems: { tab: TabId; icon: typeof Home; label: string }[] = [
   { tab: "tools", icon: Wrench, label: "Ferramentas" },
 ];
 
-export function BottomNav() {
+interface BottomNavProps {
+  isAdmin?: boolean;
+}
+
+export function BottomNav({ isAdmin }: BottomNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const tabCtx = useTab();
@@ -36,6 +40,7 @@ export function BottomNav() {
 
   // Se estamos numa rota que não é tab (ex: /settings, /profile), usar router.push
   const isTabRoute = !!PATH_TO_TAB[pathname];
+  const isAdminRoute = pathname === "/admin";
 
   const handleTabClick = (tab: TabId) => {
     if (isTabRoute) {
@@ -73,6 +78,21 @@ export function BottomNav() {
             </button>
           );
         })}
+
+        {isAdmin && (
+          <button
+            onClick={() => router.push("/admin")}
+            className={cn(
+              "flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-colors flex-shrink-0 min-w-[60px]",
+              isAdminRoute
+                ? "text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/30"
+                : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            )}
+          >
+            <Shield className="w-5 h-5 flex-shrink-0" />
+            <span className="text-[10px] font-medium whitespace-nowrap">Admin</span>
+          </button>
+        )}
       </div>
     </nav>
   );

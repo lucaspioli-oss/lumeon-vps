@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import type { MealPlanOnboarding, MealPlanJson } from "@/types/meal-plan";
@@ -15,17 +15,23 @@ export async function GET() {
       where: { userId: session.user.id },
     });
 
+    const { canUseMealPlanAi } = await import("@/lib/ai-usage");
+    const monthlyUsage = await canUseMealPlanAi(session.user.id);
+
     if (!mealPlan) {
       return NextResponse.json({
         hasPlan: false,
         plan: null,
         onboarding: null,
-        generationCount: 0,
-        adjustmentCount: 0,
-        maxGenerations: 3,
-        maxAdjustments: 3,
+        monthlyUsed: monthlyUsage.used,
+        monthlyLimit: monthlyUsage.limit,
+        monthlyRemaining: monthlyUsage.remaining,
       });
     }
+
+    // Check if plan was deleted but goals were kept (planJson is empty)
+    const planJson = mealPlan.planJson as Record<string, unknown>;
+    const hasPlan = !!(planJson && Array.isArray(planJson.meals) && planJson.meals.length > 0);
 
     const onboarding: MealPlanOnboarding = {
       objective: mealPlan.objective as MealPlanOnboarding["objective"],
@@ -42,13 +48,12 @@ export async function GET() {
     };
 
     return NextResponse.json({
-      hasPlan: true,
-      plan: mealPlan.planJson as unknown as MealPlanJson,
+      hasPlan,
+      plan: hasPlan ? (mealPlan.planJson as unknown as MealPlanJson) : null,
       onboarding,
-      generationCount: mealPlan.generationCount,
-      adjustmentCount: mealPlan.adjustmentCount,
-      maxGenerations: 3,
-      maxAdjustments: 3,
+      monthlyUsed: monthlyUsage.used,
+      monthlyLimit: monthlyUsage.limit,
+      monthlyRemaining: monthlyUsage.remaining,
       dailyCalories: mealPlan.dailyCalories,
       dailyProteinG: mealPlan.dailyProteinG,
       dailyCarbsG: mealPlan.dailyCarbsG,
@@ -61,7 +66,8 @@ export async function GET() {
 }
 
 // DELETE /api/meals/plan - Deleta o plano do user
-export async function DELETE() {
+// ?keepGoals=true → mantém metas de calorias/macros
+export async function DELETE(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -76,9 +82,24 @@ export async function DELETE() {
       return NextResponse.json({ error: "No meal plan found" }, { status: 404 });
     }
 
-    await prisma.mealPlan.delete({
-      where: { userId: session.user.id },
-    });
+    const { searchParams } = new URL(request.url);
+    const keepGoals = searchParams.get("keepGoals") === "true";
+
+    if (keepGoals) {
+      // Clear plan content but keep macro goals
+      await prisma.mealPlan.update({
+        where: { userId: session.user.id },
+        data: {
+          planJson: {},
+          generationCount: 0,
+          adjustmentCount: 0,
+        },
+      });
+    } else {
+      await prisma.mealPlan.delete({
+        where: { userId: session.user.id },
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {

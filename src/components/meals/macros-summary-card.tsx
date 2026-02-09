@@ -52,7 +52,12 @@ export function MacrosSummaryCard({
     );
   }
 
-  if (!data || !data.hasMacrosData) {
+  const todayTotals = data?.todayTotals ?? { caloriesKcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+  const byMealTypeToday = data?.byMealTypeToday ?? {};
+  const last7Days = data?.last7Days ?? [];
+  const hasMacrosData = data?.hasMacrosData ?? false;
+
+  if (!hasMacrosData && !hasGoals) {
     return (
       <Card className="relative p-5 border border-zinc-800">
         <div className="flex items-center justify-between mb-4">
@@ -72,28 +77,13 @@ export function MacrosSummaryCard({
         </div>
         <div className="space-y-3">
           <p className="text-sm text-zinc-500">Nenhuma refeição com macros registrada hoje.</p>
-          {hasGoals && (
-            <div className="bg-zinc-800/50 rounded-xl p-3">
-              <p className="text-xs text-zinc-500 mb-2">Meta diária</p>
-              <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-semibold text-zinc-300">{dailyCalorieGoal} kcal</span>
-                {dailyProteinGoal != null && <span className="text-zinc-500">{Math.round(dailyProteinGoal)}g prot</span>}
-                {dailyCarbsGoal != null && <span className="text-zinc-500">{Math.round(dailyCarbsGoal)}g carb</span>}
-                {dailyFatGoal != null && <span className="text-zinc-500">{Math.round(dailyFatGoal)}g fat</span>}
-              </div>
-            </div>
-          )}
-          {!hasGoals && (
-            <p className="text-xs text-zinc-500">
-              Use &quot;Estimar por foto&quot; ou &quot;Estimar por texto&quot; ao registrar uma refeição para acompanhar seus macros.
-            </p>
-          )}
+          <p className="text-xs text-zinc-500">
+            Use &quot;Estimar por foto&quot; ou &quot;Estimar por texto&quot; ao registrar uma refeição para acompanhar seus macros.
+          </p>
         </div>
       </Card>
     );
   }
-
-  const { todayTotals, byMealTypeToday, last7Days } = data;
   const hasToday = todayTotals.caloriesKcal > 0;
 
   return (
@@ -115,128 +105,113 @@ export function MacrosSummaryCard({
       </div>
 
       {/* Day totals */}
-      {hasToday ? (
-        <div className="space-y-3">
-          {/* Kcal big number */}
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-zinc-100 tabular-nums">
-              {todayTotals.caloriesKcal}
+      <div className="space-y-3">
+        {/* Kcal big number */}
+        <div className="flex items-baseline gap-2">
+          <span className="text-3xl font-bold text-zinc-100 tabular-nums">
+            {todayTotals.caloriesKcal}
+          </span>
+          {hasGoals ? (
+            <span className="text-sm text-zinc-500">/ {dailyCalorieGoal} kcal</span>
+          ) : (
+            <span className="text-sm text-zinc-500">kcal</span>
+          )}
+        </div>
+
+        {/* Calorie progress bar (if goals exist) */}
+        {hasGoals && (
+          <MacroProgressBar
+            current={todayTotals.caloriesKcal}
+            goal={dailyCalorieGoal!}
+            color="bg-orange-500"
+          />
+        )}
+
+        {/* Macro bars with goals */}
+        <div className="grid grid-cols-3 gap-3">
+          <MacroBar
+            label="Proteína"
+            value={todayTotals.proteinG}
+            goal={dailyProteinGoal}
+            unit="g"
+            color="bg-blue-500"
+          />
+          <MacroBar
+            label="Carbos"
+            value={todayTotals.carbsG}
+            goal={dailyCarbsGoal}
+            unit="g"
+            color="bg-yellow-500"
+          />
+          <MacroBar
+            label="Gordura"
+            value={todayTotals.fatG}
+            goal={dailyFatGoal}
+            unit="g"
+            color="bg-orange-500"
+          />
+        </div>
+
+        {/* Remaining macros hint */}
+        {hasGoals && todayTotals.caloriesKcal < dailyCalorieGoal! && (
+          <p className="text-xs text-zinc-500">
+            Faltam{" "}
+            <span className="text-zinc-300 font-medium">
+              {dailyCalorieGoal! - todayTotals.caloriesKcal} kcal
             </span>
-            {hasGoals ? (
-              <span className="text-sm text-zinc-500">/ {dailyCalorieGoal} kcal</span>
-            ) : (
-              <span className="text-sm text-zinc-500">kcal</span>
+            {dailyProteinGoal != null && todayTotals.proteinG < dailyProteinGoal && (
+              <>
+                {" "}e{" "}
+                <span className="text-zinc-300 font-medium">
+                  {Math.round(dailyProteinGoal - todayTotals.proteinG)}g de proteína
+                </span>
+              </>
             )}
-          </div>
-
-          {/* Calorie progress bar (if goals exist) */}
-          {hasGoals && (
-            <MacroProgressBar
-              current={todayTotals.caloriesKcal}
-              goal={dailyCalorieGoal!}
-              color="bg-orange-500"
-            />
-          )}
-
-          {/* Macro bars with goals */}
-          <div className="grid grid-cols-3 gap-3">
-            <MacroBar
-              label="Proteína"
-              value={todayTotals.proteinG}
-              goal={dailyProteinGoal}
-              unit="g"
-              color="bg-blue-500"
-            />
-            <MacroBar
-              label="Carbos"
-              value={todayTotals.carbsG}
-              goal={dailyCarbsGoal}
-              unit="g"
-              color="bg-yellow-500"
-            />
-            <MacroBar
-              label="Gordura"
-              value={todayTotals.fatG}
-              goal={dailyFatGoal}
-              unit="g"
-              color="bg-orange-500"
-            />
-          </div>
-
-          {/* Remaining macros hint */}
-          {hasGoals && todayTotals.caloriesKcal < dailyCalorieGoal! && (
-            <p className="text-xs text-zinc-500">
-              Faltam{" "}
-              <span className="text-zinc-300 font-medium">
-                {dailyCalorieGoal! - todayTotals.caloriesKcal} kcal
-              </span>
-              {dailyProteinGoal != null && todayTotals.proteinG < dailyProteinGoal && (
-                <>
-                  {" "}e{" "}
-                  <span className="text-zinc-300 font-medium">
-                    {Math.round(dailyProteinGoal - todayTotals.proteinG)}g de proteína
-                  </span>
-                </>
-              )}
-            </p>
-          )}
-
-          {hasGoals && todayTotals.caloriesKcal >= dailyCalorieGoal! && (
-            <p className="text-xs text-green-400 flex items-center gap-1">
-              <Check className="w-3.5 h-3.5" />
-              Meta de calorias atingida!
-            </p>
-          )}
-
-          {/* Details toggle */}
-          <button
-            onClick={() => setShowDetails(!showDetails)}
-            className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-          >
-            {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            Por refeição
-          </button>
-
-          {showDetails && (
-            <div className="space-y-2 pt-1">
-              {Object.entries(byMealTypeToday).map(([type, totals]) => {
-                if (totals.caloriesKcal === 0) return null;
-                return (
-                  <div
-                    key={type}
-                    className="flex items-center justify-between p-2 rounded-lg bg-zinc-800/50 text-sm"
-                  >
-                    <span className="text-zinc-300">{mealTypeLabels[type] || type}</span>
-                    <div className="text-right text-zinc-400">
-                      <span className="font-semibold text-zinc-200">{totals.caloriesKcal} kcal</span>
-                      <span className="ml-2 text-xs">
-                        P:{totals.proteinG}g C:{totals.carbsG}g G:{totals.fatG}g
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-sm text-zinc-500">
-            Nenhuma estimativa de macros registrada. Use &quot;Estimar por foto&quot; ao registrar uma refeição.
           </p>
-          {hasGoals && (
-            <div className="bg-zinc-800/50 rounded-xl p-3">
-              <p className="text-xs text-zinc-500 mb-2">Meta diária</p>
-              <div className="flex items-center gap-3 text-sm flex-wrap">
-                <span className="font-semibold text-zinc-300">{dailyCalorieGoal} kcal</span>
-                {dailyProteinGoal != null && <span className="text-zinc-500">{Math.round(dailyProteinGoal)}g prot</span>}
-                {dailyCarbsGoal != null && <span className="text-zinc-500">{Math.round(dailyCarbsGoal)}g carb</span>}
-                {dailyFatGoal != null && <span className="text-zinc-500">{Math.round(dailyFatGoal)}g fat</span>}
+        )}
+
+        {hasGoals && todayTotals.caloriesKcal >= dailyCalorieGoal! && todayTotals.caloriesKcal > 0 && (
+          <p className="text-xs text-green-400 flex items-center gap-1">
+            <Check className="w-3.5 h-3.5" />
+            Meta de calorias atingida!
+          </p>
+        )}
+
+        {/* Details toggle (only when there's data) */}
+        {hasToday && (
+          <>
+            <button
+              onClick={() => setShowDetails(!showDetails)}
+              className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              Por refeição
+            </button>
+
+            {showDetails && (
+              <div className="space-y-2 pt-1">
+                {Object.entries(byMealTypeToday).map(([type, totals]) => {
+                  if (totals.caloriesKcal === 0) return null;
+                  return (
+                    <div
+                      key={type}
+                      className="flex items-center justify-between p-2 rounded-lg bg-zinc-800/50 text-sm"
+                    >
+                      <span className="text-zinc-300">{mealTypeLabels[type] || type}</span>
+                      <div className="text-right text-zinc-400">
+                        <span className="font-semibold text-zinc-200">{totals.caloriesKcal} kcal</span>
+                        <span className="ml-2 text-xs">
+                          P:{totals.proteinG}g C:{totals.carbsG}g G:{totals.fatG}g
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+          </>
+        )}
+      </div>
 
       {/* Last 7 days */}
       {last7Days.some((d) => d.caloriesKcal > 0) && (

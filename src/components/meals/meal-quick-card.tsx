@@ -8,9 +8,10 @@ import type { MealSummary } from "@/types";
 interface MealQuickCardProps {
   onAddMeal: () => void;
   refreshKey?: number;
+  onNavigate?: () => void;
 }
 
-export function MealQuickCard({ onAddMeal, refreshKey }: MealQuickCardProps) {
+export function MealQuickCard({ onAddMeal, refreshKey, onNavigate }: MealQuickCardProps) {
   const [summary, setSummary] = useState<MealSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,12 +45,15 @@ export function MealQuickCard({ onAddMeal, refreshKey }: MealQuickCardProps) {
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between mb-4 gap-2">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+        <button
+          onClick={onNavigate}
+          className="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
+        >
           <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
             <Utensils className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0" />
           </div>
-          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Alimentação</h3>
-        </div>
+          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 text-left">Alimentação</h3>
+        </button>
         <button
           onClick={onAddMeal}
           className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors flex-shrink-0"

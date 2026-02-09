@@ -24,11 +24,12 @@ interface PluggyFinanceSummary {
 interface PluggyFinanceSummaryCardProps {
   refreshKey?: number;
   valuesHidden?: boolean;
+  initialData?: PluggyFinanceSummary | null;
 }
 
-export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden }: PluggyFinanceSummaryCardProps) {
-  const [data, setData] = useState<PluggyFinanceSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden, initialData }: PluggyFinanceSummaryCardProps) {
+  const [data, setData] = useState<PluggyFinanceSummary | null>(initialData ?? null);
+  const [loading, setLoading] = useState(!initialData);
 
   // Counter animations
   const animBankBalance = useCountUp(data?.bankBalance ?? 0);
@@ -36,7 +37,16 @@ export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden }: PluggyFin
   const animExpense = useCountUp(data?.totalExpense ?? 0);
   const animToday = useCountUp(data?.todayExpense ?? 0);
 
+  // Sync initialData from parent
   useEffect(() => {
+    if (initialData) {
+      setData(initialData);
+      setLoading(false);
+    }
+  }, [initialData]);
+
+  useEffect(() => {
+    if (initialData) return; // Skip if parent provided data
     const load = async () => {
       try {
         const res = await fetch("/api/pluggy/finance-summary");
@@ -49,7 +59,7 @@ export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden }: PluggyFin
       }
     };
     load();
-  }, [refreshKey]);
+  }, [refreshKey, initialData]);
 
   const formatCurrency = (v: number) =>
     valuesHidden ? "R$ ••••" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);

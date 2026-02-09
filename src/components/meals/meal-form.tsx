@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Camera, Sparkles, Loader2 } from "lucide-react";
+import { X, Camera, Sparkles, Loader2, Pencil, Trash2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEAL_TYPES, MEAL_QUALITIES } from "@/lib/constants";
 import { MealPhotoEstimateModal } from "./meal-photo-estimate-modal";
 import { useMealTextEstimate } from "@/lib/hooks/use-meal-text-estimate";
-import type { MealPhotoEstimateResult } from "@/types/meal-estimate";
+import type { MealPhotoEstimateResult, MealPhotoEstimateItem } from "@/types/meal-estimate";
 
 interface EditMeal {
   id: string;
@@ -16,6 +16,7 @@ interface EditMeal {
   quality: string;
   time?: string | null;
   note?: string | null;
+  date?: string | null;
 }
 
 interface MealFormProps {
@@ -24,6 +25,7 @@ interface MealFormProps {
   onSuccess: (message: string, xp?: number, coins?: number) => void;
   onRefresh: () => void;
   editMeal?: EditMeal | null;
+  defaultDate?: string;
 }
 
 const qualityMap: Record<string, string> = {
@@ -35,9 +37,10 @@ const qualityMap: Record<string, string> = {
   pesada: "heavy",
 };
 
-export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: MealFormProps) {
+export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defaultDate }: MealFormProps) {
   const [type, setType] = useState("lunch");
   const [quality, setQuality] = useState("healthy");
+  const [date, setDate] = useState(() => defaultDate || new Date().toISOString().split("T")[0]);
   const [time, setTime] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,17 +51,114 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
   const [estimateSource, setEstimateSource] = useState<"photo" | "text" | null>(null);
   const textEstimate = useMealTextEstimate();
 
+  // Text estimate editing state (shown before applying)
+  const [pendingTextItems, setPendingTextItems] = useState<MealPhotoEstimateItem[]>([]);
+  const [pendingTextQuality, setPendingTextQuality] = useState<string>("ok");
+  const [isEditingTextEstimate, setIsEditingTextEstimate] = useState(false);
+
+  const pendingTextTotals = useMemo(() => {
+    if (pendingTextItems.length === 0) return null;
+    return {
+      caloriesKcal: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.caloriesKcal || 0), 0)),
+      macros: {
+        proteinG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.proteinG || 0), 0) * 10) / 10,
+        carbsG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.carbsG || 0), 0) * 10) / 10,
+        fatG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.fatG || 0), 0) * 10) / 10,
+      },
+    };
+  }, [pendingTextItems]);
+
   const isEditing = !!editMeal;
 
-  // Pre-fill form when editing
+  // Pre-fill form when editing or set default date
   useEffect(() => {
-    if (editMeal && isOpen) {
-      setType(editMeal.type);
-      setQuality(editMeal.quality);
-      setTime(editMeal.time || "");
-      setNote(editMeal.note || "");
+    if (isOpen) {
+      if (editMeal) {
+        setType(editMeal.type);
+        setQuality(editMeal.quality);
+        setTime(editMeal.time || "");
+        setNote(editMeal.note || "");
+        setDate(editMeal.date || defaultDate || new Date().toISOString().split("T")[0]);
+      } else {
+        setDate(defaultDate || new Date().toISOString().split("T")[0]);
+      }
     }
-  }, [editMeal, isOpen]);
+  }, [editMeal, isOpen, defaultDate]);
+
+  const handleShowTextEstimate = (result: MealPhotoEstimateResult) => {
+    setPendingTextItems(result.items.map(item => ({
+      ...item,
+      macros: item.macros ? { ...item.macros } : undefined,
+    })));
+    setPendingTextQuality(result.suggestedQuality);
+    setIsEditingTextEstimate(true);
+  };
+
+  // Extract numeric grams from a portion string like "150g", "150 g", "150"
+  const parseGrams = (portion: string): number | null => {
+    const match = portion.match(/(\d+(?:[.,]\d+)?)\s*g?$/i);
+    if (!match) return null;
+    return parseFloat(match[1].replace(",", "."));
+  };
+
+  const handleUpdateTextItem = (index: number, field: string, value: string | number) => {
+    setPendingTextItems(prev => {
+      const updated = [...prev];
+      const item = { ...updated[index] };
+
+      if (field === "name") {
+        item.name = value as string;
+      } else if (field === "estimatedPortion") {
+        const oldGrams = parseGrams(item.estimatedPortion || "");
+        const newGrams = parseGrams(value as string);
+        item.estimatedPortion = value as string;
+
+        if (oldGrams && newGrams && oldGrams > 0 && newGrams !== oldGrams) {
+          const ratio = newGrams / oldGrams;
+          item.caloriesKcal = Math.round((item.caloriesKcal || 0) * ratio);
+          if (item.macros) {
+            item.macros = {
+              proteinG: Math.round((item.macros.proteinG || 0) * ratio * 10) / 10,
+              carbsG: Math.round((item.macros.carbsG || 0) * ratio * 10) / 10,
+              fatG: Math.round((item.macros.fatG || 0) * ratio * 10) / 10,
+            };
+          }
+        }
+      } else if (field === "caloriesKcal") {
+        item.caloriesKcal = Number(value) || 0;
+      } else if (field === "proteinG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: Number(value) || 0 };
+      } else if (field === "carbsG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: Number(value) || 0 };
+      } else if (field === "fatG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: Number(value) || 0 };
+      }
+
+      updated[index] = item;
+      return updated;
+    });
+  };
+
+  const handleRemoveTextItem = (index: number) => {
+    setPendingTextItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleApplyTextEstimate = () => {
+    if (!pendingTextTotals || pendingTextItems.length === 0) return;
+    const finalResult: MealPhotoEstimateResult = {
+      items: pendingTextItems,
+      totals: pendingTextTotals,
+      suggestedQuality: pendingTextQuality as "healthy" | "ok" | "heavy",
+    };
+    handleApplyEstimate(finalResult, "text");
+    setPendingTextItems([]);
+    setIsEditingTextEstimate(false);
+  };
+
+  const handleCancelTextEstimate = () => {
+    setPendingTextItems([]);
+    setIsEditingTextEstimate(false);
+  };
 
   const handleApplyEstimate = (result: MealPhotoEstimateResult, source: "photo" | "text" = "photo") => {
     setEstimateResult(result);
@@ -93,6 +193,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
         quality,
         time,
         note,
+        date,
       };
 
       // Include macros if estimate was applied
@@ -142,10 +243,13 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
   const handleClose = () => {
     setType("lunch");
     setQuality("healthy");
+    setDate(defaultDate || new Date().toISOString().split("T")[0]);
     setTime("");
     setNote("");
     setEstimateResult(null);
     setEstimateSource(null);
+    setPendingTextItems([]);
+    setIsEditingTextEstimate(false);
     onClose();
   };
 
@@ -175,6 +279,19 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
 
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
             <div className="flex-1 overflow-y-auto px-6 space-y-4 pb-2">
+              {/* Data */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                  Data
+                </label>
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  max={new Date().toISOString().split("T")[0]}
+                />
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                   Tipo de Refeição
@@ -257,7 +374,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
                     disabled={!note.trim() || textEstimate.loading}
                     onClick={async () => {
                       const result = await textEstimate.estimate(note);
-                      if (result) handleApplyEstimate(result, "text");
+                      if (result) handleShowTextEstimate(result);
                     }}
                     className="mt-0.5 p-2.5 rounded-xl border border-zinc-700 text-zinc-400 hover:text-primary-400 hover:border-primary-500/50 transition-colors disabled:opacity-30 disabled:pointer-events-none"
                     title="Estimar macros do texto"
@@ -269,6 +386,127 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal }: Me
                   <p className="text-xs text-red-400 mt-1">{textEstimate.error}</p>
                 )}
               </div>
+
+              {/* Text estimate items editor (before applying) */}
+              {isEditingTextEstimate && pendingTextItems.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-primary-400">Itens estimados</span>
+                    <button
+                      type="button"
+                      onClick={handleCancelTextEstimate}
+                      className="text-xs text-zinc-500 hover:text-zinc-300"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+
+                  {pendingTextItems.map((item, i) => (
+                    <div key={i} className="p-3 rounded-lg bg-zinc-800/50 border border-zinc-700/50 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-zinc-100 flex-1 truncate">{item.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTextItem(i)}
+                          className="p-1 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors flex-shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Porção</label>
+                          <input
+                            type="text"
+                            value={item.estimatedPortion || ""}
+                            onChange={(e) => handleUpdateTextItem(i, "estimatedPortion", e.target.value)}
+                            placeholder="Ex: 150g"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Calorias</label>
+                          <input
+                            type="number"
+                            value={item.caloriesKcal || 0}
+                            onChange={(e) => handleUpdateTextItem(i, "caloriesKcal", e.target.value)}
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Prot (g)</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={item.macros?.proteinG || 0}
+                            onChange={(e) => handleUpdateTextItem(i, "proteinG", e.target.value)}
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Carb (g)</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={item.macros?.carbsG || 0}
+                            onChange={(e) => handleUpdateTextItem(i, "carbsG", e.target.value)}
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Gord (g)</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={item.macros?.fatG || 0}
+                            onChange={(e) => handleUpdateTextItem(i, "fatG", e.target.value)}
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Totals + Apply */}
+                  {pendingTextTotals && (
+                    <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-semibold text-zinc-100">Total</span>
+                        <span className="text-sm font-bold text-primary-400">
+                          {pendingTextTotals.caloriesKcal} kcal
+                        </span>
+                      </div>
+                      <div className="flex gap-3 text-[11px] text-zinc-400">
+                        <span>P: <strong className="text-zinc-200">{pendingTextTotals.macros.proteinG}g</strong></span>
+                        <span>C: <strong className="text-zinc-200">{pendingTextTotals.macros.carbsG}g</strong></span>
+                        <span>G: <strong className="text-zinc-200">{pendingTextTotals.macros.fatG}g</strong></span>
+                      </div>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={handleApplyTextEstimate}
+                    disabled={pendingTextItems.length === 0}
+                    className="w-full gap-1"
+                    size="sm"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Aplicar estimativa
+                  </Button>
+                </div>
+              )}
+
+              {isEditingTextEstimate && pendingTextItems.length === 0 && (
+                <div className="text-center py-3">
+                  <p className="text-xs text-zinc-500">Todos os itens foram removidos</p>
+                  <button type="button" onClick={handleCancelTextEstimate} className="text-xs text-primary-400 mt-1">
+                    Cancelar
+                  </button>
+                </div>
+              )}
 
               {/* Estimate badge if applied */}
               {estimateResult && (

@@ -9,6 +9,7 @@ import { WATER_QUICK_ADD } from "@/lib/constants";
 interface WaterCardProps {
   onRefresh?: () => void;
   refreshKey?: number;
+  onNavigate?: () => void;
 }
 
 interface WaterIntake {
@@ -17,7 +18,7 @@ interface WaterIntake {
   date: string;
 }
 
-export function WaterCard({ onRefresh, refreshKey }: WaterCardProps) {
+export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps) {
   const [water, setWater] = useState<WaterIntake>({
     milliliters: 0,
     goalReached: false,
@@ -142,7 +143,10 @@ export function WaterCard({ onRefresh, refreshKey }: WaterCardProps) {
                 : 'text-cyan-600 dark:text-cyan-400'
             }`} />
           </div>
-          <div>
+          <button
+            onClick={onNavigate}
+            className="text-left hover:opacity-80 transition-opacity"
+          >
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
               Hidratação
             </h3>
@@ -152,7 +156,7 @@ export function WaterCard({ onRefresh, refreshKey }: WaterCardProps) {
                 <span className="font-medium">Meta atingida!</span>
               </div>
             )}
-          </div>
+          </button>
         </div>
       </div>
 

@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel, checkLevelUp } from "@/lib/levels";
 
-// PUT — resolver ou editar lembrete
+// PUT — resolver, editar ou restaurar lembrete
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -24,6 +24,19 @@ export async function PUT(
 
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    // Restaurar lembrete (do histórico de volta pra ativo)
+    if (body.restore === true) {
+      const updated = await prisma.reminder.update({
+        where: { id },
+        data: {
+          resolved: false,
+          resolvedAt: null,
+          deletedAt: null,
+        },
+      });
+      return NextResponse.json({ reminder: updated });
     }
 
     const isResolving = body.resolved === true && !existing.resolved;
@@ -96,7 +109,7 @@ export async function PUT(
   }
 }
 
-// DELETE — exclui lembrete
+// DELETE — soft delete (marca como excluído)
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -117,7 +130,10 @@ export async function DELETE(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    await prisma.reminder.delete({ where: { id } });
+    await prisma.reminder.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

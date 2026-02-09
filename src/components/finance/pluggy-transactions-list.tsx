@@ -16,9 +16,11 @@ import type { PluggyTransaction, PluggyAccount } from "@/types";
 interface PluggyTransactionsListProps {
   refreshKey?: number;
   valuesHidden?: boolean;
+  dateFrom?: string;
+  dateTo?: string;
 }
 
-export function PluggyTransactionsList({ refreshKey, valuesHidden }: PluggyTransactionsListProps) {
+export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dateTo }: PluggyTransactionsListProps) {
   const [transactions, setTransactions] = useState<PluggyTransaction[]>([]);
   const [accounts, setAccounts] = useState<(PluggyAccount & { pluggyItem: { id: string; connectorName: string | null; status: string } })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,9 +44,11 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden }: PluggyTrans
   const loadTransactions = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), limit: "20" });
+      const params = new URLSearchParams({ page: String(page), limit: "10" });
       if (filterAccount) params.set("accountId", filterAccount);
       if (filterType) params.set("type", filterType);
+      if (dateFrom) params.set("from", dateFrom);
+      if (dateTo) params.set("to", dateTo);
 
       const res = await fetch(`/api/pluggy/transactions?${params}`);
       const data = await res.json();
@@ -56,7 +60,12 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden }: PluggyTrans
     } finally {
       setLoading(false);
     }
-  }, [page, filterAccount, filterType]);
+  }, [page, filterAccount, filterType, dateFrom, dateTo]);
+
+  // Reset page when date range changes
+  useEffect(() => {
+    setPage(1);
+  }, [dateFrom, dateTo]);
 
   useEffect(() => {
     loadAccounts();

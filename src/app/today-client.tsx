@@ -504,7 +504,11 @@ export default function TodayPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent" />
+        <div className="dot-spinner">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="dot-spinner__dot" style={{ animationDelay: `${i * 0.15}s`, transform: `rotate(${i * 45}deg) translateY(-18px)` }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -742,6 +746,7 @@ export default function TodayPage() {
                   onAddTransaction={() => setIsTransactionFormOpen(true)}
                   refreshKey={financeRefreshKey}
                   onCategoryClick={(name, emoji, color) => setFinanceDrillDown({ name, emoji, color })}
+                  onNavigate={() => setActiveTab("finance")}
                 />
               ),
               "quick-actions": (
@@ -803,6 +808,7 @@ export default function TodayPage() {
                 <MealQuickCard
                   onAddMeal={() => setIsMealFormOpen(true)}
                   refreshKey={mealRefreshKey}
+                  onNavigate={() => setActiveTab("meals")}
                 />
               ),
               "macros": (
@@ -818,6 +824,7 @@ export default function TodayPage() {
                     setWaterRefreshKey(prev => prev + 1);
                   }}
                   refreshKey={waterRefreshKey}
+                  onNavigate={() => setActiveTab("meals")}
                 />
               ),
               "reminders": (
@@ -993,12 +1000,14 @@ export default function TodayPage() {
             onAddTransaction={() => setIsTransactionFormOpen(true)}
             refreshKey={financeRefreshKey}
             onCategoryClick={(name, emoji, color) => setFinanceDrillDown({ name, emoji, color })}
+            onNavigate={() => setActiveTab("finance")}
           />
 
           {/* Alimentação Card - Full Width */}
           <MealQuickCard
             onAddMeal={() => setIsMealFormOpen(true)}
             refreshKey={mealRefreshKey}
+            onNavigate={() => setActiveTab("meals")}
           />
 
           {/* Macros & Calorias Card - Full Width */}
@@ -1014,6 +1023,7 @@ export default function TodayPage() {
               setWaterRefreshKey(prev => prev + 1);
             }}
             refreshKey={waterRefreshKey}
+            onNavigate={() => setActiveTab("meals")}
           />
 
           {/* Lembretes Card - Full Width */}

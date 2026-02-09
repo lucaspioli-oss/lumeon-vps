@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 
 type PluggyProduct = "ACCOUNTS" | "CREDIT_CARDS" | "TRANSACTIONS" | "IDENTITY" | "INVESTMENTS" | "PAYMENT_DATA" | "LOANS";
 
-const DEFAULT_PRODUCTS: PluggyProduct[] = ["ACCOUNTS", "CREDIT_CARDS", "TRANSACTIONS", "IDENTITY"];
+const DEFAULT_PRODUCTS: PluggyProduct[] = ["ACCOUNTS", "CREDIT_CARDS", "TRANSACTIONS", "IDENTITY", "INVESTMENTS", "PAYMENT_DATA", "LOANS"];
 
 interface PluggyConnectModalProps {
   isOpen: boolean;

@@ -28,7 +28,17 @@ export async function POST(request: NextRequest) {
 
     const safeDescription = description.trim().slice(0, 500);
 
-    const result = await estimateFromText(safeDescription);
+    const { result, usage } = await estimateFromText(safeDescription);
+
+    // Log AI usage (non-blocking)
+    import("@/lib/ai-usage").then(({ logAiUsage }) =>
+      logAiUsage({
+        userId: session.user.id,
+        type: "meal_estimate_text",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      }).catch(() => {})
+    );
 
     return NextResponse.json({ ok: true, result });
   } catch (error) {

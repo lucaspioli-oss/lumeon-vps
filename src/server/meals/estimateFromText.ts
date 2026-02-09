@@ -51,9 +51,11 @@ REGRAS DO JSON:
 
 export async function estimateFromText(
   description: string
-): Promise<MealPhotoEstimateResult> {
+): Promise<{ result: MealPhotoEstimateResult; usage: { inputTokens: number; outputTokens: number } }> {
   let attempts = 0;
   const maxAttempts = 2;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
 
   while (attempts < maxAttempts) {
     attempts++;
@@ -75,11 +77,17 @@ export async function estimateFromText(
         max_tokens: 2000,
       });
 
+      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+
       const raw = completion.choices[0]?.message?.content;
       if (!raw) throw new Error("Empty OpenAI response");
 
       const parsed = JSON.parse(raw);
-      return normalizeEstimateResult(parsed);
+      return {
+        result: normalizeEstimateResult(parsed),
+        usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens },
+      };
     } catch (error) {
       console.error(
         `[MealTextEstimate] Attempt ${attempts} failed:`,

@@ -45,12 +45,11 @@ interface MealPlanCardProps {
   onCreatePlan: () => void;
   onAdjust: () => void;
   onRegenerate: () => void;
-  onDelete: () => void;
+  onDelete: (keepGoals?: boolean) => void;
   onQuickAdd?: (payload: QuickAddPayload) => Promise<void>;
-  generationCount?: number;
-  adjustmentCount?: number;
-  maxGenerations?: number;
-  maxAdjustments?: number;
+  monthlyUsed?: number;
+  monthlyLimit?: number;
+  monthlyRemaining?: number;
   dailyCalories?: number;
   dailyProteinG?: number;
   dailyCarbsG?: number;
@@ -271,10 +270,12 @@ function DeleteConfirmModal({
   isOpen,
   onClose,
   onConfirm,
+  hasGoals,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (keepGoals?: boolean) => void;
+  hasGoals: boolean;
 }) {
   if (!isOpen) return null;
 
@@ -295,17 +296,40 @@ function DeleteConfirmModal({
             Excluir plano?
           </h3>
         </div>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-6">
-          Tem certeza que deseja excluir o seu plano alimentar? Esta ação não pode ser desfeita.
+        <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
+          Tem certeza que deseja excluir o seu plano alimentar?
         </p>
-        <div className="flex gap-3">
-          <Button variant="secondary" onClick={onClose} className="flex-1">
-            Cancelar
-          </Button>
-          <Button variant="danger" onClick={onConfirm} className="flex-1">
-            Excluir
-          </Button>
-        </div>
+        {hasGoals ? (
+          <div className="space-y-2">
+            <button
+              onClick={() => onConfirm(true)}
+              className="w-full py-2.5 px-4 rounded-xl bg-red-500/10 border border-red-500/30 text-sm font-medium text-red-400 hover:bg-red-500/20 transition-colors"
+            >
+              Excluir plano, manter metas de macros
+            </button>
+            <button
+              onClick={() => onConfirm(false)}
+              className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 border border-zinc-700 text-sm font-medium text-zinc-400 hover:bg-zinc-700 transition-colors"
+            >
+              Excluir tudo (plano + metas)
+            </button>
+            <button
+              onClick={onClose}
+              className="w-full py-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-3">
+            <Button variant="secondary" onClick={onClose} className="flex-1">
+              Cancelar
+            </Button>
+            <Button variant="danger" onClick={() => onConfirm(false)} className="flex-1">
+              Excluir
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -320,10 +344,9 @@ export function MealPlanCard({
   onRegenerate,
   onDelete,
   onQuickAdd,
-  generationCount = 0,
-  adjustmentCount = 0,
-  maxGenerations = 3,
-  maxAdjustments = 3,
+  monthlyUsed = 0,
+  monthlyLimit = 5,
+  monthlyRemaining = 5,
   dailyCalories,
   dailyProteinG,
   dailyCarbsG,
@@ -333,8 +356,7 @@ export function MealPlanCard({
 }: MealPlanCardProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  const canRegenerate = generationCount < maxGenerations;
-  const canAdjust = adjustmentCount < maxAdjustments;
+  const canUseAi = monthlyRemaining > 0;
 
   // STATE 0: Loading
   if (loading) {
@@ -389,9 +411,10 @@ export function MealPlanCard({
       <DeleteConfirmModal
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        onConfirm={() => {
+        hasGoals={!!(dailyCalories && dailyCalories > 0)}
+        onConfirm={(keepGoals) => {
           setShowDeleteModal(false);
-          onDelete();
+          onDelete(keepGoals);
         }}
       />
 
@@ -407,11 +430,11 @@ export function MealPlanCard({
           <div className="flex items-center gap-1">
             <button
               onClick={onAdjust}
-              disabled={!canAdjust}
-              title={canAdjust ? "Ajustar" : `Limite de ajustes atingido (${maxAdjustments}/${maxAdjustments})`}
+              disabled={!canUseAi}
+              title={canUseAi ? "Ajustar" : `Limite mensal atingido (${monthlyUsed}/${monthlyLimit})`}
               className={cn(
                 "p-2 rounded-lg transition-colors",
-                canAdjust
+                canUseAi
                   ? "hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   : "opacity-40 cursor-not-allowed"
               )}
@@ -420,11 +443,11 @@ export function MealPlanCard({
             </button>
             <button
               onClick={onRegenerate}
-              disabled={!canRegenerate}
-              title={canRegenerate ? "Regerar" : `Limite de gerações atingido (${maxGenerations}/${maxGenerations})`}
+              disabled={!canUseAi}
+              title={canUseAi ? "Regerar" : `Limite mensal atingido (${monthlyUsed}/${monthlyLimit})`}
               className={cn(
                 "p-2 rounded-lg transition-colors",
-                canRegenerate
+                canUseAi
                   ? "hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   : "opacity-40 cursor-not-allowed"
               )}
@@ -477,21 +500,21 @@ export function MealPlanCard({
           </div>
         )}
 
-        {/* Usage limits */}
-        <div className="flex items-center gap-3 text-xs text-zinc-500 mb-3">
+        {/* Monthly usage */}
+        <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
+          <Sparkles className="w-3.5 h-3.5 text-primary-500" />
           <span>
-            Gerações: <span className="font-medium text-zinc-300">{generationCount}/{maxGenerations}</span>
+            IA este mês: <span className="font-medium text-zinc-300">{monthlyUsed}/{monthlyLimit}</span>
           </span>
-          <span className="text-zinc-700">|</span>
-          <span>
-            Ajustes: <span className="font-medium text-zinc-300">{adjustmentCount}/{maxAdjustments}</span>
-          </span>
+          {monthlyRemaining <= 2 && monthlyRemaining > 0 && (
+            <span className="text-amber-400 font-medium">
+              ({monthlyRemaining} restante{monthlyRemaining !== 1 ? "s" : ""})
+            </span>
+          )}
+          {monthlyRemaining === 0 && (
+            <span className="text-red-400 font-medium">Limite atingido</span>
+          )}
         </div>
-
-        {/* Disclaimer */}
-        <p className="text-xs text-zinc-400 dark:text-zinc-500 mb-4 italic">
-          {plan.meta.disclaimer}
-        </p>
 
         {/* Meals accordion */}
         <div className="space-y-2 mb-4">

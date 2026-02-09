@@ -9,7 +9,19 @@ export async function POST() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const classified = await classifyTransactions(session.user.id);
+    const { classified, usage } = await classifyTransactions(session.user.id);
+
+    // Log AI usage if tokens were used
+    if (usage.inputTokens > 0) {
+      const { logAiUsage } = await import("@/lib/ai-usage");
+      await logAiUsage({
+        userId: session.user.id,
+        type: "transaction_classify",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        metadata: { classifiedCount: classified },
+      });
+    }
 
     return NextResponse.json({ classified });
   } catch (error) {

@@ -2,16 +2,39 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 
-// GET — lista lembretes ativos
-export async function GET() {
+// GET — lista lembretes ativos ou histórico
+export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const history = searchParams.get("history") === "true";
+
+    if (history) {
+      // Histórico: resolvidos + excluídos
+      const reminders = await prisma.reminder.findMany({
+        where: {
+          userId: session.user.id,
+          OR: [
+            { resolved: true },
+            { deletedAt: { not: null } },
+          ],
+        },
+        orderBy: { updatedAt: "desc" },
+      });
+      return NextResponse.json(reminders);
+    }
+
+    // Ativos: não resolvidos e não excluídos
     const reminders = await prisma.reminder.findMany({
-      where: { userId: session.user.id, resolved: false },
+      where: {
+        userId: session.user.id,
+        resolved: false,
+        deletedAt: null,
+      },
       orderBy: { createdAt: "desc" },
     });
 

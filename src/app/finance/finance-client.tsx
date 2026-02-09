@@ -11,12 +11,13 @@ import { TransactionManagementModal } from "@/components/finance/transaction-man
 import { BalanceLineChart } from "@/components/finance/balance-line-chart";
 import { IncomeExpenseBarChart } from "@/components/finance/income-expense-bar-chart";
 import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
-import { TransactionList } from "@/components/finance/transaction-list";
 import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 import { PluggyFinanceSummaryCard } from "@/components/finance/pluggy-finance-summary-card";
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
+import { LoanSummaryCard } from "@/components/finance/loan-summary-card";
 import { CategoryTransactionsModal } from "@/components/finance/category-transactions-modal";
+import { IncomeExpenseDetailModal } from "@/components/finance/income-expense-detail-modal";
 import {
   TrendingUp,
   TrendingDown,
@@ -30,6 +31,7 @@ import {
   EyeOff,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -73,13 +75,13 @@ interface GroupData {
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Receitas, despesas e saldo" },
   { id: "pluggy-summary", title: "Visão Bancária", description: "Dados reais das contas conectadas" },
+  { id: "loans", title: "Empréstimos", description: "Saldo devedor e parcelas" },
   { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
   { id: "balance-chart", title: "Evolução do Saldo", description: "Gráfico de evolução do saldo" },
   { id: "income-expense-chart", title: "Receitas vs Despesas", description: "Comparativo de receitas e despesas" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
   { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
   { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
-  { id: "transaction-list", title: "Transações Manuais", description: "Transações inseridas manualmente" },
   { id: "insights", title: "Insights", description: "Insights do período" },
 ];
 
@@ -91,17 +93,71 @@ const FINANCE_LEFT_SECTIONS: PageSection[] = [
 ];
 
 const FINANCE_RIGHT_SECTIONS: PageSection[] = [
+  { id: "loans", title: "Empréstimos", description: "Saldo devedor e parcelas" },
   { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
   { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
   { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
-  { id: "transaction-list", title: "Transações Manuais", description: "Transações inseridas manualmente" },
   { id: "insights", title: "Insights", description: "Insights do período" },
 ];
 
-type PeriodType = "today" | "day" | "week" | "thismonth" | "custom";
+type PeriodType = "today" | "day" | "week" | "thismonth" | "month" | "year" | "custom";
+
+function getDateRange(period: PeriodType, month: string, cStart: string, cEnd: string): { from: string; to: string } {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  switch (period) {
+    case "today":
+      return { from: today, to: today };
+    case "day": {
+      const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      return { from: s.toISOString().split("T")[0], to: today };
+    }
+    case "week": {
+      const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+      return { from: s.toISOString().split("T")[0], to: today };
+    }
+    case "thismonth": {
+      const [y, m] = month.split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      return { from: `${y}-${String(m).padStart(2, "0")}-01`, to: `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` };
+    }
+    case "month": {
+      const s = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+      return { from: s.toISOString().split("T")[0], to: today };
+    }
+    case "year": {
+      const s = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate() + 1);
+      return { from: s.toISOString().split("T")[0], to: today };
+    }
+    case "custom":
+      return { from: cStart, to: cEnd };
+    default:
+      return { from: today, to: today };
+  }
+}
 
 const HIDDEN_KEY = "lifequest-finance-hidden";
+
+interface PluggyFinanceSummaryData {
+  hasData: boolean;
+  bankBalance: number;
+  totalIncome: number;
+  totalExpense: number;
+  todayExpense: number;
+  accountsCount: number;
+  lastSyncAt: string | null;
+  creditCards?: Array<{
+    accountId: string;
+    name: string;
+    connectorName: string;
+    currentBill: number;
+    creditLimit: number;
+    creditUsed: number;
+    creditAvailable: number;
+    billDueDay: number | null;
+  }>;
+}
 
 export default function FinancePage() {
   const [stats, setStats] = useState<UserStats | null>(null);
@@ -109,6 +165,7 @@ export default function FinancePage() {
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [categoryData, setCategoryData] = useState<CategoryData[]>([]);
   const [groupData, setGroupData] = useState<GroupData[]>([]);
+  const [pluggyData, setPluggyData] = useState<PluggyFinanceSummaryData | null>(null);
   const [period, setPeriod] = useState<PeriodType>("week");
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
@@ -124,10 +181,12 @@ export default function FinancePage() {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [valuesHidden, setValuesHidden] = useState(true);
-  const [drillDownCategory, setDrillDownCategory] = useState<{ name: string; emoji: string; color: string } | null>(null);
+  const [drillDownCategory, setDrillDownCategory] = useState<{ name: string; emoji: string; color: string; groupId?: string } | null>(null);
+  const [detailType, setDetailType] = useState<"income" | "expense" | "result" | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
-  const handleCategoryClick = useCallback((name: string, emoji: string, color: string) => {
-    setDrillDownCategory({ name, emoji, color });
+  const handleCategoryClick = useCallback((name: string, emoji: string, color: string, groupId?: string) => {
+    setDrillDownCategory({ name, emoji, color, groupId });
   }, []);
 
   // Sync client-side state after hydration to avoid React #418 mismatch
@@ -142,16 +201,6 @@ export default function FinancePage() {
   const animPBal = useCountUp(summary?.periodBalance ?? 0);
   const animCBal = useCountUp(summary?.currentBalance ?? 0);
   const animTodayExpense = useCountUp(summary?.todayExpense || 0);
-
-  // Auto-refresh when Pluggy data changes (connect/sync/delete)
-  useEffect(() => {
-    const handler = () => {
-      loadData();
-      setRefreshKey((k) => k + 1);
-    };
-    window.addEventListener("pluggy-data-changed", handler);
-    return () => window.removeEventListener("pluggy-data-changed", handler);
-  }, [loadData]);
 
   const toggleHidden = () => {
     setValuesHidden((prev) => {
@@ -171,11 +220,14 @@ export default function FinancePage() {
       }
       const summaryUrl = `/api/finance/summary?${params}`;
       const chartUrl = `/api/finance/chart-data?${params}`;
+      const dateRange = getDateRange(period, selectedMonth, customStart, customEnd);
+      const pluggyUrl = `/api/pluggy/finance-summary?from=${dateRange.from}&to=${dateRange.to}`;
 
-      const [statsRes, summaryRes, chartRes] = await Promise.all([
+      const [statsRes, summaryRes, chartRes, pluggyRes] = await Promise.all([
         fetch("/api/stats"),
         fetch(summaryUrl),
         fetch(chartUrl),
+        fetch(pluggyUrl).catch(() => null),
       ]);
 
       const [statsData, summaryData, chartResData] = await Promise.all([
@@ -184,11 +236,14 @@ export default function FinancePage() {
         chartRes.json(),
       ]);
 
+      const pluggySummaryData = pluggyRes && pluggyRes.ok ? await pluggyRes.json() : null;
+
       setStats(statsData);
       setSummary(summaryData);
       setChartData(chartResData.chartData || []);
       setCategoryData(chartResData.categoryBreakdown || []);
       setGroupData(chartResData.groupBreakdown || []);
+      setPluggyData(pluggySummaryData);
       setRefreshKey((k) => k + 1);
     } catch (error) {
       console.error("Error loading finance data:", error);
@@ -197,8 +252,46 @@ export default function FinancePage() {
     }
   }, [period, selectedMonth, customStart, customEnd]);
 
+  // Auto-refresh when Pluggy data changes (connect/sync/delete)
+  useEffect(() => {
+    const handler = () => {
+      loadData();
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener("pluggy-data-changed", handler);
+    return () => window.removeEventListener("pluggy-data-changed", handler);
+  }, [loadData]);
+
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  const handleSyncAll = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/pluggy/items");
+      if (!res.ok) { setSyncing(false); return; }
+      const data = await res.json();
+      const items = (data.items || []).filter((i: any) => i.status !== "DISCONNECTED");
+      if (items.length === 0) { setSyncing(false); return; }
+      await Promise.all(
+        items.map((item: any) =>
+          fetch(`/api/pluggy/items/${item.id}/sync`, { method: "POST" }).catch(() => null)
+        )
+      );
+      // Wait for sync to process, then refresh
+      setTimeout(() => {
+        loadData();
+        window.dispatchEvent(new Event("pluggy-data-changed"));
+      }, 5000);
+      setTimeout(() => {
+        loadData();
+        window.dispatchEvent(new Event("pluggy-data-changed"));
+        setSyncing(false);
+      }, 15000);
+    } catch {
+      setSyncing(false);
+    }
   }, [loadData]);
 
   const formatCurrency = (value: number) => {
@@ -212,7 +305,11 @@ export default function FinancePage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent" />
+        <div className="dot-spinner">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="dot-spinner__dot" style={{ animationDelay: `${i * 0.15}s`, transform: `rotate(${i * 45}deg) translateY(-18px)` }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -247,6 +344,8 @@ export default function FinancePage() {
           { value: "day" as const, label: "7 dias" },
           { value: "week" as const, label: "30 dias" },
           { value: "thismonth" as const, label: "Este mês" },
+          { value: "month" as const, label: "6 meses" },
+          { value: "year" as const, label: "12 meses" },
           { value: "custom" as const, label: "Personalizado" },
         ].map((p) => (
           <Button
@@ -322,7 +421,7 @@ export default function FinancePage() {
 
   const summaryCards = (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <Card className="p-4 border-l-4 border-l-green-500">
+      <Card className="p-4 border-l-4 border-l-green-500 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-zinc-400">Receitas</span>
           <ArrowUpRight className="w-4 h-4 text-green-500" />
@@ -332,7 +431,7 @@ export default function FinancePage() {
         </p>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-red-500">
+      <Card className="p-4 border-l-4 border-l-red-500 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-zinc-400">Despesas</span>
           <ArrowDownRight className="w-4 h-4 text-red-500" />
@@ -343,9 +442,10 @@ export default function FinancePage() {
       </Card>
 
       <Card
-        className={`p-4 border-l-4 ${
+        className={`p-4 border-l-4 cursor-pointer hover:bg-zinc-800/50 transition-colors ${
           pBal >= 0 ? "border-l-blue-500" : "border-l-orange-500"
         }`}
+        onClick={() => setDetailType("result")}
       >
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-zinc-400">Resultado</span>
@@ -424,8 +524,6 @@ export default function FinancePage() {
     </Card>
   );
 
-  const transactionList = <TransactionList refreshKey={refreshKey} month={period === "thismonth" ? selectedMonth : undefined} valuesHidden={valuesHidden} />;
-
   const insights = (
     <Card className="p-5 border border-primary-800">
       <div className="flex items-start gap-3">
@@ -460,22 +558,24 @@ export default function FinancePage() {
     </Card>
   );
 
-  const pluggySummary = <PluggyFinanceSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
+  const pluggySummary = <PluggyFinanceSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} initialData={pluggyData} />;
+  const loansSummary = <LoanSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
   const creditCards = <CreditCardSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
   const bankConnections = <OpenFinanceSection refreshKey={refreshKey} />;
-  const bankTransactions = <PluggyTransactionsList refreshKey={refreshKey} valuesHidden={valuesHidden} />;
+  const txDateRange = getDateRange(period, selectedMonth, customStart, customEnd);
+  const bankTransactions = <PluggyTransactionsList refreshKey={refreshKey} valuesHidden={valuesHidden} dateFrom={txDateRange.from} dateTo={txDateRange.to} />;
 
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
     "pluggy-summary": pluggySummary,
+    "loans": loansSummary,
     "credit-cards": creditCards,
     "balance-chart": balanceChart,
     "income-expense-chart": incomeExpenseChart,
     "category-breakdown": categoryBreakdown,
     "bank-connections": bankConnections,
     "bank-transactions": bankTransactions,
-    "transaction-list": transactionList,
     "insights": insights,
   };
 
@@ -495,8 +595,23 @@ export default function FinancePage() {
           categoryName={drillDownCategory.name}
           categoryEmoji={drillDownCategory.emoji}
           categoryColor={drillDownCategory.color}
+          groupId={drillDownCategory.groupId}
           month={selectedMonth}
           period={period}
+          startDate={period === "custom" ? customStart : undefined}
+          endDate={period === "custom" ? customEnd : undefined}
+        />
+      )}
+      {detailType && (
+        <IncomeExpenseDetailModal
+          isOpen
+          onClose={() => setDetailType(null)}
+          filterType={detailType}
+          period={period}
+          month={selectedMonth}
+          startDate={period === "custom" ? customStart : undefined}
+          endDate={period === "custom" ? customEnd : undefined}
+          valuesHidden={valuesHidden}
         />
       )}
 
@@ -510,11 +625,21 @@ export default function FinancePage() {
                period === "day" ? "Últimos 7 dias" :
                period === "week" ? "Últimos 30 dias" :
                period === "thismonth" ? format(new Date(selectedMonth + "-15"), "MMMM yyyy", { locale: ptBR }) :
+               period === "month" ? "Últimos 6 meses" :
+               period === "year" ? "Últimos 12 meses" :
                period === "custom" && customStart && customEnd ? `${customStart.split("-").reverse().join("/")} — ${customEnd.split("-").reverse().join("/")}` :
                "—"}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleSyncAll}
+              disabled={syncing}
+              className="p-2 rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50"
+              title="Sincronizar dados bancários"
+            >
+              <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
+            </button>
             <button
               onClick={toggleHidden}
               className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"

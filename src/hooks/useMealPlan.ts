@@ -11,7 +11,7 @@ interface UseMealPlanReturn {
   data: MealPlanData;
   generatePlan: (payload: MealPlanOnboarding) => Promise<MealPlanJson | null>;
   adjustPlan: (adjustmentText: string) => Promise<MealPlanJson | null>;
-  deletePlan: () => Promise<boolean>;
+  deletePlan: (keepGoals?: boolean) => Promise<boolean>;
   refetch: () => Promise<void>;
 }
 
@@ -40,10 +40,9 @@ export function useMealPlan(): UseMealPlanReturn {
         hasPlan: json.hasPlan,
         plan: json.plan,
         onboarding: json.onboarding,
-        generationCount: json.generationCount,
-        adjustmentCount: json.adjustmentCount,
-        maxGenerations: json.maxGenerations,
-        maxAdjustments: json.maxAdjustments,
+        monthlyUsed: json.monthlyUsed,
+        monthlyLimit: json.monthlyLimit,
+        monthlyRemaining: json.monthlyRemaining,
         dailyCalories: json.dailyCalories,
         dailyProteinG: json.dailyProteinG,
         dailyCarbsG: json.dailyCarbsG,
@@ -106,11 +105,8 @@ export function useMealPlan(): UseMealPlanReturn {
         throw new Error(json.error || "Erro ao ajustar plano");
       }
 
-      setData((prev) => ({
-        ...prev,
-        plan: json.plan,
-        adjustmentCount: json.adjustmentCount,
-      }));
+      // Refetch to get updated monthly usage
+      await fetchPlan();
 
       return json.plan;
     } catch (err) {
@@ -123,13 +119,18 @@ export function useMealPlan(): UseMealPlanReturn {
     }
   }, []);
 
-  const deletePlan = useCallback(async (): Promise<boolean> => {
+  const deletePlan = useCallback(async (keepGoals?: boolean): Promise<boolean> => {
     try {
       setError(null);
-      const res = await fetch("/api/meals/plan", { method: "DELETE" });
+      const url = keepGoals ? "/api/meals/plan?keepGoals=true" : "/api/meals/plan";
+      const res = await fetch(url, { method: "DELETE" });
       if (!res.ok) throw new Error("Erro ao excluir plano");
 
-      setData({ hasPlan: false, plan: null, onboarding: null });
+      if (keepGoals) {
+        setData(prev => ({ ...prev, hasPlan: false, plan: null }));
+      } else {
+        setData({ hasPlan: false, plan: null, onboarding: null });
+      }
       return true;
     } catch (err) {
       console.error("[useMealPlan] delete error:", err);

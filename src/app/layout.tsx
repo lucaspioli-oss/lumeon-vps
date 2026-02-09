@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { DynamicBackground } from "@/components/ui/dynamic-background";
 import { ClientProviders } from "@/components/providers/client-providers";
+import { auth } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,11 +11,14 @@ export const metadata: Metadata = {
   description: "Gamified habit tracking for a better life",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await auth();
+  const showAdmin = isAdmin(session?.user?.email);
+
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <body className="antialiased min-h-screen bg-zinc-950" suppressHydrationWarning>
@@ -22,7 +27,7 @@ export default function RootLayout({
           <div className="pb-20 relative">
             {children}
           </div>
-          <BottomNav />
+          <BottomNav isAdmin={showAdmin} />
         </ClientProviders>
       </body>
     </html>

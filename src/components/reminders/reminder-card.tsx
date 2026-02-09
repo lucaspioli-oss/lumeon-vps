@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { Bell, Plus, Check, Trash2, DollarSign } from "lucide-react";
+import { Bell, Plus, Check, Trash2, DollarSign, History, RotateCcw } from "lucide-react";
 import type { Reminder } from "@/types";
 
 interface ReminderCardProps {
@@ -15,7 +15,10 @@ interface ReminderCardProps {
 
 export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey }: ReminderCardProps) {
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [historyItems, setHistoryItems] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmResolveId, setConfirmResolveId] = useState<string | null>(null);
 
@@ -32,18 +35,34 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
     }
   }, []);
 
+  const loadHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await fetch("/api/reminders?history=true");
+      if (res.ok) {
+        setHistoryItems(await res.json());
+      }
+    } catch (error) {
+      console.error("Error loading history:", error);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadReminders();
   }, [loadReminders, refreshKey]);
 
+  useEffect(() => {
+    if (showHistory) loadHistory();
+  }, [showHistory, loadHistory, refreshKey]);
+
   const handleResolve = async (reminder: Reminder) => {
-    // Se tem valor, perguntar se quer registrar como despesa
     if (reminder.amount && reminder.amount > 0 && confirmResolveId !== reminder.id) {
       setConfirmResolveId(reminder.id);
       return;
     }
 
-    // Optimistic update
     setReminders(prev => prev.filter(r => r.id !== reminder.id));
     setConfirmResolveId(null);
 
@@ -59,6 +78,8 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
       if (data.xp && onXpGain) {
         onXpGain(data.xp, data.coins, data.leveledUp, data.newLevel, data.newTitle);
       }
+
+      if (showHistory) loadHistory();
     } catch (error) {
       console.error("Error resolving reminder:", error);
       loadReminders();
@@ -66,7 +87,6 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
   };
 
   const handleResolveAndRegister = async (reminder: Reminder) => {
-    // Resolve o lembrete
     setReminders(prev => prev.filter(r => r.id !== reminder.id));
     setConfirmResolveId(null);
 
@@ -83,10 +103,11 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
         onXpGain(data.xp, data.coins, data.leveledUp, data.newLevel, data.newTitle);
       }
 
-      // Abre o form de transacao pre-preenchido
       if (onResolveWithAmount && reminder.amount) {
         onResolveWithAmount(reminder.amount, reminder.title);
       }
+
+      if (showHistory) loadHistory();
     } catch (error) {
       console.error("Error resolving reminder:", error);
       loadReminders();
@@ -104,10 +125,38 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
 
     try {
       await fetch(`/api/reminders/${id}`, { method: "DELETE" });
+      if (showHistory) loadHistory();
     } catch (error) {
       console.error("Error deleting reminder:", error);
       loadReminders();
     }
+  };
+
+  const handleRestore = async (id: string) => {
+    setHistoryItems(prev => prev.filter(r => r.id !== id));
+
+    try {
+      await fetch(`/api/reminders/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restore: true }),
+      });
+      loadReminders();
+    } catch (error) {
+      console.error("Error restoring reminder:", error);
+      loadHistory();
+    }
+  };
+
+  const formatDate = (dateStr: string | Date | null | undefined) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   if (loading) {
@@ -137,15 +186,27 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
             )}
           </div>
         </div>
-        <button
-          onClick={onAdd}
-          className="p-2.5 rounded-xl hover:bg-zinc-800 transition-colors flex-shrink-0"
-        >
-          <Plus className="w-5 h-5 text-zinc-400 flex-shrink-0" />
-        </button>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <button
+            onClick={() => setShowHistory(!showHistory)}
+            className={cn(
+              "p-2.5 rounded-xl transition-colors flex-shrink-0",
+              showHistory ? "bg-primary-900/30 text-primary-400" : "hover:bg-zinc-800 text-zinc-500"
+            )}
+            title="Historico"
+          >
+            <History className="w-4.5 h-4.5" />
+          </button>
+          <button
+            onClick={onAdd}
+            className="p-2.5 rounded-xl hover:bg-zinc-800 transition-colors flex-shrink-0"
+          >
+            <Plus className="w-5 h-5 text-zinc-400 flex-shrink-0" />
+          </button>
+        </div>
       </div>
 
-      {/* Lista */}
+      {/* Lista ativa */}
       {reminders.length === 0 ? (
         <div className="text-center py-4">
           <p className="text-sm text-[#8A8F98]">Nenhum lembrete pendente</p>
@@ -220,7 +281,6 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                   <button
                     onClick={() => {
                       setConfirmResolveId(null);
-                      // Force resolve without amount prompt
                       setReminders(prev => prev.filter(r => r.id !== reminder.id));
                       fetch(`/api/reminders/${reminder.id}`, {
                         method: "PUT",
@@ -230,6 +290,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                         if (data.xp && onXpGain) {
                           onXpGain(data.xp, data.coins, data.leveledUp, data.newLevel, data.newTitle);
                         }
+                        if (showHistory) loadHistory();
                       });
                     }}
                     className="py-2 px-3 rounded-lg bg-zinc-800 border border-zinc-700/50 text-xs font-medium text-[#8A8F98] hover:bg-zinc-700 transition-colors"
@@ -240,6 +301,70 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Historico */}
+      {showHistory && (
+        <div className="mt-4 pt-4 border-t border-zinc-800">
+          <h4 className="text-sm font-medium text-zinc-400 mb-3">Historico</h4>
+
+          {loadingHistory ? (
+            <div className="animate-pulse space-y-2">
+              <div className="h-10 bg-zinc-800 rounded" />
+              <div className="h-10 bg-zinc-800 rounded" />
+            </div>
+          ) : historyItems.length === 0 ? (
+            <p className="text-xs text-zinc-600 text-center py-3">Nenhum registro no historico</p>
+          ) : (
+            <div className="space-y-1.5 max-h-64 overflow-y-auto">
+              {historyItems.map((item) => {
+                const isDeleted = !!item.deletedAt;
+                const isResolved = item.resolved && !isDeleted;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2.5 p-2.5 rounded-lg bg-zinc-800/30"
+                  >
+                    {/* Status badge */}
+                    <span
+                      className={cn(
+                        "flex-shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded",
+                        isDeleted
+                          ? "bg-red-900/30 text-red-400"
+                          : "bg-green-900/30 text-green-400"
+                      )}
+                    >
+                      {isDeleted ? "Excluido" : "Resolvido"}
+                    </span>
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0">
+                      <p className={cn(
+                        "text-xs truncate",
+                        isDeleted ? "text-zinc-500 line-through" : "text-zinc-400"
+                      )}>
+                        {item.title}
+                      </p>
+                      <p className="text-[10px] text-zinc-600">
+                        {formatDate(isDeleted ? item.deletedAt : item.resolvedAt)}
+                      </p>
+                    </div>
+
+                    {/* Restore button */}
+                    <button
+                      onClick={() => handleRestore(item.id)}
+                      className="flex-shrink-0 p-1.5 rounded-lg text-zinc-600 hover:text-amber-400 hover:bg-zinc-800 transition-colors"
+                      title="Restaurar"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </Card>

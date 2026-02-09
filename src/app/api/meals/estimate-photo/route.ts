@@ -47,11 +47,21 @@ export async function POST(request: NextRequest) {
         ? description.slice(0, 500)
         : undefined;
 
-    const result = await estimateFromPhoto({
+    const { result, usage } = await estimateFromPhoto({
       imageBase64,
       description: safeDescription,
       plateSize: validPlateSize,
     });
+
+    // Log AI usage (non-blocking)
+    import("@/lib/ai-usage").then(({ logAiUsage }) =>
+      logAiUsage({
+        userId: session.user.id,
+        type: "meal_estimate_photo",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      }).catch(() => {})
+    );
 
     return NextResponse.json({ ok: true, result });
   } catch (error) {

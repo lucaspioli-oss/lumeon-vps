@@ -9,6 +9,8 @@ import {
   Plus,
   Landmark,
   Wallet,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { FinanceMiniChart } from "./finance-mini-chart";
 import { useCountUp } from "@/hooks/use-count-up";
@@ -18,9 +20,10 @@ interface FinanceQuickCardProps {
   onAddTransaction: () => void;
   refreshKey?: number;
   onCategoryClick?: (name: string, emoji: string, color: string) => void;
+  onNavigate?: () => void;
 }
 
-export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick }: FinanceQuickCardProps) {
+export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick, onNavigate }: FinanceQuickCardProps) {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [chartData, setChartData] = useState<number[]>([]);
   const [categories, setCategories] = useState<CategoryBreakdown[]>([]);
@@ -124,22 +127,42 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
     <Card className="p-5">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
+        <button
+          onClick={onNavigate}
+          className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+        >
           <div className="w-9 h-9 rounded-lg bg-green-900/30 flex items-center justify-center">
             <Wallet className="w-[18px] h-[18px] text-green-400" />
           </div>
-          <div>
+          <div className="text-left">
             <h3 className="text-sm font-semibold text-zinc-100">Finanças</h3>
             <p className="text-[11px] text-zinc-500">Últimos 30 dias</p>
           </div>
-        </div>
-        <button
-          onClick={onAddTransaction}
-          className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
-          title="Nova transação"
-        >
-          <Plus className="w-4.5 h-4.5 text-zinc-400" />
         </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => {
+              const next = !valuesHidden;
+              setValuesHidden(next);
+              localStorage.setItem("lifequest-finance-hidden", String(next));
+              window.dispatchEvent(new Event("storage"));
+            }}
+            className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+            title={valuesHidden ? "Mostrar valores" : "Ocultar valores"}
+          >
+            {valuesHidden
+              ? <EyeOff className="w-4 h-4 text-zinc-500" />
+              : <Eye className="w-4 h-4 text-zinc-400" />
+            }
+          </button>
+          <button
+            onClick={onAddTransaction}
+            className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+            title="Nova transação"
+          >
+            <Plus className="w-4.5 h-4.5 text-zinc-400" />
+          </button>
+        </div>
       </div>
 
       {/* Hero: Saldo Atual */}

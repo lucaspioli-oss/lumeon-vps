@@ -40,8 +40,13 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;
-    // SEGURANÇA: Ignora data do cliente, usa data do servidor
-    const date = getServerDate();
+    const serverDate = getServerDate();
+
+    // Permite registrar em dias anteriores, mas nunca no futuro
+    let date = serverDate;
+    if (body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date <= serverDate) {
+      date = body.date;
+    }
 
     if (!type || !quality) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });

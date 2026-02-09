@@ -51,7 +51,7 @@ export function LoginForm() {
       </div>
 
       {registered && (
-        <div className="mb-4 p-3 bg-primary-500/20 border border-primary-500/50 rounded-xl text-primary-400 text-sm text-center">
+        <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl text-green-400 text-sm text-center">
           Conta criada com sucesso! Faça login para continuar.
         </div>
       )}

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 interface CategoryTransaction {
   id: string;
   source: "manual" | "pluggy";
-  type: "income" | "expense";
+  type: "income" | "expense" | "refund";
   amount: number;
   date: string;
   description: string;
@@ -25,6 +25,7 @@ interface CategoryTransaction {
   categoryId?: string;
   transactionId?: string;
   bankName?: string;
+  paymentMethod?: string;
 }
 
 interface Category {
@@ -41,8 +42,11 @@ interface CategoryTransactionsModalProps {
   categoryName: string;
   categoryEmoji: string;
   categoryColor: string;
+  groupId?: string;
   month: string;
   period: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 const formatCurrency = (v: number) =>
@@ -60,8 +64,11 @@ export function CategoryTransactionsModal({
   categoryName,
   categoryEmoji,
   categoryColor,
+  groupId,
   month,
   period,
+  startDate,
+  endDate,
 }: CategoryTransactionsModalProps) {
   const [transactions, setTransactions] = useState<CategoryTransaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -72,10 +79,15 @@ export function CategoryTransactionsModal({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
+      // Build params matching chart-data logic:
+      // only pass month for "thismonth", startDate/endDate for "custom"
+      const params = new URLSearchParams({ categoryName, period });
+      if (period === "thismonth") params.set("month", month);
+      if (period === "custom" && startDate) params.set("startDate", startDate);
+      if (period === "custom" && endDate) params.set("endDate", endDate);
+      if (groupId) params.set("groupId", groupId);
       const [txRes, catRes] = await Promise.all([
-        fetch(
-          `/api/finance/category-transactions?categoryName=${encodeURIComponent(categoryName)}&period=${period}&month=${month}`
-        ),
+        fetch(`/api/finance/category-transactions?${params}`),
         fetch("/api/categories"),
       ]);
 
@@ -89,7 +101,7 @@ export function CategoryTransactionsModal({
     } finally {
       setLoading(false);
     }
-  }, [categoryName, period, month]);
+  }, [categoryName, groupId, period, month, startDate, endDate]);
 
   useEffect(() => {
     if (isOpen) loadData();
@@ -131,6 +143,7 @@ export function CategoryTransactionsModal({
   if (!isOpen) return null;
 
   const total = transactions.reduce((sum, t) => {
+    if (t.type === "refund") return sum - t.amount; // Refunds reduce total
     return sum + (t.type === "expense" ? t.amount : -t.amount);
   }, 0);
 
@@ -173,7 +186,7 @@ export function CategoryTransactionsModal({
         <div className="px-5 py-3 border-b border-zinc-800 flex-shrink-0">
           <div className="flex items-center justify-between">
             <span className="text-sm text-zinc-400">Total no período</span>
-            <span className="text-lg font-bold text-red-400">{formatCurrency(Math.abs(total))}</span>
+            <span className={`text-lg font-bold ${total > 0 ? "text-red-400" : "text-green-400"}`}>{formatCurrency(Math.abs(total))}</span>
           </div>
         </div>
 
@@ -219,6 +232,12 @@ export function CategoryTransactionsModal({
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-[11px] text-zinc-500">{formatDate(t.date)}</span>
+                        {t.paymentMethod && (
+                          <>
+                            <span className="text-zinc-700">·</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-700/60 text-zinc-400">{t.paymentMethod}</span>
+                          </>
+                        )}
                         {t.source === "pluggy" && t.bankName && (
                           <>
                             <span className="text-zinc-700">·</span>
@@ -229,14 +248,19 @@ export function CategoryTransactionsModal({
                     </div>
 
                     {/* Amount */}
-                    <span
-                      className={cn(
-                        "text-sm font-semibold whitespace-nowrap flex-shrink-0",
-                        t.type === "income" ? "text-green-400" : "text-red-400"
+                    <div className="flex flex-col items-end flex-shrink-0">
+                      <span
+                        className={cn(
+                          "text-sm font-semibold whitespace-nowrap",
+                          t.type === "refund" ? "text-green-400" : t.type === "income" ? "text-green-400" : "text-red-400"
+                        )}
+                      >
+                        {t.type === "refund" ? "+" : t.type === "income" ? "+" : "-"}{formatCurrency(t.amount)}
+                      </span>
+                      {t.type === "refund" && (
+                        <span className="text-[10px] text-green-400/70 mt-0.5">Reembolso</span>
                       )}
-                    >
-                      {t.type === "income" ? "+" : "-"}{formatCurrency(t.amount)}
-                    </span>
+                    </div>
 
                     {/* Actions */}
                     {t.source === "manual" && (

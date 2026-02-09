@@ -112,17 +112,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check generation limit
-    const existingPlan = await prisma.mealPlan.findUnique({
-      where: { userId: session.user.id },
-      select: { generationCount: true },
-    });
+    // Check monthly limit (admin bypasses)
+    const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { email: true } });
+    const { isAdmin } = await import("@/lib/admin");
+    const userIsAdmin = isAdmin(user?.email);
 
-    if (existingPlan && existingPlan.generationCount >= 3) {
-      return NextResponse.json(
-        { error: "Limite de gerações atingido (3/3). Exclua o plano atual e crie um novo." },
-        { status: 429 }
-      );
+    if (!userIsAdmin) {
+      const { canUseMealPlanAi } = await import("@/lib/ai-usage");
+      const usageCheck = await canUseMealPlanAi(session.user.id);
+      if (!usageCheck.allowed) {
+        return NextResponse.json(
+          { error: `Limite mensal de IA atingido (${usageCheck.used}/${usageCheck.limit}). Renova dia 1 do próximo mês.` },
+          { status: 429 }
+        );
+      }
     }
 
     const body = await request.json();
@@ -132,8 +135,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const planJson = await generateMealPlanFromOnboarding(validation.data);
+    const { plan: planJson, usage } = await generateMealPlanFromOnboarding(validation.data);
     await upsertMealPlan(session.user.id, validation.data, planJson);
+
+    // Log AI usage
+    const { logAiUsage } = await import("@/lib/ai-usage");
+    await logAiUsage({
+      userId: session.user.id,
+      type: "meal_plan_generate",
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
 
     return NextResponse.json({ ok: true, plan: planJson });
   } catch (error) {

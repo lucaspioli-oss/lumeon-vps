@@ -235,10 +235,10 @@ export default function MealsPage() {
     }
   };
 
-  const handleDelete = async () => {
-    const ok = await mealPlan.deletePlan();
+  const handleDelete = async (keepGoals?: boolean) => {
+    const ok = await mealPlan.deletePlan(keepGoals);
     if (ok) {
-      showToast("Plano excluído.");
+      showToast(keepGoals ? "Plano excluído. Metas mantidas." : "Plano e metas excluídos.");
     }
   };
 
@@ -356,7 +356,11 @@ export default function MealsPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent" />
+        <div className="dot-spinner">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="dot-spinner__dot" style={{ animationDelay: `${i * 0.15}s`, transform: `rotate(${i * 45}deg) translateY(-18px)` }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -375,10 +379,9 @@ export default function MealsPage() {
       onRegenerate={() => setIsWizardOpen(true)}
       onDelete={handleDelete}
       onQuickAdd={handleQuickAdd}
-      generationCount={mealPlan.data.generationCount}
-      adjustmentCount={mealPlan.data.adjustmentCount}
-      maxGenerations={mealPlan.data.maxGenerations}
-      maxAdjustments={mealPlan.data.maxAdjustments}
+      monthlyUsed={mealPlan.data.monthlyUsed}
+      monthlyLimit={mealPlan.data.monthlyLimit}
+      monthlyRemaining={mealPlan.data.monthlyRemaining}
       dailyCalories={mealPlan.data.dailyCalories}
       dailyProteinG={mealPlan.data.dailyProteinG}
       dailyCarbsG={mealPlan.data.dailyCarbsG}
@@ -649,6 +652,7 @@ export default function MealsPage() {
         }}
         onRefresh={() => loadData()}
         editMeal={editingMeal}
+        defaultDate={period === "day" ? selectedDate : undefined}
       />
       <MealPlanWizardModal
         isOpen={isWizardOpen}

@@ -34,23 +34,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Nenhum plano encontrado" }, { status: 404 });
     }
 
-    // Check adjustment limit
-    if (existingPlan.adjustmentCount >= 3) {
-      return NextResponse.json(
-        { error: "Limite de ajustes atingido (3/3)." },
-        { status: 429 }
-      );
+    // Check monthly limit (admin bypasses)
+    const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { email: true } });
+    const { isAdmin } = await import("@/lib/admin");
+    const userIsAdmin = isAdmin(user?.email);
+
+    if (!userIsAdmin) {
+      const { canUseMealPlanAi } = await import("@/lib/ai-usage");
+      const usageCheck = await canUseMealPlanAi(session.user.id);
+      if (!usageCheck.allowed) {
+        return NextResponse.json(
+          { error: `Limite mensal de IA atingido (${usageCheck.used}/${usageCheck.limit}). Renova dia 1 do próximo mês.` },
+          { status: 429 }
+        );
+      }
     }
 
     const currentPlanJson = existingPlan.planJson as unknown as MealPlanJson;
-    const adjustedPlan = await fineTuneMealPlan(currentPlanJson, adjustmentText);
+    const { plan: adjustedPlan, usage } = await fineTuneMealPlan(currentPlanJson, adjustmentText);
     await updateMealPlanJson(session.user.id, adjustedPlan);
+
+    // Log AI usage
+    const { logAiUsage } = await import("@/lib/ai-usage");
+    await logAiUsage({
+      userId: session.user.id,
+      type: "meal_plan_adjust",
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
 
     return NextResponse.json({
       ok: true,
       plan: adjustedPlan,
-      adjustmentCount: existingPlan.adjustmentCount + 1,
-      maxAdjustments: 3,
     });
   } catch (error) {
     console.error("[MealPlan Adjust] Error:", error instanceof Error ? error.message : "unknown");

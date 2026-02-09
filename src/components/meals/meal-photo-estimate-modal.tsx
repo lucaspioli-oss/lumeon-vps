@@ -81,16 +81,47 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
     setEditableItems([]);
   };
 
+  // Extract numeric grams from a portion string like "150g", "150 g", "150"
+  const parseGrams = (portion: string): number | null => {
+    const match = portion.match(/(\d+(?:[.,]\d+)?)\s*g?$/i);
+    if (!match) return null;
+    return parseFloat(match[1].replace(",", "."));
+  };
+
   const handleUpdateItem = (index: number, field: string, value: string | number) => {
     setEditableItems(prev => {
       const updated = [...prev];
       const item = { ...updated[index] };
-      if (field === "name") item.name = value as string;
-      else if (field === "estimatedPortion") item.estimatedPortion = value as string;
-      else if (field === "caloriesKcal") item.caloriesKcal = Number(value) || 0;
-      else if (field === "proteinG") item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: Number(value) || 0 };
-      else if (field === "carbsG") item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: Number(value) || 0 };
-      else if (field === "fatG") item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: Number(value) || 0 };
+
+      if (field === "name") {
+        item.name = value as string;
+      } else if (field === "estimatedPortion") {
+        const oldGrams = parseGrams(item.estimatedPortion || "");
+        const newGrams = parseGrams(value as string);
+        item.estimatedPortion = value as string;
+
+        // Proportionally scale macros and calories when grams change
+        if (oldGrams && newGrams && oldGrams > 0 && newGrams !== oldGrams) {
+          const ratio = newGrams / oldGrams;
+          item.caloriesKcal = Math.round((item.caloriesKcal || 0) * ratio);
+          if (item.macros) {
+            item.macros = {
+              proteinG: Math.round((item.macros.proteinG || 0) * ratio * 10) / 10,
+              carbsG: Math.round((item.macros.carbsG || 0) * ratio * 10) / 10,
+              fatG: Math.round((item.macros.fatG || 0) * ratio * 10) / 10,
+            };
+          }
+        }
+      } else if (field === "caloriesKcal") {
+        item.caloriesKcal = Number(value) || 0;
+      } else if (field === "proteinG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: Number(value) || 0 };
+      } else if (field === "carbsG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: Number(value) || 0 };
+      } else if (field === "fatG") {
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: Number(value) || 0 };
+      }
+
       updated[index] = item;
       return updated;
     });

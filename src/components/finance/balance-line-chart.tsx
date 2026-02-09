@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 
 interface BalanceLineChartProps {
   data: { date: string; balance: number }[];
@@ -9,7 +9,28 @@ interface BalanceLineChartProps {
 
 export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const lineRef = useRef<SVGPathElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [pathLength, setPathLength] = useState(0);
+  const [animated, setAnimated] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+
+  useEffect(() => {
+    if (lineRef.current && data.length > 1) {
+      const len = lineRef.current.getTotalLength();
+      setPathLength(len);
+      // Phase 1: snap to hidden (no transition)
+      setTransitioning(false);
+      setAnimated(false);
+      // Phase 2: after paint, enable transition and animate in
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setTransitioning(true);
+          setAnimated(true);
+        });
+      });
+    }
+  }, [data]);
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
@@ -152,6 +173,20 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
+        {/* Clip that reveals area from left to right */}
+        <clipPath id="blcReveal">
+          <rect
+            x={PL}
+            y={0}
+            width={cW + PR}
+            height={H}
+            style={{
+              transform: animated ? "scaleX(1)" : "scaleX(0)",
+              transformOrigin: `${PL}px 0`,
+              transition: transitioning ? "transform 1.6s cubic-bezier(0.22, 0.61, 0.36, 1)" : "none",
+            }}
+          />
+        </clipPath>
       </defs>
 
       {/* Horizontal grid lines */}
@@ -187,11 +222,12 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
         </text>
       ))}
 
-      {/* Area fill */}
-      <path d={areaPath} fill="url(#blcGrad)" />
+      {/* Area fill (revealed by clip) */}
+      <path d={areaPath} fill="url(#blcGrad)" clipPath="url(#blcReveal)" />
 
-      {/* Line */}
+      {/* Line (draw animation) */}
       <path
+        ref={lineRef}
         d={linePath}
         fill="none"
         stroke={lineColor}
@@ -199,15 +235,32 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
         strokeLinecap="round"
         strokeLinejoin="round"
         filter="url(#blcGlow)"
+        style={pathLength > 0 ? {
+          strokeDasharray: pathLength,
+          strokeDashoffset: animated ? 0 : pathLength,
+          transition: transitioning ? "stroke-dashoffset 1.6s cubic-bezier(0.22, 0.61, 0.36, 1)" : "none",
+        } : undefined}
       />
 
-      {/* Dots (non-hovered) */}
+      {/* Dots (non-hovered) — appear sequentially with line draw */}
       {pts.map((p, i) => {
         const isLast = i === pts.length - 1;
         const isHovered = i === hoverIdx;
         if (isHovered) return null;
+        // Each dot appears proportionally along the 1.6s animation
+        const dotDelay = data.length > 1 ? (i / (data.length - 1)) * 1.4 : 0;
         return (
-          <g key={`dot-${i}`}>
+          <g
+            key={`dot-${i}`}
+            style={{
+              opacity: animated ? 1 : 0,
+              transform: animated ? "scale(1)" : "scale(0)",
+              transformOrigin: `${p.x}px ${p.y}px`,
+              transition: transitioning
+                ? `opacity 0.3s ease ${dotDelay}s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) ${dotDelay}s`
+                : "none",
+            }}
+          >
             <circle cx={p.x} cy={p.y} r={isLast ? 4.5 : 2.5} fill={lineColor} filter="url(#blcDotGlow)" />
             {isLast && hoverIdx === null && (
               <circle cx={p.x} cy={p.y} r="7" fill="none" stroke={lineColor} strokeWidth="1" opacity="0.4" />
@@ -216,7 +269,7 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
         );
       })}
 
-      {/* Last value label (hidden when hovering) */}
+      {/* Last value label (hidden when hovering, fades in after draw) */}
       {hoverIdx === null && pts.length > 0 && (
         <text
           x={Math.min(pts[pts.length - 1].x, W - PR - 30)}
@@ -226,6 +279,10 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
           fontWeight="bold"
           textAnchor="middle"
           fontFamily="system-ui"
+          style={{
+            opacity: animated ? 1 : 0,
+            transition: transitioning ? "opacity 0.4s ease 1.5s" : "none",
+          }}
         >
           {formatShort(lastBalance)}
         </text>

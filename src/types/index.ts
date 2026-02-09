@@ -240,5 +240,6 @@ export interface Reminder {
   amount?: number | null;
   resolved: boolean;
   resolvedAt?: Date | null;
+  deletedAt?: Date | null;
   createdAt: Date;
 }

@@ -1,6 +1,6 @@
 import { pluggyClient } from "./pluggy";
 import { prisma } from "./db";
-import type { Item, Account, Transaction as PluggyTx } from "pluggy-sdk";
+import type { Item, Account, Transaction as PluggyTx, Loan } from "pluggy-sdk";
 
 /**
  * Mapeia o status do Item da Pluggy para nosso status interno
@@ -160,7 +160,85 @@ export async function deleteTransactions(
 }
 
 /**
- * Sync completo: Item → Accounts → Transactions de todas as contas → AI Classify
+ * Sincroniza empréstimos de um Item da Pluggy
+ */
+export async function syncLoans(pluggyItemId: string): Promise<number> {
+  const localItem = await prisma.pluggyItem.findUnique({
+    where: { pluggyItemId },
+  });
+  if (!localItem) return 0;
+
+  let loans: Loan[] = [];
+  try {
+    const response = await pluggyClient.fetchLoans(pluggyItemId);
+    loans = response.results ?? [];
+  } catch (err) {
+    // Some connectors don't support loans — not an error
+    console.log(`[syncLoans] No loans for item ${pluggyItemId}:`, (err as Error).message);
+    return 0;
+  }
+
+  let count = 0;
+  for (const loan of loans) {
+    // Estimate monthly payment from releases if available
+    let monthlyPayment: number | null = null;
+    if (loan.payments?.releases?.length) {
+      const lastRelease = loan.payments.releases[loan.payments.releases.length - 1];
+      monthlyPayment = lastRelease.paidAmount ?? null;
+    }
+
+    await prisma.pluggyLoan.upsert({
+      where: { pluggyLoanId: loan.id },
+      create: {
+        pluggyLoanId: loan.id,
+        productName: loan.productName ?? "Empréstimo",
+        type: loan.type ?? null,
+        contractNumber: loan.contractNumber ?? null,
+        contractDate: loan.contractDate ?? null,
+        contractAmount: loan.contractAmount ?? null,
+        currencyCode: loan.currencyCode ?? "BRL",
+        dueDate: loan.dueDate ?? null,
+        installmentPeriodicity: loan.installmentPeriodicity ?? null,
+        totalInstallments: loan.installments?.totalNumberOfInstallments ?? null,
+        paidInstallments: loan.installments?.paidInstallments ?? null,
+        dueInstallments: loan.installments?.dueInstallments ?? null,
+        pastDueInstallments: loan.installments?.pastDueInstallments ?? null,
+        outstandingBalance: loan.payments?.contractOutstandingBalance ?? null,
+        monthlyPayment,
+        CET: loan.CET ?? null,
+        amortizationScheduled: loan.amortizationScheduled ?? null,
+        rawData: JSON.parse(JSON.stringify(loan)),
+        lastSyncAt: new Date(),
+        pluggyItemId: localItem.id,
+      },
+      update: {
+        productName: loan.productName ?? "Empréstimo",
+        type: loan.type ?? null,
+        contractNumber: loan.contractNumber ?? null,
+        contractDate: loan.contractDate ?? null,
+        contractAmount: loan.contractAmount ?? null,
+        dueDate: loan.dueDate ?? null,
+        installmentPeriodicity: loan.installmentPeriodicity ?? null,
+        totalInstallments: loan.installments?.totalNumberOfInstallments ?? null,
+        paidInstallments: loan.installments?.paidInstallments ?? null,
+        dueInstallments: loan.installments?.dueInstallments ?? null,
+        pastDueInstallments: loan.installments?.pastDueInstallments ?? null,
+        outstandingBalance: loan.payments?.contractOutstandingBalance ?? null,
+        monthlyPayment,
+        CET: loan.CET ?? null,
+        amortizationScheduled: loan.amortizationScheduled ?? null,
+        rawData: JSON.parse(JSON.stringify(loan)),
+        lastSyncAt: new Date(),
+      },
+    });
+    count++;
+  }
+
+  return count;
+}
+
+/**
+ * Sync completo: Item → Accounts → Transactions de todas as contas → Loans → AI Classify
  */
 export async function fullSync(pluggyItemId: string): Promise<void> {
   // 1. Sync item status
@@ -181,16 +259,33 @@ export async function fullSync(pluggyItemId: string): Promise<void> {
     await syncTransactions(account.pluggyAccountId);
   }
 
-  // 4. Atualiza lastSyncAt do item
+  // 4. Sync loans
+  try {
+    await syncLoans(pluggyItemId);
+  } catch (err) {
+    console.error("[fullSync] Loan sync error (non-blocking):", err);
+  }
+
+  // 5. Atualiza lastSyncAt do item
   await prisma.pluggyItem.update({
     where: { pluggyItemId },
     data: { lastSyncAt: new Date() },
   });
 
-  // 5. Classificar transações via IA (async, não bloqueia)
+  // 6. Classificar transações via IA (async, não bloqueia)
   try {
     const { classifyTransactions } = await import("@/lib/ai-classify");
-    await classifyTransactions(localItem.userId);
+    const { classified, usage } = await classifyTransactions(localItem.userId);
+    if (usage.inputTokens > 0) {
+      const { logAiUsage } = await import("@/lib/ai-usage");
+      await logAiUsage({
+        userId: localItem.userId,
+        type: "transaction_classify",
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        metadata: { classifiedCount: classified },
+      });
+    }
   } catch (err) {
     console.error("[fullSync] AI classify error (non-blocking):", err);
   }

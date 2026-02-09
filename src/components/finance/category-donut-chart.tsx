@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ interface CategoryDonutChartProps {
   data: CategoryData[];
   groups?: GroupData[];
   total: number;
-  onCategoryClick?: (name: string, emoji: string, color: string) => void;
+  onCategoryClick?: (name: string, emoji: string, color: string, groupId?: string) => void;
   valuesHidden?: boolean;
 }
 
@@ -55,8 +55,32 @@ const formatShortRaw = (v: number) => {
 
 // ─── Donut SVG ───
 
-function DonutSvg({ segments, total, valuesHidden }: { segments: { hex: string; percentage: number }[]; total: number; valuesHidden?: boolean }) {
+interface DonutSegment {
+  hex: string;
+  percentage: number;
+  name: string;
+  emoji: string;
+  amount: number;
+  groupId?: string;
+}
+
+function DonutSvg({
+  segments,
+  total,
+  valuesHidden,
+  onSegmentClick,
+}: {
+  segments: DonutSegment[];
+  total: number;
+  valuesHidden?: boolean;
+  onSegmentClick?: (name: string, emoji: string, color: string, groupId?: string) => void;
+}) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  // Reset hover when data changes
+  useEffect(() => {
+    setHoveredIndex(null);
+  }, [segments]);
 
   const size = 180;
   const cx = size / 2;
@@ -67,9 +91,13 @@ function DonutSvg({ segments, total, valuesHidden }: { segments: { hex: string; 
   const popDistance = 6;
 
   const arcs = useMemo(() => {
+    // Filter out invalid segments (negative/zero)
+    const validSegments = segments.filter((s) => s.percentage > 0 && s.amount > 0);
+    if (validSegments.length === 0) return [];
+
     let accumulated = 0;
-    return segments.map((seg) => {
-      const pct = seg.percentage / 100;
+    return validSegments.map((seg) => {
+      const pct = Math.max(0, seg.percentage / 100);
       const dashLength = pct * circumference;
       const dashGap = circumference - dashLength;
       const dashOffset = -accumulated * circumference + circumference * 0.25;
@@ -91,63 +119,104 @@ function DonutSvg({ segments, total, valuesHidden }: { segments: { hex: string; 
     });
   }, [segments, circumference]);
 
+  // Tooltip position: place near the midpoint of the hovered arc, outside the ring
+  const hoveredArc = hoveredIndex !== null && hoveredIndex < arcs.length ? arcs[hoveredIndex] : null;
+  const tooltipRadius = radius + strokeWidth / 2 + 22;
+  const tooltipRawX = hoveredArc ? cx + Math.cos(hoveredArc.midAngle) * tooltipRadius : 0;
+  const tooltipRawY = hoveredArc ? cy + Math.sin(hoveredArc.midAngle) * tooltipRadius : 0;
+
   return (
     <div className="flex justify-center">
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-36 h-36">
-        <defs>
-          <filter id="donutGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="donutGlowHover" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="4" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="donutShadow" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#000" floodOpacity="0.5" />
-          </filter>
-        </defs>
-        <circle cx={cx} cy={cy} r={radius} fill="none" stroke="#1A1B20" strokeWidth={strokeWidth} />
-        {arcs.map((arc, i) => {
-          const isHovered = hoveredIndex === i;
-          return (
-            <circle
-              key={i}
-              cx={cx}
-              cy={cy}
-              r={radius}
-              fill="none"
-              stroke={arc.hex}
-              strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-              strokeDasharray={arc.dashArray}
-              strokeDashoffset={arc.dashOffset}
-              strokeLinecap="butt"
-              filter={isHovered ? "url(#donutShadow)" : "url(#donutGlow)"}
-              opacity={hoveredIndex === null || isHovered ? 0.95 : 0.5}
-              style={{
-                transform: isHovered ? `translate(${arc.tx}px, ${arc.ty}px)` : "translate(0, 0)",
-                transformOrigin: `${cx}px ${cy}px`,
-                transition: "transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, stroke-width 0.2s ease",
-                cursor: "pointer",
-              }}
-              onMouseEnter={() => setHoveredIndex(i)}
-              onMouseLeave={() => setHoveredIndex(null)}
-            />
-          );
-        })}
-        <text x={cx} y={cy - 3} fill="#EDEDED" fontSize="13" fontWeight="bold" textAnchor="middle" fontFamily="system-ui">
-          {valuesHidden ? "••••" : formatShortRaw(total)}
-        </text>
-        <text x={cx} y={cy + 11} fill="#6B7280" fontSize="8" textAnchor="middle" fontFamily="system-ui">
-          total
-        </text>
-      </svg>
+      <div className="relative">
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-36 h-36">
+          <defs>
+            <filter id="donutGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="donutShadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#000" floodOpacity="0.5" />
+            </filter>
+          </defs>
+          <circle cx={cx} cy={cy} r={radius} fill="none" stroke="#1A1B20" strokeWidth={strokeWidth} />
+          {arcs.map((arc, i) => {
+            const isHovered = hoveredIndex === i;
+            return (
+              <circle
+                key={i}
+                cx={cx}
+                cy={cy}
+                r={radius}
+                fill="none"
+                stroke={arc.hex}
+                strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
+                strokeDasharray={arc.dashArray}
+                strokeDashoffset={arc.dashOffset}
+                strokeLinecap="butt"
+                filter={isHovered ? "url(#donutShadow)" : "url(#donutGlow)"}
+                opacity={hoveredIndex === null || isHovered ? 0.95 : 0.5}
+                style={{
+                  transform: isHovered ? `translate(${arc.tx}px, ${arc.ty}px)` : "translate(0, 0)",
+                  transformOrigin: `${cx}px ${cy}px`,
+                  transition: "transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, stroke-width 0.2s ease",
+                  cursor: "pointer",
+                }}
+                onMouseEnter={() => setHoveredIndex(i)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onClick={() => onSegmentClick?.(arc.name, arc.emoji, arc.hex, arc.groupId)}
+              />
+            );
+          })}
+          {/* Center text: show hovered category or total */}
+          {hoveredArc ? (
+            <>
+              <text x={cx} y={cy - 8} fill="#EDEDED" fontSize="14" textAnchor="middle" fontFamily="system-ui">
+                {hoveredArc.emoji}
+              </text>
+              <text x={cx} y={cy + 6} fill="#EDEDED" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui">
+                {valuesHidden ? "••••" : formatShortRaw(hoveredArc.amount)}
+              </text>
+              <text x={cx} y={cy + 17} fill={hoveredArc.hex} fontSize="8" fontWeight="bold" textAnchor="middle" fontFamily="system-ui">
+                {hoveredArc.percentage.toFixed(1)}%
+              </text>
+            </>
+          ) : (
+            <>
+              <text x={cx} y={cy - 3} fill="#EDEDED" fontSize="13" fontWeight="bold" textAnchor="middle" fontFamily="system-ui">
+                {valuesHidden ? "••••" : formatShortRaw(total)}
+              </text>
+              <text x={cx} y={cy + 11} fill="#6B7280" fontSize="8" textAnchor="middle" fontFamily="system-ui">
+                total
+              </text>
+            </>
+          )}
+        </svg>
+
+        {/* Floating tooltip near the hovered slice */}
+        {hoveredArc && (
+          <div
+            className="absolute pointer-events-none z-10"
+            style={{
+              left: `${(tooltipRawX / size) * 100}%`,
+              top: `${(tooltipRawY / size) * 100}%`,
+              transform: "translate(-50%, -50%)",
+            }}
+          >
+            <div className="bg-[#18191E] border border-zinc-700/60 rounded-lg px-3 py-2 shadow-xl whitespace-nowrap">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hoveredArc.hex }} />
+                <span className="text-[11px] font-medium text-zinc-200">{hoveredArc.name}</span>
+              </div>
+              <div className="text-xs font-bold text-zinc-100">
+                {valuesHidden ? "R$ ••••" : formatCurrencyRaw(hoveredArc.amount)}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -211,15 +280,25 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
   const hex = resolveColor(group.color);
   const hasSubs = group.subcategories.length > 1;
 
+  const handleHeaderClick = () => {
+    if (hasSubs) {
+      onToggle();
+    } else if (group.subcategories.length === 1 && onSubcategoryClick) {
+      // Single subcategory: go directly to drill-down
+      const sub = group.subcategories[0];
+      onSubcategoryClick(sub.name, sub.emoji, sub.color);
+    }
+  };
+
   return (
     <div className="rounded-xl bg-zinc-800/40 overflow-hidden transition-colors">
       {/* Group header */}
       <button
-        onClick={hasSubs ? onToggle : undefined}
+        onClick={handleHeaderClick}
         className={cn(
           "w-full p-2.5 text-left transition-colors",
-          hasSubs && "hover:bg-zinc-800/70 cursor-pointer",
-          !hasSubs && "cursor-default",
+          (hasSubs || onSubcategoryClick) && "hover:bg-zinc-800/70 cursor-pointer active:scale-[0.98]",
+          !hasSubs && !onSubcategoryClick && "cursor-default",
         )}
       >
         <div className="flex items-center gap-2.5 mb-1.5">
@@ -239,6 +318,12 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
                 {valuesHidden ? "R$ ••••" : formatCurrencyRaw(group.amount)}
               </span>
             </div>
+            {/* Subtitle: show subcategory names for context */}
+            {hasSubs && !expanded && (
+              <p className="text-[10px] text-zinc-500 truncate mt-0.5">
+                {group.subcategories.map((s) => s.name).join(", ")}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -294,8 +379,12 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
 // ─── Main Component ───
 
 export function CategoryDonutChart({ data, groups, total, onCategoryClick, valuesHidden }: CategoryDonutChartProps) {
-  const [viewMode, setViewMode] = useState<"macro" | "detail">(groups && groups.length > 0 ? "macro" : "detail");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  // Reset expanded groups when data changes
+  useEffect(() => {
+    setExpandedGroups(new Set());
+  }, [data, groups]);
 
   const toggleGroup = useCallback((id: string) => {
     setExpandedGroups((prev) => {
@@ -315,51 +404,20 @@ export function CategoryDonutChart({ data, groups, total, onCategoryClick, value
   }
 
   const hasGroups = groups && groups.length > 0;
-  const isMacro = viewMode === "macro" && hasGroups;
 
-  // Build donut segments based on view mode
-  const donutSegments = isMacro
-    ? groups!.map((g) => ({ hex: resolveColor(g.color), percentage: g.percentage }))
-    : data.map((c) => ({ hex: resolveColor(c.color), percentage: c.percentage }));
+  // Build donut segments — always use macro groups when available
+  const donutSegments: DonutSegment[] = hasGroups
+    ? groups!.map((g) => ({ hex: resolveColor(g.color), percentage: g.percentage, name: g.name, emoji: g.emoji, amount: g.amount, groupId: g.id }))
+    : data.map((c) => ({ hex: resolveColor(c.color), percentage: c.percentage, name: c.name, emoji: c.emoji, amount: c.amount }));
 
   return (
     <div className="space-y-4">
-      {/* Toggle */}
-      {hasGroups && (
-        <div className="flex justify-center">
-          <div className="inline-flex bg-zinc-800/60 rounded-lg p-0.5">
-            <button
-              onClick={() => setViewMode("macro")}
-              className={cn(
-                "px-3 py-1 text-xs font-medium rounded-md transition-colors",
-                viewMode === "macro"
-                  ? "bg-primary-500/20 text-primary-400"
-                  : "text-zinc-500 hover:text-zinc-300"
-              )}
-            >
-              Macro
-            </button>
-            <button
-              onClick={() => setViewMode("detail")}
-              className={cn(
-                "px-3 py-1 text-xs font-medium rounded-md transition-colors",
-                viewMode === "detail"
-                  ? "bg-primary-500/20 text-primary-400"
-                  : "text-zinc-500 hover:text-zinc-300"
-              )}
-            >
-              Detalhado
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Donut */}
-      <DonutSvg segments={donutSegments} total={total} valuesHidden={valuesHidden} />
+      <DonutSvg segments={donutSegments} total={total} valuesHidden={valuesHidden} onSegmentClick={onCategoryClick} />
 
       {/* List */}
       <div className="space-y-2">
-        {isMacro
+        {hasGroups
           ? groups!.map((g) => (
               <GroupCard
                 key={g.id}

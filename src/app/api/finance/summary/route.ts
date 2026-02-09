@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
+import { getEffectiveType } from "@/lib/pluggy-filter";
 
 // GET /api/finance/summary - Resumo financeiro (manual + Pluggy mesclados)
 // Params: period (today|day|week|month|year), month (YYYY-MM)
@@ -45,7 +46,8 @@ export async function GET(request: NextRequest) {
         const [year, mon] = monthParam.split("-").map(Number);
         ref = new Date(year, mon, 0);
       } else {
-        ref = new Date();
+        const [ty, tm, td] = today.split("-").map(Number);
+        ref = new Date(ty, tm - 1, td);
       }
 
       switch (period) {
@@ -128,20 +130,52 @@ export async function GET(request: NextRequest) {
           },
         },
       },
+      include: {
+        pluggyAccount: { select: { subtype: true } },
+      },
     });
 
+    let loanExpense = 0;
+    let loanIncome = 0;
+
     for (const pt of pluggyTransactions) {
-      if (pt.type === "CREDIT") {
+      const effType = getEffectiveType({
+        type: pt.type,
+        category: pt.category,
+        description: pt.description,
+        amount: pt.amount,
+        accountSubtype: pt.pluggyAccount.subtype,
+      });
+      const isLoan = pt.category === "Loans" || pt.category === "Loans and financing";
+      if (effType === "income") {
         totalIncome += Math.abs(pt.amount);
-      } else {
+        if (isLoan) loanIncome += Math.abs(pt.amount);
+      } else if (effType === "expense") {
         totalExpense += Math.abs(pt.amount);
+        if (isLoan) loanExpense += Math.abs(pt.amount);
+      } else if (effType === "refund") {
+        // Refunds reduce total expenses (net out the original purchase)
+        totalExpense -= Math.abs(pt.amount);
       }
+      // effType === null → internal, skip
     }
 
     if (todayInRange) {
-      todayExpense += pluggyTransactions
-        .filter((pt) => pt.date === today && pt.type === "DEBIT")
-        .reduce((sum, pt) => sum + Math.abs(pt.amount), 0);
+      for (const pt of pluggyTransactions) {
+        if (pt.date !== today) continue;
+        const effType = getEffectiveType({
+          type: pt.type,
+          category: pt.category,
+          description: pt.description,
+          amount: pt.amount,
+          accountSubtype: pt.pluggyAccount.subtype,
+        });
+        if (effType === "expense") {
+          todayExpense += Math.abs(pt.amount);
+        } else if (effType === "refund") {
+          todayExpense -= Math.abs(pt.amount);
+        }
+      }
     }
 
     // Resultado do período
@@ -185,6 +219,8 @@ export async function GET(request: NextRequest) {
       currentBalance,
       todayExpense,
       bankBalance,
+      loanExpense,
+      loanIncome,
     });
   } catch (error) {
     console.error("Error fetching finance summary:", error);

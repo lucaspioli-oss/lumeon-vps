@@ -48,11 +48,13 @@ interface ClassifyResult {
 /**
  * Classifica transações Pluggy sem aiCategory usando GPT-4o-mini + cache por merchant.
  */
-export async function classifyTransactions(userId: string): Promise<number> {
-  // 1. Buscar transações não classificadas do usuário
+export async function classifyTransactions(userId: string): Promise<{ classified: number; usage: { inputTokens: number; outputTokens: number } }> {
+  // 1. Buscar transações DEBIT não classificadas do usuário
+  // Apenas despesas são classificadas pela IA — receitas (CREDIT) não precisam de subcategoria
   const unclassified = await prisma.pluggyTransaction.findMany({
     where: {
       aiCategory: null,
+      type: "DEBIT",
       pluggyAccount: {
         pluggyItem: {
           userId,
@@ -68,7 +70,7 @@ export async function classifyTransactions(userId: string): Promise<number> {
     take: 200, // Limitar por batch
   });
 
-  if (unclassified.length === 0) return 0;
+  if (unclassified.length === 0) return { classified: 0, usage: { inputTokens: 0, outputTokens: 0 } };
 
   // 2. Normalizar merchant keys
   const txWithKeys = unclassified.map((tx) => ({
@@ -102,7 +104,7 @@ export async function classifyTransactions(userId: string): Promise<number> {
     });
   }
 
-  if (uncachedTxs.length === 0) return cachedTxs.length;
+  if (uncachedTxs.length === 0) return { classified: cachedTxs.length, usage: { inputTokens: 0, outputTokens: 0 } };
 
   // 5. Agrupar por merchantKey (1 por key) para reduzir tokens
   const keyToDescription = new Map<string, string>();
@@ -118,6 +120,8 @@ export async function classifyTransactions(userId: string): Promise<number> {
     .join("\n");
 
   let results: ClassifyResult[] = [];
+  let aiInputTokens = 0;
+  let aiOutputTokens = 0;
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -128,13 +132,15 @@ export async function classifyTransactions(userId: string): Promise<number> {
       ],
     });
 
+    aiInputTokens = response.usage?.prompt_tokens ?? 0;
+    aiOutputTokens = response.usage?.completion_tokens ?? 0;
+
     const content = response.choices[0]?.message?.content?.trim() || "[]";
-    // Limpar possível markdown fence
     const cleaned = content.replace(/^```json?\s*/i, "").replace(/\s*```$/i, "");
     results = JSON.parse(cleaned) as ClassifyResult[];
   } catch (err) {
     console.error("[ai-classify] GPT error:", err);
-    return cachedTxs.length;
+    return { classified: cachedTxs.length, usage: { inputTokens: aiInputTokens, outputTokens: aiOutputTokens } };
   }
 
   // 7. Validar e salvar no cache + atualizar transações
@@ -182,5 +188,5 @@ export async function classifyTransactions(userId: string): Promise<number> {
     }
   }
 
-  return classified;
+  return { classified, usage: { inputTokens: aiInputTokens, outputTokens: aiOutputTokens } };
 }

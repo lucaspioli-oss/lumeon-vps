@@ -1,11 +1,55 @@
 "use client";
 
+import { useState, useRef, useCallback, useEffect } from "react";
+
 interface IncomeExpenseBarChartProps {
   data: { date: string; income: number; expense: number }[];
   valuesHidden?: boolean;
 }
 
 export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarChartProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [animated, setAnimated] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+
+  useEffect(() => {
+    // Phase 1: snap bars to zero (no transition)
+    setTransitioning(false);
+    setAnimated(false);
+    // Phase 2: after paint, enable transition and grow bars up
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTransitioning(true);
+        setAnimated(true);
+      });
+    });
+  }, [data]);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      const svg = svgRef.current;
+      if (!svg || data.length === 0) return;
+      const W = 800, PL = 70, PR = 20;
+      const cW = W - PL - PR;
+      const groupW = cW / data.length;
+      const rect = svg.getBoundingClientRect();
+      const mouseX = ((e.clientX - rect.left) / rect.width) * W;
+
+      const idx = Math.floor((mouseX - PL) / groupW);
+      if (idx >= 0 && idx < data.length) {
+        setHoverIdx(idx);
+      } else {
+        setHoverIdx(null);
+      }
+    },
+    [data]
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    setHoverIdx(null);
+  }, []);
+
   if (data.length === 0) {
     return (
       <div className="py-12 text-center text-zinc-500">
@@ -41,23 +85,54 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
     return v.toFixed(0);
   };
 
+  const formatCurrency = (v: number) =>
+    valuesHidden ? "R$ ••••" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+
   const formatDate = (d: string) => {
     const parts = d.split("-");
     return `${parts[2]}/${parts[1]}`;
   };
 
+  const formatDateFull = (d: string) => {
+    const parts = d.split("-");
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    return d;
+  };
+
   // X labels: show ~8 max
   const xStep = Math.max(1, Math.ceil(data.length / 8));
 
+  // Hover data
+  const hoverData = hoverIdx !== null ? data[hoverIdx] : null;
+  const hoverCx = hoverIdx !== null ? PL + groupW * hoverIdx + groupW / 2 : 0;
+
+  // Tooltip positioning
+  const tooltipW = 180;
+  const tooltipH = 78;
+  let tooltipX = hoverCx - tooltipW / 2;
+  if (tooltipX < PL) tooltipX = PL;
+  if (tooltipX + tooltipW > W - PR) tooltipX = W - PR - tooltipW;
+  const tooltipY = 2;
+
   return (
     <svg
+      ref={svgRef}
       viewBox={`0 0 ${W} ${H}`}
-      className="w-full h-auto"
+      className="w-full h-auto cursor-crosshair"
       preserveAspectRatio="xMidYMid meet"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
     >
       <defs>
         <filter id="iebGlow" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <filter id="iebGlowHover" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="4" result="b" />
           <feMerge>
             <feMergeNode in="b" />
             <feMergeNode in="SourceGraphic" />
@@ -78,14 +153,37 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
         );
       })}
 
+      {/* Hover highlight column */}
+      {hoverIdx !== null && (
+        <rect
+          x={PL + groupW * hoverIdx}
+          y={PT}
+          width={groupW}
+          height={cH}
+          fill="#ffffff"
+          opacity="0.03"
+          rx="4"
+        />
+      )}
+
       {/* Bars */}
       {data.map((d, i) => {
         const cx = PL + groupW * i + groupW / 2;
         const incomeH = (d.income / maxVal) * cH;
         const expenseH = (d.expense / maxVal) * cH;
+        const isHovered = i === hoverIdx;
+        const isDimmed = hoverIdx !== null && !isHovered;
+        // Stagger: each bar group gets a slight delay
+        const staggerDelay = data.length > 1 ? (i / (data.length - 1)) * 0.4 : 0;
 
         return (
-          <g key={`bar-${i}`}>
+          <g
+            key={`bar-${i}`}
+            style={{
+              opacity: isDimmed ? 0.35 : 1,
+              transition: "opacity 0.2s ease",
+            }}
+          >
             {/* Income bar (green) */}
             {d.income > 0 && (
               <rect
@@ -95,8 +193,15 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
                 height={incomeH}
                 rx="3"
                 fill="#10b981"
-                opacity="0.85"
-                filter="url(#iebGlow)"
+                opacity={isHovered ? 1 : 0.85}
+                filter={isHovered ? "url(#iebGlowHover)" : "url(#iebGlow)"}
+                style={{
+                  transform: animated ? "scaleY(1)" : "scaleY(0)",
+                  transformOrigin: `${cx - barW / 2 - gap / 2}px ${baseY}px`,
+                  transition: transitioning
+                    ? `transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1) ${staggerDelay}s, opacity 0.2s ease`
+                    : "none",
+                }}
               />
             )}
             {/* Expense bar (red) */}
@@ -108,9 +213,44 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
                 height={expenseH}
                 rx="3"
                 fill="#ef4444"
-                opacity="0.85"
-                filter="url(#iebGlow)"
+                opacity={isHovered ? 1 : 0.85}
+                filter={isHovered ? "url(#iebGlowHover)" : "url(#iebGlow)"}
+                style={{
+                  transform: animated ? "scaleY(1)" : "scaleY(0)",
+                  transformOrigin: `${cx + gap / 2 + barW / 2}px ${baseY}px`,
+                  transition: transitioning
+                    ? `transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1) ${staggerDelay + 0.05}s, opacity 0.2s ease`
+                    : "none",
+                }}
               />
+            )}
+
+            {/* Value labels on hover */}
+            {isHovered && d.income > 0 && (
+              <text
+                x={cx - barW / 2 - gap / 2}
+                y={baseY - incomeH - 5}
+                fill="#10b981"
+                fontSize="10"
+                fontWeight="bold"
+                fontFamily="system-ui"
+                textAnchor="middle"
+              >
+                {formatShort(d.income)}
+              </text>
+            )}
+            {isHovered && d.expense > 0 && (
+              <text
+                x={cx + barW / 2 + gap / 2}
+                y={baseY - expenseH - 5}
+                fill="#ef4444"
+                fontSize="10"
+                fontWeight="bold"
+                fontFamily="system-ui"
+                textAnchor="middle"
+              >
+                {formatShort(d.expense)}
+              </text>
             )}
           </g>
         );
@@ -120,15 +260,18 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
       {data.map((d, i) => {
         if (i % xStep !== 0 && i !== data.length - 1) return null;
         const cx = PL + groupW * i + groupW / 2;
+        const isHovered = i === hoverIdx;
         return (
           <text
             key={`xl-${i}`}
             x={cx}
             y={H - 5}
-            fill="#3A3D45"
+            fill={isHovered ? "#EDEDED" : "#3A3D45"}
             fontSize="10"
+            fontWeight={isHovered ? "bold" : "normal"}
             fontFamily="system-ui"
             textAnchor="middle"
+            style={{ transition: "fill 0.2s ease" }}
           >
             {formatDate(d.date)}
           </text>
@@ -140,6 +283,48 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
       <text x={PL + 14} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Receitas</text>
       <circle cx={PL + 75} cy={PT - 3} r="4" fill="#ef4444" />
       <text x={PL + 84} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Despesas</text>
+
+      {/* Tooltip */}
+      {hoverData && (
+        <g>
+          <rect
+            x={tooltipX}
+            y={tooltipY}
+            width={tooltipW}
+            height={tooltipH}
+            rx="8"
+            fill="#18191E"
+            stroke="#2A2B32"
+            strokeWidth="1"
+            opacity="0.95"
+          />
+          {/* Date */}
+          <text x={tooltipX + 12} y={tooltipY + 16} fill="#8A8F98" fontSize="10" fontFamily="system-ui">
+            {formatDateFull(hoverData.date)}
+          </text>
+          {/* Income */}
+          <circle cx={tooltipX + 16} cy={tooltipY + 31} r="3.5" fill="#10b981" />
+          <text x={tooltipX + 24} y={tooltipY + 35} fill="#10b981" fontSize="12" fontWeight="bold" fontFamily="system-ui">
+            {formatCurrency(hoverData.income)}
+          </text>
+          {/* Expense */}
+          <circle cx={tooltipX + 16} cy={tooltipY + 48} r="3.5" fill="#ef4444" />
+          <text x={tooltipX + 24} y={tooltipY + 52} fill="#ef4444" fontSize="12" fontWeight="bold" fontFamily="system-ui">
+            {formatCurrency(hoverData.expense)}
+          </text>
+          {/* Net */}
+          {(() => {
+            const net = hoverData.income - hoverData.expense;
+            const netColor = net >= 0 ? "#34d399" : "#f87171";
+            const netSign = net >= 0 ? "+" : "";
+            return (
+              <text x={tooltipX + 12} y={tooltipY + 70} fill={netColor} fontSize="10" fontFamily="system-ui">
+                Saldo: {netSign}{formatCurrency(net)}
+              </text>
+            );
+          })()}
+        </g>
+      )}
     </svg>
   );
 }

@@ -31,6 +31,7 @@ model User {
   pomodoroState   PomodoroState?
   pluggyItems          PluggyItem[]
   merchantCategories   MerchantCategory[]
+  aiUsageLogs          AiUsageLog[]
 }
 
 model Habit {
@@ -271,6 +272,7 @@ model Reminder {
   amount     Float?
   resolved   Boolean   @default(false)
   resolvedAt DateTime?
+  deletedAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -329,8 +331,39 @@ model PluggyItem {
   userId          String
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   accounts        PluggyAccount[]
+  loans           PluggyLoan[]
 
   @@index([userId])
+  @@index([pluggyItemId])
+}
+
+model PluggyLoan {
+  id                    String    @id @default(cuid())
+  pluggyLoanId          String    @unique
+  productName           String
+  type                  String?
+  contractNumber        String?
+  contractDate          DateTime?
+  contractAmount        Float?
+  currencyCode          String    @default("BRL")
+  dueDate               DateTime?
+  installmentPeriodicity String?
+  totalInstallments     Int?
+  paidInstallments      Int?
+  dueInstallments       Int?
+  pastDueInstallments   Int?
+  outstandingBalance    Float?
+  monthlyPayment        Float?
+  CET                   Float?    // Custo Efetivo Total (annual %)
+  amortizationScheduled String?
+  rawData               Json?     // Full loan JSON for reference
+  lastSyncAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  pluggyItemId          String
+  pluggyItem            PluggyItem @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
+
   @@index([pluggyItemId])
 }
 
@@ -411,4 +444,31 @@ model PluggyWebhookLog {
 
   @@index([eventId])
   @@index([itemId])
+}
+
+// ==================== AI USAGE TRACKING ====================
+
+enum AiUsageType {
+  meal_plan_generate
+  meal_plan_adjust
+  meal_estimate_text
+  meal_estimate_photo
+  transaction_classify
+}
+
+model AiUsageLog {
+  id           String      @id @default(cuid())
+  userId       String
+  type         AiUsageType
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  costCents    Float       @default(0)
+  metadata     Json?
+  createdAt    DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, type])
+  @@index([userId, createdAt])
 }

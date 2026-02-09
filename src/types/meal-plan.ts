@@ -76,10 +76,9 @@ export interface MealPlanData {
   hasPlan: boolean;
   plan: MealPlanJson | null;
   onboarding: MealPlanOnboarding | null;
-  generationCount?: number;
-  adjustmentCount?: number;
-  maxGenerations?: number;
-  maxAdjustments?: number;
+  monthlyUsed?: number;
+  monthlyLimit?: number;
+  monthlyRemaining?: number;
   dailyCalories?: number;
   dailyProteinG?: number;
   dailyCarbsG?: number;
