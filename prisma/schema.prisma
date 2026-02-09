@@ -14,6 +14,7 @@ model User {
   password    String
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
+  lastSeenAt  DateTime?
 
   habits       Habit[]
   completions  Completion[]
@@ -376,7 +377,12 @@ model PluggyAccount {
   balance         Float     @default(0)
   currencyCode    String    @default("BRL")
   creditLimit     Float?
-  billDueDay      Int?      // Dia do vencimento da fatura (1-31), configurado manualmente
+  availableCreditLimit Float?  // Limite disponível retornado pela API do banco
+  minimumPayment  Float?       // Pagamento mínimo da fatura
+  balanceDueDate  String?      // Data de vencimento da fatura retornada pela API (YYYY-MM-DD)
+  balanceCloseDate String?     // Data de fechamento da fatura retornada pela API (YYYY-MM-DD)
+  billDueDay      Int?         // Dia do vencimento da fatura (1-31), configurado manualmente
+  billClosingDay  Int?         // Dia do fechamento da fatura (1-31), configurado manualmente
   lastSyncAt      DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt

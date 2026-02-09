@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { creditCardsCache } from "@/app/api/finance/credit-cards/route";
 
 /**
  * PATCH /api/pluggy/accounts
@@ -14,7 +15,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { accountId, billDueDay } = body;
+    const { accountId, billDueDay, billClosingDay } = body;
 
     if (!accountId) {
       return NextResponse.json({ error: "accountId obrigatório" }, { status: 400 });
@@ -32,12 +33,23 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
+    const clamp = (v: number) => Math.min(31, Math.max(1, Number(v)));
+    const data: Record<string, unknown> = {};
+    if (billDueDay !== undefined) {
+      data.billDueDay = billDueDay != null ? clamp(billDueDay) : null;
+    }
+    if (billClosingDay !== undefined) {
+      data.billClosingDay = billClosingDay != null ? clamp(billClosingDay) : null;
+    }
+
     const updated = await prisma.pluggyAccount.update({
       where: { id: accountId },
-      data: {
-        billDueDay: billDueDay != null ? Math.min(31, Math.max(1, Number(billDueDay))) : null,
-      },
+      data,
     });
+
+    // Invalidate credit cards cache for this user
+    const cacheKey = `cc-${session.user.id}`;
+    creditCardsCache.delete(cacheKey);
 
     return NextResponse.json({ success: true, account: updated });
   } catch (error) {

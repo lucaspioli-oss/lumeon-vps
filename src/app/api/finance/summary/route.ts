@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
-import { getEffectiveType } from "@/lib/pluggy-filter";
+import { getEffectiveType, matchCreditCardRefunds } from "@/lib/pluggy-filter";
 
 // GET /api/finance/summary - Resumo financeiro (manual + Pluggy mesclados)
 // Params: period (today|day|week|month|year), month (YYYY-MM)
@@ -135,17 +135,42 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // Pre-compute credit card refund matching
+    const refundMap = matchCreditCardRefunds(
+      pluggyTransactions.map((pt) => ({
+        id: pt.id,
+        type: pt.type,
+        description: pt.description,
+        amount: pt.amount,
+        date: pt.date,
+        status: pt.status,
+        category: pt.category,
+        pluggyAccountId: pt.pluggyAccountId,
+        pluggyAccount: pt.pluggyAccount,
+      }))
+    );
+
     let loanExpense = 0;
     let loanIncome = 0;
 
     for (const pt of pluggyTransactions) {
-      const effType = getEffectiveType({
-        type: pt.type,
-        category: pt.category,
-        description: pt.description,
-        amount: pt.amount,
-        accountSubtype: pt.pluggyAccount.subtype,
-      });
+      // Check refund matching override first
+      const matchOverride = refundMap.get(pt.id);
+      let effType: "income" | "expense" | "refund" | null;
+      if (matchOverride === "refund") {
+        effType = "refund";
+      } else if (matchOverride === "credit_adjustment") {
+        effType = null; // neutral — exclude
+      } else {
+        effType = getEffectiveType({
+          type: pt.type,
+          category: pt.category,
+          description: pt.description,
+          amount: pt.amount,
+          accountSubtype: pt.pluggyAccount.subtype,
+        });
+      }
+
       const isLoan = pt.category === "Loans" || pt.category === "Loans and financing";
       if (effType === "income") {
         totalIncome += Math.abs(pt.amount);
@@ -157,19 +182,27 @@ export async function GET(request: NextRequest) {
         // Refunds reduce total expenses (net out the original purchase)
         totalExpense -= Math.abs(pt.amount);
       }
-      // effType === null → internal, skip
+      // effType === null → internal or credit_adjustment, skip
     }
 
     if (todayInRange) {
       for (const pt of pluggyTransactions) {
         if (pt.date !== today) continue;
-        const effType = getEffectiveType({
-          type: pt.type,
-          category: pt.category,
-          description: pt.description,
-          amount: pt.amount,
-          accountSubtype: pt.pluggyAccount.subtype,
-        });
+        const matchOverride = refundMap.get(pt.id);
+        let effType: "income" | "expense" | "refund" | null;
+        if (matchOverride === "refund") {
+          effType = "refund";
+        } else if (matchOverride === "credit_adjustment") {
+          effType = null;
+        } else {
+          effType = getEffectiveType({
+            type: pt.type,
+            category: pt.category,
+            description: pt.description,
+            amount: pt.amount,
+            accountSubtype: pt.pluggyAccount.subtype,
+          });
+        }
         if (effType === "expense") {
           todayExpense += Math.abs(pt.amount);
         } else if (effType === "refund") {

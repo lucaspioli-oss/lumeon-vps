@@ -70,6 +70,18 @@ export async function syncAccounts(pluggyItemId: string): Promise<void> {
         balance: account.balance,
         currencyCode: account.currencyCode ?? "BRL",
         creditLimit: account.creditData?.creditLimit ?? null,
+        availableCreditLimit: account.creditData?.availableCreditLimit ?? null,
+        minimumPayment: account.creditData?.minimumPayment ?? null,
+        balanceDueDate: account.creditData?.balanceDueDate
+          ? (typeof account.creditData.balanceDueDate === "string"
+              ? account.creditData.balanceDueDate.split("T")[0]
+              : (account.creditData.balanceDueDate as Date).toISOString().split("T")[0])
+          : null,
+        balanceCloseDate: account.creditData?.balanceCloseDate
+          ? (typeof account.creditData.balanceCloseDate === "string"
+              ? account.creditData.balanceCloseDate.split("T")[0]
+              : (account.creditData.balanceCloseDate as Date).toISOString().split("T")[0])
+          : null,
         lastSyncAt: new Date(),
         pluggyItemId: localItem.id,
       },
@@ -80,6 +92,18 @@ export async function syncAccounts(pluggyItemId: string): Promise<void> {
         balance: account.balance,
         currencyCode: account.currencyCode ?? "BRL",
         creditLimit: account.creditData?.creditLimit ?? null,
+        availableCreditLimit: account.creditData?.availableCreditLimit ?? null,
+        minimumPayment: account.creditData?.minimumPayment ?? null,
+        balanceDueDate: account.creditData?.balanceDueDate
+          ? (typeof account.creditData.balanceDueDate === "string"
+              ? account.creditData.balanceDueDate.split("T")[0]
+              : (account.creditData.balanceDueDate as Date).toISOString().split("T")[0])
+          : null,
+        balanceCloseDate: account.creditData?.balanceCloseDate
+          ? (typeof account.creditData.balanceCloseDate === "string"
+              ? account.creditData.balanceCloseDate.split("T")[0]
+              : (account.creditData.balanceCloseDate as Date).toISOString().split("T")[0])
+          : null,
         lastSyncAt: new Date(),
       },
     });

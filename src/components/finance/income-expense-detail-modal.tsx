@@ -143,7 +143,7 @@ export function IncomeExpenseDetailModal({
             </div>
             <div>
               <h2 className="text-lg font-bold text-zinc-100">
-                {isResult ? "Resultado do Período" : isIncome ? "Receitas" : "Despesas"}
+                {isResult ? "Diferença no Período" : isIncome ? "Total que entrou" : "Total que saiu"}
               </h2>
               <p className="text-xs text-zinc-500">
                 {transactions.length} transaç{transactions.length === 1 ? "ão" : "ões"}
@@ -163,15 +163,15 @@ export function IncomeExpenseDetailModal({
           {isResult ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-zinc-400">Receitas</span>
+                <span className="text-sm text-zinc-400">Total que entrou</span>
                 <span className="text-sm font-semibold text-green-400">{formatCurrency(totalIncome, valuesHidden)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-zinc-400">Despesas</span>
+                <span className="text-sm text-zinc-400">Total que saiu</span>
                 <span className="text-sm font-semibold text-red-400">{formatCurrency(totalExpense, valuesHidden)}</span>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-zinc-800/50">
-                <span className="text-sm font-medium text-zinc-300">Resultado</span>
+                <span className="text-sm font-medium text-zinc-300">Diferença</span>
                 <span className={cn("text-lg font-bold", total >= 0 ? "text-blue-400" : "text-orange-400")}>
                   {total >= 0 ? "+" : ""}{formatCurrency(total, valuesHidden)}
                 </span>

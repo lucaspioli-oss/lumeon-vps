@@ -32,6 +32,9 @@ const REFUND_DESCRIPTION_PATTERNS = [
   /estorno de compra/i,                // Purchase refund (CREDIT on card)
   /^refund$/i,                         // Refund (CREDIT on card)
   /reembolso/i,                        // Reimbursement
+  /estorno/i,                          // Generic chargeback
+  /chargeback/i,                       // English chargeback
+  /devoluc[aã]o/i,                     // Return/devolution
 ];
 
 export interface PluggyTxInfo {
@@ -101,4 +104,114 @@ export function getEffectiveType(tx: PluggyTxInfo): "income" | "expense" | "refu
     return null; // exclude from calculations
   }
   return tx.type === "CREDIT" ? "income" : "expense";
+}
+
+// --- Credit Card Refund Matching ---
+
+/**
+ * Normalize a merchant description for matching purposes.
+ * Strips common prefixes, installment suffixes, dates, and noise.
+ */
+export function normalizeMerchant(description: string): string {
+  let s = description.toLowerCase().trim();
+  // Remove common payment prefixes
+  s = s.replace(/^(pag\*|pg \*|pagseguro\*|paypal\*|mp \*|mercpago\*|ifd\*|int\*|cdb\*)/i, "");
+  // Remove installment patterns: "01/12", "parcela 1/12", "1 de 12"
+  s = s.replace(/\s*\d{1,2}\s*\/\s*\d{1,2}\s*$/, "");
+  s = s.replace(/\s*parcela\s+\d+.*/i, "");
+  s = s.replace(/\s*\d+\s+de\s+\d+\s*$/i, "");
+  // Remove dates: dd/mm/yyyy, dd/mm/yy, dd/mm
+  s = s.replace(/\s*\d{2}\/\d{2}(\/\d{2,4})?\s*/g, " ");
+  // Remove trailing asterisks, hashes, random numbers at end
+  s = s.replace(/[\*#]+/g, " ");
+  s = s.replace(/\s+\d{3,}$/, "");
+  // Collapse whitespace
+  s = s.replace(/\s+/g, " ").trim();
+  return s;
+}
+
+interface MatchableTx {
+  id: string;
+  type: string;
+  description: string;
+  amount: number;
+  date: string;
+  status: string;
+  category: string | null;
+  pluggyAccountId: string;
+  pluggyAccount?: { subtype: string | null } | null;
+}
+
+/**
+ * Matches CREDIT transactions on credit cards to their original DEBIT purchases.
+ * Returns a Map of transaction IDs to their classification:
+ * - "refund": matched to a purchase (reduces expenses)
+ * - "credit_adjustment": unmatched credit (neutral — not income, not expense)
+ *
+ * Only processes CREDIT transactions on CREDIT_CARD accounts that aren't already
+ * detected as refunds by description or as internal transactions.
+ */
+export function matchCreditCardRefunds(
+  transactions: MatchableTx[]
+): Map<string, "refund" | "credit_adjustment"> {
+  const result = new Map<string, "refund" | "credit_adjustment">();
+
+  // Separate credit card transactions
+  const cardCredits: MatchableTx[] = [];
+  const cardDebits: MatchableTx[] = [];
+
+  for (const tx of transactions) {
+    const subtype = tx.pluggyAccount?.subtype;
+    if (subtype !== "CREDIT_CARD") continue;
+
+    if (tx.type === "CREDIT") {
+      const txInfo: PluggyTxInfo = {
+        type: tx.type,
+        category: tx.category,
+        description: tx.description,
+        amount: tx.amount,
+        accountSubtype: subtype,
+      };
+      // Skip if already detected as refund by description or is internal
+      if (isRefund(txInfo) || isInternalTransaction(txInfo)) continue;
+      cardCredits.push(tx);
+    } else if (tx.type === "DEBIT") {
+      cardDebits.push(tx);
+    }
+  }
+
+  // Track which debits have been matched (prevent double-matching)
+  const matchedDebitIds = new Set<string>();
+
+  for (const credit of cardCredits) {
+    const creditMerchant = normalizeMerchant(credit.description);
+    const creditAmount = Math.abs(credit.amount);
+    const creditDate = new Date(credit.date);
+
+    // 60-day window: look for DEBIT in same account, same merchant, same amount
+    let matched = false;
+
+    for (const debit of cardDebits) {
+      if (matchedDebitIds.has(debit.id)) continue;
+      if (debit.pluggyAccountId !== credit.pluggyAccountId) continue;
+
+      const debitDate = new Date(debit.date);
+      const daysDiff = (creditDate.getTime() - debitDate.getTime()) / (1000 * 60 * 60 * 24);
+      if (daysDiff < 0 || daysDiff > 60) continue;
+
+      const debitAmount = Math.abs(debit.amount);
+      if (Math.abs(creditAmount - debitAmount) > 0.01) continue;
+
+      const debitMerchant = normalizeMerchant(debit.description);
+      if (creditMerchant === debitMerchant || creditMerchant.includes(debitMerchant) || debitMerchant.includes(creditMerchant)) {
+        matched = true;
+        matchedDebitIds.add(debit.id);
+        break;
+      }
+    }
+
+    result.set(credit.id, matched ? "refund" : "credit_adjustment");
+  }
+
+  return result;
 }

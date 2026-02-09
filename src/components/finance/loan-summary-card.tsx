@@ -69,7 +69,19 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
     );
   }
 
-  if (loans.length === 0) return null;
+  if (loans.length === 0) {
+    return (
+      <Card className="p-5 border border-zinc-800/50">
+        <div className="flex items-center gap-2 mb-3">
+          <Landmark className="w-5 h-5 text-amber-500" />
+          <h3 className="font-semibold text-zinc-100">Empréstimos</h3>
+        </div>
+        <p className="text-sm text-zinc-500 text-center py-6">
+          Nenhum empréstimo encontrado
+        </p>
+      </Card>
+    );
+  }
 
   const totalOutstanding = loans.reduce((sum, l) => sum + (l.outstandingBalance ?? 0), 0);
   const totalMonthly = loans.reduce((sum, l) => sum + (l.monthlyPayment ?? 0), 0);

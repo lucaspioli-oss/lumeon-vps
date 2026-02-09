@@ -13,7 +13,7 @@ import { IncomeExpenseBarChart } from "@/components/finance/income-expense-bar-c
 import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
 import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
-import { PluggyFinanceSummaryCard } from "@/components/finance/pluggy-finance-summary-card";
+// PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
 import { LoanSummaryCard } from "@/components/finance/loan-summary-card";
 import { CategoryTransactionsModal } from "@/components/finance/category-transactions-modal";
@@ -73,12 +73,11 @@ interface GroupData {
 }
 
 const FINANCE_SECTIONS: PageSection[] = [
-  { id: "summary-cards", title: "Resumo Financeiro", description: "Receitas, despesas e saldo" },
-  { id: "pluggy-summary", title: "Visão Bancária", description: "Dados reais das contas conectadas" },
+  { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "loans", title: "Empréstimos", description: "Saldo devedor e parcelas" },
   { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
-  { id: "balance-chart", title: "Evolução do Saldo", description: "Gráfico de evolução do saldo" },
-  { id: "income-expense-chart", title: "Receitas vs Despesas", description: "Comparativo de receitas e despesas" },
+  { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
+  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
   { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
   { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
@@ -86,10 +85,9 @@ const FINANCE_SECTIONS: PageSection[] = [
 ];
 
 const FINANCE_LEFT_SECTIONS: PageSection[] = [
-  { id: "summary-cards", title: "Resumo Financeiro", description: "Receitas, despesas e saldo" },
-  { id: "pluggy-summary", title: "Visão Bancária", description: "Dados reais das contas conectadas" },
-  { id: "balance-chart", title: "Evolução do Saldo", description: "Gráfico de evolução do saldo" },
-  { id: "income-expense-chart", title: "Receitas vs Despesas", description: "Comparativo de receitas e despesas" },
+  { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
+  { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
+  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
 ];
 
 const FINANCE_RIGHT_SECTIONS: PageSection[] = [
@@ -421,9 +419,31 @@ export default function FinancePage() {
 
   const summaryCards = (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <Card className="p-4 border-l-4 border-l-green-500 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
+      <Card
+        className={`p-4 border-l-4 ${
+          cBal >= 0 ? "border-l-green-500" : "border-l-red-500"
+        }`}
+      >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Receitas</span>
+          <span className="text-xs text-zinc-400">Saldo Atual</span>
+          <DollarSign
+            className={`w-4 h-4 ${
+              cBal >= 0 ? "text-green-500" : "text-red-500"
+            }`}
+          />
+        </div>
+        <p
+          className={`text-lg lg:text-xl font-bold ${
+            cBal >= 0 ? "text-green-400" : "text-red-400"
+          }`}
+        >
+          {formatCurrency(animCBal)}
+        </p>
+      </Card>
+
+      <Card className="p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs text-zinc-400">Total que entrou</span>
           <ArrowUpRight className="w-4 h-4 text-green-500" />
         </div>
         <p className="text-lg lg:text-xl font-bold text-green-400">
@@ -431,9 +451,9 @@ export default function FinancePage() {
         </p>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-red-500 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
+      <Card className="p-4 border-l-4 border-l-red-500/50 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Despesas</span>
+          <span className="text-xs text-zinc-400">Total que saiu</span>
           <ArrowDownRight className="w-4 h-4 text-red-500" />
         </div>
         <p className="text-lg lg:text-xl font-bold text-red-400">
@@ -448,7 +468,7 @@ export default function FinancePage() {
         onClick={() => setDetailType("result")}
       >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Resultado</span>
+          <span className="text-xs text-zinc-400">Diferença no período</span>
           {pBal >= 0 ? (
             <TrendingUp className="w-4 h-4 text-blue-500" />
           ) : (
@@ -462,27 +482,10 @@ export default function FinancePage() {
         >
           {formatCurrency(animPBal)}
         </p>
-      </Card>
-
-      <Card
-        className={`p-4 border-l-4 ${
-          cBal >= 0 ? "border-l-primary-500" : "border-l-orange-500"
-        }`}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Saldo Atual</span>
-          <DollarSign
-            className={`w-4 h-4 ${
-              cBal >= 0 ? "text-primary-500" : "text-orange-500"
-            }`}
-          />
-        </div>
-        <p
-          className={`text-lg lg:text-xl font-bold ${
-            cBal >= 0 ? "text-primary-400" : "text-orange-400"
-          }`}
-        >
-          {formatCurrency(animCBal)}
+        <p className="text-[10px] mt-1 text-zinc-500 leading-tight">
+          {pBal >= 0
+            ? `Você ganhou ${formatCurrency(Math.abs(pBal))} a mais do que gastou`
+            : `Você gastou ${formatCurrency(Math.abs(pBal))} a mais do que ganhou`}
         </p>
       </Card>
     </div>
@@ -490,24 +493,33 @@ export default function FinancePage() {
 
   const balanceChart = (
     <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-1">
         <TrendingUp className="w-5 h-5 text-primary-500" />
         <h2 className="text-lg font-semibold text-zinc-100">
-          Evolução do Saldo
+          Evolução do seu padrão financeiro
         </h2>
       </div>
+      <p className="text-xs text-zinc-500 mb-4 leading-relaxed">
+        Mostra se você está gastando mais ou ganhando mais ao longo do tempo. Valores negativos não são dívidas — apenas indicam que os gastos superaram os ganhos no período.
+      </p>
       <BalanceLineChart data={chartData.map((d) => ({ date: d.date, balance: d.balance }))} valuesHidden={valuesHidden} />
+      <p className="text-[10px] text-zinc-600 mt-3 text-center">
+        Enquanto o gráfico abaixo mostra mês a mês, este mostra o efeito acumulado do seu padrão financeiro.
+      </p>
     </Card>
   );
 
   const incomeExpenseChart = (
     <Card className="p-6">
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-1">
         <TrendingDown className="w-5 h-5 text-orange-500" />
         <h2 className="text-lg font-semibold text-zinc-100">
-          Receitas vs Despesas
+          O que entrou vs o que saiu
         </h2>
       </div>
+      <p className="text-xs text-zinc-500 mb-4">
+        Comparativo período a período entre o que você recebeu e o que gastou.
+      </p>
       <IncomeExpenseBarChart data={chartData} valuesHidden={valuesHidden} />
     </Card>
   );
@@ -544,12 +556,12 @@ export default function FinancePage() {
             )}
             {summary && summary.periodBalance >= 0 && (
               <li className="text-green-400">
-                Resultado positivo no período! Continue assim!
+                Entrou mais do que saiu neste período. Continue assim!
               </li>
             )}
             {summary && summary.periodBalance < 0 && (
               <li className="text-orange-400">
-                Atenção! Despesas maiores que receitas neste período.
+                Saiu mais do que entrou neste período. Fique atento!
               </li>
             )}
           </ul>
@@ -558,7 +570,6 @@ export default function FinancePage() {
     </Card>
   );
 
-  const pluggySummary = <PluggyFinanceSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} initialData={pluggyData} />;
   const loansSummary = <LoanSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
   const creditCards = <CreditCardSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
   const bankConnections = <OpenFinanceSection refreshKey={refreshKey} />;
@@ -568,7 +579,6 @@ export default function FinancePage() {
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
-    "pluggy-summary": pluggySummary,
     "loans": loansSummary,
     "credit-cards": creditCards,
     "balance-chart": balanceChart,

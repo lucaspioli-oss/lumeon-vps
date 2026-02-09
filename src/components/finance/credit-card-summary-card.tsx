@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Card } from "@/components/ui/card";
-import { CreditCard, CalendarClock, Check, X, AlertCircle, RefreshCw, Wallet } from "lucide-react";
+import { CreditCard, CalendarClock, Check, X, AlertCircle, RefreshCw, Settings2, Trash2, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CreditCardData {
@@ -10,14 +10,12 @@ interface CreditCardData {
   name: string;
   issuer: string;
   currency: string;
-  openBalance: number;
   dueDate: string | null;
   minimumPayment: number | null;
   creditLimit: number;
   availableCreditLimit: number;
-  pendingSpend: number;
   billDueDay: number | null;
-  updatedAt: string | null;
+  billClosingDay: number | null;
 }
 
 interface CreditCardSummaryCardProps {
@@ -30,7 +28,8 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDay, setEditDay] = useState("");
+  const [editDueDay, setEditDueDay] = useState("");
+  const [editClosingDay, setEditClosingDay] = useState("");
   const [saving, setSaving] = useState(false);
 
   const loadCards = useCallback(async () => {
@@ -71,40 +70,61 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
     return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
   };
 
-  const handleSaveDueDay = async (cardId: string) => {
-    const day = parseInt(editDay);
-    if (isNaN(day) || day < 1 || day > 31) return;
+  const handleSaveDays = async (cardId: string) => {
+    const dueDay = editDueDay ? parseInt(editDueDay) : undefined;
+    const closingDay = editClosingDay ? parseInt(editClosingDay) : undefined;
+
+    if (dueDay !== undefined && (isNaN(dueDay) || dueDay < 1 || dueDay > 31)) return;
+    if (closingDay !== undefined && (isNaN(closingDay) || closingDay < 1 || closingDay > 31)) return;
+    if (dueDay === undefined && closingDay === undefined) return;
 
     setSaving(true);
     try {
+      const body: Record<string, unknown> = { accountId: cardId };
+      if (dueDay !== undefined) body.billDueDay = dueDay;
+      if (closingDay !== undefined) body.billClosingDay = closingDay;
+
       await fetch("/api/pluggy/accounts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: cardId, billDueDay: day }),
+        body: JSON.stringify(body),
       });
-      setCards((prev) =>
-        prev.map((c) => {
-          if (c.id !== cardId) return c;
-          // Recalculate dueDate
-          const now = new Date();
-          const currentDay = now.getDate();
-          let dueMonth = now.getMonth() + 1;
-          let dueYear = now.getFullYear();
-          if (currentDay > day) {
-            dueMonth += 1;
-            if (dueMonth > 12) { dueMonth = 1; dueYear += 1; }
-          }
-          const dueDate = `${dueYear}-${String(dueMonth).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-          return { ...c, billDueDay: day, dueDate };
-        })
-      );
+
+      // Reload to get recalculated values from backend
+      await loadCards();
     } catch {
       // silent
     } finally {
       setSaving(false);
       setEditingId(null);
-      setEditDay("");
+      setEditDueDay("");
+      setEditClosingDay("");
     }
+  };
+
+  const handleClearDays = async (cardId: string) => {
+    setSaving(true);
+    try {
+      await fetch("/api/pluggy/accounts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: cardId, billDueDay: null, billClosingDay: null }),
+      });
+      await loadCards();
+    } catch {
+      // silent
+    } finally {
+      setSaving(false);
+      setEditingId(null);
+      setEditDueDay("");
+      setEditClosingDay("");
+    }
+  };
+
+  const startEditing = (card: CreditCardData) => {
+    setEditingId(card.id);
+    setEditDueDay(card.billDueDay ? String(card.billDueDay) : "");
+    setEditClosingDay(card.billClosingDay ? String(card.billClosingDay) : "");
   };
 
   // Loading state
@@ -143,7 +163,19 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
   }
 
   // Empty state
-  if (cards.length === 0) return null;
+  if (cards.length === 0) {
+    return (
+      <Card className="p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <CreditCard className="w-5 h-5 text-purple-400" />
+          <h3 className="font-semibold text-zinc-100">Fatura do Cartão</h3>
+        </div>
+        <p className="text-sm text-zinc-500 text-center py-6">
+          Nenhum cartão de crédito conectado
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="p-5">
@@ -154,8 +186,9 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
 
       <div className="space-y-4">
         {cards.map((card) => {
+          // Utilization based on bank-provided available limit (includes pending, installments, etc.)
           const utilization = card.creditLimit > 0
-            ? (card.openBalance / card.creditLimit) * 100
+            ? ((card.creditLimit - card.availableCreditLimit) / card.creditLimit) * 100
             : 0;
           const utilizationColor =
             utilization >= 80 ? "bg-red-500" :
@@ -177,109 +210,165 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   <p className="text-sm font-medium text-zinc-200 truncate">{card.name}</p>
                   <p className="text-xs text-zinc-500">{card.issuer}</p>
                 </div>
-                {card.updatedAt && (
-                  <span className="text-[10px] text-zinc-600 whitespace-nowrap">
-                    Sync {new Date(card.updatedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                )}
               </div>
 
-              {/* Fatura em aberto */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-zinc-400">Fatura em aberto</span>
-                <span className="text-base font-bold text-orange-400">
-                  {formatCurrency(card.openBalance)}
-                </span>
-              </div>
-
-              {/* Vencimento */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <CalendarClock className="w-3.5 h-3.5 text-zinc-500" />
-                  <span className="text-xs text-zinc-400">Vencimento</span>
-                </div>
-                {isEditing ? (
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs text-zinc-500">Dia</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="31"
-                      value={editDay}
-                      onChange={(e) => setEditDay(e.target.value)}
-                      className="w-12 h-6 px-1.5 text-xs text-center rounded bg-zinc-700 border border-zinc-600 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSaveDueDay(card.id);
-                        if (e.key === "Escape") { setEditingId(null); setEditDay(""); }
-                      }}
-                    />
-                    <button
-                      onClick={() => handleSaveDueDay(card.id)}
-                      disabled={saving}
-                      className="p-0.5 rounded hover:bg-green-900/30 transition-colors"
-                    >
-                      <Check className="w-3.5 h-3.5 text-green-400" />
-                    </button>
-                    <button
-                      onClick={() => { setEditingId(null); setEditDay(""); }}
-                      className="p-0.5 rounded hover:bg-zinc-700 transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5 text-zinc-500" />
-                    </button>
-                  </div>
-                ) : card.dueDate ? (
-                  <button
-                    onClick={() => { setEditingId(card.id); setEditDay(String(card.billDueDay || "")); }}
-                    className="flex items-center gap-1.5 hover:bg-zinc-700/50 px-1.5 py-0.5 rounded transition-colors"
-                  >
-                    <span className="text-xs font-medium text-zinc-200">
-                      {formatDueDate(card.dueDate)}
-                    </span>
-                    {diffDays !== null && (
-                      <span className={cn(
-                        "text-[10px] font-medium",
-                        diffDays <= 3 ? "text-red-400" :
-                        diffDays <= 7 ? "text-yellow-400" :
-                        "text-zinc-500"
-                      )}>
-                        {diffDays === 0 ? "Hoje!" :
-                         diffDays === 1 ? "Amanhã" :
-                         diffDays < 0 ? "Vencida" :
-                         `em ${diffDays}d`}
-                      </span>
-                    )}
-                  </button>
+              {/* Pagamento mínimo + Parcelas futuras */}
+              <div className="space-y-2">
+                {card.minimumPayment != null && card.minimumPayment > 0 ? (
+                  <>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-zinc-400">Pagamento mínimo da fatura</span>
+                        <span className="text-base font-bold text-orange-400">
+                          {formatCurrency(card.minimumPayment)}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-zinc-600 mt-0.5">Valor mínimo exigido pelo banco nesta fatura</p>
+                    </div>
+                    {(() => {
+                      const usedAmount = card.creditLimit - card.availableCreditLimit;
+                      const futureInstallments = usedAmount - card.minimumPayment;
+                      if (futureInstallments > 10) {
+                        return (
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs text-zinc-400">Parcelas futuras</span>
+                              <span className="text-sm font-medium text-zinc-400">
+                                {formatCurrency(futureInstallments)}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-zinc-600 mt-0.5">Compras parceladas que ainda vão cair nas próximas faturas</p>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </>
                 ) : (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-zinc-400">Fatura do cartão</span>
+                    <span className="text-xs text-zinc-500">Sem dados disponíveis</span>
+                  </div>
+                )}
+                {/* Botão para definir datas se nenhuma configurada */}
+                {!isEditing && card.billClosingDay == null && card.billDueDay == null && (
                   <button
-                    onClick={() => { setEditingId(card.id); setEditDay(""); }}
-                    className="text-xs text-primary-400 hover:text-primary-300 transition-colors"
+                    onClick={() => startEditing(card)}
+                    className="flex items-center gap-1.5 text-xs text-primary-400 hover:text-primary-300 transition-colors"
                   >
-                    Definir dia
+                    <Settings2 className="w-3 h-3" />
+                    Definir fechamento e vencimento
                   </button>
                 )}
               </div>
 
-              {/* Pagamento mínimo */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-zinc-400">Pagamento mínimo</span>
-                <span className="text-xs font-medium text-zinc-300">
-                  {card.minimumPayment != null ? formatCurrency(card.minimumPayment) : "—"}
-                </span>
-              </div>
-
-              {/* Pendentes */}
-              {card.pendingSpend > 0 && (
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-yellow-900/15 border border-yellow-800/30">
-                  <div className="flex items-center gap-1.5">
-                    <Wallet className="w-3.5 h-3.5 text-yellow-400/70" />
-                    <span className="text-xs text-yellow-400/80">Gastos pendentes</span>
+              {/* Fechamento / Vencimento (informativo + lembrete) */}
+              {isEditing ? (
+                <div className="p-2.5 rounded-lg bg-zinc-900/60 border border-zinc-700/50 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1">
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">Fecha dia</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="31"
+                        value={editClosingDay}
+                        onChange={(e) => setEditClosingDay(e.target.value)}
+                        placeholder="—"
+                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-800 border border-zinc-700 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">Vence dia</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="31"
+                        value={editDueDay}
+                        onChange={(e) => setEditDueDay(e.target.value)}
+                        placeholder="—"
+                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-800 border border-zinc-700 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSaveDays(card.id);
+                          if (e.key === "Escape") { setEditingId(null); setEditDueDay(""); setEditClosingDay(""); }
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-end gap-1 pb-0.5">
+                      <button
+                        onClick={() => handleSaveDays(card.id)}
+                        disabled={saving}
+                        className="p-1 rounded hover:bg-green-900/30 transition-colors"
+                        title="Salvar"
+                      >
+                        <Check className="w-4 h-4 text-green-400" />
+                      </button>
+                      <button
+                        onClick={() => { setEditingId(null); setEditDueDay(""); setEditClosingDay(""); }}
+                        className="p-1 rounded hover:bg-zinc-700 transition-colors"
+                        title="Cancelar"
+                      >
+                        <X className="w-4 h-4 text-zinc-500" />
+                      </button>
+                    </div>
                   </div>
-                  <span className="text-xs font-medium text-yellow-400">
-                    {formatCurrency(card.pendingSpend)}
-                  </span>
+                  {(card.billClosingDay != null || card.billDueDay != null) && (
+                    <button
+                      onClick={() => handleClearDays(card.id)}
+                      disabled={saving}
+                      className="flex items-center gap-1 text-[10px] text-red-400/70 hover:text-red-400 transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Limpar datas
+                    </button>
+                  )}
                 </div>
-              )}
+              ) : (card.billClosingDay != null || card.billDueDay != null) ? (
+                <div className="p-2 rounded-lg bg-zinc-900/40 border border-zinc-800/50 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <CalendarClock className="w-3.5 h-3.5 text-zinc-500" />
+                      <span className="text-xs text-zinc-400">
+                        {card.billClosingDay != null && `Fecha dia ${card.billClosingDay}`}
+                        {card.billClosingDay != null && card.billDueDay != null && " · "}
+                        {card.billDueDay != null && `Vence dia ${card.billDueDay}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {card.dueDate && diffDays !== null && (
+                        <span className={cn(
+                          "text-[10px] font-medium",
+                          diffDays <= 3 ? "text-red-400" :
+                          diffDays <= 7 ? "text-yellow-400" :
+                          "text-zinc-500"
+                        )}>
+                          {diffDays === 0 ? "Vence hoje!" :
+                           diffDays === 1 ? "Amanhã" :
+                           diffDays < 0 ? "Vencida" :
+                           `em ${diffDays}d`}
+                        </span>
+                      )}
+                      <button
+                        onClick={() => startEditing(card)}
+                        className="text-[10px] text-zinc-600 hover:text-zinc-400 transition-colors"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  </div>
+                  {/* Lembrete de vencimento (futuro: notificação WhatsApp) */}
+                  {card.billDueDay != null && (
+                    <button
+                      className="flex items-center gap-1.5 text-[10px] text-yellow-500/60 hover:text-yellow-400 transition-colors cursor-default"
+                      title="Em breve: notificação quando a fatura estiver próxima do vencimento"
+                    >
+                      <Bell className="w-3 h-3" />
+                      <span>Me avise quando a fatura estiver próxima ao vencimento</span>
+                    </button>
+                  )}
+                </div>
+              ) : null}
 
               {/* Utilization Bar */}
               {card.creditLimit > 0 && (

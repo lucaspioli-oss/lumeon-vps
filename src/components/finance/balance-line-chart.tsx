@@ -84,7 +84,8 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
   const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${toY(Math.min(0, minVal))} L ${pts[0].x} ${toY(Math.min(0, minVal))} Z`;
 
   const lastBalance = values[values.length - 1];
-  const lineColor = lastBalance >= 0 ? "#10b981" : "#ef4444";
+  // Softer orange instead of alert-red for negative values
+  const lineColor = lastBalance >= 0 ? "#10b981" : "#f59e0b";
 
   // Y-axis ticks
   const yTickCount = 4;
@@ -114,10 +115,15 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
     return d;
   };
 
+  const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
   const formatDateFull = (d: string) => {
     const parts = d.split("-");
     if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    if (parts.length === 2) return `${parts[1]}/${parts[0]}`;
+    if (parts.length === 2) {
+      const mi = parseInt(parts[1]) - 1;
+      return `${monthNames[mi]}/${parts[0]}`;
+    }
     return d;
   };
 
@@ -132,8 +138,18 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
     ? data[hoverIdx].balance - data[hoverIdx - 1].balance
     : null;
 
+  // Tooltip human text
+  const hoverBalanceText = hoverData
+    ? hoverData.balance >= 0
+      ? `Ganhou ${formatCurrency(hoverData.balance)} a mais do que gastou`
+      : `Gastou ${formatCurrency(Math.abs(hoverData.balance))} a mais do que ganhou`
+    : "";
+  const hoverAccumText = hoverData
+    ? `Padrão acumulado: ${formatCurrency(hoverData.balance)}`
+    : "";
+
   // Tooltip position (keep within bounds)
-  const tooltipW = 160;
+  const tooltipW = 220;
   const tooltipH = 62;
   let tooltipX = hoverPt ? hoverPt.x - tooltipW / 2 : 0;
   if (tooltipX < PL) tooltipX = PL;
@@ -202,9 +218,21 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
         );
       })}
 
-      {/* Zero line */}
+      {/* Zero line with label */}
       {hasNegative && zeroY >= PT && zeroY <= PT + cH && (
-        <line x1={PL} y1={zeroY} x2={W - PR} y2={zeroY} stroke="#3A3D45" strokeWidth="1" strokeDasharray="4 4" />
+        <>
+          <line x1={PL} y1={zeroY} x2={W - PR} y2={zeroY} stroke="#4A4D55" strokeWidth="1" strokeDasharray="4 4" />
+          <text
+            x={W - PR}
+            y={zeroY - 5}
+            fill="#5A5D65"
+            fontSize="8"
+            fontFamily="system-ui"
+            textAnchor="end"
+          >
+            Equilíbrio: gastou o mesmo que ganhou
+          </text>
+        </>
       )}
 
       {/* X-axis labels */}
@@ -330,29 +358,27 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
             >
               {formatDateFull(hoverData.date)}
             </text>
-            {/* Balance */}
+            {/* Human-readable balance text */}
             <text
               x={tooltipX + 12}
               y={tooltipY + 36}
-              fill={hoverData.balance >= 0 ? "#10b981" : "#ef4444"}
-              fontSize="14"
+              fill={hoverData.balance >= 0 ? "#10b981" : "#f59e0b"}
+              fontSize="11"
               fontWeight="bold"
               fontFamily="system-ui"
             >
-              {formatCurrency(hoverData.balance)}
+              {valuesHidden ? "R$ ••••" : hoverBalanceText}
             </text>
-            {/* Change from previous */}
-            {hoverChange !== null && (
-              <text
-                x={tooltipX + 12}
-                y={tooltipY + 52}
-                fill={hoverChange >= 0 ? "#34d399" : "#f87171"}
-                fontSize="10"
-                fontFamily="system-ui"
-              >
-                {hoverChange >= 0 ? "+" : ""}{formatCurrency(hoverChange)} vs anterior
-              </text>
-            )}
+            {/* Accumulated pattern */}
+            <text
+              x={tooltipX + 12}
+              y={tooltipY + 52}
+              fill="#5A5D65"
+              fontSize="9"
+              fontFamily="system-ui"
+            >
+              {valuesHidden ? "•••" : hoverAccumText}
+            </text>
           </g>
         </>
       )}

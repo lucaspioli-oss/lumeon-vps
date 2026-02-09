@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
-import { getEffectiveType } from "@/lib/pluggy-filter";
+import { getEffectiveType, matchCreditCardRefunds } from "@/lib/pluggy-filter";
 
 export async function GET(request: NextRequest) {
   try {
@@ -172,19 +172,43 @@ export async function GET(request: NextRequest) {
       merchantCache.map((m) => [m.aiCategory, m.macroGroup])
     );
 
+    // Pre-compute credit card refund matching
+    const refundMap = matchCreditCardRefunds(
+      pluggyTransactions.map((pt) => ({
+        id: pt.id,
+        type: pt.type,
+        description: pt.description,
+        amount: pt.amount,
+        date: pt.date,
+        status: pt.status,
+        category: pt.category,
+        pluggyAccountId: pt.pluggyAccountId,
+        pluggyAccount: pt.pluggyAccount,
+      }))
+    );
+
     // Add Pluggy transactions (map CREDIT→income, DEBIT→expense, refund→negative expense)
     // Skip internal transactions (credit card payments, etc.)
     // Use AI category when available, fallback to Pluggy category translation
     for (const pt of pluggyTransactions) {
-      const effType = getEffectiveType({
-        type: pt.type,
-        category: pt.category,
-        description: pt.description,
-        amount: pt.amount,
-        accountSubtype: pt.pluggyAccount.subtype,
-      });
+      // Check refund matching override first
+      const matchOverride = refundMap.get(pt.id);
+      let effType: "income" | "expense" | "refund" | null;
+      if (matchOverride === "refund") {
+        effType = "refund";
+      } else if (matchOverride === "credit_adjustment") {
+        effType = null; // neutral — exclude
+      } else {
+        effType = getEffectiveType({
+          type: pt.type,
+          category: pt.category,
+          description: pt.description,
+          amount: pt.amount,
+          accountSubtype: pt.pluggyAccount.subtype,
+        });
+      }
 
-      // Skip internal transactions (credit card payments, etc.)
+      // Skip internal transactions and credit adjustments
       if (effType === null) continue;
 
       let catName: string;

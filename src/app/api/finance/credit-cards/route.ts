@@ -2,23 +2,63 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
+import { isInternalTransaction } from "@/lib/pluggy-filter";
 
 // Simple in-memory cache (per-user, 120s TTL)
-const cache = new Map<string, { data: unknown; expiresAt: number }>();
+export const creditCardsCache = new Map<string, { data: unknown; expiresAt: number }>();
+const cache = creditCardsCache;
 
 interface CreditCardSummary {
   id: string;
   name: string;
   issuer: string;
   currency: string;
-  openBalance: number;
   dueDate: string | null;
   minimumPayment: number | null;
   creditLimit: number;
   availableCreditLimit: number;
-  pendingSpend: number;
   billDueDay: number | null;
-  updatedAt: string | null;
+  billClosingDay: number | null;
+}
+
+/**
+ * Calculate the billing cycle date range based on the closing day.
+ * If today > closingDay, the current bill covers (closingDay+1 of current month) to (closingDay of next month).
+ * Otherwise, covers (closingDay+1 of previous month) to (closingDay of current month).
+ */
+function getBillingCycle(closingDay: number, todayStr: string): { start: string; end: string } {
+  const [y, m, d] = todayStr.split("-").map(Number);
+  let cycleStartMonth: number;
+  let cycleStartYear: number;
+  let cycleEndMonth: number;
+  let cycleEndYear: number;
+
+  if (d > closingDay) {
+    // Current bill: closingDay+1 this month → closingDay next month
+    cycleStartMonth = m;
+    cycleStartYear = y;
+    cycleEndMonth = m + 1;
+    cycleEndYear = y;
+    if (cycleEndMonth > 12) { cycleEndMonth = 1; cycleEndYear += 1; }
+  } else {
+    // Current bill: closingDay+1 previous month → closingDay this month
+    cycleStartMonth = m - 1;
+    cycleStartYear = y;
+    if (cycleStartMonth < 1) { cycleStartMonth = 12; cycleStartYear -= 1; }
+    cycleEndMonth = m;
+    cycleEndYear = y;
+  }
+
+  const startDay = closingDay + 1;
+  // Clamp to last day of month
+  const maxStartDay = new Date(cycleStartYear, cycleStartMonth, 0).getDate();
+  const actualStartDay = Math.min(startDay, maxStartDay);
+  const maxEndDay = new Date(cycleEndYear, cycleEndMonth, 0).getDate();
+  const actualEndDay = Math.min(closingDay, maxEndDay);
+
+  const start = `${cycleStartYear}-${String(cycleStartMonth).padStart(2, "0")}-${String(actualStartDay).padStart(2, "0")}`;
+  const end = `${cycleEndYear}-${String(cycleEndMonth).padStart(2, "0")}-${String(actualEndDay).padStart(2, "0")}`;
+  return { start, end };
 }
 
 export async function GET() {
@@ -37,11 +77,16 @@ export async function GET() {
 
     const today = getServerDate();
     const [y, m] = today.split("-").map(Number);
-    const lastDay = new Date(y, m, 0).getDate();
-    const monthStart = `${today.substring(0, 7)}-01`;
-    const monthEnd = `${today.substring(0, 7)}-${String(lastDay).padStart(2, "0")}`;
 
-    // Fetch all CREDIT accounts with current month transactions
+    // Date 90 days ago for fallback queries
+    const d90 = new Date(y, m - 1, parseInt(today.split("-")[2]) - 90);
+    const date90ago = `${d90.getFullYear()}-${String(d90.getMonth() + 1).padStart(2, "0")}-${String(d90.getDate()).padStart(2, "0")}`;
+
+    // Date 30 days ago for fallback display
+    const d30 = new Date(y, m - 1, parseInt(today.split("-")[2]) - 30);
+    const date30ago = `${d30.getFullYear()}-${String(d30.getMonth() + 1).padStart(2, "0")}-${String(d30.getDate()).padStart(2, "0")}`;
+
+    // Fetch all CREDIT accounts with recent transactions (90 days + all PENDING)
     const items = await prisma.pluggyItem.findMany({
       where: {
         userId: session.user.id,
@@ -52,12 +97,19 @@ export async function GET() {
           where: { type: "CREDIT" },
           include: {
             transactions: {
-              where: { date: { gte: monthStart, lte: monthEnd } },
+              where: {
+                OR: [
+                  { date: { gte: date90ago } },
+                  { status: "PENDING" },
+                ],
+              },
               select: {
                 type: true,
                 amount: true,
                 status: true,
                 date: true,
+                description: true,
+                category: true,
               },
             },
           },
@@ -70,17 +122,30 @@ export async function GET() {
 
     for (const item of items) {
       for (const account of item.accounts) {
-        // openBalance = |account.balance| — the real balance from Pluggy
-        const openBalance = Math.abs(account.balance);
         const creditLimit = account.creditLimit ?? 0;
-        const availableCreditLimit = Math.max(0, creditLimit - openBalance);
 
-        // Pending transactions = sum of PENDING status debits
-        const pendingSpend = account.transactions
-          .filter((tx) => tx.status === "PENDING" && tx.type === "DEBIT")
-          .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+        // Available credit: use bank-provided value, fallback to manual calculation
+        let availableCreditLimit: number;
+        if (account.availableCreditLimit != null) {
+          availableCreditLimit = Math.round(account.availableCreditLimit * 100) / 100;
+        } else {
+          console.warn(`[CreditCards] availableCreditLimit is null for account ${account.name.trim()} (${account.id}), using manual calculation`);
+          // Helper: check if a transaction is a real expense (not internal/payment)
+          const isRealExpense = (tx: { type: string; category: string | null; description: string; amount: number }) => {
+            const txInfo = { type: tx.type, category: tx.category, description: tx.description, amount: tx.amount, accountSubtype: "CREDIT_CARD" };
+            return !isInternalTransaction(txInfo);
+          };
+          const pendingSpend = account.transactions
+            .filter((tx) => tx.status === "PENDING" && tx.type === "DEBIT" && isRealExpense(tx))
+            .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+          const last30Txs = account.transactions.filter(
+            (tx) => tx.date >= date30ago && tx.type === "DEBIT" && isRealExpense(tx)
+          );
+          const debitSum = last30Txs.reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
+          availableCreditLimit = Math.max(0, creditLimit - debitSum - pendingSpend);
+        }
 
-        // Due date: calculate next due date from billDueDay
+        // Due date calculation
         let dueDate: string | null = null;
         if (account.billDueDay) {
           const currentDay = parseInt(today.split("-")[2]);
@@ -88,10 +153,7 @@ export async function GET() {
           let dueYear = y;
           if (currentDay > account.billDueDay) {
             dueMonth += 1;
-            if (dueMonth > 12) {
-              dueMonth = 1;
-              dueYear += 1;
-            }
+            if (dueMonth > 12) { dueMonth = 1; dueYear += 1; }
           }
           dueDate = `${dueYear}-${String(dueMonth).padStart(2, "0")}-${String(account.billDueDay).padStart(2, "0")}`;
         }
@@ -101,14 +163,12 @@ export async function GET() {
           name: account.name,
           issuer: item.connectorName ?? "Instituição",
           currency: account.currencyCode || "BRL",
-          openBalance,
           dueDate,
-          minimumPayment: null, // Pluggy doesn't expose this in current integration
+          minimumPayment: account.minimumPayment ?? null,
           creditLimit,
           availableCreditLimit,
-          pendingSpend,
           billDueDay: account.billDueDay,
-          updatedAt: item.lastSyncAt?.toISOString() ?? null,
+          billClosingDay: account.billClosingDay,
         });
       }
     }

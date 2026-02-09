@@ -280,9 +280,9 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
 
       {/* Legend */}
       <circle cx={PL + 5} cy={PT - 3} r="4" fill="#10b981" />
-      <text x={PL + 14} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Receitas</text>
-      <circle cx={PL + 75} cy={PT - 3} r="4" fill="#ef4444" />
-      <text x={PL + 84} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Despesas</text>
+      <text x={PL + 14} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Entrou</text>
+      <circle cx={PL + 60} cy={PT - 3} r="4" fill="#ef4444" />
+      <text x={PL + 69} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Saiu</text>
 
       {/* Tooltip */}
       {hoverData && (
@@ -315,11 +315,12 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
           {/* Net */}
           {(() => {
             const net = hoverData.income - hoverData.expense;
-            const netColor = net >= 0 ? "#34d399" : "#f87171";
-            const netSign = net >= 0 ? "+" : "";
+            const netColor = net >= 0 ? "#34d399" : "#f59e0b";
             return (
               <text x={tooltipX + 12} y={tooltipY + 70} fill={netColor} fontSize="10" fontFamily="system-ui">
-                Saldo: {netSign}{formatCurrency(net)}
+                {net >= 0
+                  ? `Ganhou ${formatCurrency(net)} a mais`
+                  : `Gastou ${formatCurrency(Math.abs(net))} a mais`}
               </text>
             );
           })()}
