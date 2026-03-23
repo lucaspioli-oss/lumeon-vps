@@ -16,6 +16,13 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
   const [transitioning, setTransitioning] = useState(false);
 
   useEffect(() => {
+    if (data.length === 1) {
+      // Single data point: no line to animate, just show the dot
+      setPathLength(0);
+      setTransitioning(false);
+      setAnimated(true);
+      return;
+    }
     if (lineRef.current && data.length > 1) {
       const len = lineRef.current.getTotalLength();
       setPathLength(len);
@@ -267,7 +274,7 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
           strokeDasharray: pathLength,
           strokeDashoffset: animated ? 0 : pathLength,
           transition: transitioning ? "stroke-dashoffset 1.6s cubic-bezier(0.22, 0.61, 0.36, 1)" : "none",
-        } : undefined}
+        } : { opacity: 0 }}
       />
 
       {/* Dots (non-hovered) — appear sequentially with line draw */}

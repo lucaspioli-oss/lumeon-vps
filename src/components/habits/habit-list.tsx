@@ -1,16 +1,18 @@
 "use client";
 
 import { HabitCard } from "./habit-card";
+import { SortableList } from "@/components/ui/sortable-list";
 import type { HabitWithProgress } from "@/types";
 
 interface HabitListProps {
   habits: HabitWithProgress[];
   onToggle: (habitId: string, action: "increment" | "undo") => void;
+  onReorder?: (reorderedHabits: HabitWithProgress[]) => void;
   disabled?: boolean;
   serverDate?: string;
 }
 
-export function HabitList({ habits, onToggle, disabled, serverDate }: HabitListProps) {
+export function HabitList({ habits, onToggle, onReorder, disabled, serverDate }: HabitListProps) {
   if (habits.length === 0) {
     return (
       <div className="text-center py-12">
@@ -19,6 +21,25 @@ export function HabitList({ habits, onToggle, disabled, serverDate }: HabitListP
           Adicione alguns hábitos para começar a rastrear!
         </p>
       </div>
+    );
+  }
+
+  if (onReorder) {
+    return (
+      <SortableList
+        items={habits}
+        onReorder={onReorder}
+        renderItem={(habit, dragHandleProps) => (
+          <HabitCard
+            key={habit.id}
+            habit={habit}
+            onToggle={onToggle}
+            disabled={disabled}
+            serverDate={serverDate}
+            dragHandleProps={dragHandleProps}
+          />
+        )}
+      />
     );
   }
 

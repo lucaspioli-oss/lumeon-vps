@@ -1,0 +1,555 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { stripe, PLAN_DAYS, PRICE_IDS, PlanInterval } from "@/lib/stripe";
+import { hash } from "bcryptjs";
+import { randomBytes } from "crypto";
+import Stripe from "stripe";
+import { sendTrialStartEmail, sendWelcomeEmail } from "@/lib/email";
+
+import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from "@/lib/fb-capi";
+
+// Desconecta WhatsApp quando plano é revogado (cancelamento, reembolso, disputa)
+async function disconnectWhatsApp(userId: string) {
+  try {
+    await prisma.settings.updateMany({
+      where: { userId },
+      data: { whatsappOptIn: false, whatsappVerified: false, whatsappPhone: null },
+    });
+    await prisma.notificationSchedule.deleteMany({ where: { userId } });
+    console.log(`[stripe-webhook] WhatsApp desconectado para user ${userId}`);
+  } catch (err) {
+    console.error(`[stripe-webhook] Falha ao desconectar WhatsApp para user ${userId}:`, err);
+  }
+}
+
+// Disable body parsing — Stripe needs raw body for signature verification
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  const body = await request.text();
+  const sig = request.headers.get("stripe-signature");
+
+  if (!sig) {
+    return NextResponse.json({ error: "Missing signature" }, { status: 400 });
+  }
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      body,
+      sig,
+      process.env.STRIPE_WEBHOOK_SECRET!
+    );
+  } catch (err) {
+    console.error("[stripe-webhook] Signature verification failed:", err);
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+  }
+
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        const plan = (session.metadata?.plan || "monthly") as PlanInterval;
+
+        // Determina se o checkout criou uma assinatura em trial
+        // Busca a subscription para verificar o status real
+        let isTrialing = false;
+        let trialEndDate: Date | null = null;
+        if (session.subscription) {
+          try {
+            const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+            if (sub.status === "trialing" && sub.trial_end) {
+              isTrialing = true;
+              trialEndDate = new Date(sub.trial_end * 1000);
+            }
+          } catch (err) {
+            console.error("[stripe-webhook] Failed to retrieve subscription for trial check:", err);
+          }
+        }
+
+        const days = PLAN_DAYS[plan] || 33;
+        const expiresAt = isTrialing && trialEndDate
+          ? trialEndDate  // acesso até fim do trial
+          : (() => { const d = new Date(); d.setDate(d.getDate() + days); return d; })();
+
+        // 1. Try to find user by client_reference_id (logged-in checkout)
+        let userId = session.client_reference_id || session.metadata?.userId;
+
+        // 2. If no userId, find/create user by email from Stripe
+        if (!userId) {
+          const email =
+            session.customer_details?.email ||
+            session.customer_email ||
+            null;
+
+          if (!email) {
+            console.error("[stripe-webhook] No userId and no email in checkout session");
+            break;
+          }
+
+          let user = await prisma.user.findUnique({
+            where: { email: email.toLowerCase().trim() },
+            select: { id: true },
+          });
+
+          if (!user) {
+            // Create new user — random password, they'll reset via email
+            const tempPassword = randomBytes(16).toString("hex");
+            const hashedPassword = await hash(tempPassword, 12);
+
+            user = await prisma.user.create({
+              data: {
+                email: email.toLowerCase().trim(),
+                password: hashedPassword,
+                name: session.customer_details?.name || null,
+              },
+              select: { id: true },
+            });
+
+            console.log(`[stripe-webhook] Created new user ${user.id} for email ${email}`);
+          }
+
+          userId = user.id;
+        }
+
+        // Antes de sobrescrever, cancela a sub antiga no Stripe se existir e for diferente
+        const existingUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { stripeSubId: true },
+        });
+        const newSubId = session.subscription as string;
+        if (existingUser?.stripeSubId && existingUser.stripeSubId !== newSubId) {
+          try {
+            await stripe.subscriptions.cancel(existingUser.stripeSubId);
+            console.log(`[stripe-webhook] Canceled duplicate old sub ${existingUser.stripeSubId} for user ${userId}`);
+          } catch (err) {
+            console.error(`[stripe-webhook] Failed to cancel old sub ${existingUser.stripeSubId}:`, err);
+          }
+        }
+
+        await prisma.user.update({
+          where: { id: userId },
+          data: {
+            plan,
+            planStatus: isTrialing ? "trialing" : "active",
+            planExpiresAt: expiresAt,
+            trialEnd: trialEndDate,
+            stripeCustomerId: session.customer as string,
+            stripeSubId: newSubId,
+            lpOrigin: session.metadata?.lp_page || null,
+            lpUtmSource: session.metadata?.utm_source || null,
+            lpUtmMedium: session.metadata?.utm_medium || null,
+            lpUtmCampaign: session.metadata?.utm_campaign || null,
+            lpSessionId: session.metadata?.lp_session_id || null,
+            fbFbp: session.metadata?.fb_fbp || null,
+            fbFbc: session.metadata?.fb_fbc || null,
+          },
+        });
+
+        if (isTrialing) {
+          console.log(`[stripe-webhook] User ${userId} started TRIAL plan=${plan} until ${trialEndDate?.toISOString()}`);
+        } else {
+          console.log(`[stripe-webhook] User ${userId} activated plan=${plan} until ${expiresAt.toISOString()}`);
+        }
+
+        const purchaseEmail = session.customer_details?.email || session.customer_email || null;
+
+        // Envia email conforme o tipo de checkout
+        if (purchaseEmail) {
+          if (isTrialing) {
+            sendTrialStartEmail(purchaseEmail, plan).catch(() => {});
+          } else {
+            sendWelcomeEmail(purchaseEmail).catch(() => {});
+          }
+        }
+
+        // Marca lead como convertido se existir
+        if (purchaseEmail) {
+          await prisma.lpLead.updateMany({
+            where: { email: purchaseEmail.toLowerCase().trim(), converted: false },
+            data: { converted: true },
+          }).catch(() => {});
+        }
+
+        // Registra checkout_complete no LP Analytics
+        const lpSessionId = session.metadata?.lp_session_id;
+        if (lpSessionId) {
+          await prisma.lpEvent.create({
+            data: {
+              id: `stripe_${session.id}`,
+              sessionId: lpSessionId,
+              event: "checkout_complete",
+              page: session.metadata?.lp_page || "lp_a",
+              source: session.metadata?.utm_source ?? null,
+              medium: session.metadata?.utm_medium ?? null,
+              campaign: session.metadata?.utm_campaign ?? null,
+              value: JSON.stringify({ plan, price: PLAN_PRICES[plan] ?? 49.9, orderId: session.id }),
+            },
+          }).catch(() => {});
+        }
+
+        // Facebook Conversions API
+        const fbEmail = session.customer_details?.email || session.customer_email || null;
+        const fbName = session.customer_details?.name || null;
+        const fbPhone = session.customer_details?.phone || null;
+        const fbp = session.metadata?.fb_fbp || null;
+        const fbc = session.metadata?.fb_fbc || null;
+        const clientIp = session.metadata?.client_ip || null;
+        const clientUa = session.metadata?.client_ua || null;
+
+        // Tenta buscar telefone do WhatsApp se nao veio do Stripe
+        let phone = fbPhone;
+        if (!phone && userId) {
+          const settings = await prisma.settings.findFirst({
+            where: { userId, whatsappVerified: true },
+            select: { whatsappPhone: true },
+          });
+          if (settings?.whatsappPhone) phone = settings.whatsappPhone;
+        }
+
+        if (isTrialing) {
+          sendFbCapiStartTrial({
+            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
+            plan, sessionId: session.id,
+          }).catch(() => {});
+        } else {
+          sendFbCapiPurchase({
+            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
+            plan, orderId: session.id,
+          }).catch(() => {});
+        }
+
+        break;
+      }
+
+      case "invoice.payment_succeeded": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const subId = invoice.subscription as string;
+
+        if (!subId) break;
+
+        // Ignora faturas de R$ 0 (geradas no início de trials — não é conversão)
+        if ((invoice.amount_paid || 0) === 0) {
+          console.log(`[stripe-webhook] Invoice R$0 ignored (trial start) for sub ${subId}`);
+          break;
+        }
+
+        const user = await prisma.user.findFirst({
+          where: { stripeSubId: subId },
+          select: { id: true, plan: true, planStatus: true },
+        });
+
+        if (!user) {
+          console.error(`[stripe-webhook] No user found for subscription ${subId}`);
+          break;
+        }
+
+        const plan = (user.plan || "monthly") as PlanInterval;
+        const days = PLAN_DAYS[plan] || 33;
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + days);
+
+        const wasTrialing = user.planStatus === "trialing";
+
+        // Busca email + fbp/fbc + telefone para CAPI
+        const invoiceUser = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { email: true, name: true, fbFbp: true, fbFbc: true },
+        });
+        // Tenta buscar telefone do WhatsApp
+        const invoicePhone = await prisma.settings.findFirst({
+          where: { userId: user.id, whatsappVerified: true },
+          select: { whatsappPhone: true },
+        }).then(s => s?.whatsappPhone || null).catch(() => null);
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            planStatus: "active",
+            planExpiresAt: expiresAt,
+            trialEnd: null,
+          },
+        });
+
+        if (wasTrialing) {
+          console.log(`[stripe-webhook] Trial CONVERTED to paid for user ${user.id}, plan=${plan}`);
+          // Trial converteu → dispara Purchase real + TrialConvert (sinal de qualidade)
+          sendFbCapiPurchase({
+            email: invoiceUser?.email || null,
+            name: invoiceUser?.name || null,
+            phone: invoicePhone,
+            fbp: invoiceUser?.fbFbp || null,
+            fbc: invoiceUser?.fbFbc || null,
+            plan,
+            orderId: invoice.id,
+          }).catch(() => {});
+          sendFbCapiTrialConvert({
+            email: invoiceUser?.email || null,
+            name: invoiceUser?.name || null,
+            phone: invoicePhone,
+            fbp: invoiceUser?.fbFbp || null,
+            fbc: invoiceUser?.fbFbc || null,
+            plan,
+            invoiceId: invoice.id,
+          }).catch(() => {});
+        } else {
+          console.log(`[stripe-webhook] Renewal OK for user ${user.id}, plan=${plan}`);
+          // Renovação — dispara Purchase de renovação
+          sendFbCapiPurchase({
+            email: invoiceUser?.email || null,
+            name: invoiceUser?.name || null,
+            phone: invoicePhone,
+            fbp: invoiceUser?.fbFbp || null,
+            fbc: invoiceUser?.fbFbc || null,
+            plan,
+            orderId: invoice.id,
+          }).catch(() => {});
+        }
+        break;
+      }
+
+      case "invoice.payment_failed": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const subId = invoice.subscription as string;
+
+        if (!subId) break;
+
+        const user = await prisma.user.findFirst({
+          where: { stripeSubId: subId },
+          select: { id: true },
+        });
+
+        if (user) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { planStatus: "past_due" },
+          });
+          console.log(`[stripe-webhook] Payment failed for user ${user.id}`);
+        }
+        break;
+      }
+
+      case "customer.subscription.deleted": {
+        const sub = event.data.object as Stripe.Subscription;
+
+        const user = await prisma.user.findFirst({
+          where: { stripeSubId: sub.id },
+          select: { id: true, pendingPlan: true, stripeCustomerId: true },
+        });
+
+        if (user) {
+          if (user.pendingPlan && user.stripeCustomerId) {
+            // Executar upgrade agendado: criar nova assinatura com o plano pendente
+            try {
+              const newPlan = user.pendingPlan as PlanInterval;
+              const defaultPayment = typeof sub.default_payment_method === "string"
+                ? sub.default_payment_method
+                : (sub.default_payment_method as Stripe.PaymentMethod | null)?.id;
+
+              const newSub = await stripe.subscriptions.create({
+                customer: user.stripeCustomerId,
+                items: [{ price: PRICE_IDS[newPlan] }],
+                ...(defaultPayment ? { default_payment_method: defaultPayment } : {}),
+              });
+
+              const expiresAt = new Date(newSub.current_period_end * 1000);
+              expiresAt.setDate(expiresAt.getDate() + PLAN_DAYS[newPlan]);
+
+              await prisma.user.update({
+                where: { id: user.id },
+                data: {
+                  plan: newPlan,
+                  planStatus: "active",
+                  stripeSubId: newSub.id,
+                  planExpiresAt: expiresAt,
+                  pendingPlan: null,
+                },
+              });
+              console.log(`[stripe-webhook] Upgrade executado: ${newPlan} para user ${user.id}`);
+            } catch (err) {
+              console.error("[stripe-webhook] Falha ao executar upgrade:", err);
+              await prisma.user.update({
+                where: { id: user.id },
+                data: { planStatus: "canceled", stripeSubId: null, pendingPlan: null },
+              });
+              await disconnectWhatsApp(user.id);
+            }
+          } else {
+            await prisma.user.update({
+              where: { id: user.id },
+              data: { planStatus: "canceled", stripeSubId: null },
+            });
+            await disconnectWhatsApp(user.id);
+            console.log(`[stripe-webhook] Subscription canceled for user ${user.id}`);
+          }
+        }
+        break;
+      }
+
+      case "charge.refunded": {
+        const charge = event.data.object as Stripe.Charge;
+
+        // Only revoke on full refund
+        if (charge.amount_refunded < charge.amount) break;
+
+        // Find user via customer ID
+        const customerId = charge.customer as string | null;
+        if (!customerId) break;
+
+        const user = await prisma.user.findFirst({
+          where: { stripeCustomerId: customerId },
+          select: { id: true, stripeSubId: true },
+        });
+
+        if (user) {
+          // Cancel the Stripe subscription so MRR updates correctly
+          if (user.stripeSubId) {
+            try {
+              await stripe.subscriptions.cancel(user.stripeSubId);
+              console.log(`[stripe-webhook] Subscription ${user.stripeSubId} canceled after refund`);
+            } catch (err) {
+              console.log(`[stripe-webhook] Sub cancel skipped (may already be canceled):`, (err as Error).message);
+            }
+          }
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              planStatus: "refunded",
+              planExpiresAt: null,
+            },
+          });
+          await disconnectWhatsApp(user.id);
+          console.log(`[stripe-webhook] Full refund — access revoked for user ${user.id}`);
+        }
+        break;
+      }
+
+      case "charge.dispute.created": {
+        // Chargeback filed — suspend access immediately
+        const dispute = event.data.object as Stripe.Dispute;
+        const customerId = dispute.customer as string | null;
+        if (!customerId) break;
+
+        const user = await prisma.user.findFirst({
+          where: { stripeCustomerId: customerId },
+          select: { id: true },
+        });
+
+        if (user) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              planStatus: "disputed",
+              planExpiresAt: null,
+            },
+          });
+          await disconnectWhatsApp(user.id);
+          console.log(`[stripe-webhook] Chargeback dispute — access suspended for user ${user.id}`);
+        }
+        break;
+      }
+
+      case "customer.subscription.updated": {
+        const sub = event.data.object as Stripe.Subscription;
+
+        const user = await prisma.user.findFirst({
+          where: { stripeSubId: sub.id },
+          select: { id: true, planStatus: true },
+        });
+
+        if (!user) break;
+
+        // Registra se o usuário cancelou a renovação automática durante o trial
+        // cancel_at_period_end=true OU cancel_at com data definida = cancelou renovação
+        if (user.planStatus === "trialing") {
+          const nowCanceled = sub.cancel_at_period_end === true || sub.cancel_at != null;
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { canceledRenewal: nowCanceled },
+          });
+          if (nowCanceled) console.log(`[stripe-webhook] Trial cancelou renovação automática: user ${user.id}`);
+          else console.log(`[stripe-webhook] Trial reativou renovação automática: user ${user.id}`);
+        }
+
+        // Trial → Active: quando assinatura sai do trial e vira ativa (antes do invoice.payment_succeeded)
+        if (sub.status === "active" && user.planStatus === "trialing") {
+          // invoice.payment_succeeded vai cuidar disso — apenas log aqui
+          console.log(`[stripe-webhook] Subscription leaving trial for user ${user.id}`);
+          break;
+        }
+
+        // Trial cancelado antes de converter
+        if (sub.status === "canceled" && user.planStatus === "trialing") {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { planStatus: "canceled", trialEnd: null },
+          });
+          await disconnectWhatsApp(user.id);
+          console.log(`[stripe-webhook] Trial canceled (never paid) for user ${user.id}`);
+          break;
+        }
+
+        // Revoke access if subscription becomes past_due, unpaid or canceled
+        if (!["past_due", "unpaid", "canceled", "incomplete_expired"].includes(sub.status)) break;
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { planStatus: sub.status === "past_due" ? "past_due" : "canceled" },
+        });
+        // Desconecta WhatsApp para qualquer status que revogue acesso
+        if (sub.status !== "past_due") {
+          await disconnectWhatsApp(user.id);
+        }
+        console.log(`[stripe-webhook] Subscription status=${sub.status} for user ${user.id}`);
+        break;
+      }
+
+      case "checkout.session.expired": {
+        // Sessão expirou sem pagamento — captura email para remarketing se preenchido
+        const session = event.data.object as Stripe.Checkout.Session;
+        const email =
+          session.customer_details?.email ||
+          session.customer_email ||
+          null;
+
+        if (!email) break;
+
+        const normalized = email.toLowerCase().trim();
+
+        // Só salva se não for um usuário que já tem conta ativa
+        const existingUser = await prisma.user.findUnique({
+          where: { email: normalized },
+          select: { id: true, planStatus: true },
+        });
+
+        if (existingUser?.planStatus === "active") break;
+
+        // Upsert no LpLead — preserva se já existir
+        const existingLead = await prisma.lpLead.findFirst({
+          where: { email: normalized },
+          orderBy: { createdAt: "desc" },
+        });
+
+        if (!existingLead) {
+          await prisma.lpLead.create({
+            data: {
+              email: normalized,
+              page: session.metadata?.lp_page || "lp_a",
+              source: session.metadata?.utm_source || null,
+              medium: session.metadata?.utm_medium || null,
+              campaign: session.metadata?.utm_campaign || null,
+              converted: false,
+            },
+          });
+          console.log(`[stripe-webhook] Abandoned checkout lead captured: ${normalized}`);
+        }
+        break;
+      }
+    }
+  } catch (err) {
+    console.error("[stripe-webhook] Error processing event:", err);
+    return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
+  }
+
+  return NextResponse.json({ received: true });
+}

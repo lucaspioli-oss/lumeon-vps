@@ -62,8 +62,8 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-[#16171C] rounded w-40" />
-          <div className="h-16 bg-[#16171C] rounded" />
+          <div className="h-5 bg-surface-skeleton rounded w-40" />
+          <div className="h-16 bg-surface-skeleton rounded" />
         </div>
       </Card>
     );
@@ -74,7 +74,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
       <Card className="p-5 border border-zinc-800/50">
         <div className="flex items-center gap-2 mb-3">
           <Landmark className="w-5 h-5 text-amber-500" />
-          <h3 className="font-semibold text-zinc-100">Empréstimos</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Empréstimos</h3>
         </div>
         <p className="text-sm text-zinc-500 text-center py-6">
           Nenhum empréstimo encontrado
@@ -93,7 +93,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Landmark className="w-5 h-5 text-amber-500" />
-          <h3 className="font-semibold text-zinc-100">Empréstimos</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Empréstimos</h3>
         </div>
         {hasOverdue && (
           <div className="flex items-center gap-1 text-xs text-red-400">
@@ -111,7 +111,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
         </div>
         <div className="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/30">
           <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-1">Parcela Mensal</p>
-          <p className="text-lg font-bold text-zinc-200">{formatCurrency(totalMonthly)}</p>
+          <p className="text-lg font-bold text-zinc-700 dark:text-zinc-200">{formatCurrency(totalMonthly)}</p>
         </div>
       </div>
 
@@ -130,7 +130,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-zinc-200 truncate">{loan.productName}</p>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{loan.productName}</p>
                   <p className="text-[11px] text-zinc-500">
                     {loan.pluggyItem.connectorName}
                     {loan.type ? ` · ${loan.type}` : ""}
@@ -152,7 +152,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
                       <span className="text-red-400">{overdue} atrasada{overdue > 1 ? "s" : ""}</span>
                     )}
                   </div>
-                  <div className="h-1.5 rounded-full bg-zinc-700 overflow-hidden flex">
+                  <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex">
                     <div
                       className="h-full bg-amber-500 rounded-l-full transition-all"
                       style={{ width: `${progress}%` }}
@@ -170,7 +170,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
               {/* Details row */}
               <div className="flex items-center gap-3 text-[11px] text-zinc-500">
                 {loan.monthlyPayment != null && (
-                  <span>Parcela: <span className="text-zinc-300">{formatCurrency(loan.monthlyPayment)}</span></span>
+                  <span>Parcela: <span className="text-zinc-600 dark:text-zinc-300">{formatCurrency(loan.monthlyPayment)}</span></span>
                 )}
                 {loan.dueDate && (
                   <span className="flex items-center gap-1">

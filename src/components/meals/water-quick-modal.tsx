@@ -91,7 +91,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-[#111217] border border-zinc-800 rounded-2xl w-full max-w-sm p-5 space-y-4">
+      <div className="relative bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-sm p-5 space-y-4 max-h-[85vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -99,7 +99,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
               <Droplet className="w-5 h-5 text-cyan-400" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-[#EDEDED]">Hidratação</h3>
+              <h3 className="text-base font-semibold text-zinc-800 dark:text-[#EDEDED]">Hidratação</h3>
               {water.goalReached && (
                 <div className="flex items-center gap-1 text-[10px] text-blue-400">
                   <Trophy className="w-3 h-3" />
@@ -108,26 +108,30 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
               )}
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors">
+          <button onClick={onClose} className="p-2.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
             <X className="w-5 h-5 text-zinc-500" />
           </button>
         </div>
 
         {loading ? (
           <div className="py-8 flex justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-2 border-cyan-500 border-t-transparent" />
+            <div className="dot-spinner" style={{ width: 32, height: 32 }}>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="dot-spinner__dot" style={{ width: 5, height: 5, margin: -2.5, animationDelay: `${i * 0.15}s`, transform: `rotate(${i * 45}deg) translateY(-12px)` }} />
+              ))}
+            </div>
           </div>
         ) : (
           <>
             {/* Progress */}
             <div>
               <div className="flex items-baseline justify-between mb-2">
-                <span className="text-xs text-[#8A8F98]">Hoje</span>
-                <span className="text-xl font-bold text-[#EDEDED]">
-                  {liters.toFixed(1)}L <span className="text-xs text-[#8A8F98]">/ {goalLiters}L</span>
+                <span className="text-xs text-zinc-500 dark:text-zinc-500">Hoje</span>
+                <span className="text-xl font-bold text-zinc-800 dark:text-[#EDEDED]">
+                  {liters.toFixed(1)}L <span className="text-xs text-zinc-500 dark:text-zinc-500">/ {goalLiters}L</span>
                 </span>
               </div>
-              <div className="relative h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div className="relative h-2.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-500 rounded-full ${
                     water.goalReached
@@ -137,19 +141,19 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
                   style={{ width: `${percentage}%` }}
                 />
               </div>
-              <p className="text-[10px] text-center text-[#8A8F98] mt-1">{percentage.toFixed(0)}%</p>
+              <p className="text-[10px] text-center text-zinc-500 mt-1">{percentage.toFixed(0)}%</p>
             </div>
 
             {/* Quick add buttons */}
             <div>
-              <p className="text-[10px] font-semibold text-[#8A8F98] uppercase tracking-wider mb-2">Adicionar</p>
-              <div className="grid grid-cols-4 gap-2">
+              <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">Adicionar</p>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 {WATER_QUICK_ADD.map(({ ml, label }) => (
                   <button
                     key={ml}
                     onClick={() => addWater(ml)}
                     disabled={adding}
-                    className="py-2.5 px-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/50 text-xs font-medium text-[#EDEDED] transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+                    className="py-2.5 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700/50 text-xs font-medium text-zinc-800 dark:text-[#EDEDED] transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
                   >
                     <Plus className="w-3 h-3 text-cyan-400" />
                     {label}
@@ -163,7 +167,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
               <button
                 onClick={() => removeWater(250)}
                 disabled={adding}
-                className="w-full py-2 rounded-lg text-xs text-[#8A8F98] hover:text-[#EDEDED] hover:bg-zinc-800/50 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+                className="w-full py-3 rounded-lg text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
               >
                 <Minus className="w-3 h-3" />
                 Remover 250ml

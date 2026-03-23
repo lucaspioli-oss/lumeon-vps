@@ -1,4 +1,5 @@
 export type WidgetId =
+  | 'ai-insights'
   | 'stats-insight'
   | 'habits-insight'
   | 'mission'
@@ -9,7 +10,16 @@ export type WidgetId =
   | 'meals-quick'
   | 'macros'
   | 'water'
-  | 'reminders';
+  | 'reminders'
+  | 'work-timer'
+  | 'voice-command'
+  | 'daily-score'
+  | 'upcoming-events'
+  | 'streak-heatmap'
+  | 'activity-feed'
+  | 'focus-score'
+  | 'room-preview'
+  | 'training';
 
 export type ColumnType = 'left' | 'center' | 'right';
 
@@ -21,6 +31,7 @@ export interface Widget {
 
 // Metadados dos widgets (para UI de adicionar cards)
 export const WIDGET_METADATA: Record<WidgetId, Widget> = {
+  'ai-insights': { id: 'ai-insights', title: 'Insights IA', description: 'Análise inteligente do seu dia' },
   'stats-insight': { id: 'stats-insight', title: 'Estatísticas', description: 'Visão geral de XP, nível e moedas' },
   'habits-insight': { id: 'habits-insight', title: 'Insights de Hábitos', description: 'Resumo de progresso dos hábitos' },
   'mission': { id: 'mission', title: 'Missão do Dia', description: 'Check-in/out e progresso diário' },
@@ -32,6 +43,15 @@ export const WIDGET_METADATA: Record<WidgetId, Widget> = {
   'macros': { id: 'macros', title: 'Macros & Calorias', description: 'Acompanhamento de macronutrientes e calorias' },
   'water': { id: 'water', title: 'Hidratação', description: 'Meta de consumo de água diário' },
   'reminders': { id: 'reminders', title: 'Lembretes', description: 'Lembretes pendentes e financeiros' },
+  'work-timer': { id: 'work-timer', title: 'Cronômetro', description: 'Timer de trabalho e descanso' },
+  'voice-command': { id: 'voice-command', title: 'Comando por Voz', description: 'Crie tarefas, refeições e mais com a voz' },
+  'daily-score': { id: 'daily-score', title: 'Score do Dia', description: 'Pontuação agregada do seu progresso diário' },
+  'upcoming-events': { id: 'upcoming-events', title: 'Próximos Eventos', description: 'Agenda dos próximos dias' },
+  'streak-heatmap': { id: 'streak-heatmap', title: 'Mapa de Streak', description: 'Visualização de 60 dias de consistência' },
+  'activity-feed': { id: 'activity-feed', title: 'Atividade Recente', description: 'Timeline de ações do dia' },
+  'focus-score': { id: 'focus-score', title: 'Foco & Produtividade', description: 'Tempo de trabalho e pomodoros' },
+  'room-preview': { id: 'room-preview', title: 'Meu Quarto', description: 'Visualize e personalize seu quarto' },
+  'training': { id: 'training', title: 'Treino', description: 'Progresso semanal e iniciar treino' },
 };
 
 // Layout V2: colunas livres (legado)
@@ -59,15 +79,16 @@ export interface DashboardLayoutV3 {
 const DEFAULT_LAYOUT: DashboardLayoutV3 = {
   layoutVersion: 3,
   columns: {
-    left: ['stats-insight', 'habits-insight', 'quick-actions', 'tasks-quick'],
-    center: ['mission', 'habits-list'],
-    right: ['finance-dashboard', 'meals-quick', 'macros', 'water', 'reminders'],
+    left: ['daily-score', 'stats-insight', 'habits-insight', 'streak-heatmap', 'ai-insights'],
+    center: ['room-preview', 'mission', 'habits-list', 'upcoming-events'],
+    right: ['finance-dashboard', 'macros', 'water', 'reminders', 'focus-score', 'training'],
   },
-  hidden: [],
+  hidden: ['quick-actions', 'tasks-quick', 'meals-quick', 'voice-command', 'work-timer', 'activity-feed'],
 };
 
 // Todos os widgets disponíveis
 export const ALL_WIDGET_IDS: WidgetId[] = [
+  'ai-insights',
   'stats-insight',
   'habits-insight',
   'mission',
@@ -79,10 +100,19 @@ export const ALL_WIDGET_IDS: WidgetId[] = [
   'macros',
   'water',
   'reminders',
+  'work-timer',
+  'voice-command',
+  'daily-score',
+  'upcoming-events',
+  'streak-heatmap',
+  'activity-feed',
+  'focus-score',
+  'room-preview',
+  'training',
 ];
 
-const STORAGE_KEY = 'lifequest-dashboard-layout';
-const HEIGHTS_STORAGE_KEY = 'lifequest-dashboard-widget-heights';
+const STORAGE_KEY = 'lumeon-dashboard-layout';
+const HEIGHTS_STORAGE_KEY = 'lumeon-dashboard-widget-heights';
 
 // Tipo para alturas customizadas de widgets (em pixels)
 export type WidgetHeights = Partial<Record<WidgetId, number>>;
@@ -90,6 +120,24 @@ export type WidgetHeights = Partial<Record<WidgetId, number>>;
 // ════════════════════════════════════════════════════════════════
 // SAVE / LOAD / MIGRATE
 // ════════════════════════════════════════════════════════════════
+
+// Carrega layout instantâneo do localStorage (sync, para evitar flash)
+export function loadWidgetLayoutSync(): DashboardLayoutV3 | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return null;
+    const layout = JSON.parse(stored);
+    if (layout.layoutVersion === 3) return validateAndMerge(layout);
+    if (layout.layoutVersion === 2) return migrateV2ToV3(layout);
+    if (layout.layoutVersion === 1 || layout.order) {
+      return migrateV2ToV3(migrateV1ToV2(layout));
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 // Salva layout V3 no banco de dados (via API)
 export async function saveWidgetLayout(layout: DashboardLayoutV3) {

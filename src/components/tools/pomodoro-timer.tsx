@@ -19,11 +19,16 @@ function formatTime(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-const phaseConfig = {
-  work: { label: "FOCO", color: "text-red-400", bg: "bg-red-500/15", border: "border-red-500/30", ring: "#E02B2B", glow: "rgba(224, 43, 43, 0.3)" },
-  shortBreak: { label: "PAUSA CURTA", color: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", ring: "#10B981", glow: "rgba(16, 185, 129, 0.3)" },
-  longBreak: { label: "PAUSA LONGA", color: "text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", ring: "#3B82F6", glow: "rgba(59, 130, 246, 0.3)" },
-};
+function getPhaseConfig() {
+  const s = typeof window !== "undefined" ? getComputedStyle(document.documentElement) : null;
+  const primary = s?.getPropertyValue("--primary-500").trim() || "139 92 246";
+  const primaryRgb = primary.replace(/ /g, ", ");
+  return {
+    work: { label: "FOCO", color: "text-primary-400", bg: "bg-primary-500/15", border: "border-primary-500/30", ring: `rgb(${primaryRgb})`, glow: `rgba(${primaryRgb}, 0.3)` },
+    shortBreak: { label: "PAUSA CURTA", color: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", ring: "#10B981", glow: "rgba(16, 185, 129, 0.3)" },
+    longBreak: { label: "PAUSA LONGA", color: "text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", ring: "#3B82F6", glow: "rgba(59, 130, 246, 0.3)" },
+  };
+}
 
 export function PomodoroTimer() {
   const {
@@ -43,7 +48,7 @@ export function PomodoroTimer() {
   } = usePomodoro();
 
   const [showSettings, setShowSettings] = useState(false);
-  const config = phaseConfig[phase];
+  const config = getPhaseConfig()[phase];
 
   // SVG ring progress
   const radius = 120;
@@ -102,7 +107,7 @@ export function PomodoroTimer() {
 
         {/* Center content */}
         <div className="flex flex-col items-center gap-2 z-10">
-          <span className="text-5xl font-mono tabular-nums text-zinc-100 tracking-tight">
+          <span className="text-5xl font-mono tabular-nums text-zinc-800 dark:text-zinc-100 tracking-tight">
             {formatTime(timeRemaining)}
           </span>
 
@@ -133,7 +138,7 @@ export function PomodoroTimer() {
       <div className="flex items-center gap-4">
         <button
           onClick={reset}
-          className="p-3 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+          className="p-3 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           title="Resetar"
         >
           <RotateCcw className="w-5 h-5" />
@@ -164,7 +169,7 @@ export function PomodoroTimer() {
 
         <button
           onClick={skip}
-          className="p-3 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+          className="p-3 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           title="Pular fase"
         >
           <SkipForward className="w-5 h-5" />
@@ -182,7 +187,7 @@ export function PomodoroTimer() {
       {/* Settings toggle */}
       <button
         onClick={() => setShowSettings(!showSettings)}
-        className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+        className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
       >
         {showSettings ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         Configurações
@@ -190,7 +195,7 @@ export function PomodoroTimer() {
 
       {/* Settings panel */}
       {showSettings && (
-        <div className="w-full max-w-xs space-y-5 p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800">
+        <div className="w-full max-w-xs space-y-5 p-4 rounded-2xl bg-white/80 dark:bg-surface-card/80 border border-zinc-200 dark:border-zinc-800">
           <SettingRow
             label="Foco"
             value={settings.workDuration}
@@ -273,7 +278,7 @@ function SettingRow({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-zinc-300">{label}</span>
+        <span className="text-sm text-zinc-700 dark:text-zinc-300">{label}</span>
         <div className="flex items-center gap-1.5">
           <input
             ref={inputRef}
@@ -290,7 +295,7 @@ function SettingRow({
               }
             }}
             onFocus={(e) => e.target.select()}
-            className="w-16 h-8 text-sm text-zinc-100 font-mono text-center tabular-nums bg-zinc-800 border border-zinc-700 rounded-lg outline-none focus:border-primary-500/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            className="w-16 h-8 text-sm text-zinc-800 dark:text-zinc-100 font-mono text-center tabular-nums bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg outline-none focus:border-primary-500/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           {suffix && <span className="text-xs text-zinc-500">{suffix}</span>}
         </div>
@@ -306,7 +311,7 @@ function SettingRow({
                 "px-2.5 py-0.5 text-xs rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed",
                 value === p
                   ? "bg-primary-500/20 text-primary-400 border border-primary-500/40"
-                  : "bg-zinc-800/60 text-zinc-400 hover:bg-zinc-700/60 hover:text-zinc-300"
+                  : "bg-zinc-100 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700/60 hover:text-zinc-700 dark:hover:text-zinc-300"
               )}
             >
               {p}{suffix ? ` ${suffix}` : ""}

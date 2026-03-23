@@ -19,10 +19,10 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
   const [valuesHidden, setValuesHidden] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem("lifequest-finance-hidden");
+    const stored = localStorage.getItem("lumeon-finance-hidden");
     if (stored === "false") setValuesHidden(false);
     const onStorage = () => {
-      setValuesHidden(localStorage.getItem("lifequest-finance-hidden") !== "false");
+      setValuesHidden(localStorage.getItem("lumeon-finance-hidden") !== "false");
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -65,9 +65,9 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
     return (
       <Card className="p-6">
         <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-zinc-700 rounded w-40" />
-          <div className="h-16 bg-zinc-700 rounded" />
-          <div className="h-8 bg-zinc-700 rounded w-32" />
+          <div className="h-6 bg-zinc-200 dark:bg-zinc-700 rounded w-40" />
+          <div className="h-16 bg-zinc-200 dark:bg-zinc-700 rounded" />
+          <div className="h-8 bg-zinc-200 dark:bg-zinc-700 rounded w-32" />
         </div>
       </Card>
     );
@@ -107,7 +107,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
           <div className="flex items-center gap-3">
             <DollarSign className="w-6 h-6 text-green-500" />
             <div>
-              <h3 className="font-semibold text-zinc-100">Finanças</h3>
+              <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Finanças</h3>
               <p className="text-xs text-zinc-400">Visão do mês</p>
             </div>
           </div>
@@ -162,7 +162,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
           <AlertCircle className="w-4 h-4 text-primary-400 flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="text-xs text-zinc-400 mb-1">Gasto hoje</p>
-            <p className="text-sm font-medium text-zinc-100">{formatCurrency(animToday)}</p>
+            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{formatCurrency(animToday)}</p>
             <p className="text-xs text-zinc-500 mt-1">{insight}</p>
           </div>
         </div>

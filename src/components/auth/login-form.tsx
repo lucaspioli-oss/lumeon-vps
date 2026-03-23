@@ -13,6 +13,7 @@ export function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const registered = searchParams.get("registered")
+  const checkoutSuccess = searchParams.get("checkout") === "success"
   
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -39,16 +40,22 @@ export function LoginForm() {
       return
     }
 
-    router.push("/")
+    router.push("/dash")
     router.refresh()
   }
 
   return (
-    <Card className="w-full max-w-md p-8 bg-zinc-900/80 border-zinc-800">
+    <Card className="w-full max-w-md p-8 bg-surface-card/80 border-slate-700/60">
       <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-white mb-2">Bem-vindo de volta!</h1>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Bem-vindo de volta!</h1>
         <p className="text-zinc-400">Continue sua jornada de evolução</p>
       </div>
+
+      {checkoutSuccess && (
+        <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl text-green-400 text-sm text-center">
+          🎉 Pagamento confirmado! Faça login para acessar o Lumeon.
+        </div>
+      )}
 
       {registered && (
         <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl text-green-400 text-sm text-center">
@@ -63,6 +70,7 @@ export function LoginForm() {
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           placeholder="seu@email.com"
+          autoComplete="email"
           required
         />
 
@@ -73,12 +81,13 @@ export function LoginForm() {
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
             placeholder="********"
+            autoComplete="current-password"
             required
           />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-9 text-zinc-400 hover:text-white"
+            className="absolute right-3 top-[38px] p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
           >
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
@@ -87,6 +96,12 @@ export function LoginForm() {
         {error && (
           <p className="text-red-500 text-sm text-center">{error}</p>
         )}
+
+        <div className="text-right">
+          <Link href="/reset-password" className="text-sm text-primary-500 hover:text-primary-400 font-medium">
+            Esqueci minha senha
+          </Link>
+        </div>
 
         <Button
           type="submit"
@@ -101,7 +116,7 @@ export function LoginForm() {
 
       <p className="mt-6 text-center text-zinc-400">
         Não tem conta?{" "}
-        <Link href="/cadastro" className="text-primary-500 hover:text-primary-400 font-medium">
+        <Link href="/" className="text-primary-500 hover:text-primary-400 font-medium">
           Criar conta
         </Link>
       </p>

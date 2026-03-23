@@ -3,7 +3,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { REWARDS } from "@/lib/constants";
 import { checkLevelUp } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 // GET - Obter consumo de água de uma data
 export async function GET(request: NextRequest) {
@@ -13,8 +15,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // SEGURANÇA: Usa data do servidor
-    const date = getServerDate();
+    // Aceita ?date=YYYY-MM-DD para consultar dia específico
+    const queryDate = request.nextUrl.searchParams.get("date");
+    const date = queryDate || await getActiveDate(session.user.id);
 
     const waterIntake = await prisma.waterIntake.findUnique({
       where: {
@@ -53,8 +56,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { milliliters } = body;
-    // SEGURANÇA: Ignora data do cliente, usa data do servidor
-    const date = getServerDate();
+    // Usa dia lógico (active day)
+    const date = await getActiveDate(session.user.id);
 
     if (!milliliters || milliliters <= 0) {
       return NextResponse.json(
@@ -140,6 +143,16 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    logAudit({ userId: session.user.id, action: "xp_earn", amount: xpEarned, field: "totalXp", before: currentStats.totalXp, after: newTotalXp, source: "water", detail: newGoalReached && !previousGoalReached ? `+${milliliters}ml (meta atingida!)` : `+${milliliters}ml` }).catch(() => {});
+    if (coinsEarned > 0) {
+      logAudit({ userId: session.user.id, action: "coins_earn", amount: coinsEarned, field: "totalCoins", before: currentStats.totalCoins, after: currentStats.totalCoins + coinsEarned, source: "water", detail: "Meta de água" }).catch(() => {});
+    }
+    if (levelUpInfo.leveledUp) {
+      logAudit({ userId: session.user.id, action: "level_up", amount: levelUpInfo.newLevel, field: "level", source: "water", detail: `Level ${levelUpInfo.newLevel}: ${levelUpInfo.newTitle}`, snapshot: true }).catch(() => {});
+    }
+
+    const newBadges = await checkBadges(session.user.id, "water");
+
     return NextResponse.json({
       waterIntake,
       xp: xpEarned,
@@ -150,6 +163,7 @@ export async function POST(request: NextRequest) {
         newLevel: levelUpInfo.newLevel,
         newTitle: levelUpInfo.newTitle,
       }),
+      newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
   } catch (error) {
     console.error("Error adding water:", error);
@@ -170,8 +184,8 @@ export async function DELETE(request: NextRequest) {
 
     const searchParams = request.nextUrl.searchParams;
     const milliliters = parseInt(searchParams.get("milliliters") || "0");
-    // SEGURANÇA: Usa data do servidor
-    const date = getServerDate();
+    // Usa dia lógico (active day)
+    const date = await getActiveDate(session.user.id);
 
     if (!milliliters || milliliters <= 0) {
       return NextResponse.json(

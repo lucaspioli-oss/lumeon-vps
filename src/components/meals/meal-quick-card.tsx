@@ -2,16 +2,17 @@
 
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
-import { Utensils, Plus } from "lucide-react";
+import { Utensils, Plus, Sparkles } from "lucide-react";
 import type { MealSummary } from "@/types";
 
 interface MealQuickCardProps {
   onAddMeal: () => void;
   refreshKey?: number;
   onNavigate?: () => void;
+  onOpenMealPlan?: () => void;
 }
 
-export function MealQuickCard({ onAddMeal, refreshKey, onNavigate }: MealQuickCardProps) {
+export function MealQuickCard({ onAddMeal, refreshKey, onNavigate, onOpenMealPlan }: MealQuickCardProps) {
   const [summary, setSummary] = useState<MealSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -93,6 +94,16 @@ export function MealQuickCard({ onAddMeal, refreshKey, onNavigate }: MealQuickCa
             </p>
           </div>
         </div>
+
+        {onOpenMealPlan && (
+          <button
+            onClick={onOpenMealPlan}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary-500/10 border border-primary-500/20 hover:bg-primary-500/20 transition-colors"
+          >
+            <Sparkles className="w-4 h-4 text-primary-400" />
+            <span className="text-sm font-medium text-primary-400">Sugerir Plano Alimentar</span>
+          </button>
+        )}
       </div>
     </Card>
   );

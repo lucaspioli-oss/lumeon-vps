@@ -31,10 +31,10 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
   const [valuesHidden, setValuesHidden] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem("lifequest-finance-hidden");
+    const stored = localStorage.getItem("lumeon-finance-hidden");
     if (stored === "false") setValuesHidden(false);
     const onStorage = () => {
-      setValuesHidden(localStorage.getItem("lifequest-finance-hidden") !== "false");
+      setValuesHidden(localStorage.getItem("lumeon-finance-hidden") !== "false");
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -80,12 +80,12 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-[#16171C] rounded w-32" />
-          <div className="h-9 bg-[#16171C] rounded w-40" />
-          <div className="h-[50px] bg-[#16171C] rounded" />
+          <div className="h-5 bg-surface-skeleton rounded w-32" />
+          <div className="h-9 bg-surface-skeleton rounded w-40" />
+          <div className="h-[50px] bg-surface-skeleton rounded" />
           <div className="grid grid-cols-2 gap-3">
-            <div className="h-14 bg-[#16171C] rounded" />
-            <div className="h-14 bg-[#16171C] rounded" />
+            <div className="h-14 bg-surface-skeleton rounded" />
+            <div className="h-14 bg-surface-skeleton rounded" />
           </div>
         </div>
       </Card>
@@ -135,7 +135,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
             <Wallet className="w-[18px] h-[18px] text-green-400" />
           </div>
           <div className="text-left">
-            <h3 className="text-sm font-semibold text-zinc-100">Finanças</h3>
+            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Finanças</h3>
             <p className="text-[11px] text-zinc-500">Últimos 30 dias</p>
           </div>
         </button>
@@ -144,7 +144,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
             onClick={() => {
               const next = !valuesHidden;
               setValuesHidden(next);
-              localStorage.setItem("lifequest-finance-hidden", String(next));
+              localStorage.setItem("lumeon-finance-hidden", String(next));
               window.dispatchEvent(new Event("storage"));
             }}
             className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
@@ -176,7 +176,13 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
       {/* Mini Chart */}
       {chartData.length > 1 && (
         <div className="mb-4 -mx-1">
-          <FinanceMiniChart data={chartData} />
+          <FinanceMiniChart
+            data={chartData}
+            labels={{
+              start: `${chartData.length}d atrás`,
+              end: "Hoje",
+            }}
+          />
         </div>
       )}
 
@@ -198,7 +204,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
         </div>
         {/* Ratio bar */}
         {total > 0 && (
-          <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden flex">
+          <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden flex">
             <div
               className="h-full bg-green-500 rounded-l-full transition-all duration-500"
               style={{ width: `${incomeRatio}%` }}
@@ -224,11 +230,11 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm flex-shrink-0">{cat.emoji}</span>
-                  <span className="text-xs text-zinc-300 truncate">{cat.name}</span>
+                  <span className="text-xs text-zinc-600 dark:text-zinc-300 truncate">{cat.name}</span>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className="text-xs font-medium text-zinc-100">{formatCompact(cat.amount)}</span>
-                  <span className="text-[10px] text-zinc-500 w-8 text-right">{cat.percentage.toFixed(0)}%</span>
+                  <span className="text-xs font-medium text-zinc-800 dark:text-zinc-100">{formatCompact(cat.amount)}</span>
+                  <span className="text-[10px] text-zinc-500 w-8 text-right">{(cat.percentage ?? 0).toFixed(0)}%</span>
                 </div>
               </button>
             ))}

@@ -9,12 +9,17 @@ import type { PageSection } from "@/components/ui/sortable-page-sections";
 import { SortablePageGrid } from "@/components/ui/sortable-page-grid";
 import { MealForm } from "@/components/meals/meal-form";
 import { WaterCard } from "@/components/meals/water-card";
+import { WaterAnalyticsCard } from "@/components/meals/water-analytics-card";
 import { MealPlanCard } from "@/components/meals/meal-plan-card";
+import { AiInsightCard } from "@/components/ui/ai-insight-card";
+import { MealsAiAnalysisModal } from "@/components/meals/meals-ai-analysis-modal";
 import { MealPlanWizardModal } from "@/components/meals/meal-plan-wizard-modal";
 import { MealPlanAdjustModal } from "@/components/meals/meal-plan-adjust-modal";
+import { MealOptionDetailModal } from "@/components/meals/meal-option-detail-modal";
 import { MacrosSummaryCard } from "@/components/meals/macros-summary-card";
 import { TodayMealsList } from "@/components/meals/today-meals-list";
 import { useMealPlan } from "@/hooks/useMealPlan";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import {
   UtensilsCrossed,
   Plus,
@@ -31,7 +36,7 @@ import {
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { UserStats } from "@/types";
-import type { MealPlanOnboarding } from "@/types/meal-plan";
+import type { MealPlanOnboarding, MealPlanMeal, MealPlanOption } from "@/types/meal-plan";
 
 interface DailyMealData {
   date: string;
@@ -89,12 +94,14 @@ interface TodayMeal {
 
 const TODAY_SECTIONS: PageSection[] = [
   { id: "today-meals", title: "Refeições de Hoje", description: "O que você comeu hoje" },
+  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
   { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
   { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
   { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
 ];
 
 const ANALYTICS_SECTIONS: PageSection[] = [
+  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
   { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
   { id: "stats-cards", title: "Estatísticas", description: "Cards de resumo do período" },
   { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
@@ -111,6 +118,7 @@ const TODAY_LEFT: PageSection[] = [
   { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
 ];
 const TODAY_RIGHT: PageSection[] = [
+  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
   { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
   { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
 ];
@@ -122,6 +130,7 @@ const ANALYTICS_LEFT: PageSection[] = [
   { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
 ];
 const ANALYTICS_RIGHT: PageSection[] = [
+  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
   { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
   { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
   { id: "type-distribution", title: "Distribuição por Tipo", description: "Breakdown por tipo de refeição" },
@@ -143,16 +152,40 @@ export default function MealsPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [quickAddLoading, setQuickAddLoading] = useState<string | null>(null);
   const [editingMeal, setEditingMeal] = useState<TodayMeal | null>(null);
+  const [swappingKey, setSwappingKey] = useState<string | null>(null);
+  const [detailModal, setDetailModal] = useState<{
+    meal: MealPlanMeal;
+    option: MealPlanOption;
+    idx: number;
+  } | null>(null);
 
   const [mealPlanDismissed, setMealPlanDismissed] = useState(false);
   const [macrosDismissed, setMacrosDismissed] = useState(false);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [userImage, setUserImage] = useState<string | null>(null);
+  const [settingsMacroGoals, setSettingsMacroGoals] = useState<{
+    calories?: number | null;
+    protein?: number | null;
+    carbs?: number | null;
+    fat?: number | null;
+  } | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<unknown>(null);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+
+  const mealPlan = useMealPlan();
+
+  // SWR cached hooks for shared endpoints
+  const { data: cachedStats } = useCachedFetch<UserStats>("/api/stats");
+  const { data: cachedProfile } = useCachedFetch<{name: string; image: string | null} | null>("/api/profile");
+  const { data: cachedSettings } = useCachedFetch<Record<string, any>>("/api/settings");
 
   useEffect(() => {
-    fetch("/api/settings").then(r => r.json()).then(s => {
-      setMealPlanDismissed(!!s.mealPlanDismissed);
-      setMacrosDismissed(!!s.macrosDismissed);
-    }).catch(() => {});
-  }, []);
+    if (cachedSettings) {
+      setMealPlanDismissed(!!cachedSettings.mealPlanDismissed);
+      setMacrosDismissed(!!cachedSettings.macrosDismissed);
+      if (cachedSettings.macroGoals) setSettingsMacroGoals(cachedSettings.macroGoals);
+    }
+  }, [cachedSettings]);
 
   const handleDismissMealPlan = useCallback(() => {
     setMealPlanDismissed(true);
@@ -168,8 +201,6 @@ export default function MealsPage() {
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ macrosDismissed: true }) });
   }, []);
 
-  const mealPlan = useMealPlan();
-
   const showToast = useCallback((msg: string, duration = 3000) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), duration);
@@ -177,9 +208,7 @@ export default function MealsPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const fetches: Promise<Response>[] = [
-        fetch("/api/stats"),
-      ];
+      const fetches: Promise<Response>[] = [];
 
       // Fetch meals for target date (today or selected day)
       const mealsDateParam = period === "day" ? `?date=${selectedDate}` : "";
@@ -192,17 +221,8 @@ export default function MealsPage() {
 
       const responses = await Promise.all(fetches);
 
-      const statsRes = responses[0];
-      const todayRes = responses[1];
-      const analyticsRes = (period === "week" || period === "month") ? responses[2] : null;
-
-      if (!statsRes.ok) {
-        console.error("Error fetching stats");
-        return;
-      }
-
-      const statsData = await statsRes.json();
-      setStats(statsData);
+      const todayRes = responses[0];
+      const analyticsRes = (period === "week" || period === "month") ? responses[1] : null;
 
       if (todayRes.ok) {
         const todayData = await todayRes.json();
@@ -224,6 +244,15 @@ export default function MealsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Sync SWR cached data to local state
+  useEffect(() => { if (cachedStats) setStats(cachedStats); }, [cachedStats]);
+  useEffect(() => {
+    if (cachedProfile) {
+      setUserName(cachedProfile.name || null);
+      setUserImage(cachedProfile.image || null);
+    }
+  }, [cachedProfile]);
 
   const handleGenerate = async (payload: MealPlanOnboarding) => {
     try {
@@ -302,6 +331,23 @@ export default function MealsPage() {
     }
   };
 
+  const handleSwapOption = useCallback(async (mealType: string, optionIndex: number) => {
+    const key = `${mealType}-${optionIndex}`;
+    setSwappingKey(key);
+    try {
+      await mealPlan.swapOption(mealType, optionIndex);
+      showToast("Opção trocada com sucesso!");
+    } catch {
+      showToast("Erro ao trocar opção.", 4000);
+    } finally {
+      setSwappingKey(null);
+    }
+  }, [mealPlan, showToast]);
+
+  const handleOptionClick = useCallback((meal: MealPlanMeal, option: MealPlanOption, idx: number) => {
+    setDetailModal({ meal, option, idx });
+  }, []);
+
   const handleEditMeal = useCallback((meal: TodayMeal) => {
     setEditingMeal(meal);
     setIsFormOpen(true);
@@ -322,10 +368,7 @@ export default function MealsPage() {
     }
   }, [showToast, loadData]);
 
-  const remainingAdjustments = Math.max(
-    0,
-    (mealPlan.data.maxAdjustments ?? 3) - (mealPlan.data.adjustmentCount ?? 0)
-  );
+  const remainingAdjustments = mealPlan.data.monthlyRemaining ?? 3;
 
   const mealTypeIcons = {
     breakfast: Coffee,
@@ -379,14 +422,18 @@ export default function MealsPage() {
       onRegenerate={() => setIsWizardOpen(true)}
       onDelete={handleDelete}
       onQuickAdd={handleQuickAdd}
+      onSwapOption={handleSwapOption}
+      onOptionClick={handleOptionClick}
       monthlyUsed={mealPlan.data.monthlyUsed}
       monthlyLimit={mealPlan.data.monthlyLimit}
       monthlyRemaining={mealPlan.data.monthlyRemaining}
+      swapRemaining={mealPlan.data.swapRemaining}
       dailyCalories={mealPlan.data.dailyCalories}
       dailyProteinG={mealPlan.data.dailyProteinG}
       dailyCarbsG={mealPlan.data.dailyCarbsG}
       dailyFatG={mealPlan.data.dailyFatG}
       quickAddLoading={quickAddLoading}
+      swappingKey={swappingKey}
       onDismiss={!mealPlan.data.hasPlan ? handleDismissMealPlan : undefined}
     />
   );
@@ -395,19 +442,32 @@ export default function MealsPage() {
     <MacrosSummaryCard
       refreshKey={macrosRefreshKey}
       date={period === "day" ? selectedDate : undefined}
-      dailyCalorieGoal={mealPlan.data.dailyCalories}
-      dailyProteinGoal={mealPlan.data.dailyProteinG}
-      dailyCarbsGoal={mealPlan.data.dailyCarbsG}
-      dailyFatGoal={mealPlan.data.dailyFatG}
+      dailyCalorieGoal={mealPlan.data.dailyCalories || settingsMacroGoals?.calories || undefined}
+      dailyProteinGoal={mealPlan.data.dailyProteinG || settingsMacroGoals?.protein || undefined}
+      dailyCarbsGoal={mealPlan.data.dailyCarbsG || settingsMacroGoals?.carbs || undefined}
+      dailyFatGoal={mealPlan.data.dailyFatG || settingsMacroGoals?.fat || undefined}
       onDismiss={handleDismissMacros}
     />
   );
 
-  const waterWidget = <WaterCard onRefresh={loadData} />;
+  const waterWidget = (period === "week" || period === "month")
+    ? <WaterAnalyticsCard period={period} />
+    : <WaterCard onRefresh={loadData} date={period === "day" ? selectedDate : undefined} />;
 
   const shouldShowMealPlan = !mealPlanDismissed || mealPlan.data.hasPlan;
 
   const sectionWidgets: Record<string, React.ReactNode> = {
+    "ai-insights": (
+      <AiInsightCard
+        title="Insights Nutricionais"
+        apiEndpoint="/api/meals/ai-analysis"
+        accentColor="green"
+        onViewDetails={(analysis) => {
+          setAiAnalysis(analysis);
+          setIsAiModalOpen(true);
+        }}
+      />
+    ),
     "today-meals": (
       <TodayMealsList
         meals={todayMeals}
@@ -476,7 +536,7 @@ export default function MealsPage() {
             {analytics.chartData.map((day, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
+                className="p-3 rounded-lg bg-zinc-50 dark:bg-surface-card border border-zinc-200 dark:border-zinc-800"
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -630,16 +690,16 @@ export default function MealsPage() {
 
   const isDayView = period === "today" || period === "day";
   const activeSections = filterSections(isDayView ? TODAY_SECTIONS : ANALYTICS_SECTIONS);
-  const storageKey = isDayView ? "lifequest-meals-today-layout" : "lifequest-meals-layout";
+  const storageKey = isDayView ? "lumeon-meals-today-layout" : "lumeon-meals-layout";
 
   // Desktop column sections (filtered)
   const desktopLeft = filterSections(isDayView ? TODAY_LEFT : ANALYTICS_LEFT);
   const desktopRight = filterSections(isDayView ? TODAY_RIGHT : ANALYTICS_RIGHT);
-  const desktopGridKey = isDayView ? "lifequest-meals-today-grid" : "lifequest-meals-grid";
+  const desktopGridKey = isDayView ? "lumeon-meals-today-grid" : "lumeon-meals-grid";
 
   return (
     <>
-      <Header stats={stats} />
+      <Header stats={stats} userName={userName} userImage={userImage} />
       <MealForm
         isOpen={isFormOpen}
         onClose={() => {
@@ -668,10 +728,52 @@ export default function MealsPage() {
         adjusting={mealPlan.adjusting}
         remainingAdjustments={remainingAdjustments}
       />
+      <MealOptionDetailModal
+        isOpen={!!detailModal}
+        onClose={() => setDetailModal(null)}
+        meal={detailModal?.meal ?? null}
+        option={detailModal?.option ?? null}
+        optionIndex={detailModal?.idx ?? 0}
+        onQuickAdd={
+          detailModal
+            ? () => {
+                const { meal, option } = detailModal;
+                handleQuickAdd({
+                  mealType: meal.type,
+                  optionTitle: option.title,
+                  items: option.items,
+                  macros: {
+                    caloriesKcal: option.estimatedCalories,
+                    proteinG: option.estimatedProteinG,
+                    carbsG: option.estimatedCarbsG,
+                    fatG: option.estimatedFatG,
+                  },
+                });
+                setDetailModal(null);
+              }
+            : undefined
+        }
+        onSwap={
+          detailModal && (mealPlan.data.swapRemaining ?? 0) > 0
+            ? () => {
+                handleSwapOption(detailModal.meal.type, detailModal.idx);
+                setDetailModal(null);
+              }
+            : undefined
+        }
+        swapping={mealPlan.swapping}
+      />
+
+      {isAiModalOpen && aiAnalysis && (
+        <MealsAiAnalysisModal
+          analysis={aiAnalysis as Parameters<typeof MealsAiAnalysisModal>[0]["analysis"]}
+          onClose={() => setIsAiModalOpen(false)}
+        />
+      )}
 
       {toastMsg && (
         <div className="fixed top-4 left-4 right-4 sm:left-auto sm:right-4 z-50 max-w-sm sm:mx-0 mx-auto">
-          <div className="flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm bg-zinc-900/95 text-white border border-zinc-700 animate-in slide-in-from-top-2 fade-in duration-300">
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm bg-surface-card/95 text-white border border-zinc-700 animate-in slide-in-from-top-2 fade-in duration-300">
             <p className="text-sm font-medium">{toastMsg}</p>
           </div>
         </div>
@@ -681,7 +783,7 @@ export default function MealsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-100">Alimentação</h1>
+            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Alimentação</h1>
             <p className="text-sm text-zinc-500">
               {period === "day"
                 ? format(new Date(selectedDate + "T12:00:00"), "EEEE, dd 'de' MMMM", { locale: ptBR })
@@ -698,26 +800,41 @@ export default function MealsPage() {
         <div className="flex flex-wrap items-center gap-2 mb-6">
           {[
             { value: "today" as const, label: "Hoje" },
+            { value: "yesterday" as const, label: "Ontem" },
             { value: "day" as const, label: "Dia" },
             { value: "week" as const, label: "Semana" },
             { value: "month" as const, label: "Mês" },
-          ].map((p) => (
-            <Button
-              key={p.value}
-              variant={period === p.value ? "primary" : "secondary"}
-              size="sm"
-              onClick={() => setPeriod(p.value)}
-            >
-              {p.label}
-            </Button>
-          ))}
+          ].map((p) => {
+            const isYesterday = p.value === "yesterday";
+            const isActive = isYesterday
+              ? period === "day" && selectedDate === new Date(Date.now() - 86400000).toISOString().split("T")[0]
+              : period === p.value && !(p.value === "day" && selectedDate === new Date(Date.now() - 86400000).toISOString().split("T")[0]);
+            return (
+              <Button
+                key={p.value}
+                variant={isActive ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => {
+                  if (isYesterday) {
+                    const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+                    setPeriod("day");
+                    setSelectedDate(yesterday);
+                  } else {
+                    setPeriod(p.value as typeof period);
+                  }
+                }}
+              >
+                {p.label}
+              </Button>
+            );
+          })}
           {period === "day" && (
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               max={new Date().toISOString().split("T")[0]}
-              className="h-8 px-2 text-sm rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              className="h-11 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
           )}
         </div>

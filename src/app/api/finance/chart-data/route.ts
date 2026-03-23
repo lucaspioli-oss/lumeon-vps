@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 1. Manual transactions
+    // 1. Manual transactions (include category para evitar query separada)
     const transactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
@@ -100,6 +100,9 @@ export async function GET(request: NextRequest) {
           gte: startDateStr,
           ...(endDate ? { lte: endDate } : {}),
         },
+      },
+      include: {
+        category: { select: { id: true, name: true, emoji: true, color: true } },
       },
       orderBy: { date: "asc" },
     });
@@ -138,17 +141,9 @@ export async function GET(request: NextRequest) {
 
     const allTransactions: NormalizedTx[] = [];
 
-    // Add manual transactions
-    const manualCategoryIds = [...new Set(transactions.map((t) => t.categoryId))];
-    const categories = manualCategoryIds.length > 0
-      ? await prisma.category.findMany({
-          where: { id: { in: manualCategoryIds } },
-        })
-      : [];
-    const categoryById = new Map(categories.map((c) => [c.id, c]));
-
+    // Add manual transactions (category já vem inclusa na query)
     for (const t of transactions) {
-      const cat = categoryById.get(t.categoryId);
+      const cat = t.category;
       allTransactions.push({
         date: t.date,
         type: t.type as "income" | "expense",

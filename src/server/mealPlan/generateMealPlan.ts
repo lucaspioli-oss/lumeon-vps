@@ -1,12 +1,17 @@
-import OpenAI from "openai";
+import { openai } from "@/lib/openai";
+import type OpenAI from "openai";
 import { prisma } from "@/lib/db";
 import { calculateTDEE, calculateTDEEWithDeadline, validateDeadline } from "@/lib/tdee";
 import type {
   MealPlanOnboarding,
   MealPlanJson,
+  MealPlanOption,
+  ShoppingListItem,
+  Gender,
+  ActivityLevel,
 } from "@/types/meal-plan";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
 
 const OBJECTIVE_LABELS: Record<string, string> = {
   emagrecer: "Perder peso de forma saudável",
@@ -16,16 +21,34 @@ const OBJECTIVE_LABELS: Record<string, string> = {
   equilibrar: "Equilibrar a alimentação",
 };
 
+const GENDER_LABELS: Record<string, string> = {
+  male: "Masculino",
+  female: "Feminino",
+};
+
+const ACTIVITY_LABELS: Record<string, string> = {
+  sedentary: "Sedentário",
+  light: "Levemente ativo",
+  moderate: "Moderadamente ativo",
+  active: "Ativo",
+  very_active: "Muito ativo",
+};
+
 function buildPrompt(input: MealPlanOnboarding): string {
   const lines: string[] = [];
 
   lines.push(`Objetivo: ${OBJECTIVE_LABELS[input.objective] || input.objective}`);
   lines.push(`Refeições por dia: ${input.mealsPerDay}`);
 
+  if (input.gender) lines.push(`Sexo: ${GENDER_LABELS[input.gender] || input.gender}`);
+  if (input.activityLevel) lines.push(`Nível de atividade: ${ACTIVITY_LABELS[input.activityLevel] || input.activityLevel}`);
   if (input.age) lines.push(`Idade: ${input.age} anos`);
   if (input.heightCm) lines.push(`Altura: ${input.heightCm} cm`);
   if (input.weightKg) lines.push(`Peso atual: ${input.weightKg} kg`);
   if (input.goalWeightKg) lines.push(`Peso meta: ${input.goalWeightKg} kg`);
+
+  const gender: Gender = input.gender ?? "male";
+  const activityLevel: ActivityLevel = input.activityLevel ?? "moderate";
 
   // Deadline info
   const hasDeadline = input.deadlineWeeks && input.deadlineWeeks > 0 &&
@@ -57,7 +80,9 @@ function buildPrompt(input: MealPlanOnboarding): string {
         input.age,
         input.objective,
         input.goalWeightKg!,
-        input.deadlineWeeks!
+        input.deadlineWeeks!,
+        gender,
+        activityLevel
       );
     } else {
       tdee = calculateTDEE(
@@ -65,7 +90,9 @@ function buildPrompt(input: MealPlanOnboarding): string {
         input.heightCm,
         input.age,
         input.objective,
-        input.goalWeightKg
+        input.goalWeightKg,
+        gender,
+        activityLevel
       );
     }
     lines.push("");
@@ -85,6 +112,10 @@ function buildPrompt(input: MealPlanOnboarding): string {
     lines.push(`Restrições alimentares: ${input.restrictions.join(", ")}`);
   }
 
+  if (input.favorites && input.favorites.length > 0) {
+    lines.push(`Alimentos/refeições favoritas do usuário: ${input.favorites.join(", ")}`);
+  }
+
   if (input.notes) {
     lines.push(`Observações do usuário: ${input.notes}`);
   }
@@ -101,6 +132,7 @@ REGRAS:
 - Refeições práticas e acessíveis
 - Respeitar restrições alimentares informadas
 - Incluir disclaimer curto e não-médico
+- Cada opção DEVE incluir receita com modo de preparo
 
 FORMATO DE RESPOSTA (JSON estrito):
 {
@@ -122,16 +154,31 @@ FORMATO DE RESPOSTA (JSON estrito):
         {
           "title": "string - ex: Opção 1",
           "items": ["string - alimento 1", "string - alimento 2"],
+          "itemQuantities": ["string - ex: 200g", "string - ex: 1 un"],
           "portionNotes": "string opcional - observações de porção",
           "estimatedCalories": number,
           "estimatedProteinG": number,
           "estimatedCarbsG": number,
-          "estimatedFatG": number
+          "estimatedFatG": number,
+          "recipe": [
+            { "order": 1, "instruction": "string - passo do preparo" }
+          ],
+          "prepTimeMinutes": number,
+          "servings": 1
         }
       ]
     }
   ],
-  "shoppingList": ["string - item 1", "string - item 2"],
+  "shoppingList": [
+    {
+      "item": "string - nome do item",
+      "quantity": number,
+      "unit": "string - g, kg, un, ml, L",
+      "estimatedCostBRL": number,
+      "category": "proteinas" | "frutas" | "verduras" | "graos" | "laticinios" | "temperos" | "outros"
+    }
+  ],
+  "shoppingListTotal": number,
   "guidelines": ["string - dica 1", "string - dica 2"],
   "substitutions": ["string - substituição 1", "string - substituição 2"]
 }
@@ -141,12 +188,18 @@ REGRAS DO JSON:
 - Se mealsPerDay=3, o snack deve ter label "Lanche (opcional)"
 - Cada meal deve ter exatamente 7 options (Opção 1 até Opção 7), variadas e diferentes entre si
 - Cada option DEVE incluir estimatedCalories, estimatedProteinG, estimatedCarbsG, estimatedFatG (valores inteiros ou com 1 decimal)
+- Cada option DEVE incluir "itemQuantities" com a quantidade de cada item na mesma ordem do array "items" (ex: "200g", "1 un", "300ml")
+- Cada option DEVE incluir "recipe" com 3 a 6 passos de preparo simples e práticos
+- Cada option DEVE incluir "prepTimeMinutes" (tempo estimado de preparo em minutos) e "servings": 1
 - Se o usuário forneceu meta diária de macros, distribua proporcionalmente entre as refeições
 - Os macros de cada opção devem ser realistas para os alimentos listados
 - meta.dailyCalories/dailyProteinG/dailyCarbsG/dailyFatG: preencha se o usuário forneceu dados suficientes, senão null
 - guidelines: 5 a 10 bullets
 - substitutions: 5 a 10 bullets
-- shoppingList: 20 a 30 itens
+- shoppingList: 20 a 35 itens como objetos com item, quantity, unit, estimatedCostBRL (custo em R$ para 1 semana), category
+- shoppingListTotal: soma de todos os estimatedCostBRL (custo semanal total estimado)
+- Categorias válidas para shoppingList: proteinas, frutas, verduras, graos, laticinios, temperos, outros
+- Custos em BRL devem ser realistas para o mercado brasileiro
 - Responda SOMENTE com o JSON, sem texto antes ou depois`;
 
 function validateMealPlanJson(data: unknown): MealPlanJson {
@@ -185,6 +238,37 @@ function validateMealPlanJson(data: unknown): MealPlanJson {
     }
   }
 
+  // Normalize shopping list: support both old string[] and new ShoppingListItem[] formats
+  let shoppingList: ShoppingListItem[] = [];
+  if (Array.isArray(plan.shoppingList)) {
+    const first = (plan.shoppingList as unknown[])[0];
+    if (first && typeof first === "object" && "item" in (first as Record<string, unknown>)) {
+      // New format: array of objects
+      shoppingList = (plan.shoppingList as Array<Record<string, unknown>>).map((s) => ({
+        item: String(s.item),
+        quantity: Number(s.quantity) || 1,
+        unit: String(s.unit || "un"),
+        estimatedCostBRL: Number(s.estimatedCostBRL) || 0,
+        category: (["proteinas", "frutas", "verduras", "graos", "laticinios", "temperos", "outros"].includes(String(s.category))
+          ? String(s.category)
+          : "outros") as ShoppingListItem["category"],
+      }));
+    } else {
+      // Old format: array of strings — convert to objects
+      shoppingList = (plan.shoppingList as string[]).map((s) => ({
+        item: String(s),
+        quantity: 1,
+        unit: "un",
+        estimatedCostBRL: 0,
+        category: "outros" as const,
+      }));
+    }
+  }
+
+  const shoppingListTotal = typeof plan.shoppingListTotal === "number"
+    ? Math.round(plan.shoppingListTotal * 100) / 100
+    : shoppingList.reduce((sum, s) => sum + s.estimatedCostBRL, 0);
+
   return {
     meta: {
       objectiveLabel: String(meta.objectiveLabel),
@@ -199,19 +283,39 @@ function validateMealPlanJson(data: unknown): MealPlanJson {
     meals: (plan.meals as Array<Record<string, unknown>>).map((m) => ({
       type: String(m.type) as MealPlanJson["meals"][0]["type"],
       label: String(m.label),
-      options: (m.options as Array<Record<string, unknown>>).map((o) => ({
-        title: String(o.title),
-        items: (o.items as string[]).map(String),
-        portionNotes: o.portionNotes ? String(o.portionNotes) : undefined,
-        estimatedCalories: o.estimatedCalories != null ? Math.round(Number(o.estimatedCalories)) : undefined,
-        estimatedProteinG: o.estimatedProteinG != null ? Math.round(Number(o.estimatedProteinG) * 10) / 10 : undefined,
-        estimatedCarbsG: o.estimatedCarbsG != null ? Math.round(Number(o.estimatedCarbsG) * 10) / 10 : undefined,
-        estimatedFatG: o.estimatedFatG != null ? Math.round(Number(o.estimatedFatG) * 10) / 10 : undefined,
-      })),
+      options: (m.options as Array<Record<string, unknown>>).map((o) => {
+        const option: MealPlanOption = {
+          title: String(o.title),
+          items: (o.items as string[]).map(String),
+          portionNotes: o.portionNotes ? String(o.portionNotes) : undefined,
+          estimatedCalories: o.estimatedCalories != null ? Math.round(Number(o.estimatedCalories)) : undefined,
+          estimatedProteinG: o.estimatedProteinG != null ? Math.round(Number(o.estimatedProteinG) * 10) / 10 : undefined,
+          estimatedCarbsG: o.estimatedCarbsG != null ? Math.round(Number(o.estimatedCarbsG) * 10) / 10 : undefined,
+          estimatedFatG: o.estimatedFatG != null ? Math.round(Number(o.estimatedFatG) * 10) / 10 : undefined,
+        };
+        // itemQuantities (parallel to items)
+        if (Array.isArray(o.itemQuantities)) {
+          option.itemQuantities = (o.itemQuantities as string[]).map(String);
+        }
+        // Recipe steps
+        if (Array.isArray(o.recipe)) {
+          option.recipe = (o.recipe as Array<Record<string, unknown>>).map((r, idx) => ({
+            order: Number(r.order) || idx + 1,
+            instruction: String(r.instruction),
+          }));
+        }
+        // Prep time & servings
+        if (o.prepTimeMinutes != null) {
+          option.prepTimeMinutes = Math.round(Number(o.prepTimeMinutes));
+        }
+        if (o.servings != null) {
+          option.servings = Math.round(Number(o.servings)) || 1;
+        }
+        return option;
+      }),
     })),
-    shoppingList: Array.isArray(plan.shoppingList)
-      ? (plan.shoppingList as string[]).map(String)
-      : [],
+    shoppingList,
+    shoppingListTotal,
     guidelines: (plan.guidelines as string[]).map(String),
     substitutions: (plan.substitutions as string[]).map(String),
   };
@@ -247,11 +351,11 @@ export async function generateMealPlanFromOnboarding(
       ];
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1-nano",
         messages,
         response_format: { type: "json_object" },
         temperature: 0.7,
-        max_tokens: 10000,
+        max_tokens: 16000,
       });
 
       totalInputTokens += completion.usage?.prompt_tokens ?? 0;
@@ -286,6 +390,9 @@ REGRAS:
 - Se o usuário pedir para adicionar algo, distribua de forma lógica nas options relevantes
 - Recalcule os macros estimados das opções modificadas
 - Atualize a shoppingList de acordo com as mudanças
+- Mantenha itemQuantities, recipe, prepTimeMinutes e servings em cada option
+- Mantenha shoppingList como array de objetos com item, quantity, unit, estimatedCostBRL, category
+- Atualize shoppingListTotal com a soma dos custos
 - Linguagem simples em pt-BR
 - Sem termos médicos
 - Responda SOMENTE com o JSON modificado completo, sem texto antes ou depois`;
@@ -313,11 +420,11 @@ export async function fineTuneMealPlan(
       ];
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1-nano",
         messages,
         response_format: { type: "json_object" },
         temperature: 0.5,
-        max_tokens: 10000,
+        max_tokens: 16000,
       });
 
       totalInputTokens += completion.usage?.prompt_tokens ?? 0;
@@ -353,6 +460,9 @@ export async function upsertMealPlan(
   let dailyCarbsG: number | null = null;
   let dailyFatG: number | null = null;
 
+  const gender: Gender = onboarding.gender ?? "male";
+  const activityLevel: ActivityLevel = onboarding.activityLevel ?? "moderate";
+
   if (onboarding.weightKg && onboarding.heightCm && onboarding.age) {
     const hasDeadline = onboarding.deadlineWeeks && onboarding.deadlineWeeks > 0 &&
       onboarding.goalWeightKg && onboarding.weightKg !== onboarding.goalWeightKg;
@@ -364,14 +474,18 @@ export async function upsertMealPlan(
           onboarding.age,
           onboarding.objective,
           onboarding.goalWeightKg!,
-          onboarding.deadlineWeeks!
+          onboarding.deadlineWeeks!,
+          gender,
+          activityLevel
         )
       : calculateTDEE(
           onboarding.weightKg,
           onboarding.heightCm,
           onboarding.age,
           onboarding.objective,
-          onboarding.goalWeightKg
+          onboarding.goalWeightKg,
+          gender,
+          activityLevel
         );
     dailyCalories = tdee.dailyCalories;
     dailyProteinG = tdee.dailyProteinG;
@@ -382,6 +496,8 @@ export async function upsertMealPlan(
   const data = {
     objective: onboarding.objective,
     mealsPerDay: onboarding.mealsPerDay,
+    gender: onboarding.gender ?? null,
+    activityLevel: onboarding.activityLevel ?? null,
     heightCm: onboarding.heightCm ?? null,
     weightKg: onboarding.weightKg ?? null,
     age: onboarding.age ?? null,
@@ -424,4 +540,138 @@ export async function updateMealPlanJson(
       adjustmentCount: { increment: 1 },
     },
   });
+}
+
+// ─── Swap Single Option ───
+
+const SWAP_SYSTEM_PROMPT = `Você é um assistente de planejamento alimentar. Gere UMA opção de refeição alternativa.
+
+REGRAS:
+- Linguagem simples em pt-BR
+- A nova opção deve ser DIFERENTE das opções existentes listadas
+- Mantenha macros compatíveis com o tipo de refeição
+- Inclua receita com modo de preparo
+- Respeite as restrições alimentares informadas
+
+FORMATO DE RESPOSTA (JSON estrito):
+{
+  "option": {
+    "title": "string",
+    "items": ["string"],
+    "itemQuantities": ["string"],
+    "portionNotes": "string opcional",
+    "estimatedCalories": number,
+    "estimatedProteinG": number,
+    "estimatedCarbsG": number,
+    "estimatedFatG": number,
+    "recipe": [{ "order": number, "instruction": "string" }],
+    "prepTimeMinutes": number,
+    "servings": 1
+  },
+  "addToShoppingList": [
+    { "item": "string", "quantity": number, "unit": "string", "estimatedCostBRL": number, "category": "string" }
+  ],
+  "removeFromShoppingList": ["string - nome do item a remover"]
+}
+
+Responda SOMENTE com o JSON.`;
+
+export interface SwapResult {
+  option: MealPlanOption;
+  addToShoppingList: ShoppingListItem[];
+  removeFromShoppingList: string[];
+  usage: AiTokenUsage;
+}
+
+export async function swapMealOption(
+  existingPlan: MealPlanJson,
+  mealType: string,
+  optionIndex: number,
+  restrictions: string[],
+  reason?: string
+): Promise<SwapResult> {
+  const meal = existingPlan.meals.find((m) => m.type === mealType);
+  if (!meal) throw new Error(`Tipo de refeição não encontrado: ${mealType}`);
+  if (optionIndex < 0 || optionIndex >= meal.options.length) {
+    throw new Error("Índice de opção inválido");
+  }
+
+  const existingTitles = meal.options.map((o) => o.title).join(", ");
+  const currentOption = meal.options[optionIndex];
+  const targetCalories = currentOption.estimatedCalories ?? "não especificado";
+
+  let userContent = `Tipo de refeição: ${meal.label} (${mealType})
+Opção atual a substituir: ${currentOption.title} - ${currentOption.items.join(", ")}
+Calorias alvo: ~${targetCalories} kcal
+Opções existentes (gere algo DIFERENTE): ${existingTitles}`;
+
+  if (restrictions.length > 0 && !restrictions.includes("nenhuma")) {
+    userContent += `\nRestrições: ${restrictions.join(", ")}`;
+  }
+  if (reason) {
+    userContent += `\nMotivo da troca: ${reason}`;
+  }
+
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4.1-nano",
+    messages: [
+      { role: "system", content: SWAP_SYSTEM_PROMPT },
+      { role: "user", content: userContent },
+    ],
+    response_format: { type: "json_object" },
+    temperature: 0.8,
+    max_tokens: 3000,
+  });
+
+  const raw = completion.choices[0]?.message?.content;
+  if (!raw) throw new Error("Empty OpenAI response");
+
+  const parsed = JSON.parse(raw) as Record<string, unknown>;
+  const o = parsed.option as Record<string, unknown>;
+  if (!o || !o.title || !o.items) throw new Error("Invalid swap response");
+
+  const option: MealPlanOption = {
+    title: String(o.title),
+    items: (o.items as string[]).map(String),
+    itemQuantities: Array.isArray(o.itemQuantities) ? (o.itemQuantities as string[]).map(String) : undefined,
+    portionNotes: o.portionNotes ? String(o.portionNotes) : undefined,
+    estimatedCalories: o.estimatedCalories != null ? Math.round(Number(o.estimatedCalories)) : undefined,
+    estimatedProteinG: o.estimatedProteinG != null ? Math.round(Number(o.estimatedProteinG) * 10) / 10 : undefined,
+    estimatedCarbsG: o.estimatedCarbsG != null ? Math.round(Number(o.estimatedCarbsG) * 10) / 10 : undefined,
+    estimatedFatG: o.estimatedFatG != null ? Math.round(Number(o.estimatedFatG) * 10) / 10 : undefined,
+    recipe: Array.isArray(o.recipe)
+      ? (o.recipe as Array<Record<string, unknown>>).map((r, idx) => ({
+          order: Number(r.order) || idx + 1,
+          instruction: String(r.instruction),
+        }))
+      : undefined,
+    prepTimeMinutes: o.prepTimeMinutes != null ? Math.round(Number(o.prepTimeMinutes)) : undefined,
+    servings: o.servings != null ? Math.round(Number(o.servings)) || 1 : 1,
+  };
+
+  const addToShoppingList: ShoppingListItem[] = Array.isArray(parsed.addToShoppingList)
+    ? (parsed.addToShoppingList as Array<Record<string, unknown>>).map((s) => ({
+        item: String(s.item),
+        quantity: Number(s.quantity) || 1,
+        unit: String(s.unit || "un"),
+        estimatedCostBRL: Number(s.estimatedCostBRL) || 0,
+        category: (["proteinas", "frutas", "verduras", "graos", "laticinios", "temperos", "outros"].includes(String(s.category))
+          ? String(s.category)
+          : "outros") as ShoppingListItem["category"],
+      }))
+    : [];
+
+  const removeFromShoppingList: string[] = Array.isArray(parsed.removeFromShoppingList)
+    ? (parsed.removeFromShoppingList as string[]).map(String)
+    : [];
+
+  return {
+    option,
+    addToShoppingList,
+    removeFromShoppingList,
+    usage: {
+      inputTokens: completion.usage?.prompt_tokens ?? 0,
+      outputTokens: completion.usage?.completion_tokens ?? 0,
+    },
+  };
 }

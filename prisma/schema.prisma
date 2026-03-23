@@ -3,36 +3,104 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
-  id          String       @id @default(cuid())
-  name        String?
-  email       String       @unique
-  password    String
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  lastSeenAt  DateTime?
+  id                        String                     @id @default(cuid())
+  name                      String?
+  email                     String                     @unique
+  password                  String
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  lastSeenAt                DateTime?
+  image                     String?
+  username                  String?                    @unique
+  profilePublic             Boolean                    @default(true)
+  AiFinancialAnalysis       AiFinancialAnalysis?
+  AiInsightCache            AiInsightCache[]
+  aiUsageLogs               AiUsageLog[]
+  categories                Category[]
+  completions               Completion[]
+  days                      Day[]
+  Event                     Event[]
+  GoogleCalendarIntegration GoogleCalendarIntegration?
+  habits                    Habit[]
+  meals                     Meal[]
+  mealPlan                  MealPlan?
+  merchantCategories        MerchantCategory[]
+  pluggyItems               PluggyItem[]
+  pomodoroState             PomodoroState?
+  reminders                 Reminder[]
+  settings                  Settings?
+  tasks                     Task[]
+  transactions              Transaction[]
+  stats                     UserStats?
+  waterIntakes              WaterIntake[]
+  WorkSession               WorkSession[]
+  workTimerState            WorkTimerState?
+  notificationLogs          NotificationLog[]
+  notificationSchedules     NotificationSchedule[]
+  badges                    UserBadge[]
+  friendshipsRequested      Friendship[]               @relation("FriendshipRequester")
+  friendshipsReceived       Friendship[]               @relation("FriendshipAddressee")
+  renderJobs                RenderJob[]
+  conversationsAsUser1      Conversation[]             @relation("ConversationUser1")
+  conversationsAsUser2      Conversation[]             @relation("ConversationUser2")
+  messagesSent              Message[]                  @relation("MessageSender")
+  messageReactions          MessageReaction[]
+  luMessages                LuMessage[]
+  roomPurchases             UserRoomPurchase[]
+  activeRoom                UserRoom?
+  characterPurchases        UserCharacterPurchase[]
+  inAppNotifications        InAppNotification[] @relation("InAppNotificationUser")
+  inAppNotificationsActor   InAppNotification[] @relation("InAppNotificationActor")
+  auditLogs                 AuditLog[]
+  workoutTemplates          WorkoutTemplate[]
+  workoutSessions           WorkoutSession[]
+  trainingPlan              TrainingPlan?
+  cardioSessions            CardioSession[]
+  bugReports                BugReport[]
+  stravaIntegration         StravaIntegration?
+  hexTerritories            HexTerritory[]
+  territoryStats            TerritoryStats?
+  gifts                     UserGift[]
 
-  habits       Habit[]
-  completions  Completion[]
-  days         Day[]
-  stats        UserStats?
-  settings     Settings?
-  transactions Transaction[]
-  categories   Category[]
-  meals        Meal[]
-  tasks        Task[]
-  waterIntakes    WaterIntake[]
-  mealPlan        MealPlan?
-  reminders       Reminder[]
-  workTimerState  WorkTimerState?
-  pomodoroState   PomodoroState?
-  pluggyItems          PluggyItem[]
-  merchantCategories   MerchantCategory[]
-  aiUsageLogs          AiUsageLog[]
+  // Stripe billing
+  plan              String?    // "monthly" | "quarterly" | "annual"
+  planStatus        String?    // "active" | "trialing" | "past_due" | "canceled" | "expired" | "refunded" | "disputed"
+  planExpiresAt     DateTime?
+  trialEnd          DateTime?  // data de fim do trial (se em trialing)
+  stripeCustomerId  String?    @unique
+  stripeSubId       String?    @unique
+  pendingPlan       String?    // upgrade agendado para próxima renovação
+  canceledRenewal   Boolean    @default(false) // trial com cancel_at_period_end=true no Stripe
+
+  // Onboarding
+  onboardingCompleted Boolean   @default(false)
+  selectedFeatures    String?   // JSON: ["habitos","nutricao","treino","financas","agenda","produtividade","remedios"]
+
+  // UTM Attribution (first touch)
+  attrSource    String?
+  attrMedium    String?
+  attrCampaign  String?
+  attrContent   String?
+  attrTerm      String?
+  attrXcod      String?
+  attrLandedAt  DateTime?
+
+  // LP A/B Origin (set on checkout.session.completed)
+  lpOrigin      String?   // "lp_a" | "lp_b" | null
+  lpUtmSource   String?
+  lpUtmMedium   String?
+  lpUtmCampaign String?
+  lpSessionId   String?
+
+  // Facebook cookies para CAPI (salvos no checkout, usados na conversão de trial)
+  fbFbp         String?
+  fbFbc         String?
 }
 
 model Habit {
@@ -40,91 +108,133 @@ model Habit {
   name           String
   icon           String       @default("🎯")
   monthlyGoal    Int          @default(30)
-  dailyFrequency Int          @default(1)       // quantas vezes por dia (1 = binário)
-  category       String       @default("general") // "general" | "medicine"
-  time           String?      // HH:MM (horário preferido, opcional)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-
-  userId      String
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  completions Completion[]
+  userId         String
+  time           String?
+  category       String       @default("general")
+  dailyFrequency Int          @default(1)
+  position       Int          @default(0)
+  weekdays       String?
+  notes          String?
+  tag            String?
+  completions    Completion[]
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, position])
+  @@index([userId, time])
+  @@index([category])
 }
 
 model Day {
   id         String    @id @default(cuid())
-  date       String    // YYYY-MM-DD format
+  date       String
   checkInAt  DateTime?
   checkOutAt DateTime?
-  status     String    @default("pending") // pending, active, completed
+  status     String    @default("pending")
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
-
   userId     String
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId])
+  @@index([userId, status])
 }
 
 model Completion {
   id        String   @id @default(cuid())
   habitId   String
-  date      String   // YYYY-MM-DD format
-  count     Int      @default(1) // quantas vezes completado neste dia
+  date      String
   createdAt DateTime @default(now())
-
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  count     Int      @default(1)
   habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([habitId, date])
   @@index([userId])
+  @@index([userId, date])
 }
 
 model UserStats {
-  id           String   @id @default(cuid())
-  totalXp      Int      @default(0)
-  totalCoins   Int      @default(0)
-  globalStreak Int      @default(0)
-  level        Int      @default(1)
-  title        String   @default("Iniciante")
-  updatedAt    DateTime @updatedAt
-
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                    String   @id @default(cuid())
+  totalXp               Int      @default(0)
+  totalCoins            Int      @default(0)
+  globalStreak          Int      @default(0)
+  updatedAt             DateTime @updatedAt
+  userId                String   @unique
+  level                 Int      @default(1)
+  title                 String   @default("Iniciante")
+  bestStreak            Int      @default(0)
+  perfectStreak         Int      @default(0)
+  shieldedDates         String   @default("[]")
+  streakShields         Int      @default(0)
+  shieldWeekStart       String?
+  shieldsBoughtThisWeek Int      @default(0)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Settings {
-  id                  String  @id @default(cuid())
-  checkInTime         String  @default("06:00")
-  checkOutTime        String  @default("22:00")
-  waterGoalMl         Int     @default(2500) // meta de água em ml (padrão 2.5L)
-  dashboardLayout     Json?   // layout personalizado do dashboard (V3)
-  mealPlanDismissed   Boolean @default(false)
-  macrosDismissed     Boolean @default(false)
-  macroGoals          Json?   // { calories: number, protein: number, carbs: number, fat: number }
-  openFinanceEnabled  Boolean @default(false)
+  id                 String  @id @default(cuid())
+  checkInTime        String  @default("06:00")
+  checkOutTime       String  @default("22:00")
+  userId             String  @unique
+  waterGoalMl        Int     @default(2500)
+  dashboardLayout    Json?
+  macrosDismissed    Boolean @default(false)
+  mealPlanDismissed  Boolean @default(false)
+  macroGoals         Json?
+  openFinanceEnabled    Boolean @default(false)
+  onboardingCompleted  Boolean @default(false)
+  pageLayouts        Json?
+  colorMode          String  @default("dark")
+  palette            String  @default("violet")
+  nightRoutine       Boolean @default(false)
+  activityVersion    Int     @default(0)
+  tutorialCompleted  Boolean @default(false)
 
-  userId              String  @unique
-  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // WhatsApp Notifications
+  whatsappPhone      String?
+  whatsappVerified   Boolean @default(false)
+  whatsappOptIn      Boolean @default(false)
+  whatsappVerifyCode String?
+  whatsappVerifyExp  DateTime?
+  notifCheckIn           Boolean @default(false)
+  notifCheckOut          Boolean @default(false)
+  notifHabitReminder     Boolean @default(false)
+  notifReminderDue       Boolean @default(false)
+  notifStreakRisk        Boolean @default(false)
+  notifDailySummary      Boolean @default(false)
+  notifEventReminder     Boolean @default(false)
+  notifEventReminder30   Boolean @default(true)
+  notifEventReminder60   Boolean @default(false)
+  notifEventReminder120  Boolean @default(false)
+  notifMedicineReminder    Boolean @default(false)
+  notifMedicineFollowup    Boolean @default(false)
+  notifMedicineFollowup30  Boolean @default(true)
+  notifMedicineFollowup60  Boolean @default(false)
+  notifMedicineFollowup90  Boolean @default(false)
+  notifHabitIncomplete   Boolean @default(false)
+  notifAgendaMorning     Boolean @default(false)
+  notifDailyInsight      Boolean @default(false)
+  notifQuietStart        String?
+  notifQuietEnd          String?
+  notifTerritoryStolen   Boolean @default(false)
+
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// ==================== MÓDULO FINANCEIRO ====================
-
 model Category {
-  id        String   @id @default(cuid())
-  name      String
-  emoji     String
-  color     String   // Tailwind color name (e.g., "orange", "blue")
-  isDefault Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  userId    String?  // null = categoria padrão do sistema
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id           String        @id @default(cuid())
+  name         String
+  emoji        String
+  color        String
+  isDefault    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  userId       String?
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
 
   @@unique([userId, name])
@@ -132,48 +242,42 @@ model Category {
 }
 
 model Transaction {
-  id         String   @id @default(cuid())
-  type       String   // "income" ou "expense"
-  amount     Float
-  date       String   // YYYY-MM-DD format
-  note       String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  categoryId String
-  category   Category @relation(fields: [categoryId], references: [id])
-
+  id                String             @id @default(cuid())
+  type              String
+  amount            Float
+  date              String
+  note              String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  userId            String
+  categoryId        String
   pluggyTransaction PluggyTransaction?
+  category          Category           @relation(fields: [categoryId], references: [id])
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, date])
   @@index([userId, categoryId])
 }
 
-// ==================== MÓDULO ALIMENTAÇÃO ====================
-
 model Meal {
-  id             String   @id @default(cuid())
-  date           String   // YYYY-MM-DD format
-  type           String   // "breakfast", "lunch", "dinner", "snack"
-  quality        String   // "healthy", "ok", "heavy"
-  time           String?  // HH:MM (opcional)
+  id             String             @id @default(cuid())
+  date           String
+  type           String
+  quality        String
+  time           String?
   note           String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  userId         String
   caloriesKcal   Int?
-  proteinG       Float?
   carbsG         Float?
+  estimateJson   Json?
+  estimateSource String?
   fatG           Float?
-  estimateSource String?  // "photo", "manual"
-  estimateJson   Json?    // JSON normalizado da estimativa
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items     MealItemEstimate[]
+  proteinG       Float?
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items          MealItemEstimate[]
 
   @@unique([userId, date, type])
   @@index([userId])
@@ -190,29 +294,25 @@ model MealItemEstimate {
   carbsG       Float?
   fatG         Float?
   createdAt    DateTime @default(now())
-
-  meal Meal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  meal         Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
 
   @@index([mealId])
 }
 
 model WaterIntake {
-  id           String   @id @default(cuid())
-  date         String   // YYYY-MM-DD format
-  milliliters  Int      @default(0) // em ml (meta: 2500ml = 2.5L)
-  goalReached  Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  date        String
+  milliliters Int      @default(0)
+  goalReached Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId])
   @@index([userId, date])
 }
-
-// ==================== PLANEJAMENTO ALIMENTAR ====================
 
 model MealPlan {
   id              String   @id @default(cuid())
@@ -221,50 +321,63 @@ model MealPlan {
   mealsPerDay     Int
   heightCm        Int?
   weightKg        Float?
-  age             Int?
-  goalWeightKg    Float?
-  deadlineWeeks   Int?
-  dailyCalories   Int?
-  dailyProteinG   Float?
-  dailyCarbsG     Float?
-  dailyFatG       Float?
-  dietaryStyle    String?  // JSON string: ["simples","rapida","barata","variada"]
-  restrictions    String?  // JSON string: ["nenhuma","vegetariano","vegano","lactose","outra"]
+  dietaryStyle    String?
+  restrictions    String?
   notes           String?
   locale          String   @default("pt-BR")
-  planJson        Json     // MealPlanJson normalizado
-  generationCount Int      @default(1)
-  adjustmentCount Int      @default(0)
+  planJson        Json
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adjustmentCount Int      @default(0)
+  age             Int?
+  dailyCalories   Int?
+  dailyCarbsG     Float?
+  dailyFatG       Float?
+  dailyProteinG   Float?
+  generationCount Int      @default(1)
+  goalWeightKg    Float?
+  deadlineWeeks   Int?
+  activityLevel   String?
+  gender          String?
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// ==================== MÓDULO TAREFAS ====================
-
 model Task {
-  id          String    @id @default(cuid())
-  title       String
-  date        String    // YYYY-MM-DD format
-  type        String    @default("normal") // "normal", "draggable", "recurring"
-  priority    String    @default("medium") // "low", "medium", "high"
-  completed   Boolean   @default(false)
-  completedAt DateTime?
-  position    Int?      // ordem dentro do dia
-  time        String?   // HH:MM (para tarefas com horário)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String    @id @default(cuid())
+  title        String
+  date         String
+  type         String    @default("normal")
+  priority     String    @default("medium")
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  position     Int?
+  time         String?
+  description  String?
+  recurrence   String?
+  parentTaskId String?
+  tag          String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subtasks     Subtask[]
 
   @@index([userId])
   @@index([userId, date])
   @@index([userId, completed])
+  @@index([userId, date, position])
 }
 
-// ==================== MÓDULO LEMBRETES ====================
+model Subtask {
+  id        String  @id @default(cuid())
+  text      String
+  completed Boolean @default(false)
+  position  Int     @default(0)
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
 
 model Reminder {
   id         String    @id @default(cuid())
@@ -273,28 +386,30 @@ model Reminder {
   amount     Float?
   resolved   Boolean   @default(false)
   resolvedAt DateTime?
-  deletedAt  DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
-
   userId     String
+  deletedAt  DateTime?
+  dueDate    String?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, resolved])
+  @@index([userId, dueDate])
 }
 
-// ==================== MÓDULO TIMERS ====================
-
 model WorkTimerState {
-  id        String   @id @default(cuid())
-  elapsed   Int      @default(0)
-  running   Boolean  @default(false)
-  startedAt BigInt?
-  updatedAt DateTime @updatedAt
-
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String   @id @default(cuid())
+  elapsed       Int      @default(0)
+  running       Boolean  @default(false)
+  startedAt     BigInt?
+  updatedAt     DateTime @updatedAt
+  userId        String   @unique
+  mode          String   @default("idle")
+  restElapsed   Int      @default(0)
+  restStartedAt BigInt?
+  sessionId     String?
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PomodoroState {
@@ -311,128 +426,119 @@ model PomodoroState {
   longBreakDuration     Int      @default(15)
   cyclesBeforeLongBreak Int      @default(4)
   updatedAt             DateTime @updatedAt
-
   userId                String   @unique
   user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// ==================== MÓDULO OPEN FINANCE (PLUGGY) ====================
-
 model PluggyItem {
-  id              String    @id @default(cuid())
-  pluggyItemId    String    @unique
-  connectorName   String?
-  connectorId     Int?
-  status          String    @default("CONNECTING") // CONNECTING | CONNECTED | UPDATING | ERROR | DISCONNECTED
-  lastSyncAt      DateTime?
-  errorMessage    String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accounts        PluggyAccount[]
-  loans           PluggyLoan[]
+  id            String          @id @default(cuid())
+  pluggyItemId  String          @unique
+  connectorName String?
+  connectorId   Int?
+  status        String          @default("CONNECTING")
+  lastSyncAt    DateTime?
+  errorMessage  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  userId        String
+  accounts      PluggyAccount[]
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loans         PluggyLoan[]
 
   @@index([userId])
   @@index([pluggyItemId])
 }
 
 model PluggyLoan {
-  id                    String    @id @default(cuid())
-  pluggyLoanId          String    @unique
-  productName           String
-  type                  String?
-  contractNumber        String?
-  contractDate          DateTime?
-  contractAmount        Float?
-  currencyCode          String    @default("BRL")
-  dueDate               DateTime?
+  id                     String     @id @default(cuid())
+  pluggyLoanId           String     @unique
+  productName            String
+  type                   String?
+  contractNumber         String?
+  contractDate           DateTime?
+  contractAmount         Float?
+  currencyCode           String     @default("BRL")
+  dueDate                DateTime?
   installmentPeriodicity String?
-  totalInstallments     Int?
-  paidInstallments      Int?
-  dueInstallments       Int?
-  pastDueInstallments   Int?
-  outstandingBalance    Float?
-  monthlyPayment        Float?
-  CET                   Float?    // Custo Efetivo Total (annual %)
-  amortizationScheduled String?
-  rawData               Json?     // Full loan JSON for reference
-  lastSyncAt            DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  pluggyItemId          String
-  pluggyItem            PluggyItem @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
+  totalInstallments      Int?
+  paidInstallments       Int?
+  dueInstallments        Int?
+  pastDueInstallments    Int?
+  outstandingBalance     Float?
+  monthlyPayment         Float?
+  CET                    Float?
+  amortizationScheduled  String?
+  rawData                Json?
+  lastSyncAt             DateTime?
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+  pluggyItemId           String
+  pluggyItem             PluggyItem @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
 
   @@index([pluggyItemId])
 }
 
 model PluggyAccount {
-  id              String    @id @default(cuid())
-  pluggyAccountId String    @unique
-  type            String    // BANK | CREDIT
-  subtype         String?   // SAVINGS_ACCOUNT | CHECKING_ACCOUNT | CREDIT_CARD
-  name            String
-  balance         Float     @default(0)
-  currencyCode    String    @default("BRL")
-  creditLimit     Float?
-  availableCreditLimit Float?  // Limite disponível retornado pela API do banco
-  minimumPayment  Float?       // Pagamento mínimo da fatura
-  balanceDueDate  String?      // Data de vencimento da fatura retornada pela API (YYYY-MM-DD)
-  balanceCloseDate String?     // Data de fechamento da fatura retornada pela API (YYYY-MM-DD)
-  billDueDay      Int?         // Dia do vencimento da fatura (1-31), configurado manualmente
-  billClosingDay  Int?         // Dia do fechamento da fatura (1-31), configurado manualmente
-  lastSyncAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  pluggyItemId    String
-  pluggyItem      PluggyItem @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
-  transactions    PluggyTransaction[]
+  id                   String              @id @default(cuid())
+  pluggyAccountId      String              @unique
+  type                 String
+  subtype              String?
+  name                 String
+  balance              Float               @default(0)
+  currencyCode         String              @default("BRL")
+  creditLimit          Float?
+  lastSyncAt           DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  pluggyItemId         String
+  billDueDay           Int?
+  billClosingDay       Int?
+  availableCreditLimit Float?
+  minimumPayment       Float?
+  balanceCloseDate     String?
+  balanceDueDate       String?
+  pluggyItem           PluggyItem          @relation(fields: [pluggyItemId], references: [id], onDelete: Cascade)
+  transactions         PluggyTransaction[]
 
   @@index([pluggyItemId])
 }
 
 model PluggyTransaction {
-  id                  String   @id @default(cuid())
-  pluggyTransactionId String   @unique
+  id                  String        @id @default(cuid())
+  pluggyTransactionId String        @unique
   description         String
   descriptionRaw      String?
   amount              Float
-  date                String   // YYYY-MM-DD
-  type                String   // DEBIT | CREDIT
-  status              String   @default("POSTED") // PENDING | POSTED
+  date                String
+  type                String
+  status              String        @default("POSTED")
   category            String?
   paymentMethod       String?
-  currencyCode        String   @default("BRL")
-  aiCategory          String?  // Sub-categoria IA (ex: "Assinaturas de IA")
-  aiEmoji             String?  // Emoji IA (ex: "🤖")
-  aiMerchant          String?  // Nome do merchant (ex: "Claude AI")
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
+  currencyCode        String        @default("BRL")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
   pluggyAccountId     String
+  transactionId       String?       @unique
+  aiCategory          String?
+  aiEmoji             String?
+  aiMerchant          String?
   pluggyAccount       PluggyAccount @relation(fields: [pluggyAccountId], references: [id], onDelete: Cascade)
-
-  transactionId       String?      @unique
-  transaction         Transaction? @relation(fields: [transactionId], references: [id])
+  transaction         Transaction?  @relation(fields: [transactionId], references: [id])
 
   @@index([pluggyAccountId])
   @@index([pluggyAccountId, date])
 }
 
 model MerchantCategory {
-  id            String   @id @default(cuid())
-  merchantKey   String   // Padrão normalizado (ex: "CLAUDE.AI")
-  merchantName  String   // Nome legível (ex: "Claude AI")
-  aiCategory    String   // Sub-categoria (ex: "Assinaturas de IA")
-  aiEmoji       String   // Emoji
-  macroGroup    String   // ID do macro grupo (ex: "compras")
-  createdAt     DateTime @default(now())
-
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String   @id @default(cuid())
+  merchantKey  String
+  merchantName String
+  aiCategory   String
+  aiEmoji      String
+  macroGroup   String
+  createdAt    DateTime @default(now())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, merchantKey])
   @@index([userId])
@@ -444,22 +550,12 @@ model PluggyWebhookLog {
   event     String
   itemId    String?
   payload   Json
-  status    String   @default("received") // received | processed | error
+  status    String   @default("received")
   error     String?
   createdAt DateTime @default(now())
 
   @@index([eventId])
   @@index([itemId])
-}
-
-// ==================== AI USAGE TRACKING ====================
-
-enum AiUsageType {
-  meal_plan_generate
-  meal_plan_adjust
-  meal_estimate_text
-  meal_estimate_photo
-  transaction_classify
 }
 
 model AiUsageLog {
@@ -471,10 +567,901 @@ model AiUsageLog {
   costCents    Float       @default(0)
   metadata     Json?
   createdAt    DateTime    @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, type])
   @@index([userId, createdAt])
+}
+
+model AiFinancialAnalysis {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  analysisJson Json
+  dataHash     String
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AiInsightCache {
+  id           String   @id @default(cuid())
+  userId       String
+  type         String
+  analysisJson Json
+  dataHash     String
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@index([userId])
+}
+
+model BarcodeProduct {
+  id            String   @id @default(cuid())
+  barcode       String   @unique
+  name          String
+  brand         String?
+  servingSize   String?
+  caloriesKcal  Int
+  proteinG      Float
+  carbsG        Float
+  fatG          Float
+  per100g       Boolean  @default(false)
+  source        String   @default("label_photo")
+  addedByUserId String
+  verified      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([barcode])
+}
+
+model Event {
+  id            String   @id @default(cuid())
+  title         String
+  description   String?
+  startDate     String
+  startTime     String
+  endDate       String
+  endTime       String
+  allDay        Boolean  @default(false)
+  color         String   @default("#8B5CF6")
+  category      String   @default("pessoal")
+  recurrence    String?
+  recurrenceEnd String?
+  weekdays      String?
+  exceptions    String?
+  googleEventId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  userId        String
+  User          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, startDate])
+}
+
+model GoogleCalendarIntegration {
+  id           String   @id @default(cuid())
+  accessToken  String
+  refreshToken String
+  tokenExpiry  DateTime
+  calendarId   String   @default("primary")
+  email        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  userId       String   @unique
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WorkSession {
+  id          String    @id @default(cuid())
+  date        String
+  workSeconds Int       @default(0)
+  restSeconds Int       @default(0)
+  startedAt   DateTime
+  endedAt     DateTime?
+  status      String    @default("active")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  userId      String
+  User        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, status])
+}
+
+// ==================== MÓDULO NOTIFICAÇÕES ====================
+
+model NotificationLog {
+  id           String    @id @default(cuid())
+  userId       String
+  category     String
+  title        String
+  body         String
+  waMessageId  String?
+  status       String    @default("pending")
+  dedupeKey    String    @unique
+  errorMessage String?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, category])
+}
+
+model NotificationSchedule {
+  id           String   @id @default(cuid())
+  userId       String
+  category     String
+  qualifier    String   @default("")
+  scheduledFor DateTime
+  payload      Json?
+  processed    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category, qualifier, scheduledFor])
+  @@index([processed, scheduledFor])
+  @@index([userId])
+}
+
+// ==================== SISTEMA DE BADGES ====================
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  badgeId    String
+  userId     String
+  unlockedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+  @@index([userId, unlockedAt])
+}
+
+enum AiUsageType {
+  meal_plan_generate
+  meal_plan_adjust
+  meal_estimate_text
+  meal_estimate_photo
+  transaction_classify
+  financial_analysis
+  meal_plan_swap
+  meal_estimate_label
+  meal_analysis
+  dashboard_analysis
+  voice_transcribe
+  voice_process
+  voice_tts
+  statement_parse
+  statement_classify
+  whatsapp_process
+  training_plan_generate
+  training_plan_adjust
+  training_exercise_tips
+  month_habits_analysis
+}
+
+// ==================== SISTEMA SOCIAL ====================
+
+enum FriendshipStatus {
+  pending
+  accepted
+  rejected
+}
+
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus @default(pending)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester   User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([requesterId, status])
+  @@index([addresseeId, status])
+}
+
+// ==================== RENDER PIPELINE ====================
+
+model RenderJob {
+  id           String    @id @default(cuid())
+  userId       String?
+  status       String    @default("pending") // pending, running, completed, failed
+  templateFile String
+  assets       Json?     // [{slot: "SLOT_BED", file: "bed_01.blend"}]
+  gpuType      String?
+  podId        String?
+  durationSec  Int?
+  frames       Int       @default(1)
+  outputUrl    String?
+  costCents    Int       @default(0)
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ==================== BUG REPORTS ====================
+
+model BugReport {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String    @db.VarChar(255)
+  description String    @db.Text
+  category    String    @default("geral")
+  severity    String    @default("medio")
+  userAgent   String?
+  status      String    @default("aberto")
+  adminNotes  String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([severity])
+}
+
+// ==================== SISTEMA DE MENSAGENS ====================
+
+enum MessageType {
+  text
+  image
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  updatedAt DateTime @updatedAt
+
+  user1    User      @relation("ConversationUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2    User      @relation("ConversationUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([user1Id, user2Id])
+  @@index([user1Id, updatedAt])
+  @@index([user2Id, updatedAt])
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  senderId       String
+  type           MessageType @default(text)
+  content        String?
+  imageUrl       String?     @db.Text
+  readAt         DateTime?
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  reactions    MessageReaction[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+// ==================== LU ASSISTANT HISTORY ====================
+
+model LuMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String   // "user" | "assistant"
+  channel   String   // "voice" | "whatsapp"
+  content   String   @db.Text
+  actions   Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// ==================== CUSTOS MANUAIS ====================
+
+model ManualCost {
+  id          String   @id @default(cuid())
+  description String
+  category    String   // vps, domain, database, storage, service, other
+  costCents   Int
+  date        String   // YYYY-MM-DD
+  recurring   Boolean  @default(false)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+  @@index([category])
+}
+
+// ==================== ADMIN TODOS ====================
+
+model AdminTodo {
+  id          String    @id @default(cuid())
+  title       String
+  description String?   @db.Text
+  category    String    @default("feature")  // feature, testing, infra, marketing, design, optimization
+  status      String    @default("todo")     // todo, in_progress, testing, done, idea
+  priority    String    @default("medium")   // low, medium, high, critical
+  position    Int       @default(0)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+  @@index([category])
+}
+
+// ==================== PASSWORD RESET ====================
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  email     String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([email])
+}
+
+// ==================== SISTEMA DE QUARTOS (Season 1) ====================
+
+model RoomTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String?  @unique
+  description  String?
+  rarity       String   @default("common") // common, rare, epic, legendary, exclusive
+  priceCoins    Int      @default(0)
+  requiredLevel Int      @default(1)
+  previewUrl    String
+  thumbnailUrl String?
+  blendFile    String?
+  available    Boolean  @default(true)
+  featured     Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  purchases    UserRoomPurchase[]
+  activeUsers  UserRoom[]
+  renderCaches RoomCharacterRender[]
+
+  @@index([rarity])
+  @@index([available])
+}
+
+model UserRoomPurchase {
+  id          String   @id @default(cuid())
+  userId      String
+  templateId  String
+  paidCoins   Int      @default(0)
+  isFreeGift  Boolean  @default(false)
+  purchasedAt DateTime @default(now())
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template RoomTemplate @relation(fields: [templateId], references: [id])
+
+  @@unique([userId, templateId])
+  @@index([userId])
+}
+
+model UserRoom {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  templateId  String
+  characterId String?
+  selectedAt  DateTime @default(now())
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template  RoomTemplate       @relation(fields: [templateId], references: [id])
+  character CharacterTemplate? @relation(fields: [characterId], references: [id])
+}
+
+// ==================== PERSONAGENS (Season 1.1) ====================
+
+model CharacterTemplate {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String?
+  rarity         String   @default("common")
+  priceCoins     Int      @default(0)
+  requiredLevel  Int      @default(1)
+  previewUrl     String
+  thumbnailUrl   String?
+  blendFile      String
+  frames         Int      @default(134)
+  fps            Int      @default(24)
+  spawnZ         Float    @default(0)
+  spawnRotZ      Float    @default(0)
+  collectionHint String?
+  isStarter      Boolean  @default(false)
+  starterGender  String?
+  available      Boolean  @default(true)
+  featured       Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  purchases    UserCharacterPurchase[]
+  activeUsers  UserRoom[]
+  renderCaches RoomCharacterRender[]
+
+  @@index([rarity])
+  @@index([available])
+  @@index([slug])
+}
+
+model UserCharacterPurchase {
+  id          String   @id @default(cuid())
+  userId      String
+  characterId String
+  paidCoins   Int      @default(0)
+  isFreeGift  Boolean  @default(false)
+  purchasedAt DateTime @default(now())
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character CharacterTemplate @relation(fields: [characterId], references: [id])
+
+  @@unique([userId, characterId])
+  @@index([userId])
+}
+
+model RoomCharacterRender {
+  id           String   @id @default(cuid())
+  templateId   String
+  characterId  String
+  status       String   @default("pending")
+  outputUrl    String?
+  renderJobId  String?
+  errorMessage         String?
+  stage                String?
+  currentFrame         Int?
+  totalFrames          Int?
+  estimatedDurationSec Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  template  RoomTemplate      @relation(fields: [templateId], references: [id])
+  character CharacterTemplate @relation(fields: [characterId], references: [id])
+
+  @@unique([templateId, characterId])
+  @@index([status])
+}
+
+// ==================== MÓDULO TREINO ====================
+
+model Exercise {
+  id               String            @id @default(cuid())
+  name             String
+  nameNormalized   String
+  muscleGroup      String
+  equipment        String            @default("nenhum")
+  category         String            @default("musculacao")
+  description      String?           @db.Text
+  tips             String?           @db.Text
+  isGlobal         Boolean           @default(true)
+  createdByUserId  String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  workoutExercises WorkoutExercise[]
+
+  @@unique([name, isGlobal, createdByUserId])
+  @@index([muscleGroup])
+  @@index([nameNormalized])
+  @@index([createdByUserId])
+}
+
+model WorkoutTemplate {
+  id            String            @id @default(cuid())
+  userId        String
+  name          String
+  label         String?
+  description   String?
+  color         String            @default("#8B5CF6")
+  position      Int               @default(0)
+  isAiGenerated Boolean           @default(false)
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises     WorkoutExercise[]
+  sessions      WorkoutSession[]
+
+  @@index([userId])
+  @@index([userId, isActive])
+}
+
+model WorkoutExercise {
+  id            String          @id @default(cuid())
+  templateId    String
+  exerciseId    String
+  position      Int             @default(0)
+  targetSets    Int             @default(3)
+  targetReps    String          @default("12")
+  targetRestSec Int             @default(60)
+  notes         String?
+  supersetGroup String?
+  substitutions Json?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  template      WorkoutTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercise      Exercise        @relation(fields: [exerciseId], references: [id])
+  sets          WorkoutSet[]
+
+  @@index([templateId])
+  @@index([exerciseId])
+}
+
+model WorkoutSession {
+  id           String           @id @default(cuid())
+  userId       String
+  templateId   String?
+  templateName String?
+  date         String
+  startedAt    DateTime
+  finishedAt   DateTime?
+  durationSec  Int?
+  notes        String?
+  status       String           @default("active")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template     WorkoutTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  sets         WorkoutSet[]
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([userId, status])
+}
+
+model WorkoutSet {
+  id                String           @id @default(cuid())
+  sessionId         String
+  workoutExerciseId String?
+  exerciseName      String
+  exerciseId        String?
+  setNumber         Int
+  reps              Int?
+  weightKg          Float?
+  durationSec       Int?
+  isWarmup          Boolean          @default(false)
+  isDropset         Boolean          @default(false)
+  completedAt       DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  session           WorkoutSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workoutExercise   WorkoutExercise? @relation(fields: [workoutExerciseId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([exerciseId, completedAt])
+}
+
+model TrainingPlan {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  goal            String
+  frequency       Int
+  level           String
+  equipment       String
+  trainingType    String?
+  sport           String?
+  trainingHistory String?
+  age             Int?
+  gender          String?
+  weightKg        Float?
+  heightCm        Int?
+  limitations     String?  @db.Text
+  focusMuscles    String?
+  availableTime   Int?
+  periodization   String?
+  planJson        Json
+  adjustmentCount Int      @default(0)
+  generationCount Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== CARDIO & STRAVA ====================
+
+model CardioSession {
+  id               String    @id @default(cuid())
+  userId           String
+  source           String    @default("manual") // "manual" | "strava"
+  stravaActivityId String?   @unique
+  activityType     String    @default("run") // "run" | "walk" | "bike" | "swim" | "hike"
+  date             String    // YYYY-MM-DD
+  startedAt        DateTime
+  finishedAt       DateTime?
+  durationSec      Int?
+  distanceMeters   Float?
+  avgPaceSec       Int?
+  bestPaceSec      Int?
+  avgHeartRate     Int?
+  maxHeartRate     Int?
+  elevationGain    Float?
+  caloriesBurned   Int?
+  encodedPolyline  String?   @db.Text
+  notes            String?
+  title            String?
+  status           String    @default("completed") // "active" | "completed" | "abandoned"
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, date])
+  @@index([stravaActivityId])
+}
+
+model StravaIntegration {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  stravaAthleteId Int       @unique
+  accessToken     String
+  refreshToken    String
+  tokenExpiry     DateTime
+  scope           String    @default("activity:read_all")
+  firstName       String?
+  lastName        String?
+  profileImageUrl String?
+  lastSyncAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== TERRITORY (H3 HEXAGONS) ====================
+
+model HexTerritory {
+  id         String   @id @default(cuid())
+  h3Index    String   @unique
+  ownerId    String
+  capturedAt DateTime @default(now())
+  sessionId  String?
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([h3Index])
+}
+
+model TerritoryStats {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  totalHexes     Int      @default(0)
+  totalDistanceM Float    @default(0)
+  totalRunCount  Int      @default(0)
+  longestRunM    Float    @default(0)
+  bestPaceSec    Int?
+  hexesStolen    Int      @default(0)
+  hexesLost      Int      @default(0)
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== AUDIT LOG (GAMIFICATION LEDGER) ====================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String   // xp_earn, xp_lose, coins_earn, coins_spend, shield_buy, shield_use, badge_unlock, room_purchase, character_purchase, streak_update, level_up, admin_rollback
+  amount    Int      @default(0)
+  field     String?  // totalXp, totalCoins, streakShields, etc.
+  before    Int?
+  after     Int?
+  source    String   // habit, task, water, meal, transaction, reminder, checkout, shield_buy, shop, whatsapp, admin
+  detail    String?
+  snapshot  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, action])
+  @@index([createdAt])
+}
+
+// ==================== NOTIFICAÇÕES IN-APP ====================
+
+model InAppNotification {
+  id        String   @id @default(cuid())
+  userId    String
+  actorId   String?
+  type      String   // friend_request, friend_accepted, level_up, badge_unlocked, streak_milestone, perfect_day
+  title     String
+  body      String
+  icon      String   @default("bell")
+  actionUrl String?
+  metadata  Json?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user  User  @relation("InAppNotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("InAppNotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+// ==================== LP ANALYTICS ====================
+
+model LpEvent {
+  id           String   @id @default(cuid())
+  sessionId    String
+  event        String
+  page         String   @default("lp_a")
+  variant      String?
+  experimentId String?
+  source       String?
+  medium       String?
+  campaign     String?
+  content      String?
+  term         String?
+  referrer     String?
+  landingPage  String?
+  device       String?
+  trafficType  String?  // "paid" | "organic" | "direct"
+  value        String?
+  createdAt    DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@index([sessionId])
+  @@index([createdAt])
+  @@index([source, createdAt])
+  @@index([page, createdAt])
+  @@index([experimentId, variant])
+}
+
+model LpSessionReplay {
+  id        String   @id @default(cuid())
+  sessionId String   @unique
+  page      String
+  events    String
+  duration  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([page, createdAt])
+}
+
+model LpLead {
+  id        String   @id @default(cuid())
+  email     String
+  sessionId String?
+  page      String   @default("lp12")
+  source    String?
+  medium    String?
+  campaign  String?
+  converted Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([page, createdAt])
+  @@index([createdAt])
+}
+
+// ==================== REVENUE / ADMIN CONFIG ====================
+
+model AdSpend {
+  id        String   @id @default(cuid())
+  date      DateTime @db.Date
+  platform  String   @default("facebook")
+  amountBrl Float
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([date, platform])
+  @@index([date])
+}
+
+model AdminConfig {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// ==================== CONVITES ====================
+
+model InviteToken {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  label       String?
+  used        Boolean   @default(false)
+  usedByEmail String?
+  usedAt      DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  @@index([token])
+}
+
+// ==================== INBOX DE EMAILS ====================
+
+model InboundEmail {
+  id         String    @id @default(cuid())
+  from       String
+  fromName   String?
+  to         String
+  subject    String?
+  textBody   String?   @db.Text
+  htmlBody   String?   @db.Text
+  read       Boolean   @default(false)
+  repliedAt  DateTime?
+  receivedAt DateTime  @default(now())
+
+  @@index([read, receivedAt])
+  @@index([receivedAt])
+}
+
+// ==================== ERROS DE CLIENTE ====================
+
+model ClientError {
+  id         String   @id @default(cuid())
+  message    String
+  stack      String?  @db.Text
+  page       String
+  userId     String?
+  browser    String?
+  appVersion String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([message])
+}
+
+// ==================== PRESENTES ====================
+
+model UserGift {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  coins       Int       @default(0)
+  roomChoices Int       @default(0)
+  charChoices Int       @default(0)
+  message     String?
+  claimedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([claimedAt])
 }

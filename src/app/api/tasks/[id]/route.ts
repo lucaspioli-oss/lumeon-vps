@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 export async function PUT(
   request: NextRequest,
@@ -17,7 +19,7 @@ export async function PUT(
 
     const { id } = await params;
     const body = await request.json();
-    const { title, date, type, priority, time, completed } = body;
+    const { title, date, type, priority, time, completed, description, tag, recurrence, subtasks } = body;
 
     const existing = await prisma.task.findFirst({
       where: { id, userId: session.user.id },
@@ -30,9 +32,38 @@ export async function PUT(
     const wasCompleted = existing.completed;
     const isNowCompleted = completed === true;
 
-    // SEGURANÇA: Usa data do servidor
-    const today = getServerDate();
+    // Usa dia lógico (active day)
+    const today = await getActiveDate(session.user.id);
     const isToday = existing.date === today;
+
+    // Para completar tarefas do dia lógico, exigir check-in (Day não pode estar "pending")
+    if (isToday && isNowCompleted && !wasCompleted) {
+      const dayRecord = await prisma.day.findFirst({
+        where: { date: today, userId: session.user.id },
+        select: { status: true },
+      });
+      if (!dayRecord || dayRecord.status === "pending") {
+        return NextResponse.json(
+          { error: "CHECK_IN_REQUIRED", message: "Faça check-in antes de completar tarefas de hoje" },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Sync subtasks if provided
+    if (subtasks !== undefined) {
+      await prisma.subtask.deleteMany({ where: { taskId: id } });
+      if (subtasks?.length > 0) {
+        await prisma.subtask.createMany({
+          data: subtasks.map((s: { text: string; completed?: boolean }, i: number) => ({
+            text: s.text,
+            completed: s.completed || false,
+            position: i,
+            taskId: id,
+          })),
+        });
+      }
+    }
 
     const task = await prisma.task.update({
       where: { id },
@@ -44,7 +75,11 @@ export async function PUT(
         time,
         completed,
         completedAt: isNowCompleted && !wasCompleted ? new Date() : existing.completedAt,
+        description: description !== undefined ? (description || null) : undefined,
+        tag: tag !== undefined ? (tag || null) : undefined,
+        recurrence: recurrence !== undefined ? (recurrence ? JSON.stringify(recurrence) : null) : undefined,
       },
+      include: { subtasks: { orderBy: { position: "asc" } } },
     });
 
     let xp = 0;
@@ -79,9 +114,18 @@ export async function PUT(
 
       xp = REWARDS.TASK_COMPLETE.xp;
       coins = REWARDS.TASK_COMPLETE.coins;
+
+      logAudit({ userId: session.user.id, action: "xp_earn", amount: xp, field: "totalXp", before: previousXp, after: newXp, source: "task", detail: existing.title }).catch(() => {});
     }
 
-    return NextResponse.json({ task, xp, coins });
+    const newBadges = (isNowCompleted && !wasCompleted) ? await checkBadges(session.user.id, "task", { date: existing.date }) : [];
+
+    return NextResponse.json({
+      task: { ...task, recurrence: task.recurrence ? JSON.parse(task.recurrence) : null },
+      xp,
+      coins,
+      newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
+    });
   } catch (error) {
     console.error("Error updating task:", error);
     return NextResponse.json({ error: "Failed to update task" }, { status: 500 });

@@ -11,7 +11,6 @@ import {
   Moon,
   Apple,
   ChevronDown,
-  ShoppingCart,
   Lightbulb,
   RefreshCw,
   Settings2,
@@ -19,12 +18,13 @@ import {
   BookOpen,
   AlertTriangle,
   Plus,
-  Loader2,
   Flame,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { MealPlanJson, MealPlanMeal, MealPlanOption } from "@/types/meal-plan";
+import type { MealPlanJson, MealPlanMeal, MealPlanOption, ShoppingListItem } from "@/types/meal-plan";
+import { ShoppingListSection } from "@/components/meals/shopping-list-section";
+import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface QuickAddPayload {
   mealType: string;
@@ -47,14 +47,18 @@ interface MealPlanCardProps {
   onRegenerate: () => void;
   onDelete: (keepGoals?: boolean) => void;
   onQuickAdd?: (payload: QuickAddPayload) => Promise<void>;
+  onSwapOption?: (mealType: string, optionIndex: number) => void;
+  onOptionClick?: (meal: MealPlanMeal, option: MealPlanOption, optionIndex: number) => void;
   monthlyUsed?: number;
   monthlyLimit?: number;
   monthlyRemaining?: number;
+  swapRemaining?: number;
   dailyCalories?: number;
   dailyProteinG?: number;
   dailyCarbsG?: number;
   dailyFatG?: number;
   quickAddLoading?: string | null;
+  swappingKey?: string | null;
   onDismiss?: () => void;
 }
 
@@ -99,11 +103,19 @@ function MacrosPill({ option }: { option: MealPlanOption }) {
 function MealSection({
   meal,
   onQuickAdd,
+  onSwapOption,
+  onOptionClick,
   quickAddLoading,
+  swappingKey,
+  swapRemaining = 0,
 }: {
   meal: MealPlanMeal;
   onQuickAdd?: (payload: QuickAddPayload) => Promise<void>;
+  onSwapOption?: (mealType: string, optionIndex: number) => void;
+  onOptionClick?: (meal: MealPlanMeal, option: MealPlanOption, optionIndex: number) => void;
   quickAddLoading?: string | null;
+  swappingKey?: string | null;
+  swapRemaining?: number;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const Icon = MEAL_ICONS[meal.type] || Utensils;
@@ -146,46 +158,81 @@ function MealSection({
           {meal.options.map((option, idx) => {
             const optionKey = `${meal.type}-${idx}`;
             const isAdding = quickAddLoading === optionKey;
+            const isSwapping = swappingKey === optionKey;
+            const hasRecipe = option.recipe && option.recipe.length > 0;
 
             return (
               <div
                 key={idx}
-                className="bg-zinc-50 dark:bg-zinc-800/50 rounded-lg p-3"
+                className={cn(
+                  "bg-zinc-50 dark:bg-zinc-800/50 rounded-lg p-3 transition-colors",
+                  hasRecipe && "cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/80"
+                )}
+                onClick={() => onOptionClick?.(meal, option, idx)}
               >
                 <div className="flex items-start justify-between gap-2">
                   <h5 className="text-sm font-semibold text-primary-500 mb-2 flex-1">
                     {option.title}
+                    {option.prepTimeMinutes != null && (
+                      <span className="text-[10px] text-zinc-500 font-normal ml-2">
+                        {option.prepTimeMinutes}min
+                      </span>
+                    )}
                   </h5>
-                  {onQuickAdd && (
-                    <button
-                      onClick={() =>
-                        onQuickAdd({
-                          mealType: meal.type,
-                          optionTitle: option.title,
-                          items: option.items,
-                          macros: {
-                            caloriesKcal: option.estimatedCalories,
-                            proteinG: option.estimatedProteinG,
-                            carbsG: option.estimatedCarbsG,
-                            fatG: option.estimatedFatG,
-                          },
-                        })
-                      }
-                      disabled={!!quickAddLoading}
-                      title="Registrar refeição"
-                      className={cn(
-                        "flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-all",
-                        "bg-primary-500/10 hover:bg-primary-500/20 text-primary-500",
-                        "disabled:opacity-50"
-                      )}
-                    >
-                      {isAdding ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Plus className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {onSwapOption && swapRemaining > 0 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSwapOption(meal.type, idx);
+                        }}
+                        disabled={!!swappingKey}
+                        title="Trocar por outra opção"
+                        className={cn(
+                          "w-7 h-7 rounded-lg flex items-center justify-center transition-all",
+                          "bg-zinc-200 dark:bg-zinc-700/50 hover:bg-zinc-300 dark:hover:bg-zinc-600/50 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200",
+                          "disabled:opacity-50"
+                        )}
+                      >
+                        {isSwapping ? (
+                          <DotSpinner size="xs" />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                    {onQuickAdd && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickAdd({
+                            mealType: meal.type,
+                            optionTitle: option.title,
+                            items: option.items,
+                            macros: {
+                              caloriesKcal: option.estimatedCalories,
+                              proteinG: option.estimatedProteinG,
+                              carbsG: option.estimatedCarbsG,
+                              fatG: option.estimatedFatG,
+                            },
+                          });
+                        }}
+                        disabled={!!quickAddLoading}
+                        title="Registrar refeição"
+                        className={cn(
+                          "w-7 h-7 rounded-lg flex items-center justify-center transition-all",
+                          "bg-primary-500/10 hover:bg-primary-500/20 text-primary-500",
+                          "disabled:opacity-50"
+                        )}
+                      >
+                        {isAdding ? (
+                          <DotSpinner size="xs" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <ul className="space-y-1">
                   {option.items.map((item, i) => (
@@ -194,7 +241,12 @@ function MealSection({
                       className="text-sm text-zinc-700 dark:text-zinc-300 flex items-start gap-2"
                     >
                       <span className="text-primary-500 mt-0.5 text-xs">&#9679;</span>
-                      {item}
+                      <span className="flex-1">{item}</span>
+                      {option.itemQuantities?.[i] && (
+                        <span className="text-xs text-zinc-500 flex-shrink-0">
+                          {option.itemQuantities[i]}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -285,7 +337,7 @@ function DeleteConfirmModal({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-sm p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-sm p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 mb-4">
@@ -309,13 +361,13 @@ function DeleteConfirmModal({
             </button>
             <button
               onClick={() => onConfirm(false)}
-              className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 border border-zinc-700 text-sm font-medium text-zinc-400 hover:bg-zinc-700 transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-medium text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
             >
               Excluir tudo (plano + metas)
             </button>
             <button
               onClick={onClose}
-              className="w-full py-2 text-sm text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="w-full py-2 text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
             >
               Cancelar
             </button>
@@ -344,14 +396,18 @@ export function MealPlanCard({
   onRegenerate,
   onDelete,
   onQuickAdd,
+  onSwapOption,
+  onOptionClick,
   monthlyUsed = 0,
   monthlyLimit = 5,
   monthlyRemaining = 5,
+  swapRemaining = 0,
   dailyCalories,
   dailyProteinG,
   dailyCarbsG,
   dailyFatG,
   quickAddLoading,
+  swappingKey,
   onDismiss,
 }: MealPlanCardProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -381,7 +437,7 @@ export function MealPlanCard({
           <button
             onClick={onDismiss}
             title="Ocultar planejamento alimentar"
-            className="absolute top-3 right-3 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+            className="absolute top-3 right-3 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -483,7 +539,7 @@ export function MealPlanCard({
           <div className="bg-primary-500/5 border border-primary-500/10 rounded-xl p-3 mb-3">
             <p className="text-xs font-medium text-primary-400 mb-1">Meta Diária Calculada</p>
             <div className="flex items-center gap-3 text-sm flex-wrap">
-              <span className="font-semibold text-zinc-100">
+              <span className="font-semibold text-zinc-800 dark:text-zinc-100">
                 <Flame className="w-3.5 h-3.5 inline text-orange-400 mr-0.5" />
                 {dailyCalories} kcal
               </span>
@@ -504,7 +560,7 @@ export function MealPlanCard({
         <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
           <Sparkles className="w-3.5 h-3.5 text-primary-500" />
           <span>
-            IA este mês: <span className="font-medium text-zinc-300">{monthlyUsed}/{monthlyLimit}</span>
+            IA este mês: <span className="font-medium text-zinc-600 dark:text-zinc-300">{monthlyUsed}/{monthlyLimit}</span>
           </span>
           {monthlyRemaining <= 2 && monthlyRemaining > 0 && (
             <span className="text-amber-400 font-medium">
@@ -523,7 +579,11 @@ export function MealPlanCard({
               key={meal.type}
               meal={meal}
               onQuickAdd={onQuickAdd}
+              onSwapOption={onSwapOption}
+              onOptionClick={onOptionClick}
               quickAddLoading={quickAddLoading}
+              swappingKey={swappingKey}
+              swapRemaining={swapRemaining}
             />
           ))}
         </div>
@@ -540,11 +600,21 @@ export function MealPlanCard({
             icon={BookOpen}
             items={plan.substitutions}
           />
-          <CollapsibleList
-            title="Lista de Compras"
-            icon={ShoppingCart}
-            items={plan.shoppingList}
-          />
+          {/* Shopping list — structured or simple depending on format */}
+          {Array.isArray(plan.shoppingList) && plan.shoppingList.length > 0 && (
+            typeof plan.shoppingList[0] === "object" && "item" in (plan.shoppingList[0] as Record<string, unknown>) ? (
+              <ShoppingListSection
+                items={plan.shoppingList as ShoppingListItem[]}
+                totalFromPlan={plan.shoppingListTotal}
+              />
+            ) : (
+              <CollapsibleList
+                title="Lista de Compras"
+                icon={Lightbulb}
+                items={(plan.shoppingList as unknown as string[])}
+              />
+            )
+          )}
         </div>
       </Card>
     </>

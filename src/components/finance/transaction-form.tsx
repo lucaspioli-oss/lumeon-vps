@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Plus, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MicButton } from "@/components/voice/mic-button";
 import type { Category } from "@/types";
+import { emitBadgeUnlock } from "@/lib/badge-events";
 
 interface TransactionFormProps {
   isOpen: boolean;
@@ -64,6 +66,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
       const data = await res.json();
       if (res.ok) {
         onSuccess("Transação registrada!", data.xp, data.coins);
+        if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
         onRefresh();
         handleClose();
       }
@@ -86,11 +89,11 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
@@ -165,7 +168,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full px-3 py-2.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
               required
             >
               {categories.map((cat) => (
@@ -181,12 +184,16 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
               Observação (opcional)
             </label>
-            <Input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Ex: Almoço no restaurante"
-            />
+            <div className="flex gap-2">
+              <Input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ex: Almoço no restaurante"
+                className="flex-1"
+              />
+              <MicButton onTranscription={(t) => setNote(t)} />
+            </div>
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>

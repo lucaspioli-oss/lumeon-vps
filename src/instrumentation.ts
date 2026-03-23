@@ -1,0 +1,85 @@
+export async function register() {
+  // Only run on the server (not edge)
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const fs = await import("fs");
+    const path = await import("path");
+    const sessionPath = path.join(process.cwd(), "whatsapp-session", "creds.json");
+
+    // Auto-reconnect WhatsApp if session exists
+    if (fs.existsSync(sessionPath)) {
+      console.log("[instrumentation] WhatsApp session found. Auto-reconnecting...");
+      try {
+        const { connectWhatsApp, getConnectionState, setMessageHandler } = await import("@/lib/whatsapp");
+        await connectWhatsApp(false);
+
+        // Register WhatsApp bot message handler
+        const { handleIncomingMessage } = await import("@/lib/whatsapp-bot");
+        setMessageHandler((msg, jid) => {
+          handleIncomingMessage(msg, jid).catch((err) => {
+            console.error("[instrumentation] Bot handler error:", err);
+          });
+        });
+        console.log("[instrumentation] WhatsApp bot handler registered.");
+
+        // Initialize WhatsApp pool (additional sender numbers)
+        try {
+          const { initPool } = await import("@/lib/whatsapp-pool");
+          await initPool();
+          console.log("[instrumentation] WhatsApp pool initialized.");
+        } catch (err) {
+          console.error("[instrumentation] WhatsApp pool init failed:", err);
+        }
+
+        // Start notification cron after WhatsApp connects
+        const {
+          scheduleNotificationsForAllUsers,
+          processScheduledNotifications,
+          cleanupOldData,
+        } = await import("@/lib/notification-engine");
+
+        const startCron = () => {
+          console.log("[instrumentation] Notification cron started.");
+
+          // Run immediately
+          scheduleNotificationsForAllUsers().catch(console.error);
+          processScheduledNotifications().catch(console.error);
+
+          // Schedule intervals
+          setInterval(() => {
+            if (getConnectionState() === "open") {
+              scheduleNotificationsForAllUsers().catch(console.error);
+            }
+          }, 5 * 60 * 1000); // every 5min
+
+          setInterval(() => {
+            if (getConnectionState() === "open") {
+              processScheduledNotifications().catch(console.error);
+            }
+          }, 1 * 60 * 1000); // every 1min
+
+          setInterval(() => {
+            cleanupOldData().catch(console.error);
+          }, 60 * 60 * 1000); // every 1h
+        };
+
+        // Wait for connection then start cron
+        if (getConnectionState() === "open") {
+          startCron();
+        } else {
+          const check = setInterval(() => {
+            if (getConnectionState() === "open") {
+              clearInterval(check);
+              startCron();
+            }
+          }, 2000);
+          // Timeout after 30s if doesn't connect
+          setTimeout(() => clearInterval(check), 30000);
+        }
+      } catch (err) {
+        console.error("[instrumentation] WhatsApp auto-reconnect failed:", err);
+      }
+    } else {
+      console.log("[instrumentation] No WhatsApp session found. Skipping auto-connect.");
+    }
+  }
+}

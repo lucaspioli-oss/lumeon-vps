@@ -3,10 +3,11 @@
 import { useState, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Camera, Upload, Loader2, Check, AlertCircle, Pencil, Trash2 } from "lucide-react";
+import { X, Camera, Upload, Check, AlertCircle, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMealPhotoEstimate } from "@/lib/hooks/use-meal-photo-estimate";
 import type { PlateSize, MealPhotoEstimateResult, MealPhotoEstimateItem } from "@/types/meal-estimate";
+import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface MealPhotoEstimateModalProps {
   isOpen: boolean;
@@ -169,14 +170,14 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-in slide-in-from-bottom duration-300"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md max-h-[85vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom duration-300"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between px-5 pt-5 pb-2 flex-shrink-0">
           <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
             Analisar Prato
           </h2>
@@ -189,7 +190,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
         </div>
 
         {!result ? (
-          <div className="space-y-4">
+          <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-4">
             {/* Image upload */}
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -216,7 +217,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
               ) : (
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full h-36 border-2 border-dashed border-zinc-600 rounded-xl flex flex-col items-center justify-center gap-2 text-zinc-400 hover:text-zinc-300 hover:border-zinc-500 transition-colors"
+                  className="w-full h-36 border-2 border-dashed border-zinc-300 dark:border-zinc-600 rounded-xl flex flex-col items-center justify-center gap-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:border-zinc-500 transition-colors"
                 >
                   <Camera className="w-8 h-8" />
                   <span className="text-sm">Toque para enviar foto</span>
@@ -286,7 +287,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <DotSpinner size="sm" />
                   Analisando...
                 </>
               ) : (
@@ -298,7 +299,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-3">
             {/* Results — items list */}
             <div className="space-y-2">
               {displayItems.map((item, i) => (
@@ -313,7 +314,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                           type="text"
                           value={item.name}
                           onChange={(e) => handleUpdateItem(i, "name", e.target.value)}
-                          className="flex-1 bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-sm text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                          className="flex-1 bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-sm text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                         />
                         <button
                           onClick={() => handleRemoveItem(i)}
@@ -330,7 +331,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                             value={item.estimatedPortion || ""}
                             onChange={(e) => handleUpdateItem(i, "estimatedPortion", e.target.value)}
                             placeholder="Ex: 150g"
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -339,7 +340,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                             type="number"
                             value={item.caloriesKcal || 0}
                             onChange={(e) => handleUpdateItem(i, "caloriesKcal", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -351,7 +352,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                             step="0.1"
                             value={item.macros?.proteinG || 0}
                             onChange={(e) => handleUpdateItem(i, "proteinG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -361,7 +362,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                             step="0.1"
                             value={item.macros?.carbsG || 0}
                             onChange={(e) => handleUpdateItem(i, "carbsG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -371,7 +372,7 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                             step="0.1"
                             value={item.macros?.fatG || 0}
                             onChange={(e) => handleUpdateItem(i, "fatG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -379,13 +380,13 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                   ) : (
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-zinc-100 truncate">{item.name}</p>
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">{item.name}</p>
                         {item.estimatedPortion && (
                           <p className="text-xs text-zinc-500">{item.estimatedPortion}</p>
                         )}
                       </div>
                       <div className="text-right flex-shrink-0 ml-3">
-                        <p className="text-sm font-semibold text-zinc-100">
+                        <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
                           {item.caloriesKcal} kcal
                         </p>
                         {item.macros && (
@@ -408,22 +409,22 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
 
             {/* Totals */}
             {displayTotals && (
-              <div className="p-4 rounded-xl bg-primary-500/10 border border-primary-500/20">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold text-zinc-100">Total estimado</span>
-                  <span className="text-lg font-bold text-primary-400">
+              <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Total estimado</span>
+                  <span className="text-base font-bold text-primary-400">
                     {displayTotals.caloriesKcal} kcal
                   </span>
                 </div>
-                <div className="flex gap-4 text-xs text-zinc-400">
-                  <span>Proteína: <strong className="text-zinc-200">{displayTotals.macros.proteinG}g</strong></span>
-                  <span>Carbos: <strong className="text-zinc-200">{displayTotals.macros.carbsG}g</strong></span>
-                  <span>Gordura: <strong className="text-zinc-200">{displayTotals.macros.fatG}g</strong></span>
+                <div className="flex gap-3 text-xs text-zinc-400">
+                  <span>P: <strong className="text-zinc-700 dark:text-zinc-200">{displayTotals.macros.proteinG}g</strong></span>
+                  <span>C: <strong className="text-zinc-700 dark:text-zinc-200">{displayTotals.macros.carbsG}g</strong></span>
+                  <span>G: <strong className="text-zinc-700 dark:text-zinc-200">{displayTotals.macros.fatG}g</strong></span>
                 </div>
                 {!isEditing && (
-                  <div className="mt-2 text-xs">
+                  <div className="mt-1.5 text-xs">
                     <span className="text-zinc-500">Qualidade sugerida: </span>
-                    <span className={qualityColors[result.suggestedQuality] || "text-zinc-300"}>
+                    <span className={qualityColors[result.suggestedQuality] || "text-zinc-600 dark:text-zinc-300"}>
                       {qualityLabels[result.suggestedQuality] || result.suggestedQuality}
                     </span>
                   </div>

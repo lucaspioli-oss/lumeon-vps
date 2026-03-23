@@ -5,8 +5,21 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
+  serverExternalPackages: [
+    "@whiskeysockets/baileys",
+    "qrcode",
+  ],
+  async headers() {
+    return [
+      {
+        // HTML pages — nunca cachear, sempre buscar versão mais recente
+        source: "/((?!_next/static|_next/image|favicon|.*\\..*).*)",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Pragma", value: "no-cache" },
+        ],
+      },
+    ];
   },
 };
 

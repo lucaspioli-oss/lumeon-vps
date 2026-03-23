@@ -10,6 +10,21 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+
+    // Batch reorder: { items: [{ id, position }] }
+    if (body.items && Array.isArray(body.items)) {
+      await prisma.$transaction(
+        body.items.map((item: { id: string; position: number }) =>
+          prisma.task.update({
+            where: { id: item.id, userId: session.user.id },
+            data: { position: item.position },
+          })
+        )
+      );
+      return NextResponse.json({ success: true });
+    }
+
+    // Single-item reorder (retrocompatível): { taskId, newDate, newPosition }
     const { taskId, newDate, newPosition } = body;
 
     const task = await prisma.task.findFirst({

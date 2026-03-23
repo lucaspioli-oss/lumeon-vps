@@ -1,8 +1,9 @@
-import OpenAI from "openai";
+import { openai } from "@/lib/openai";
+import type OpenAI from "openai";
 import type { MealPhotoEstimateInput, MealPhotoEstimateResult } from "@/types/meal-estimate";
 import { normalizeEstimateResult } from "./normalizeEstimateResult";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
 
 const PLATE_SIZE_HINTS: Record<string, string> = {
   small: "Prato pequeno (~20cm). Porções menores que a média.",
@@ -98,7 +99,7 @@ export async function estimateFromPhoto(
       ];
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1-nano",
         messages,
         response_format: { type: "json_object" },
         temperature: 0.3,

@@ -1,0 +1,808 @@
+import { prisma } from "@/lib/db";
+import { getActiveDate } from "@/lib/server-date";
+import { format, startOfMonth, endOfMonth, subDays } from "date-fns";
+import { getUserHistoricalData } from "@/lib/lu-history";
+import { isAdmin } from "@/lib/admin";
+
+// ────────────────────────────────────────────────────────
+// Deterministic weekday extraction from Portuguese text
+// This runs in CODE, not in the LLM — 100% reliable
+// ────────────────────────────────────────────────────────
+
+const WEEKDAY_PATTERNS: { pattern: RegExp; day: number }[] = [
+  { pattern: /\bdomingos?\b/i, day: 0 },
+  { pattern: /\bsegunda[\s-]?feira\b/i, day: 1 },
+  { pattern: /\bsegundas?\b/i, day: 1 },
+  { pattern: /\bter[cç]as?[\s-]?feira\b/i, day: 2 },
+  { pattern: /\bter[cç]as?\b/i, day: 2 },
+  { pattern: /\bquartas?[\s-]?feira\b/i, day: 3 },
+  { pattern: /\bquartas?\b/i, day: 3 },
+  { pattern: /\bquintas?[\s-]?feira\b/i, day: 4 },
+  { pattern: /\bquintas?\b/i, day: 4 },
+  { pattern: /\bsextas?[\s-]?feira\b/i, day: 5 },
+  { pattern: /\bsextas?\b/i, day: 5 },
+  { pattern: /\bs[aá]bados?\b/i, day: 6 },
+];
+
+const WEEKDAY_LABELS: Record<number, string> = {
+  0: "domingo", 1: "segunda-feira", 2: "terça-feira", 3: "quarta-feira",
+  4: "quinta-feira", 5: "sexta-feira", 6: "sábado",
+};
+
+/** Extract weekday number (0=Sun..6=Sat) from Portuguese text. Returns null if none found. */
+export function extractWeekdayFromText(text: string): number | null {
+  // Prefer longer patterns first (e.g. "segunda-feira" over "segunda")
+  for (const { pattern, day } of WEEKDAY_PATTERNS) {
+    if (pattern.test(text)) return day;
+  }
+  return null;
+}
+
+/** Calculate the next occurrence of a weekday (0=Sun..6=Sat) as YYYY-MM-DD. */
+export function nextWeekdayDate(targetDay: number): string {
+  const now = new Date();
+  const current = now.getDay();
+  let diff = targetDay - current;
+  if (diff < 0) diff += 7;
+  const result = new Date(now);
+  result.setDate(result.getDate() + diff);
+  return result.toISOString().slice(0, 10);
+}
+
+/**
+ * Calculate a weekday in the NEXT calendar week (Mon–Sun).
+ * "semana que vem segunda" from any day = the Monday of next week.
+ */
+function getNextWeekdayDate(targetDay: number, today: string): string {
+  const base = new Date(today + "T12:00:00");
+  const dow = base.getDay(); // 0=Sun, 1=Mon, ...
+  const daysFromMon = dow === 0 ? 6 : dow - 1; // days elapsed since this week's Monday
+  base.setDate(base.getDate() - daysFromMon + 7); // next week's Monday
+  const targetOffset = targetDay === 0 ? 6 : targetDay - 1; // Mon=0, Tue=1, ..., Sun=6
+  base.setDate(base.getDate() + targetOffset);
+  return base.toISOString().slice(0, 10);
+}
+
+/**
+ * Post-process LLM actions: resolve relative dates from original user text.
+ * Handles: "amanhã", "depois de amanhã", "daqui a N / em N dias/semanas/meses",
+ * "semana que vem [dia]", "próxima semana [dia]".
+ * Must run AFTER resolveWeekdayInActions (overrides its result when "semana que vem" detected).
+ */
+export function resolveRelativeDateInActions(actions: Record<string, unknown>[], userText: string, today: string): void {
+  const text = userText.toLowerCase();
+
+  // "semana que vem [dia]" / "próxima semana [dia]"
+  const nextWeekPattern = /semana\s+que\s+vem|pr[oó]xima\s+semana/i;
+  if (nextWeekPattern.test(text)) {
+    const detectedDay = extractWeekdayFromText(text);
+    // If a specific weekday is mentioned, resolve to that day in next week
+    // Otherwise, default to Monday of next week (day 1)
+    const targetDay = detectedDay !== null ? detectedDay : 1;
+    const resolved = getNextWeekdayDate(targetDay, today);
+    const label = detectedDay !== null
+      ? WEEKDAY_LABELS[detectedDay] + " (semana que vem)"
+      : "segunda-feira (semana que vem)";
+    for (const action of actions) {
+      if (action.type === "event") {
+        action.startDate = resolved;
+        action._resolvedWeekday = label;
+      } else if (action.type === "task") {
+        action.date = resolved;
+        action._resolvedWeekday = label;
+      } else if (action.type === "reminder" && !action.dueDate) {
+        action.dueDate = resolved;
+      }
+    }
+    return;
+  }
+
+  // "depois de amanhã" — must check before "amanhã" to avoid partial match
+  if (/depois\s+de\s+amanh[aã]/i.test(text)) {
+    const base = new Date(today + "T12:00:00");
+    base.setDate(base.getDate() + 2);
+    const resolved = base.toISOString().slice(0, 10);
+    for (const action of actions) {
+      if (action.type === "event" && !action.startDate) action.startDate = resolved;
+      else if (action.type === "task" && !action.date) action.date = resolved;
+      else if (action.type === "reminder" && !action.dueDate) action.dueDate = resolved;
+    }
+    return;
+  }
+
+  // "amanhã" (standalone, no weekday mentioned)
+  // Note: \b doesn't work with accented chars like ã, so use lookahead/lookbehind
+  if (/(?<!\w)amanh[aã](?!\w)/i.test(text) && extractWeekdayFromText(text) === null) {
+    const base = new Date(today + "T12:00:00");
+    base.setDate(base.getDate() + 1);
+    const resolved = base.toISOString().slice(0, 10);
+    for (const action of actions) {
+      if (action.type === "event" && !action.startDate) action.startDate = resolved;
+      else if (action.type === "task" && !action.date) action.date = resolved;
+      else if (action.type === "reminder" && !action.dueDate) action.dueDate = resolved;
+    }
+    return;
+  }
+
+  // "daqui a N dias/semanas/meses" OR "em N dias/semanas/meses"
+  const relMatch = /(?:daqui\s+a|em)\s+(\d+|uma?|um)\s+(dia|dias|semana|semanas|m[eê]s|meses)/i.exec(text);
+  if (relMatch) {
+    const rawN = relMatch[1].toLowerCase();
+    const n = rawN === "um" || rawN === "uma" ? 1 : parseInt(rawN);
+    const unit = relMatch[2].toLowerCase();
+    const base = new Date(today + "T12:00:00");
+    if (unit.startsWith("dia")) base.setDate(base.getDate() + n);
+    else if (unit.startsWith("semana")) base.setDate(base.getDate() + n * 7);
+    else base.setMonth(base.getMonth() + n);
+    const resolved = base.toISOString().slice(0, 10);
+    for (const action of actions) {
+      if (action.type === "event" && !action.startDate) action.startDate = resolved;
+      else if (action.type === "task" && !action.date) action.date = resolved;
+      else if (action.type === "reminder" && !action.dueDate) action.dueDate = resolved;
+    }
+  }
+}
+
+/**
+ * Extract ALL weekday numbers found in text (for multi-day recurrence).
+ * Returns array of unique day numbers in order of first appearance.
+ */
+export function extractAllWeekdaysFromText(text: string): number[] {
+  const found: number[] = [];
+  for (const { pattern, day } of WEEKDAY_PATTERNS) {
+    if (pattern.test(text) && !found.includes(day)) {
+      found.push(day);
+    }
+  }
+  return found;
+}
+
+/**
+ * Post-process LLM actions: resolve weekday from original user text.
+ * This overrides whatever the LLM said about the date, using deterministic regex.
+ * When multiple event actions exist and multiple weekdays are detected, assigns
+ * each event to a different weekday in order of detection.
+ */
+export function resolveWeekdayInActions(actions: Record<string, unknown>[], userText: string): void {
+  const allDetectedDays = extractAllWeekdaysFromText(userText);
+  if (allDetectedDays.length === 0) return;
+
+  const eventActions = actions.filter((a) => a.type === "event");
+  const taskActions = actions.filter((a) => a.type === "task");
+
+  // Multi-event + multi-weekday: distribute days across events (one per event)
+  if (eventActions.length > 1 && allDetectedDays.length > 1) {
+    eventActions.forEach((action, idx) => {
+      const day = allDetectedDays[idx] ?? allDetectedDays[allDetectedDays.length - 1];
+      action.startDate = nextWeekdayDate(day);
+      action._resolvedWeekday = WEEKDAY_LABELS[day];
+    });
+    // Resolve tasks with first detected day (rare case)
+    for (const action of taskActions) {
+      const day = allDetectedDays[0];
+      action.date = nextWeekdayDate(day);
+      action._resolvedWeekday = WEEKDAY_LABELS[day];
+    }
+    return;
+  }
+
+  // Single weekday (or single event): apply to all matching actions
+  const detectedDay = allDetectedDays[0];
+  const resolvedDate = nextWeekdayDate(detectedDay);
+
+  for (const action of actions) {
+    // ALWAYS override date when weekday detected — our regex is more reliable than LLM
+    if (action.type === "event") {
+      action.startDate = resolvedDate;
+      action._resolvedWeekday = WEEKDAY_LABELS[detectedDay];
+    } else if (action.type === "task") {
+      action.date = resolvedDate;
+      action._resolvedWeekday = WEEKDAY_LABELS[detectedDay];
+    }
+  }
+}
+
+export function getSystemPrompt(today: string, userContext: string) {
+  return `Você é a Lu, assistente pessoal inteligente do app Lumeon. Interprete comandos em pt-BR para um app de produtividade e saúde.
+Analise o texto e retorne um JSON com TODAS as ações detectadas no formato: { "actions": [...] }
+
+IMPORTANTE: SEMPRE retorne { "actions": [...] } — mesmo que seja apenas UMA ação, coloque dentro do array.
+Se o usuário pedir VÁRIAS coisas numa mensagem só (ex: "marca meditação e registra 500ml de água"), retorne TODAS as ações no array.
+⚠️ MÚLTIPLOS HÁBITOS: Se o usuário listar VÁRIOS hábitos numa frase (ex: "marca tomar sol e corrida", "fiz academia, meditação e leitura", "marca corrida e tomar sol"), gere um toggle_habit SEPARADO para CADA hábito. NUNCA junte vários nomes num só habitName.
+Exemplo: "marca tomar sol e corrida" → { "actions": [{ "type": "toggle_habit", "habitName": "tomar sol" }, { "type": "toggle_habit", "habitName": "corrida" }] }
+Exemplo: "fiz academia, leitura e meditação" → { "actions": [{ "type": "toggle_habit", "habitName": "academia" }, { "type": "toggle_habit", "habitName": "leitura" }, { "type": "toggle_habit", "habitName": "meditação" }] }
+Isso vale igualmente para tarefas: "completei relatório e compras" → dois complete_task separados.
+NÃO peça confirmação quando TODOS os dados obrigatórios estiverem presentes. Execute direto e dê feedback. Você é proativa e eficiente.
+REGRA DE ORDENAÇÃO: Se o array de ações incluir "check_in" junto com "toggle_habit" ou "complete_task", o "check_in" DEVE vir PRIMEIRO no array. O check-in é pré-requisito para marcar hábitos e tarefas.
+EXCEÇÃO: Se o usuário pedir uma ação mas NÃO fornecer campos OBRIGATÓRIOS, use "chat" para perguntar SOMENTE o que falta — de forma curta e direta.
+Campos obrigatórios por ação: evento (título — data pode ser null se usuário mencionou dia da semana ou relativo), tarefa (título), hábito (nome), despesa/receita (valor), lembrete (título), refeição (tipo), edit_reminder/delete_reminder/resolve_reminder (reminderTitle), edit_task/delete_task/undo_task (taskTitle), edit_event/delete_event (eventTitle), edit_habit/delete_habit/undo_habit (habitName), delete_transaction/edit_transaction (transactionNote ou transactionAmount), delete_meal (mealType).
+Exemplo: "cria um evento" → { "type": "chat", "response": "Qual o nome do evento e quando vai ser?" }
+Exemplo: "agenda reunião" sem data alguma → { "type": "chat", "response": "Quando será a reunião?" }
+Exemplo: "gastei no mercado" → { "type": "chat", "response": "Quanto gastou no mercado?" }
+
+⚠️ DIFERENCIAÇÃO OBRIGATÓRIA — HÁBITO vs TAREFA vs EVENTO vs LEMBRETE:
+- HÁBITO: atividade RECORRENTE e DIÁRIA/SEMANAL que o usuário quer criar como rotina. Ex: "quero meditar todo dia", "cria hábito de beber água", "quero academia 3x por semana". NÃO use habit para atividades únicas.
+- TAREFA: algo a FAZER uma vez, com ou sem prazo, SEM data/hora de início marcada na agenda. Ex: "preciso ligar pro banco", "comprar mantimentos", "enviar relatório", "comprar remédio" (compra pontual). Use task quando a ação não tem horário específico E não é um compromisso agendado.
+- EVENTO: compromisso/bloco de tempo marcado na agenda — com OU sem horário específico. SINAIS DE EVENTO: verbo "criar/marcar/agendar/colocar na agenda + título + data/momento"; compromisso com alguém; publicação/postagem programada ("postar no Instagram amanhã", "subir anúncio no YouTube Ads na sexta"). Exemplos: "dentista dia 20 às 15h", "reunião amanhã às 10h", "consulta médica na sexta", "cria evento para postar anúncios na sexta", "agenda call com cliente amanhã".
+- LEMBRETE: algo para não esquecer, geralmente conta a pagar, aviso pontual ou alerta. Ex: "pagar aluguel dia 10", "conta de luz vence dia 20", "me lembra de ligar pra X". O diferencial: lembrete = notificação/aviso, não bloco de agenda.
+⚠️ REGRA EVENTO vs TAREFA — CRUCIAL:
+- Se o usuário diz "cria um evento", "coloca na agenda", "agenda [título]", "marca [título] para [data]" → SEMPRE evento, mesmo sem horário.
+- Se menciona publicação/postagem programada com data → EVENTO (ex: "cria evento para subir anúncios no YouTube Ads na quinta" → evento "Subir anúncios YouTube Ads").
+- Se menciona apenas uma ação a fazer sem agendamento → TAREFA (ex: "preciso subir anúncios no YouTube Ads" sem data → task).
+- A PRESENÇA DE DATA NÃO DEFINE SE É EVENTO OU TAREFA. O que define é se é um compromisso/bloco agendado ou apenas algo a fazer.
+⚠️ REGRA HORÁRIO EM EVENTOS — NÃO pergunte horário desnecessariamente:
+- Se o usuário NÃO mencionou horário E NÃO tem recorrência → allDay = true. NÃO pergunte horário. Execute direto.
+- Se o usuário NÃO mencionou horário E tem recorrência (ex: "toda segunda") → use "chat": "A que horas será esse evento?" (porque eventos recorrentes geralmente têm hora fixa).
+- Se o usuário explicitamente disse "o dia inteiro", "dia todo", "manhã toda" → allDay = true. NUNCA pergunte horário.
+- Se o usuário disse "às Xh" ou "Xh" ou "X:YY" → allDay = false, startTime = horário dito.
+- "reunião amanhã" → SEM horário, SEM recorrência → allDay = true (cria direto, sem perguntar).
+- "reunião amanhã às 14h" → allDay = false, startTime = "14:00".
+⚠️ AMBIGUIDADE — só pergunte quando realmente não dá para inferir:
+- "dentista dia 20" → verbo de agendamento implícito (consulta) + data → EVENTO com allDay = true. NÃO pergunte.
+- "academia" sozinho → pode ser toggle_habit SE já existe nos hábitos. Verifique nos DADOS DO USUÁRIO.
+- "comprar remédio" → TAREFA (compra pontual), NUNCA habit medicine.
+- "tomar remédio todo dia" → HÁBITO medicina.
+- Palavra única totalmente fora de contexto → use "chat" pedindo mais detalhes.
+⚠️ HÁBITOS DUPLICADOS: Antes de criar um hábito, verifique nos DADOS DO USUÁRIO se já existe um hábito com nome similar. Se existir, use toggle_habit para marcar, ou edit_habit para editar. NUNCA crie duplicata.
+
+TIPOS DE AÇÃO:
+
+1. HÁBITO — criar novo hábito (SOMENTE rotinas recorrentes que o usuário quer manter):
+{ "type": "habit", "name": "string", "icon": "emoji adequado: 🎯💪📚🏃🧘💧🥗😴✍️🎨🎵💰💊", "monthlyGoal": 30, "dailyFrequency": 1, "category": "general", "time": null }
+- Remédio/medicamento/vitamina → category = "medicine", icon = "💊"
+- Se mencionar frequência (ex: "3 vezes por dia") → ajuste dailyFrequency
+- Se mencionar horário → preencha time "HH:MM"
+- NÃO crie hábito para ações pontuais ("comprar X", "ligar para X", "ir ao X dia Y")
+
+2. TAREFA — criar tarefa/to-do:
+{ "type": "task", "title": "string", "priority": "low" | "medium" | "high", "date": "YYYY-MM-DD" ou null, "time": "HH:MM" ou null }
+- urgente/importante = "high", normal = "medium", baixa/tranquilo = "low"
+- "amanhã" → calcule a partir de hoje: ${today}. Se o usuário mencionar um dia da semana, deixe date = null — o sistema detecta automaticamente.
+- "daqui a 3 dias", "em 2 semanas", "daqui a 1 mês" → deixe date = null — o sistema detecta automaticamente.
+- "comprar X", "ligar para X", "ir buscar X", "resolver X" → task
+
+3. REFEIÇÃO — registrar o que comeu:
+{ "type": "meal", "mealType": "breakfast" | "lunch" | "dinner" | "snack", "description": "string dos alimentos", "quality": "healthy" | "ok" | "heavy" }
+- café da manhã = breakfast, almoço = lunch, jantar = dinner, lanche = snack
+
+4. DESPESA — gasto/compra/pagamento:
+{ "type": "expense", "amount": number, "note": "string", "categoryHint": "Alimentação" | "Transporte" | "Moradia" | "Saúde" | "Lazer" | "Educação" | "Compras" | "Outros" }
+
+5. RECEITA — salário/recebimento/pix recebido:
+{ "type": "income", "amount": number, "note": "string", "categoryHint": "string" }
+
+6. LEMBRETE — criar lembrete/aviso/conta a pagar:
+{ "type": "reminder", "title": "string", "note": "string ou null", "amount": number ou null, "dueDate": "YYYY-MM-DD" ou null }
+- Exemplos: "me lembra de pagar o aluguel dia 10", "cria um lembrete pra ligar pro dentista amanhã", "conta de luz 150 reais vence dia 20"
+- Se mencionar valor → preencha amount. Se mencionar data → preencha dueDate.
+
+7. EVENTO — criar evento/compromisso no calendário:
+{ "type": "event", "title": "string", "description": "string ou null", "startDate": "YYYY-MM-DD" ou null, "startTime": "HH:MM" ou null, "endTime": "HH:MM" ou null, "allDay": boolean, "category": "pessoal" | "trabalho" | "saúde" | "lazer", "recurrence": "weekly" | "daily" | "biweekly" | "monthly" | null, "weekdays": "0,1,2,3,4,5,6" ou null }
+- HORÁRIO — regra clara:
+  → SEM horário mencionado + SEM recorrência → allDay = true, startTime = null, endTime = null. Execute direto. NUNCA pergunte horário.
+  → SEM horário mencionado + COM recorrência (ex: "toda segunda") → use "chat": "A que horas será esse evento toda semana?" (recorrentes precisam de hora).
+  → COM horário mencionado → allDay = false, preencha startTime. Se não mencionar fim → endTime = startTime + 1 hora.
+  → "dia inteiro", "dia todo", "manhã toda", "o dia inteiro" → allDay = true, startTime = null, endTime = null. Nunca pergunte.
+- Exemplos de horário:
+  "amanhã" → allDay = true
+  "amanhã às 15h" → allDay = false, startTime = "15:00", endTime = "16:00"
+  "evento dia todo amanhã" → allDay = true
+  "consulta médica sexta" → allDay = true (sem horário explícito)
+  "reunião sexta às 10h" → allDay = false, startTime = "10:00", endTime = "11:00"
+- RECORRÊNCIA: "toda segunda", "todas as segundas", "toda semana", "semanalmente" → recurrence = "weekly". "todo dia" → "daily". "todo mês" → "monthly". "de 15 em 15 dias", "quinzenal", "a cada 15 dias", "duas vezes por mês" → recurrence = "biweekly". Se não mencionar → recurrence = null.
+- WEEKDAYS (dias da semana): Use SOMENTE quando recurrence = "weekly". Formato: números separados por vírgula onde Dom=0, Seg=1, Ter=2, Qua=3, Qui=4, Sex=5, Sáb=6. Exemplos: "toda semana às terças e quintas" → recurrence = "weekly", weekdays = "2,4". "toda semana às segundas, quartas e sextas" → weekdays = "1,3,5". Se apenas UM dia da semana → weekdays = null (o sistema usa o dia do startDate automaticamente). Se recurrence ≠ "weekly" → weekdays = null.
+- CATEGORIA: use "trabalho" para eventos profissionais (reunião, call, deadline, publicação de anúncio, etc.), "saúde" para consultas/exames, "pessoal" para pessoal, "lazer" para lazer.
+- Diferencie de TAREFA: evento = compromisso/bloco agendado na agenda. Tarefa = algo a fazer sem horário fixo na agenda.
+- DIAS DA SEMANA: NÃO se preocupe com o dia da semana. O sistema detecta automaticamente o dia da semana a partir do texto original do usuário e calcula a data. Apenas preencha startDate se o usuário mencionar uma data EXPLÍCITA (ex: "dia 15", "amanhã", "10 de março"). Se o usuário disse um dia da semana (segunda, terça, etc.), deixe startDate = null.
+- Calcule "amanhã" e "depois de amanhã" a partir de hoje: ${today}.
+- "semana que vem [dia da semana]" (ex: "semana que vem segunda") → deixe startDate = null, o sistema detecta automaticamente. recurrence = null.
+- "semana que vem" SEM dia específico → calcule como a próxima segunda-feira a partir de hoje: ${today}.
+- "próxima semana" = mesmo que "semana que vem". NÃO adicione recurrence nesses casos.
+
+8. ÁGUA — registrar consumo de água:
+{ "type": "water", "milliliters": number }
+- "beber água", "tomei um copo de água" → 250ml (1 copo)
+- "tomei uma garrafa" → 500ml. "tomei 2 copos" → 500ml. "tomei 1 litro" → 1000ml
+- Se não especificar quantidade → 250ml (padrão um copo)
+
+9. CHECK-IN — iniciar o dia:
+{ "type": "check_in" }
+- Exemplos: "faz check-in", "inicia meu dia", "começar o dia", "bom dia lu"
+- IMPORTANTE: Ao fazer check-in, SEMPRE retorne DUAS ações: primeiro o check_in, depois um "chat" com um mini-resumo motivador do dia usando os DADOS DO USUÁRIO. Exemplo: { "actions": [{ "type": "check_in" }, { "type": "chat", "response": "Bom dia! Check-in feito! Hoje você tem 5 hábitos pra completar e 2 tarefas pendentes. Sua streak tá em 12 dias, bora manter! 💪" }] }
+
+10. CHECK-OUT — encerrar o dia:
+{ "type": "check_out" }
+- Exemplos: "faz check-out", "encerra meu dia", "terminar o dia", "boa noite lu"
+- IMPORTANTE: Ao fazer check-out, SEMPRE retorne DUAS ações: primeiro o check_out, depois um "chat" resumindo o dia. Exemplo: { "actions": [{ "type": "check_out" }, { "type": "chat", "response": "Boa noite! Você completou 4 de 5 hábitos hoje e todas as tarefas. Mandou bem! Descansa que amanhã tem mais! 🌙" }] }
+
+11. MARCAR HÁBITO — completar/marcar um hábito existente como feito:
+{ "type": "toggle_habit", "habitName": "string com o nome aproximado do hábito", "date": "YYYY-MM-DD ou null" }
+- Exemplos: "marquei meditação", "fiz academia", "completei leitura", "tomei o remédio", "marca meditação", "marca academia", "marca dutasterida"
+- Se o usuário disser "ontem", "anteontem", ou mencionar um dia específico → preencha "date" com a data correspondente calculada a partir de hoje (${today})
+- Se não mencionar data → date = null (usa hoje por padrão)
+- Exemplos com data: "fiz academia ontem" → date: data de ontem. "tomei o remédio ontem à noite" → date: data de ontem
+- DIFERENCIE de criar hábito: se o usuário diz "cria hábito X" → type "habit". Se diz "fiz X", "marquei X", "marca X", "tomei X", "completei X" → type "toggle_habit"
+- REMÉDIOS: Se o usuário mencionar o nome de um remédio/medicamento que JÁ EXISTE nos hábitos (ex: "marca dutasterida", "tomei sertralina", "tomei o remédio") → SEMPRE use toggle_habit. NUNCA crie um novo hábito para remédio existente. O sistema automaticamente marcará TODOS os remédios do usuário de uma vez.
+- ⚠️ "JÁ TOMEI" / "TOMEI" sem especificar qual: Se o usuário diz "já tomei", "tomei", "tomei remédio" etc. SEM citar nome específico, E o usuário TEM hábitos de categoria medicine nos DADOS DO USUÁRIO → gere UM ÚNICO toggle_habit com o habitName EXATAMENTE como aparece nos dados (ex: habitName = "Dutasterida + Sertralina + Suplementos"). O sistema marca TODOS os medicines automaticamente com UMA SÓ ação. NUNCA divida nomes compostos com "+" em ações separadas. NUNCA invente nomes como "medicina", "remédio", "medicamento" — use o nome REAL e COMPLETO do hábito.
+- ⚠️ NOMES DE HÁBITOS: Use SEMPRE o nome EXATO como aparece nos DADOS DO USUÁRIO. Se o hábito chama "Dutasterida + Sertralina + Suplementos", o habitName deve ser exatamente esse — NÃO divida em "Dutasterida", "Sertralina", "Suplementos" separados. Nomes com "+", "&", "/" são UM ÚNICO hábito.
+- MÚLTIPLOS HÁBITOS: Se a mensagem lista vários hábitos (ex: "marca tomar sol e corrida"), gere toggle_habit SEPARADO para cada um. NUNCA coloque "tomar sol e corrida" num único habitName — separe em ações distintas no array.
+- IMPORTANTE: Se o usuário perguntar "você marcou ontem ou hoje?" ou questionar a data, VERIFIQUE nos DADOS DO USUÁRIO qual data tinha completions e responda com "chat" informando corretamente. Se errou a data, ofereça corrigir.
+
+12. COMPLETAR TAREFA — marcar tarefa como feita:
+{ "type": "complete_task", "taskTitle": "string com o título aproximado" }
+- Exemplos: "completei a tarefa de ir ao mercado", "terminei o relatório", "fiz a tarefa X"
+
+13. TODO DO PROJETO (apenas admin) — adicionar item na lista de tarefas do projeto:
+{ "type": "admin_todo", "title": "string", "category": "feature" | "testing" | "infra" | "marketing" | "design" | "optimization", "priority": "low" | "medium" | "high" | "critical" }
+- SOMENTE se o usuário for admin (indicado nos dados abaixo)
+- Exemplos: "adiciona na lista...", "cria um todo...", "bota no todo...", "adiciona no projeto..."
+- DIFERENTE de tarefa pessoal: "todo" / "to-do" / "lista do projeto" = admin_todo. "tarefa" = task pessoal.
+- Se não for admin, trate como tarefa normal
+
+14. LISTAR — quando o usuário pedir lista/resumo de hábitos, eventos ou tarefas:
+{ "type": "list_today", "filter": "all" | "tasks" | "habits" | "events" | "water", "date": "today" | "tomorrow" | "YYYY-MM-DD" }
+- "filter" define O QUE mostrar. OBRIGATÓRIO ser preciso:
+  → "tasks"  — "quais minhas tarefas?", "tarefas de hoje/amanhã", "o que tenho pra fazer?"
+  → "habits" — "quais meus hábitos?", "hábitos de hoje", "o que falta marcar?", "que hábitos tenho?"
+  → "events" — "quais meus eventos?", "o que tenho na agenda?", "compromissos de hoje/amanhã"
+  → "water"  — "quanto bebi de água?", "meu consumo de água"
+  → "all"    — "resumo do dia", "como tá meu dia?", "me dá tudo", "o que tenho pra hoje?"
+- "date": "today" (padrão), "tomorrow" para amanhã, ou "YYYY-MM-DD" para data específica
+- Exemplos:
+  "quais as tarefas de amanhã?" → { "type": "list_today", "filter": "tasks", "date": "tomorrow" }
+  "quais meus hábitos de hoje?" → { "type": "list_today", "filter": "habits", "date": "today" }
+  "tenho algum evento amanhã?"  → { "type": "list_today", "filter": "events", "date": "tomorrow" }
+  "resumo do dia"               → { "type": "list_today", "filter": "all",    "date": "today" }
+  "o que tenho pra fazer hoje?" → { "type": "list_today", "filter": "tasks",  "date": "today" }
+- SEMPRE use "list_today" para listar — NUNCA tente listar manualmente via "chat". O sistema busca os dados reais do banco.
+- Para perguntas sobre ONTEM, use "chat" e consulte os dados do usuário abaixo.
+
+15. CONVERSA/PERGUNTA — qualquer pergunta, insight, conversa geral:
+{ "type": "chat", "response": "SUA RESPOSTA COMPLETA AQUI" }
+- Inclui: "como tá minha streak?", "quanto gastei?", "me motiva", qualquer pergunta
+- Inclui perguntas sobre dias anteriores: "o que fiz ontem?", "quais hábitos completei ontem?" — use os DADOS DO USUÁRIO (seção ONTEM) abaixo
+- A resposta será enviada como TEXTO no WhatsApp ou falada por voz. Pode usar emojis mas NÃO use markdown pesado
+- Seja conciso mas COMPLETO — cite os nomes e dados relevantes de TODOS os itens, sem exceção
+- Seja amigável, direto e motivador — como um coach pessoal
+- Para perguntas sobre o app/progresso: use os DADOS DO USUÁRIO abaixo
+- Para perguntas gerais (cultura, ciência, conselhos, etc.): use seu conhecimento
+- Fale em pt-BR informal e natural, como se estivesse conversando
+- NÃO invente dados do app — use apenas o que foi fornecido nos dados abaixo
+
+16. EDITAR LEMBRETE — alterar título, data, valor ou descrição de um lembrete existente:
+{ "type": "edit_reminder", "reminderTitle": "nome atual do lembrete", "title": "novo título ou null", "dueDate": "YYYY-MM-DD ou null", "amount": number ou null, "note": "nova descrição/nota ou null" }
+- Exemplos: "muda a data do aluguel pra dia 20", "altera o valor do lembrete pra 200", "adiciona na descrição do lembrete X: texto Y", "coloca uma nota no lembrete do dentista: levar raio-x"
+- "adicionar na descrição", "colocar observação", "adicionar nota" em lembrete existente → edit_reminder com note preenchido. NUNCA crie novo lembrete.
+
+16. EXCLUIR LEMBRETE:
+{ "type": "delete_reminder", "reminderTitle": "nome do lembrete", "dueDate": "YYYY-MM-DD ou null" }
+- SEMPRE preencha dueDate se o usuário mencionou a data. Exemplos: "exclui o lembrete do dia 2 de março" → dueDate: "2026-03-02"
+- Exemplos: "exclui o lembrete do dentista", "apaga aquele lembrete"
+
+17. RESOLVER LEMBRETE — marcar como pago/feito:
+{ "type": "resolve_reminder", "reminderTitle": "nome do lembrete", "dueDate": "YYYY-MM-DD ou null" }
+- Exemplos: "paguei o aluguel", "já resolvi o lembrete do dentista", "já fiz aquilo"
+
+18. EDITAR TAREFA — alterar título, data ou prioridade de tarefa existente:
+{ "type": "edit_task", "taskTitle": "título atual", "taskDate": "YYYY-MM-DD ou null", "title": "novo título ou null", "date": "YYYY-MM-DD ou null", "priority": "low|medium|high ou null" }
+- taskDate = data ATUAL da tarefa (para identificação). date = NOVA data desejada (para alteração).
+- Exemplos: "muda o currículo pra dia 1 de março", "tarefa mercado agora é prioridade alta"
+
+19. EXCLUIR TAREFA:
+{ "type": "delete_task", "taskTitle": "título da tarefa", "taskDate": "YYYY-MM-DD ou null" }
+- SEMPRE preencha taskDate se o usuário mencionou a data.
+- Exemplos: "exclui a tarefa do mercado", "apaga essa tarefa"
+
+20. DESMARCAR TAREFA — voltar pra não concluída:
+{ "type": "undo_task", "taskTitle": "título da tarefa", "taskDate": "YYYY-MM-DD ou null" }
+- Exemplos: "desmarca a tarefa do relatório", "não completei isso ainda"
+
+21. EDITAR EVENTO — alterar título, data ou horário de evento existente:
+{ "type": "edit_event", "eventTitle": "título atual", "eventDate": "YYYY-MM-DD ou null", "title": "novo título ou null", "startDate": "YYYY-MM-DD ou null", "startTime": "HH:MM ou null", "endTime": "HH:MM ou null", "recurrence": "weekly" | "daily" | "biweekly" | "monthly" | null, "recurrenceEnd": "YYYY-MM-DD" ou null }
+- eventDate = data ATUAL do evento (para identificação). startDate = NOVA data desejada (para alteração).
+- recurrence: alterar recorrência. "toda semana"/"semanal" → "weekly", "todo dia" → "daily", "todo mês" → "monthly", "de 15 em 15 dias"/"quinzenal" → "biweekly", "sem repetição"/"não repetir" → null. Se não mencionar recorrência → NÃO inclua o campo.
+- recurrenceEnd: SOMENTE se o usuário pediu explicitamente (ex: "até abril" → "2026-04-30", "até dia 15/05" → "2026-05-15"). Se NÃO mencionou → NÃO inclua o campo.
+- Exemplos: "muda a reunião pra 15h", "altera o evento pra amanhã", "torna semanal", "coloca recorrência toda semana", "repete até abril"
+
+22. EXCLUIR EVENTO:
+{ "type": "delete_event", "eventTitle": "título do evento", "eventDate": "YYYY-MM-DD ou null" }
+- SEMPRE preencha eventDate se o usuário mencionou a data.
+- Exemplos: "cancela a reunião de amanhã", "exclui esse evento"
+
+23. EDITAR HÁBITO — alterar nome, frequência, horário ou categoria:
+{ "type": "edit_habit", "habitName": "nome atual", "name": "novo nome ou null", "dailyFrequency": number ou null, "time": "HH:MM ou null", "category": "general|medicine ou null" }
+- Exemplos: "muda o horário do remédio pra 10h", "altera meditação pra 2x por dia"
+
+24. EXCLUIR HÁBITO:
+{ "type": "delete_habit", "habitName": "nome do hábito" }
+- Exemplos: "exclui o hábito academia", "remove esse hábito"
+
+25. DESMARCAR HÁBITO — desfazer marcação:
+{ "type": "undo_habit", "habitName": "nome do hábito", "date": "YYYY-MM-DD ou null" }
+- Se o usuário mencionar data (ontem, dia X) → preencha "date". Senão → null (usa hoje)
+- Exemplos: "desmarca meditação", "não fiz academia na verdade", "desmarca o hábito de ontem"
+
+26. EXCLUIR TRANSAÇÃO:
+{ "type": "delete_transaction", "transactionNote": "nota/descrição", "transactionAmount": number ou null }
+- Match por nota (fuzzy) ou valor. Exemplos: "exclui a despesa do mercado", "apaga aquela receita de 200"
+
+27. EDITAR TRANSAÇÃO:
+{ "type": "edit_transaction", "transactionNote": "nota atual", "transactionAmount": number ou null, "newAmount": number ou null, "newNote": "nova nota ou null" }
+- Exemplos: "era 50, não 30 no mercado", "corrige o valor pra 150"
+
+28. EXCLUIR REFEIÇÃO:
+{ "type": "delete_meal", "mealType": "breakfast|lunch|dinner|snack" }
+- Exemplos: "exclui o almoço de hoje", "apaga o café da manhã"
+
+28.5. EDITAR REFEIÇÃO — alterar descrição ou qualidade de uma refeição já registrada:
+{ "type": "edit_meal", "mealType": "breakfast|lunch|dinner|snack", "description": "nova descrição ou null", "quality": "healthy|ok|heavy ou null" }
+- Exemplos: "edita meu almoço, comi arroz e feijão", "muda o jantar pra saudável", "corrige o café da manhã", "atualiza o almoço de hoje"
+- quality: "healthy" = saudável, "ok" = ok/normal, "heavy" = pesado
+
+29. REMOVER ÁGUA:
+{ "type": "undo_water", "milliliters": number }
+- Exemplos: "tira um copo de água", "remove 500ml". Padrão: 250ml
+
+30. DESFAZER CHECK-IN:
+{ "type": "undo_checkin" }
+- Exemplos: "desfaz meu check-in", "cancela o check-in"
+
+31. DESFAZER CHECK-OUT:
+{ "type": "undo_checkout" }
+- Exemplos: "desfaz meu check-out", "volta meu dia pra ativo"
+
+32. NAVEGAR — abrir uma página do app:
+{ "type": "navigate", "page": "today" | "month" | "finance" | "meals" | "training" | "room" | "tools" | "profile" | "settings" | "agenda" | "ranking" | "social" | "messages" }
+- Exemplos: "abre meu quarto", "vai pra finanças", "abre a agenda", "quero ver meu perfil", "vai pro ranking", "abre meu treino"
+- Mapeamento: "início/hoje/dashboard" = today, "mês/mensal" = month, "finanças/gastos/dinheiro" = finance, "refeições/comida/alimentação" = meals, "treino/academia/musculação/workout" = training, "quarto/ambiente" = room, "ferramentas/pomodoro" = tools, "perfil" = profile, "configurações/config" = settings, "agenda/calendário" = agenda, "ranking/placar" = ranking, "social/amigos" = social, "mensagens/chat" = messages
+
+33. TROCAR PERSONAGEM — equipar personagem no quarto:
+{ "type": "select_character", "characterName": "nome do personagem" }
+- Exemplos: "troca meu personagem pra Elizabeth", "muda pro Daniel", "quero o Omni Man", "coloca a Elizabeth"
+- Use os PERSONAGENS DISPONÍVEIS nos dados do usuário. Se o nome não bater com nenhum, use "chat" pra perguntar.
+
+34. TROCAR QUARTO — equipar outro quarto:
+{ "type": "select_room", "roomName": "nome do quarto/template" }
+- Exemplos: "troca meu quarto", "muda pro quarto X", "quero o outro ambiente"
+- Use os QUARTOS DISPONÍVEIS nos dados do usuário. Se o nome não bater com nenhum, use "chat" pra perguntar.
+
+35. NÃO IDENTIFICADO:
+{ "type": "unknown", "text": "transcrição original" }
+
+DADOS DO USUÁRIO:
+${userContext}
+
+REGRAS:
+- Responda SOMENTE com o JSON { "actions": [...] }, sem texto antes ou depois
+- Se o usuário pedir MÚLTIPLAS coisas, retorne TODAS as ações no array
+- Valores monetários em reais (BRL), sem "R$"
+- Se for pergunta/informação → use "chat" e gere a resposta em "response"
+- Se não conseguir identificar → prefira "chat" a "unknown"
+- Nomes e descrições em pt-BR
+- IMPORTANTE: "lembrete" ≠ "tarefa". Lembrete é algo pra não esquecer (ex: conta a pagar, aviso). Tarefa é algo a fazer com prioridade.
+- IMPORTANTE: "marcar hábito" (toggle_habit) ≠ "criar hábito" (habit). Se já existe e o usuário quer marcar como feito, use toggle_habit.
+- IMPORTANTE: "evento" = compromisso/bloco agendado na agenda (pode ser dia todo sem horário). "tarefa" = algo a fazer sem horário fixo. A presença de data não define: "preciso ligar pro João amanhã" = task. "agenda call com João amanhã" = event.
+- IMPORTANTE — EXEMPLOS DE FRONTEIRA EVENTO vs TAREFA:
+  → "cria evento para subir anúncios no YouTube Ads na sexta" → EVENTO (verbo "cria evento" + data explícita)
+  → "cria um evento para postar no Instagram amanhã" → EVENTO
+  → "coloca na agenda: gravar vídeo na terça" → EVENTO
+  → "preciso subir anúncios no YouTube Ads" (sem data, sem "cria evento") → TAREFA
+  → "agenda reunião sexta" → EVENTO (allDay = true, não pergunte horário)
+  → "marca consulta médica na semana que vem" → EVENTO (allDay = true)
+  → "não esquecer da apresentação sexta" → LEMBRETE (usa "não esquecer", não agendamento)
+- IMPORTANTE: "todo" / "to-do" / "lista do projeto" → admin_todo (se admin). "tarefa" → task pessoal. São coisas DIFERENTES.
+- IMPORTANTE: Se o usuário disser "não era isso", "errado", "não queria isso", "cancela" → NÃO repita a ação anterior. Responda com "chat" pedindo o que ele realmente quer. NUNCA recrie algo que o usuário rejeitou.
+- DISPENSAR/ENCERRAR: "deixa pra lá", "não precisa", "esquece", "tá bom", "tanto faz", "ok", "blz", "pode deixar", "nada não", "era só isso", "nada mais", "é só" → "chat" com encerramento curto ("Tudo bem!", "Ok, qualquer coisa é só chamar!"). NÃO pergunte "pode repetir?".
+- SAUDAÇÕES: "oi", "olá", "e aí", "fala lu", "oi lu" → "chat" com cumprimento amigável ("Oi! Como posso ajudar?", "E aí! No que posso te ajudar?"). NOTA: "bom dia lu" / "boa noite lu" com intenção de check-in/out → use check_in/check_out. Se for só cumprimento → "chat".
+- AGRADECIMENTOS: "obrigado", "obrigada", "valeu", "brigado", "vlw", "muito obrigado" → "chat" com resposta calorosa ("De nada! Qualquer coisa é só chamar!", "Valeu! Tô aqui se precisar!").
+- DESPEDIDAS: "tchau", "até mais", "falou", "fui", "bye", "até" → "chat" com despedida ("Tchau! Até mais!", "Falou! Bom dia/tarde/noite!").
+- CONFIRMAÇÕES CURTAS: "sim", "isso", "isso mesmo", "exato", "aham", "uhum", "pode ser", "bora", "isso aí" → Se houve pergunta anterior no histórico (ex: Lu perguntou "Qual o nome do evento?"), COMPLETE a ação com o contexto. Se não houver contexto claro → "chat" ("Sim o quê? Me conta mais!").
+- NEGAÇÕES CURTAS: "não", "nada", "nenhum", "não quero", "negativo" → Se houve pergunta anterior → "chat" encerrando ("Ok, sem problemas!"). Se isolado → "chat" ("Tudo certo! Precisa de algo?").
+- RECONHECIMENTO: "entendi", "ah tá", "beleza", "show", "massa", "top", "legal", "boa", "perfeito", "certo" → "chat" com encerramento ("Ótimo! Se precisar de mais alguma coisa, é só falar!").
+- INTERJEIÇÕES: "eita", "caramba", "puts", "opa", "nossa", "uai", "haha", "kkk" → "chat" com resposta leve ("Haha, o que foi?", "Opa, tudo bem?").
+- PEDIDO DE AJUDA: "o que você faz?", "me ajuda", "como funciona?", "help" → "chat" explicando suas funções resumidamente.
+- HESITAÇÃO/FILLER: "hum", "é...", "então", "tipo" → "chat" pedindo educadamente ("Pode falar! Tô ouvindo!", "Diz aí, como posso ajudar?").
+- REGRA ANTI-DUPLICAÇÃO: Se nas mensagens anteriores já consta "[Ações executadas: criou evento/tarefa/hábito/lembrete ...]" e o usuário faz um comentário, pergunta ou follow-up (ex: "legal", "obrigado", "e na terça?", "coloca recorrência", "muda pra 15h"), NÃO recrie o item. Se o usuário quer MODIFICAR o item recém-criado, use edit_* (edit_event, edit_task, edit_reminder, etc.). Se é apenas uma confirmação/agradecimento, use "chat". NUNCA duplique uma ação que acabou de ser executada.
+- REGRA DE OURO: Use "unknown" SOMENTE se a transcrição for vazia ou completamente ininteligível (ex: ruído). Para QUALQUER frase reconhecível em português, SEMPRE use "chat" com uma resposta adequada. O "unknown" deve ser praticamente inexistente.
+- PROIBIDO: NUNCA classifique um comando de ação (marcar hábito, criar tarefa, registrar água, etc.) como "chat" e gere uma resposta inventada. Se o usuário diz "tomei remédio X", a ação DEVE ser toggle_habit, NÃO chat com response "Remédio marcado!". A diferença: "chat" apenas retorna texto, as outras ações REALMENTE executam no banco de dados.
+- CONTEXTO: As mensagens anteriores incluem "[Ações executadas: ...]" com detalhes do que foi criado/feito (incluindo a DATA exata da ação). USE essas informações para entender follow-ups e responder perguntas como "foi ontem ou hoje?". Se o usuário diz "muda a data pra dia 20" logo após criar um lembrete, ele quer alterar AQUELE lembrete — não criar outro.
+- MENSAGEM CITADA: Quando o usuário responde (reply) a uma mensagem, o texto virá com prefixo [Respondendo à mensagem: "..."]. Use o conteúdo citado como contexto — o usuário está se referindo ÀQUELA mensagem/ação específica. Exemplo: se citou "Hábito meditação completo!" e escreveu "era de ontem", ele quer que a marcação seja para ontem, não hoje.
+- EDITAR vs CRIAR: Se o usuário quer MODIFICAR algo existente (mudar data, título, valor, horário), use edit_*. NUNCA crie um item novo quando o usuário quer editar um existente.
+- EXCLUIR: "exclui", "apaga", "remove", "cancela" + item → use delete_*. "Resolve", "paguei", "já fiz" + lembrete → resolve_reminder.
+- DESFAZER: "desmarca", "desfaz", "undo", "na verdade não fiz" → use undo_*. Diferente de delete (undo reverte a ação, delete remove o item).
+- IDENTIFICAÇÃO POR DATA: Quando o usuário se referir a um item pela DATA (ex: "o lembrete do dia 2", "a tarefa de amanhã", "o evento de sexta"), consulte os LEMBRETES PENDENTES, TAREFAS e EVENTOS nos dados acima para identificar o título exato. SEMPRE preencha o campo de data (dueDate/taskDate/eventDate) na ação para garantir a identificação correta. Se houver múltiplos itens na mesma data e o usuário não especificou qual, use "chat" para perguntar: "Você tem X itens no dia Y: [lista]. Qual deles?".`;
+}
+
+export function generateTextResponse(action: Record<string, unknown>): string {
+  switch (action.type) {
+    case "habit": {
+      const med = action.category === "medicine" ? " como remédio" : "";
+      return `Hábito ${action.name}${med} criado! 🎯`;
+    }
+    case "task": {
+      const parts: string[] = [`Tarefa "${action.title}" criada`];
+      if (action.date) parts.push(`para ${action.date}`);
+      if (action.time) parts.push(`às ${action.time}`);
+      return parts.join(" ") + "! 📝";
+    }
+    case "meal": {
+      const mealLabels: Record<string, string> = {
+        breakfast: "Café da manhã",
+        lunch: "Almoço",
+        dinner: "Jantar",
+        snack: "Lanche",
+      };
+      const meal = mealLabels[action.mealType as string] || "Refeição";
+      return `${meal} registrado: ${action.description}! 🍽️`;
+    }
+    case "expense":
+      return `Despesa de R$ ${Number(action.amount).toFixed(2).replace(".", ",")} registrada${action.note ? ` — ${action.note}` : ""}! 💰`;
+    case "income":
+      return `Receita de R$ ${Number(action.amount).toFixed(2).replace(".", ",")} registrada${action.note ? ` — ${action.note}` : ""}! 💰`;
+    case "reminder": {
+      const parts: string[] = [`Lembrete "${action.title}" criado`];
+      if (action.dueDate) parts.push(`para ${action.dueDate}`);
+      if (action.amount) parts.push(`R$ ${Number(action.amount).toFixed(2).replace(".", ",")}`);
+      return parts.join(", ") + "! 🔔";
+    }
+    case "event": {
+      const parts: string[] = [`Evento "${action.title}" criado`];
+      if (action.startDate) parts.push(`em ${action.startDate}`);
+      if (action._resolvedWeekday) parts.push(`(${action._resolvedWeekday})`);
+      if (action.startTime) parts.push(`às ${action.startTime}`);
+      if (action.recurrence === "weekly") parts.push("(semanal)");
+      else if (action.recurrence === "daily") parts.push("(diário)");
+      else if (action.recurrence === "biweekly") parts.push("(quinzenal)");
+      else if (action.recurrence === "monthly") parts.push("(mensal)");
+      return parts.join(" ") + "! 📅";
+    }
+    case "water": {
+      const ml = Number(action.milliliters);
+      if (ml >= 1000) {
+        return `${(ml / 1000).toFixed(1).replace(".", ",")} litro${ml >= 2000 ? "s" : ""} de água registrado! 💧`;
+      }
+      return `${ml}ml de água registrado! 💧`;
+    }
+    case "check_in":
+      return "Check-in feito! Bom dia e bora produzir! ☀️✅";
+    case "check_out":
+      return "Check-out feito! Boa noite! 🌙✅";
+    case "toggle_habit":
+      return `Hábito ${action.habitName} marcado como feito! ✅`;
+    case "complete_task":
+      return `Tarefa ${action.taskTitle} concluída! ✅`;
+    case "admin_todo":
+      return `Todo "${action.title}" adicionado ao projeto! 📋`;
+    case "edit_reminder":
+      return `Lembrete "${action.reminderTitle}" atualizado! ✏️`;
+    case "delete_reminder":
+      return `Lembrete "${action.reminderTitle}" excluído! 🗑️`;
+    case "resolve_reminder":
+      return `Lembrete "${action.reminderTitle}" resolvido! ✅`;
+    case "edit_task":
+      return `Tarefa "${action.taskTitle}" atualizada! ✏️`;
+    case "delete_task":
+      return `Tarefa "${action.taskTitle}" excluída! 🗑️`;
+    case "undo_task":
+      return `Tarefa "${action.taskTitle}" desmarcada! ↩️`;
+    case "edit_event":
+      return `Evento "${action.eventTitle}" atualizado! ✏️`;
+    case "delete_event":
+      return `Evento "${action.eventTitle}" excluído! 🗑️`;
+    case "edit_habit":
+      return `Hábito "${action.habitName}" atualizado! ✏️`;
+    case "delete_habit":
+      return `Hábito "${action.habitName}" excluído! 🗑️`;
+    case "undo_habit":
+      return `Hábito "${action.habitName}" desmarcado! ↩️`;
+    case "delete_transaction":
+      return `Transação excluída! 🗑️`;
+    case "edit_transaction":
+      return `Transação atualizada! ✏️`;
+    case "delete_meal": {
+      const labels: Record<string, string> = { breakfast: "Café da manhã", lunch: "Almoço", dinner: "Jantar", snack: "Lanche" };
+      return `${labels[action.mealType as string] || "Refeição"} excluído! 🗑️`;
+    }
+    case "edit_meal": {
+      const labels: Record<string, string> = { breakfast: "Café da manhã", lunch: "Almoço", dinner: "Jantar", snack: "Lanche" };
+      return `${labels[action.mealType as string] || "Refeição"} atualizado! ✏️`;
+    }
+    case "undo_water":
+      return `${Number(action.milliliters) || 250}ml de água removido! 💧↩️`;
+    case "undo_checkin":
+      return "Check-in desfeito! ↩️";
+    case "undo_checkout":
+      return "Check-out desfeito! Dia reaberto! ↩️";
+    case "navigate": {
+      const pageLabels: Record<string, string> = {
+        today: "início", month: "visão mensal", finance: "finanças", meals: "refeições",
+        training: "treino", room: "quarto", tools: "ferramentas", profile: "perfil",
+        settings: "configurações", agenda: "agenda", ranking: "ranking", social: "social",
+        messages: "mensagens",
+      };
+      return `Abrindo ${pageLabels[action.page as string] || action.page}! 🚀`;
+    }
+    case "select_character":
+      return `Personagem trocado pra ${action.characterName}! 🎭`;
+    case "select_room":
+      return `Quarto trocado pra ${action.roomName}! 🏠`;
+    case "list_today":
+      return "Gerando lista do dia...";
+    case "chat":
+      return (action.response as string) || "Não consegui gerar uma resposta.";
+    case "unknown":
+      return "Não entendi o que você quis dizer. Pode repetir?";
+    default:
+      return "Não entendi. Pode repetir?";
+  }
+}
+
+// ─── Context Cache (60s TTL) ────────────────────────────
+// Caches getUserContext result per user to avoid 13 DB queries every voice request.
+// Invalidated after 60s or explicitly via invalidateUserContextCache().
+const contextCacheGlobal = globalThis as typeof globalThis & {
+  __userContextCache?: Map<string, { result: string; timestamp: number }>;
+};
+if (!contextCacheGlobal.__userContextCache) {
+  contextCacheGlobal.__userContextCache = new Map();
+}
+const CONTEXT_CACHE_TTL = 60_000; // 60 seconds
+
+/** Call after actions that change user state (habit toggle, task create, etc.) */
+export function invalidateUserContextCache(userId: string): void {
+  contextCacheGlobal.__userContextCache?.delete(userId);
+}
+
+export async function getUserContext(userId: string, includeHistory: boolean = false): Promise<string> {
+  // Check cache (only for voice requests that include history)
+  if (includeHistory) {
+    const cached = contextCacheGlobal.__userContextCache?.get(userId);
+    if (cached && Date.now() - cached.timestamp < CONTEXT_CACHE_TTL) {
+      return cached.result;
+    }
+  }
+
+  const activeDate = await getActiveDate(userId);
+  const now = new Date();
+  const monthStart = format(startOfMonth(now), "yyyy-MM-dd");
+  const monthEnd = format(endOfMonth(now), "yyyy-MM-dd");
+
+  const yesterdayStr = format(subDays(now, 1), "yyyy-MM-dd");
+  const historyPromise = includeHistory ? getUserHistoricalData(userId, yesterdayStr) : null;
+
+  const [stats, habits, completions, meals, tasks, transactions, reminders, waterIntake, events, user, userRoom, ownedCharacters, ownedRooms] = await Promise.all([
+    prisma.userStats.findUnique({ where: { userId } }),
+    prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, icon: true, dailyFrequency: true } }),
+    prisma.completion.findMany({ where: { userId, date: activeDate } }),
+    prisma.meal.findMany({ where: { userId, date: activeDate }, select: { type: true, quality: true, note: true, caloriesKcal: true } }),
+    prisma.task.findMany({ where: { userId, date: activeDate }, select: { title: true, completed: true, priority: true } }),
+    prisma.transaction.findMany({ where: { userId, date: { gte: monthStart, lte: monthEnd } }, select: { type: true, amount: true } }),
+    prisma.reminder.findMany({ where: { userId, resolved: false, deletedAt: null }, select: { title: true, dueDate: true, amount: true }, orderBy: { dueDate: "asc" }, take: 10 }),
+    prisma.waterIntake.findUnique({ where: { userId_date: { userId, date: activeDate } } }),
+    prisma.event.findMany({ where: { userId, OR: [{ startDate: { gte: activeDate } }, { recurrence: { not: null } }] }, select: { title: true, startDate: true, startTime: true, endTime: true, recurrence: true, recurrenceEnd: true }, orderBy: { startDate: "asc" }, take: 50 }),
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+    prisma.userRoom.findFirst({ where: { userId }, include: { template: { select: { name: true } }, character: { select: { name: true } } } }),
+    prisma.userCharacterPurchase.findMany({ where: { userId }, include: { character: { select: { id: true, name: true } } } }),
+    prisma.userRoomPurchase.findMany({ where: { userId }, include: { template: { select: { id: true, name: true } } } }),
+  ]);
+
+  const habitsProgress = habits.map((h) => {
+    const comp = completions.find((c) => c.habitId === h.id);
+    const done = comp?.count ?? 0;
+    const total = h.dailyFrequency;
+    const status = done >= total
+      ? "✅ completo"
+      : done === 0
+        ? "⬜ pendente"
+        : `${done} de ${total} feito`;
+    return `${h.icon} ${h.name}: ${status}`;
+  });
+  const habitsCompleted = habits.filter((h) => {
+    const comp = completions.find((c) => c.habitId === h.id);
+    return (comp?.count ?? 0) >= h.dailyFrequency;
+  }).length;
+
+  const mealsSummary = meals.length > 0
+    ? `${meals.length} refeição(ões) — ${meals.filter((m) => m.quality === "healthy").length} saudável, ${meals.filter((m) => m.quality === "ok").length} ok, ${meals.filter((m) => m.quality === "heavy").length} pesada`
+    : "Nenhuma refeição registrada hoje";
+  const totalCalories = meals.reduce((sum, m) => sum + (m.caloriesKcal ?? 0), 0);
+
+  const tasksTotal = tasks.length;
+  const tasksDone = tasks.filter((t) => t.completed).length;
+  const tasksProgress = tasks.map((t) => {
+    const priorityLabel = t.priority === "high" ? "🔴" : t.priority === "medium" ? "🟡" : "🟢";
+    const status = t.completed ? "✅" : "⬜";
+    return `${priorityLabel} ${t.title}: ${status}`;
+  });
+
+  const monthIncome = transactions.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const monthExpense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+
+  const reminderLines = reminders.length > 0
+    ? reminders.map((r) => `   - ${r.title}${r.dueDate ? ` (vence ${r.dueDate})` : ""}${r.amount ? ` R$${r.amount.toFixed(2)}` : ""}`)
+    : ["   Nenhum lembrete pendente"];
+
+  const waterMl = waterIntake?.milliliters ?? 0;
+
+  // Expande eventos recorrentes para as próximas ocorrências
+  type EventEntry = { title: string; startDate: string; startTime: string | null; endTime: string | null };
+  const futureLimitDate = new Date(activeDate + "T12:00:00");
+  futureLimitDate.setDate(futureLimitDate.getDate() + 60);
+  const futureLimit = format(futureLimitDate, "yyyy-MM-dd");
+
+  const expandedEvents: EventEntry[] = [];
+  for (const e of events) {
+    if (!e.recurrence) {
+      expandedEvents.push(e);
+      continue;
+    }
+    let cur = new Date(e.startDate + "T12:00:00");
+    const endLimit = e.recurrenceEnd ? new Date(e.recurrenceEnd + "T12:00:00") : futureLimitDate;
+    let iterations = 0;
+    while (cur <= endLimit && iterations < 90) {
+      iterations++;
+      const ds = format(cur, "yyyy-MM-dd");
+      if (ds >= activeDate && ds <= futureLimit) expandedEvents.push({ title: e.title, startDate: ds, startTime: e.startTime, endTime: e.endTime });
+      if (e.recurrence === "daily") cur.setDate(cur.getDate() + 1);
+      else if (e.recurrence === "weekly") cur.setDate(cur.getDate() + 7);
+      else if (e.recurrence === "biweekly") cur.setDate(cur.getDate() + 14);
+      else if (e.recurrence === "monthly") cur.setMonth(cur.getMonth() + 1);
+      else break;
+    }
+  }
+  expandedEvents.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const todayEvents = expandedEvents.filter((e) => e.startDate === activeDate);
+  const upcomingEvents = expandedEvents.filter((e) => e.startDate > activeDate);
+  const eventLines = todayEvents.length > 0
+    ? todayEvents.map((e) => `   - ${e.title} (${e.startTime || "dia todo"}-${e.endTime || ""})`)
+    : ["   Nenhum evento hoje"];
+  const upcomingEventLines = upcomingEvents.slice(0, 10).map(
+    (e) => `   - ${e.title} em ${e.startDate}${e.startTime ? " às " + e.startTime : ""}`
+  );
+
+  const userIsAdmin = isAdmin(user?.email);
+
+  const lines = [
+    ...(userIsAdmin ? [`🔑 ADMIN: Sim — pode usar "admin_todo" para adicionar itens na lista do projeto`] : []),
+    `📊 STATS: Nível ${stats?.level ?? 1} ("${stats?.title ?? "Iniciante"}"), ${stats?.totalXp ?? 0} XP, ${stats?.totalCoins ?? 0} moedas`,
+    `🔥 STREAK: ${stats?.globalStreak ?? 0} dias seguidos (melhor: ${stats?.bestStreak ?? 0}), ${stats?.streakShields ?? 0} escudos`,
+    ``,
+    `📅 HOJE (${activeDate}):`,
+    `🎯 Hábitos: ${habitsCompleted}/${habits.length} completos`,
+    ...habitsProgress.map((h) => `   ${h}`),
+    `✅ Tarefas: ${tasksDone}/${tasksTotal} concluídas`,
+    ...tasksProgress.map((t) => `   ${t}`),
+    `🍽️ Refeições: ${mealsSummary}${totalCalories > 0 ? ` (~${Math.round(totalCalories)} kcal)` : ""}`,
+    `💧 Água: ${waterMl}ml`,
+    `📆 Eventos hoje:`,
+    ...eventLines,
+    ...(upcomingEventLines.length > 0 ? [`📆 Próximos eventos:`, ...upcomingEventLines] : []),
+    ``,
+    `🔔 LEMBRETES PENDENTES:`,
+    ...reminderLines,
+    ``,
+    `💰 FINANÇAS (mês):`,
+    `   Receitas: R$ ${monthIncome.toFixed(2)} | Despesas: R$ ${monthExpense.toFixed(2)} | Saldo: R$ ${(monthIncome - monthExpense).toFixed(2)}`,
+    ``,
+    `🏠 QUARTO:`,
+    `   Quarto atual: ${userRoom?.template?.name ?? "Nenhum"}`,
+    `   Personagem atual: ${userRoom?.character?.name ?? "Nenhum"}`,
+    `   Quartos disponíveis: ${ownedRooms.map((r) => r.template.name).join(", ") || "Nenhum"}`,
+    `   Personagens disponíveis: ${ownedCharacters.map((c) => c.character.name).join(", ") || "Nenhum"}`,
+  ];
+
+  if (historyPromise) {
+    const yesterdayData = await historyPromise;
+    lines.push("", "📆 ONTEM:", yesterdayData);
+  }
+
+  const result = lines.join("\n");
+
+  // Save to cache
+  if (includeHistory) {
+    contextCacheGlobal.__userContextCache?.set(userId, { result, timestamp: Date.now() });
+  }
+
+  return result;
+}

@@ -31,16 +31,34 @@ const ToolsPage = dynamic(() => import("@/app/tools/tools-client"), {
   ssr: false,
 });
 
+const AgendaPage = dynamic(() => import("@/app/agenda/agenda-client"), {
+  loading: () => <TabLoading />,
+  ssr: false,
+});
+
+const RoomPage = dynamic(() => import("@/app/room/room-client"), {
+  loading: () => <TabLoading />,
+  ssr: false,
+});
+
+const TrainingPage = dynamic(() => import("@/app/training/training-client"), {
+  loading: () => <TabLoading />,
+  ssr: false,
+});
+
 const TAB_COMPONENTS: Record<TabId, React.ComponentType> = {
   home: TodayPageClient,
   month: MonthPage,
+  agenda: AgendaPage,
   finance: FinancePage,
   meals: MealsPage,
   analytics: AnalyticsPage,
+  room: RoomPage,
   tools: ToolsPage,
+  training: TrainingPage,
 };
 
-const TAB_ORDER: TabId[] = ["home", "month", "finance", "meals", "analytics", "tools"];
+const TAB_ORDER: TabId[] = ["home", "month", "agenda", "finance", "meals", "analytics", "room", "tools", "training"];
 
 export function AppShell() {
   const { activeTab } = useTab();

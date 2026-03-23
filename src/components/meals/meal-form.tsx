@@ -1,14 +1,18 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Camera, Sparkles, Loader2, Pencil, Trash2, Check } from "lucide-react";
+import { X, Camera, ScanBarcode, Sparkles, Pencil, Trash2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEAL_TYPES, MEAL_QUALITIES } from "@/lib/constants";
 import { MealPhotoEstimateModal } from "./meal-photo-estimate-modal";
+import { MealBarcodeEstimateModal } from "./meal-barcode-estimate-modal";
 import { useMealTextEstimate } from "@/lib/hooks/use-meal-text-estimate";
+import { MicButton } from "@/components/voice/mic-button";
 import type { MealPhotoEstimateResult, MealPhotoEstimateItem } from "@/types/meal-estimate";
+import { emitBadgeUnlock, emitLevelUp } from "@/lib/badge-events";
+import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface EditMeal {
   id: string;
@@ -47,8 +51,9 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
 
   // Estimation state
   const [showEstimateModal, setShowEstimateModal] = useState(false);
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [estimateResult, setEstimateResult] = useState<MealPhotoEstimateResult | null>(null);
-  const [estimateSource, setEstimateSource] = useState<"photo" | "text" | null>(null);
+  const [estimateSource, setEstimateSource] = useState<"photo" | "text" | "barcode" | null>(null);
   const textEstimate = useMealTextEstimate();
 
   // Text estimate editing state (shown before applying)
@@ -69,6 +74,40 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   }, [pendingTextItems]);
 
   const isEditing = !!editMeal;
+  const autoEstimateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoEstimatedNote = useRef<string>("");
+
+  // Auto-estimate macros when note changes (2s debounce)
+  useEffect(() => {
+    if (autoEstimateTimer.current) {
+      clearTimeout(autoEstimateTimer.current);
+      autoEstimateTimer.current = null;
+    }
+
+    const trimmed = note.trim();
+    if (
+      trimmed.length >= 3 &&
+      !textEstimate.loading &&
+      !isEditingTextEstimate &&
+      !estimateResult &&
+      !isEditing &&
+      trimmed !== lastAutoEstimatedNote.current
+    ) {
+      autoEstimateTimer.current = setTimeout(async () => {
+        lastAutoEstimatedNote.current = trimmed;
+        const result = await textEstimate.estimate(note);
+        if (result) handleShowTextEstimate(result);
+      }, 2000);
+    }
+
+    return () => {
+      if (autoEstimateTimer.current) {
+        clearTimeout(autoEstimateTimer.current);
+        autoEstimateTimer.current = null;
+      }
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note, textEstimate.loading, isEditingTextEstimate, estimateResult, isEditing]);
 
   // Pre-fill form when editing or set default date
   useEffect(() => {
@@ -160,7 +199,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     setIsEditingTextEstimate(false);
   };
 
-  const handleApplyEstimate = (result: MealPhotoEstimateResult, source: "photo" | "text" = "photo") => {
+  const handleApplyEstimate = (result: MealPhotoEstimateResult, source: "photo" | "text" | "barcode" = "photo") => {
     setEstimateResult(result);
     setEstimateSource(source);
 
@@ -229,6 +268,8 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
         } else {
           const data = await res.json();
           onSuccess("Refeição registrada!", data.xp, data.coins);
+          if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
+          if (data.leveledUp) emitLevelUp(data.newLevel, data.newTitle);
         }
         onRefresh();
         handleClose();
@@ -248,8 +289,14 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     setNote("");
     setEstimateResult(null);
     setEstimateSource(null);
+    setShowBarcodeModal(false);
     setPendingTextItems([]);
     setIsEditingTextEstimate(false);
+    lastAutoEstimatedNote.current = "";
+    if (autoEstimateTimer.current) {
+      clearTimeout(autoEstimateTimer.current);
+      autoEstimateTimer.current = null;
+    }
     onClose();
   };
 
@@ -258,15 +305,15 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
         onClick={handleClose}
       >
         <div
-          className="bg-white dark:bg-zinc-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+          className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-6 pt-6 pb-2">
-            <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center justify-between px-5 pt-5 pb-2 flex-shrink-0">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
               {isEditing ? "Editar Refeição" : "Registrar Refeição"}
             </h2>
             <button
@@ -278,7 +325,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="flex-1 overflow-y-auto px-6 space-y-4 pb-2">
+            <div className="flex-1 overflow-y-auto px-5 space-y-3.5 pb-2">
               {/* Data */}
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -369,6 +416,11 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                       placeholder="Ex: 5 ovos, 1 tomate picado"
                     />
                   </div>
+                  <MicButton
+                    onTranscription={(t) => setNote(t)}
+                    disabled={textEstimate.loading}
+                    className="mt-0.5"
+                  />
                   <button
                     type="button"
                     disabled={!note.trim() || textEstimate.loading}
@@ -376,10 +428,10 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                       const result = await textEstimate.estimate(note);
                       if (result) handleShowTextEstimate(result);
                     }}
-                    className="mt-0.5 p-2.5 rounded-xl border border-zinc-700 text-zinc-400 hover:text-primary-400 hover:border-primary-500/50 transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                    className="mt-0.5 p-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-primary-400 hover:border-primary-500/50 transition-colors disabled:opacity-30 disabled:pointer-events-none"
                     title="Estimar macros do texto"
                   >
-                    {textEstimate.loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    {textEstimate.loading ? <DotSpinner size="sm" /> : <Sparkles className="w-4 h-4" />}
                   </button>
                 </div>
                 {textEstimate.error && (
@@ -395,16 +447,16 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                     <button
                       type="button"
                       onClick={handleCancelTextEstimate}
-                      className="text-xs text-zinc-500 hover:text-zinc-300"
+                      className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                     >
                       Cancelar
                     </button>
                   </div>
 
                   {pendingTextItems.map((item, i) => (
-                    <div key={i} className="p-3 rounded-lg bg-zinc-800/50 border border-zinc-700/50 space-y-2">
+                    <div key={i} className="p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50 space-y-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-zinc-100 flex-1 truncate">{item.name}</span>
+                        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 flex-1 truncate">{item.name}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveTextItem(i)}
@@ -421,7 +473,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                             value={item.estimatedPortion || ""}
                             onChange={(e) => handleUpdateTextItem(i, "estimatedPortion", e.target.value)}
                             placeholder="Ex: 150g"
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -430,7 +482,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                             type="number"
                             value={item.caloriesKcal || 0}
                             onChange={(e) => handleUpdateTextItem(i, "caloriesKcal", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -442,7 +494,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                             step="0.1"
                             value={item.macros?.proteinG || 0}
                             onChange={(e) => handleUpdateTextItem(i, "proteinG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -452,7 +504,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                             step="0.1"
                             value={item.macros?.carbsG || 0}
                             onChange={(e) => handleUpdateTextItem(i, "carbsG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                         <div>
@@ -462,7 +514,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                             step="0.1"
                             value={item.macros?.fatG || 0}
                             onChange={(e) => handleUpdateTextItem(i, "fatG", e.target.value)}
-                            className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 border border-zinc-600 focus:border-primary-500 focus:outline-none"
+                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -473,15 +525,15 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                   {pendingTextTotals && (
                     <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-semibold text-zinc-100">Total</span>
+                        <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Total</span>
                         <span className="text-sm font-bold text-primary-400">
                           {pendingTextTotals.caloriesKcal} kcal
                         </span>
                       </div>
                       <div className="flex gap-3 text-[11px] text-zinc-400">
-                        <span>P: <strong className="text-zinc-200">{pendingTextTotals.macros.proteinG}g</strong></span>
-                        <span>C: <strong className="text-zinc-200">{pendingTextTotals.macros.carbsG}g</strong></span>
-                        <span>G: <strong className="text-zinc-200">{pendingTextTotals.macros.fatG}g</strong></span>
+                        <span>P: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.proteinG}g</strong></span>
+                        <span>C: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.carbsG}g</strong></span>
+                        <span>G: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.fatG}g</strong></span>
                       </div>
                     </div>
                   )}
@@ -520,30 +572,40 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                         setEstimateSource(null);
                         setNote("");
                       }}
-                      className="text-xs text-zinc-500 hover:text-zinc-300"
+                      className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                     >
                       Remover
                     </button>
                   </div>
-                  <p className="text-sm font-semibold text-zinc-100 mt-1">
+                  <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 mt-1">
                     {estimateResult.totals.caloriesKcal} kcal — P:{estimateResult.totals.macros.proteinG}g C:{estimateResult.totals.macros.carbsG}g G:{estimateResult.totals.macros.fatG}g
                   </p>
                 </div>
               )}
 
-              {/* Estimate by photo button */}
-              <button
-                type="button"
-                onClick={() => setShowEstimateModal(true)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-700 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-500 transition-colors"
-              >
-                <Camera className="w-4 h-4" />
-                Estimar por foto (opcional)
-              </button>
+              {/* Estimation buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEstimateModal(true)}
+                  className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                >
+                  <Camera className="w-4 h-4" />
+                  Estimar por foto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBarcodeModal(true)}
+                  className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                >
+                  <ScanBarcode className="w-4 h-4" />
+                  Código de barras
+                </button>
+              </div>
             </div>
 
             {/* Sticky footer - always visible on mobile */}
-            <div className="px-6 py-4 border-t border-zinc-800">
+            <div className="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex-shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Salvando..." : isEditing ? "Atualizar Refeição" : "Salvar Refeição"}
               </Button>
@@ -556,6 +618,11 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
         isOpen={showEstimateModal}
         onClose={() => setShowEstimateModal(false)}
         onApply={(result) => handleApplyEstimate(result, "photo")}
+      />
+      <MealBarcodeEstimateModal
+        isOpen={showBarcodeModal}
+        onClose={() => setShowBarcodeModal(false)}
+        onApply={(result) => handleApplyEstimate(result, "barcode")}
       />
     </>
   );

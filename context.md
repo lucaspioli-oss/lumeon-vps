@@ -1,7 +1,7 @@
-# LifeQuest Planner — Project Context
+# Lumeon — Project Context
 
-> Comprehensive technical reference for the LifeQuest Planner codebase.
-> Last updated: February 2026.
+> Comprehensive technical reference for the Lumeon codebase.
+> Last updated: February 12, 2026.
 
 ---
 
@@ -32,30 +32,34 @@
 
 ## 1. Project Overview
 
-**LifeQuest Planner** is a gamified life management platform that combines habit tracking, task management, financial control, meal planning, water intake tracking, and productivity timers into a unified experience with XP, coins, levels, and streaks.
+**Lumeon** is a gamified life management platform that combines habit tracking, task management, financial control (manual + Open Finance via Pluggy), meal planning with AI, water intake tracking, reminders, and productivity timers into a unified experience with XP, coins, levels, and streaks.
 
-- **Name**: lifequest-planner
+- **Name**: lumeon
 - **Version**: 1.0.0
-- **Description**: "Gamified habit tracking for a better life"
+- **Description**: "Gamifique sua vida, evolua todos os dias"
 - **License**: MIT
 - **Language**: Portuguese (pt-BR) UI, English code
-- **Domain**: naturaltadala.online
+- **Domain**: lumeonapp.com
 - **Port**: 3000
 
 ### Core Modules
 
 | Module | Description |
 |--------|-------------|
-| **Habits** | Daily habits with monthly goals, streaks, completion tracking |
+| **Habits** | Daily habits with monthly goals, daily frequency, categories (general/medicine), streaks |
 | **Day System** | Check-in/check-out flow with daily status (pending/active/completed) |
 | **Tasks** | Priority-based task management with drag-and-drop reordering |
-| **Finance** | Income/expense tracking with categories, charts, summaries |
-| **Meals** | Meal logging with AI-powered macro estimation (photo & text) |
+| **Finance (Manual)** | Income/expense tracking with categories, charts, summaries |
+| **Finance (Open Finance)** | Bank connections via Pluggy SDK — automatic transactions, credit cards, loans |
+| **AI Financial Analysis** | GPT-powered spending insights with caching |
+| **Meals** | Meal logging with AI estimation (photo, text, barcode) |
 | **Meal Plans** | AI-generated dietary plans with TDEE calculation |
 | **Water** | Daily water intake tracking with configurable goals |
+| **Reminders** | Financial reminders with due dates, amounts, resolution tracking |
 | **Timers** | Pomodoro timer + work stopwatch with server persistence |
 | **Gamification** | XP, coins, 10+ levels, streaks, level-up celebrations |
 | **Dashboard** | Customizable widget grid with drag-and-drop layout |
+| **Admin** | Admin panel with user stats (email-based access) |
 
 ---
 
@@ -92,7 +96,13 @@
 ### AI Integration
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| OpenAI | 6.18.0 | Meal photo/text estimation, meal plan generation |
+| OpenAI | 6.18.0 | Meal estimation (photo/text/barcode), meal plan generation, financial analysis, transaction classification |
+
+### Open Finance
+| Technology | Version | Purpose |
+|------------|---------|---------|
+| pluggy-sdk | 0.83.0 | Pluggy API client (bank connections) |
+| react-pluggy-connect | 2.12.0 | Pluggy Connect widget for React |
 
 ### Drag & Drop
 | Technology | Version | Purpose |
@@ -107,15 +117,16 @@
 |------------|---------|---------|
 | date-fns | 4.1.0 | Date manipulation (pt-BR locale) |
 | zod | 4.3.6 | Schema validation |
+| html5-qrcode | 2.3.8 | Barcode scanning for meal estimation |
 
 ---
 
 ## 3. Directory Structure
 
 ```
-lifequest-planner/
+lumeon/
 ├── prisma/
-│   ├── schema.prisma              # Database schema (14 models)
+│   ├── schema.prisma              # Database schema (20 models + 1 enum)
 │   ├── seed.ts                    # Database seeding (demo user)
 │   └── migrations/                # Auto-generated migrations
 │
@@ -127,28 +138,31 @@ lifequest-planner/
 │   ├── app/                       # Next.js App Router
 │   │   ├── layout.tsx             # Root layout (providers, background, nav)
 │   │   ├── page.tsx               # Home page (auth redirect wrapper)
-│   │   ├── today-client.tsx       # Main today page (898 lines)
+│   │   ├── today-client.tsx       # Main today page (largest file)
 │   │   ├── loading.tsx            # Root loading state
 │   │   ├── globals.css            # Global styles, CSS vars, animations
 │   │   │
 │   │   ├── actions/
 │   │   │   └── auth.ts            # Server action: user registration
 │   │   │
-│   │   ├── api/                   # 38+ API route handlers
+│   │   ├── api/                   # 55 API route handlers
 │   │   │   ├── auth/[...nextauth]/route.ts
+│   │   │   ├── dashboard/         # Aggregated dashboard data
 │   │   │   ├── habits/            # CRUD + streak
 │   │   │   ├── completions/       # Toggle + list
 │   │   │   ├── day/               # Check-in/out + undo
 │   │   │   ├── tasks/             # CRUD + reorder + summary
-│   │   │   ├── meals/             # CRUD + AI estimation + plans + analytics
+│   │   │   ├── meals/             # CRUD + AI estimation (photo/text/barcode) + plans + analytics
 │   │   │   ├── water/             # Track intake
 │   │   │   ├── transactions/      # CRUD
 │   │   │   ├── categories/        # Financial categories
-│   │   │   ├── finance/           # Summary + chart data
+│   │   │   ├── finance/           # Summary + chart data + AI analysis + credit cards
+│   │   │   ├── pluggy/            # Open Finance (11 routes)
+│   │   │   ├── reminders/         # CRUD
+│   │   │   ├── timer/             # Pomodoro + work timer
 │   │   │   ├── stats/             # User stats
 │   │   │   ├── settings/          # User settings
-│   │   │   ├── dashboard/         # Aggregated dashboard data
-│   │   │   ├── timer/             # Pomodoro + work timer
+│   │   │   ├── admin/             # Admin stats
 │   │   │   └── server-time/       # Server time (public)
 │   │   │
 │   │   ├── welcome/page.tsx       # Landing page
@@ -160,29 +174,33 @@ lifequest-planner/
 │   │   ├── analytics/page.tsx     # Statistics & insights
 │   │   ├── tools/page.tsx         # Pomodoro & work timer
 │   │   ├── profile/page.tsx       # User profile
-│   │   └── settings/page.tsx      # User preferences
+│   │   ├── settings/page.tsx      # User preferences
+│   │   └── admin/page.tsx         # Admin panel
 │   │
-│   ├── components/                # 62 component files
-│   │   ├── auth/                  # Login/register forms
-│   │   ├── dashboard/             # Widget grid, insight cards
-│   │   ├── habits/                # Habit cards, forms, management
-│   │   ├── tasks/                 # Task cards, forms, week view
-│   │   ├── meals/                 # Meal forms, AI estimation, water, macros
-│   │   ├── finance/               # Transaction forms, charts, dashboards
-│   │   ├── layout/                # Header, bottom navigation
-│   │   ├── profile/               # Avatar, profile menu/dropdown
-│   │   ├── tools/                 # Pomodoro, work timer, floating widget
-│   │   ├── ui/                    # Reusable: button, card, input, badge, etc.
-│   │   ├── providers/             # Client-side context wrappers
+│   ├── components/                # 79 component files
+│   │   ├── auth/                  # Login/register forms (2)
+│   │   ├── dashboard/             # Widget grid, insight cards (6)
+│   │   ├── habits/                # Habit cards, forms, management (5)
+│   │   ├── tasks/                 # Task cards, forms, week view (5)
+│   │   ├── meals/                 # Meal forms, AI estimation, water, macros (12)
+│   │   ├── finance/               # Transactions, charts, Pluggy, Open Finance (19)
+│   │   ├── reminders/             # Reminder cards, forms, modals (3)
+│   │   ├── layout/                # Header, bottom navigation, app shell (3)
+│   │   ├── profile/               # Avatar, profile menu/dropdown (3)
+│   │   ├── tools/                 # Pomodoro, work timer, floating widget (3)
+│   │   ├── ui/                    # Reusable: button, card, input, badge, etc. (20)
+│   │   ├── providers/             # Client-side context wrappers (1)
 │   │   └── landing/               # Welcome page components
 │   │
 │   ├── contexts/                  # React Context providers
 │   │   ├── pomodoro-context.tsx   # Pomodoro timer state
-│   │   └── work-timer-context.tsx # Work timer state
+│   │   ├── work-timer-context.tsx # Work timer state
+│   │   └── tab-context.tsx        # Tab navigation state
 │   │
 │   ├── hooks/                     # Custom React hooks
 │   │   ├── use-server-date.ts     # Server date with cache
-│   │   └── useMealPlan.ts         # Meal plan CRUD operations
+│   │   ├── useMealPlan.ts         # Meal plan CRUD operations
+│   │   └── use-count-up.ts        # Animated count-up numbers
 │   │
 │   ├── lib/                       # Core utilities
 │   │   ├── auth.ts                # NextAuth configuration
@@ -194,10 +212,22 @@ lifequest-planner/
 │   │   ├── server-date.ts         # Server-side date utilities
 │   │   ├── tdee.ts                # TDEE & macros calculator
 │   │   ├── time-messages.ts       # Motivational check-in/out messages
+│   │   ├── actions.ts             # Shared server actions
+│   │   ├── admin.ts               # Admin email whitelist helper
+│   │   ├── last-seen.ts           # User last-seen tracking
+│   │   ├── ai-classify.ts         # AI transaction classification
+│   │   ├── ai-financial-analysis.ts # AI financial analysis with caching
+│   │   ├── ai-usage.ts            # AI token/cost tracking
+│   │   ├── pluggy.ts              # Pluggy SDK client
+│   │   ├── pluggy-sync.ts         # Pluggy data sync logic
+│   │   ├── pluggy-categories.ts   # Pluggy category mapping
+│   │   ├── pluggy-filter.ts       # Pluggy transaction filters
+│   │   ├── category-groups.ts     # Financial category grouping
 │   │   ├── hooks/                 # Library-level hooks
 │   │   │   ├── use-macros-summary.ts
 │   │   │   ├── use-meal-photo-estimate.ts
 │   │   │   ├── use-meal-text-estimate.ts
+│   │   │   ├── use-meal-barcode-estimate.ts
 │   │   │   ├── use-pomodoro-sound.ts
 │   │   │   └── use-reward-sound.ts
 │   │   └── validations/
@@ -207,23 +237,24 @@ lifequest-planner/
 │   │   ├── meals/
 │   │   │   ├── estimateFromPhoto.ts    # OpenAI Vision API
 │   │   │   ├── estimateFromText.ts     # OpenAI text completion
+│   │   │   ├── estimateFromBarcode.ts  # Barcode → AI estimation
 │   │   │   └── normalizeEstimateResult.ts
 │   │   └── mealPlan/
 │   │       └── generateMealPlan.ts     # AI meal plan generation
 │   │
 │   └── types/                     # TypeScript definitions
-│       ├── index.ts               # Core types (Habit, Day, Task, etc.)
+│       ├── index.ts               # Core types (Habit, Day, Task, Pluggy, Reminder, etc.)
 │       ├── next-auth.d.ts         # NextAuth type augmentation
 │       ├── meal-estimate.ts       # Meal estimation types
 │       └── meal-plan.ts           # Meal plan types
 │
-├── middleware.ts                   # Route auth & redirects
+├── middleware.ts                   # Route auth, redirects, admin protection
 ├── package.json
 ├── tsconfig.json                   # Path alias: @/* → ./src/*
-├── tailwind.config.ts              # Cyberpunk Neon Red theme
+├── tailwind.config.ts              # Cyberpunk Controlled violet theme
 ├── next.config.ts                  # Strict mode, ignore build errors
 ├── postcss.config.mjs
-└── .env                            # DATABASE_URL, NEXTAUTH_*, OPENAI_API_KEY
+└── .env                            # DATABASE_URL, NEXTAUTH_*, OPENAI_*, PLUGGY_*
 ```
 
 ---
@@ -234,8 +265,11 @@ lifequest-planner/
 ```
 DATABASE_URL=postgresql://...       # Supabase PostgreSQL connection
 NEXTAUTH_SECRET=...                 # JWT signing key
-NEXTAUTH_URL=https://naturaltadala.online
-OPENAI_API_KEY=...                  # For meal estimation & plan generation
+NEXTAUTH_URL=https://lumeonapp.com
+OPENAI_API_KEY=...                  # For meal estimation, plan generation, financial analysis
+PLUGGY_CLIENT_ID=...                # Pluggy Open Finance
+PLUGGY_CLIENT_SECRET=...            # Pluggy Open Finance
+ADMIN_EMAILS=...                    # Comma-separated admin emails (optional)
 ```
 
 ### next.config.ts
@@ -271,7 +305,7 @@ OPENAI_API_KEY=...                  # For meal estimation & plan generation
 
 **Provider**: PostgreSQL (Supabase)
 **File**: `prisma/schema.prisma`
-**Models**: 14 total
+**Models**: 20 total + 1 enum
 
 ### Core Models
 
@@ -282,23 +316,28 @@ model User {
   name        String?
   email       String   @unique
   password    String                        # bcryptjs hashed
+  lastSeenAt  DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   # Relations: habits, completions, days, stats, settings, transactions,
-  #            categories, meals, tasks, waterIntakes, mealPlan,
-  #            workTimerState, pomodoroState
+  #            categories, meals, tasks, waterIntakes, mealPlan, reminders,
+  #            workTimerState, pomodoroState, pluggyItems, merchantCategories,
+  #            aiUsageLogs, aiFinancialAnalysis
 }
 ```
 
 #### Habit
 ```prisma
 model Habit {
-  id          String   @id @default(cuid())
-  name        String
-  icon        String   @default("🎯")       # Emoji icon
-  monthlyGoal Int      @default(30)          # Target days per month
-  userId      String
-  completions Completion[]
+  id             String @id @default(cuid())
+  name           String
+  icon           String @default("🎯")       # Emoji icon
+  monthlyGoal    Int    @default(30)          # Target days per month
+  dailyFrequency Int    @default(1)           # Times per day (1 = binary)
+  category       String @default("general")   # "general" | "medicine"
+  time           String?                      # HH:MM preferred time
+  userId         String
+  completions    Completion[]
   @@index([userId])
 }
 ```
@@ -322,6 +361,7 @@ model Completion {
   id      String @id @default(cuid())
   habitId String
   date    String                             # YYYY-MM-DD format
+  count   Int    @default(1)                 # Times completed this day
   userId  String
   @@unique([habitId, date])
 }
@@ -343,12 +383,16 @@ model UserStats {
 #### Settings
 ```prisma
 model Settings {
-  id              String @id @default(cuid())
-  checkInTime     String @default("06:00")
-  checkOutTime    String @default("22:00")
-  waterGoalMl     Int    @default(2500)
-  dashboardLayout Json?                      # Widget layout (V3)
-  userId          String @unique
+  id                  String  @id @default(cuid())
+  checkInTime         String  @default("06:00")
+  checkOutTime        String  @default("22:00")
+  waterGoalMl         Int     @default(2500)
+  dashboardLayout     Json?                      # Widget layout (V3)
+  mealPlanDismissed   Boolean @default(false)
+  macrosDismissed     Boolean @default(false)
+  macroGoals          Json?                      # { calories, protein, carbs, fat }
+  openFinanceEnabled  Boolean @default(false)
+  userId              String  @unique
 }
 ```
 
@@ -371,15 +415,122 @@ model Category {
 #### Transaction
 ```prisma
 model Transaction {
-  id         String @id @default(cuid())
-  type       String                          # "income" | "expense"
-  amount     Float
-  date       String                          # YYYY-MM-DD
-  note       String?
-  userId     String
-  categoryId String
+  id                String @id @default(cuid())
+  type              String                   # "income" | "expense"
+  amount            Float
+  date              String                   # YYYY-MM-DD
+  note              String?
+  userId            String
+  categoryId        String
+  pluggyTransaction PluggyTransaction?       # Link to Open Finance
   @@index([userId, date])
   @@index([userId, categoryId])
+}
+```
+
+### Open Finance Models (Pluggy)
+
+#### PluggyItem
+```prisma
+model PluggyItem {
+  id              String @id @default(cuid())
+  pluggyItemId    String @unique
+  connectorName   String?
+  connectorId     Int?
+  status          String @default("CONNECTING") # CONNECTING | CONNECTED | UPDATING | ERROR | DISCONNECTED
+  lastSyncAt      DateTime?
+  errorMessage    String?
+  userId          String
+  accounts        PluggyAccount[]
+  loans           PluggyLoan[]
+  @@index([userId])
+}
+```
+
+#### PluggyAccount
+```prisma
+model PluggyAccount {
+  id                   String  @id @default(cuid())
+  pluggyAccountId      String  @unique
+  type                 String                  # BANK | CREDIT
+  subtype              String?                 # SAVINGS_ACCOUNT | CHECKING_ACCOUNT | CREDIT_CARD
+  name                 String
+  balance              Float   @default(0)
+  currencyCode         String  @default("BRL")
+  creditLimit          Float?
+  availableCreditLimit Float?
+  minimumPayment       Float?
+  balanceDueDate       String?                 # YYYY-MM-DD
+  balanceCloseDate     String?                 # YYYY-MM-DD
+  billDueDay           Int?                    # 1-31 (manual)
+  billClosingDay       Int?                    # 1-31 (manual)
+  pluggyItemId         String
+  transactions         PluggyTransaction[]
+}
+```
+
+#### PluggyTransaction
+```prisma
+model PluggyTransaction {
+  id                  String @id @default(cuid())
+  pluggyTransactionId String @unique
+  description         String
+  descriptionRaw      String?
+  amount              Float
+  date                String                   # YYYY-MM-DD
+  type                String                   # DEBIT | CREDIT
+  status              String @default("POSTED") # PENDING | POSTED
+  category            String?
+  paymentMethod       String?
+  aiCategory          String?                  # AI-classified sub-category
+  aiEmoji             String?                  # AI-assigned emoji
+  aiMerchant          String?                  # AI-detected merchant name
+  pluggyAccountId     String
+  transactionId       String? @unique          # Link to manual Transaction
+}
+```
+
+#### PluggyLoan
+```prisma
+model PluggyLoan {
+  id                    String @id @default(cuid())
+  pluggyLoanId          String @unique
+  productName           String
+  type                  String?
+  contractAmount        Float?
+  outstandingBalance    Float?
+  monthlyPayment        Float?
+  CET                   Float?                 # Custo Efetivo Total (annual %)
+  totalInstallments     Int?
+  paidInstallments      Int?
+  dueInstallments       Int?
+  pluggyItemId          String
+}
+```
+
+#### MerchantCategory
+```prisma
+model MerchantCategory {
+  id            String @id @default(cuid())
+  merchantKey   String                         # Normalized pattern (e.g., "CLAUDE.AI")
+  merchantName  String                         # Readable name
+  aiCategory    String                         # Sub-category
+  aiEmoji       String
+  macroGroup    String                         # Macro group ID
+  userId        String
+  @@unique([userId, merchantKey])
+}
+```
+
+#### PluggyWebhookLog
+```prisma
+model PluggyWebhookLog {
+  id        String @id @default(cuid())
+  eventId   String
+  event     String
+  itemId    String?
+  payload   Json
+  status    String @default("received")        # received | processed | error
 }
 ```
 
@@ -438,12 +589,13 @@ model WaterIntake {
 model MealPlan {
   id              String @id @default(cuid())
   userId          String @unique
-  objective       String                     # Weight loss, muscle gain, etc.
+  objective       String
   mealsPerDay     Int
   heightCm        Int?
   weightKg        Float?
   age             Int?
   goalWeightKg    Float?
+  deadlineWeeks   Int?
   dailyCalories   Int?
   dailyProteinG   Float?
   dailyCarbsG     Float?
@@ -458,7 +610,7 @@ model MealPlan {
 }
 ```
 
-### Task Model
+### Task & Reminder Models
 
 #### Task
 ```prisma
@@ -475,6 +627,23 @@ model Task {
   userId      String
   @@index([userId, date])
   @@index([userId, completed])
+}
+```
+
+#### Reminder
+```prisma
+model Reminder {
+  id         String    @id @default(cuid())
+  title      String
+  note       String?
+  amount     Float?
+  dueDate    String?
+  resolved   Boolean   @default(false)
+  resolvedAt DateTime?
+  deletedAt  DateTime?                       # Soft delete
+  userId     String
+  @@index([userId])
+  @@index([userId, resolved])
 }
 ```
 
@@ -510,6 +679,37 @@ model PomodoroState {
 }
 ```
 
+### AI Tracking
+
+#### AiUsageLog
+```prisma
+enum AiUsageType {
+  meal_plan_generate | meal_plan_adjust | meal_estimate_text |
+  meal_estimate_photo | transaction_classify | financial_analysis
+}
+
+model AiUsageLog {
+  id           String      @id @default(cuid())
+  userId       String
+  type         AiUsageType
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  costCents    Float       @default(0)
+  metadata     Json?
+}
+```
+
+#### AiFinancialAnalysis
+```prisma
+model AiFinancialAnalysis {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  analysisJson Json
+  dataHash     String
+  expiresAt    DateTime                      # Cache expiration
+}
+```
+
 ---
 
 ## 6. Authentication & Middleware
@@ -517,7 +717,7 @@ model PomodoroState {
 ### NextAuth Configuration (`src/lib/auth.ts`)
 - **Strategy**: JWT (not database sessions)
 - **Provider**: Credentials (email + password)
-- **Password**: bcryptjs hash comparison
+- **Password**: bcryptjs hash comparison (12 salt rounds)
 - **Callbacks**: JWT callback adds `userId`, Session callback exposes it
 - **Login page**: `/login`
 
@@ -546,14 +746,11 @@ registerSchema: {
 ```
 
 ### Middleware (`middleware.ts`)
-- **Public routes**: `/welcome`, `/login`, `/cadastro`, `/api/auth/*`
+- **Public routes**: `/welcome`, `/login`, `/cadastro`, `/api/auth/*`, `/api/pluggy/webhook`
 - **Logged-in users** on `/login` or `/cadastro` → redirect to `/`
 - **Unauthenticated users** on protected routes → redirect to `/welcome`
+- **Admin protection**: `/admin` and `/api/admin/*` → only ADMIN_EMAILS
 - **Matcher**: Excludes `_next/static`, `_next/image`, `favicon.ico`, static files
-
-### Demo User (seeded)
-- Email: `demo@lifequest.app`
-- Password: `Demo123!`
 
 ---
 
@@ -590,6 +787,7 @@ Levels above 10 use roman numeral suffixes (Lenda II, Lenda III, etc.).
 | Complete a task | 3 | 0 |
 | Drink water (per glass) | 1 | 0 |
 | Reach water goal (daily) | 5 | 1 |
+| Resolve a reminder | 3 | 0 |
 
 ### Level Functions (`src/lib/levels.ts`)
 - `calculateLevel(totalXp)` → `{ level, title }`
@@ -601,7 +799,6 @@ Levels above 10 use roman numeral suffixes (Lenda II, Lenda III, etc.).
 - `LevelUpModal` component with confetti animation (50 particles)
 - Reward sound (`/sounds/reward.m4a`)
 - Trophy icon with gradient background
-- Custom confetti colors: #E02B2B, #FF2E2E, #FFD700, #00D4FF, #FF6B9D, #9333EA
 
 ---
 
@@ -609,7 +806,7 @@ Levels above 10 use roman numeral suffixes (Lenda II, Lenda III, etc.).
 
 All routes require authentication unless marked (public). All use server-side dates via `getServerDate()`.
 
-### Habits
+### Habits (6 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
@@ -620,26 +817,24 @@ All routes require authentication unless marked (public). All use server-side da
 | DELETE | `/api/habits/[id]` | Delete habit | `{ success: true }` |
 | GET | `/api/habits/[id]/streak` | Get habit streak | `{ streak: number }` |
 
-### Completions
+### Completions (2 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
 | GET | `/api/completions` | Get completions | `Completion[]` (query: ?date or ?year&month) |
 | POST | `/api/completions/toggle` | Toggle completion | `{ completed, xp, coins, leveledUp }` |
 
-Toggle flow: If completion exists → delete + remove XP/coins. If not → create + award XP/coins + check level-up.
-
-### Day Management
+### Day Management (5 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
 | GET | `/api/day` | Get today's day | `Day \| null` |
 | POST | `/api/day/check-in` | Start day | `Day + timeMessage` |
 | POST | `/api/day/check-out` | End day | `Day + streak + bonus info` |
-| POST | `/api/day/undo-checkin` | Cancel check-in | `Day` (fails if habits already marked) |
-| POST | `/api/day/undo-checkout` | Cancel check-out | `Day` (removes bonus XP/coins if earned) |
+| POST | `/api/day/undo-checkin` | Cancel check-in | `Day` |
+| POST | `/api/day/undo-checkout` | Cancel check-out | `Day` |
 
-### Tasks
+### Tasks (5 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
@@ -650,7 +845,7 @@ Toggle flow: If completion exists → delete + remove XP/coins. If not → creat
 | POST | `/api/tasks/reorder` | Reorder task | `{ success: true }` |
 | GET | `/api/tasks/summary` | Today's stats | `{ totalToday, completedToday, pendingToday }` |
 
-### Meals
+### Meals (11 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
@@ -660,11 +855,12 @@ Toggle flow: If completion exists → delete + remove XP/coins. If not → creat
 | DELETE | `/api/meals/[id]` | Delete meal | `{ success: true }` |
 | GET | `/api/meals/summary` | Meal counts today | `{ mealsToday, healthyCount, okCount, heavyCount }` |
 | GET | `/api/meals/macros-summary` | Macro totals | `{ todayTotals, byMealTypeToday, last7Days }` |
-| POST | `/api/meals/estimate-text` | AI text estimation | OpenAI result with items/macros |
-| POST | `/api/meals/estimate-photo` | AI photo estimation | OpenAI result with items/macros |
+| POST | `/api/meals/estimate-text` | AI text estimation | Items with macros |
+| POST | `/api/meals/estimate-photo` | AI photo estimation | Items with macros |
+| POST | `/api/meals/estimate-barcode` | Barcode → AI estimation | Items with macros |
 | GET | `/api/meals/analytics` | Meal analytics | `{ chartData, typeBreakdown, qualityBreakdown, streak }` |
 
-### Meal Plans (AI-Generated)
+### Meal Plans (3 routes)
 
 | Method | Route | Purpose | Limits |
 |--------|-------|---------|--------|
@@ -673,7 +869,7 @@ Toggle flow: If completion exists → delete + remove XP/coins. If not → creat
 | POST | `/api/meals/plan/generate` | Generate new plan | Max 3 generations |
 | POST | `/api/meals/plan/adjust` | Adjust existing plan | Max 3 adjustments |
 
-### Water
+### Water (1 route, 3 methods)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
@@ -681,29 +877,48 @@ Toggle flow: If completion exists → delete + remove XP/coins. If not → creat
 | POST | `/api/water` | Add water | `{ waterIntake, xp, coins, stats, leveledUp? }` |
 | DELETE | `/api/water` | Remove water | `{ milliliters, goalReached }` |
 
-### Finance
+### Finance — Manual (10 routes)
 
 | Method | Route | Purpose | Response |
 |--------|-------|---------|----------|
-| GET | `/api/categories` | Get categories | `Category[]` (creates defaults if none) |
+| GET | `/api/categories` | Get categories | `Category[]` |
 | GET | `/api/transactions` | List transactions | `Transaction[]` (query: ?date or ?month) |
 | POST | `/api/transactions` | Create transaction | `{ transaction, xp, coins }` |
 | PUT | `/api/transactions/[id]` | Update transaction | `Transaction` |
 | DELETE | `/api/transactions/[id]` | Delete transaction | `{ success: true }` |
-| GET | `/api/finance/summary` | Financial summary | `{ totalIncome, totalExpense, balance, todayExpense }` |
+| GET | `/api/finance/summary` | Financial summary | `{ totalIncome, totalExpense, periodBalance, currentBalance, todayExpense, bankBalance }` |
 | GET | `/api/finance/chart-data` | Chart data | `{ chartData, categoryBreakdown }` (query: ?period) |
+| GET | `/api/finance/category-transactions` | Transactions by category | `Transaction[]` |
+| GET | `/api/finance/type-transactions` | Transactions by type | `Transaction[]` |
+| POST | `/api/finance/ai-analysis` | AI financial analysis | Cached analysis JSON |
+| GET | `/api/finance/credit-cards` | Credit card summaries | Credit card data |
 
-### User & Stats
+### Finance — Open Finance / Pluggy (11 routes)
 
-| Method | Route | Purpose | Auth |
-|--------|-------|---------|------|
-| GET | `/api/stats` | User stats | Yes |
-| GET | `/api/settings` | User settings | Yes |
-| PUT | `/api/settings` | Update settings | Yes |
-| GET | `/api/dashboard` | Aggregated dashboard data | Yes |
-| GET | `/api/server-time` | Server time | **Public** |
+| Method | Route | Purpose |
+|--------|-------|---------|
+| GET | `/api/pluggy/connect-token` | Get Pluggy Connect widget token |
+| POST | `/api/pluggy/webhook` | Receive Pluggy webhooks **(public)** |
+| GET | `/api/pluggy/items` | List bank connections |
+| GET | `/api/pluggy/items/[itemId]` | Get single connection |
+| DELETE | `/api/pluggy/items/[itemId]` | Remove connection |
+| POST | `/api/pluggy/items/[itemId]/sync` | Force sync connection |
+| GET | `/api/pluggy/transactions` | List bank transactions |
+| GET | `/api/pluggy/accounts` | List bank accounts |
+| GET | `/api/pluggy/loans` | List loans |
+| POST | `/api/pluggy/classify` | AI-classify transactions |
+| GET | `/api/pluggy/finance-summary` | Open Finance summary |
 
-### Timers
+### Reminders (2 routes)
+
+| Method | Route | Purpose |
+|--------|-------|---------|
+| GET | `/api/reminders` | List reminders |
+| POST | `/api/reminders` | Create reminder |
+| PUT | `/api/reminders/[id]` | Update/resolve reminder |
+| DELETE | `/api/reminders/[id]` | Soft delete reminder |
+
+### Timers (2 routes)
 
 | Method | Route | Purpose |
 |--------|-------|---------|
@@ -712,23 +927,35 @@ Toggle flow: If completion exists → delete + remove XP/coins. If not → creat
 | GET | `/api/timer/work` | Get work timer state |
 | PUT | `/api/timer/work` | Update work timer state |
 
+### User, Stats & Admin (5 routes)
+
+| Method | Route | Purpose | Auth |
+|--------|-------|---------|------|
+| GET | `/api/stats` | User stats | Yes |
+| GET | `/api/settings` | User settings | Yes |
+| PUT | `/api/settings` | Update settings | Yes |
+| GET | `/api/dashboard` | Aggregated dashboard data | Yes |
+| GET | `/api/admin/stats` | Admin statistics | Admin only |
+| GET | `/api/server-time` | Server time | **Public** |
+
 ---
 
 ## 9. Pages & Routing
 
 | Path | File | Auth | Description |
 |------|------|------|-------------|
-| `/` | `app/page.tsx` + `today-client.tsx` | Yes | Main dashboard: habits, tasks, finance, meals, water |
+| `/` | `app/page.tsx` + `today-client.tsx` | Yes | Main dashboard: habits, tasks, finance, meals, water, reminders |
 | `/welcome` | `app/welcome/page.tsx` | No | Landing page with features overview |
 | `/login` | `app/login/page.tsx` | No | Login form (email + password) |
 | `/cadastro` | `app/cadastro/page.tsx` | No | Registration form with password validation |
 | `/month` | `app/month/page.tsx` | Yes | Monthly habit calendar with SVG area chart |
-| `/finance` | `app/finance/page.tsx` | Yes | Finance dashboard with charts |
+| `/finance` | `app/finance/page.tsx` | Yes | Finance dashboard with charts + Open Finance |
 | `/meals` | `app/meals/page.tsx` | Yes | Meal tracking, AI estimation, water |
 | `/analytics` | `app/analytics/page.tsx` | Yes | Statistics and insights |
 | `/tools` | `app/tools/page.tsx` | Yes | Pomodoro timer + work stopwatch |
 | `/profile` | `app/profile/page.tsx` | Yes | User profile with stats and avatar |
-| `/settings` | `app/settings/page.tsx` | Yes | Check-in/out times, water goal, dashboard layout |
+| `/settings` | `app/settings/page.tsx` | Yes | Check-in/out times, water goal, macro goals, Open Finance toggle |
+| `/admin` | `app/admin/page.tsx` | Admin | Admin panel with user/system stats |
 
 ### Root Layout (`app/layout.tsx`)
 Wraps all pages with:
@@ -736,6 +963,7 @@ Wraps all pages with:
 - `ClientProviders` (Pomodoro + WorkTimer contexts)
 - `BottomNav` (fixed bottom navigation)
 - HTML has `class="dark"` always (dark mode only)
+- Font: Inter via `next/font/google`
 
 ### Bottom Navigation Items
 - Home (`/`) — Home icon
@@ -749,326 +977,196 @@ Wraps all pages with:
 
 ## 10. Components Reference
 
-### Auth Components (`components/auth/`)
+### Auth Components (`components/auth/`) — 2 files
 
 #### LoginForm
-- Email + password inputs
-- Show/hide password toggle (Eye icon)
+- Email + password inputs with show/hide toggle
 - "Registered" success message from signup redirect
 - Uses `signIn` from NextAuth
-- Link to `/cadastro`
 
 #### RegisterForm
 - Name, email, password, confirm password
-- Real-time password strength indicators:
-  - Min 8 characters
-  - 1 uppercase letter
-  - 1 number
-- Show/hide password toggle
+- Real-time password strength indicators (min 8 chars, 1 uppercase, 1 number)
 
-### Dashboard Components (`components/dashboard/`)
+### Dashboard Components (`components/dashboard/`) — 6 files
 
-#### DashboardGrid (534 lines)
+#### DashboardGrid
 - Multi-container drag-and-drop layout (3 columns on desktop)
-- Uses `@dnd-kit/core` with custom collision detection
-- Auto-saves layout to `localStorage` and server (`Settings.dashboardLayout`)
+- `@dnd-kit/core` with custom collision detection
+- Auto-saves layout to `localStorage` and server
 - Edit mode with drag handles, close buttons, add widgets modal
-- Widget size tiers via `data-widget-size` attribute (xs/sm/md)
 
 #### StatsInsightCard
-- Displays: level, title, total XP, total coins
-- Gradient background: primary-500/10 → purple-500/10
+- Level, title, total XP, total coins with gradient background
 
 #### HabitsInsightCard
-- Displays: completed/total, progress bar, current/best streak
-- Gradient progress bar: from-primary-500 to-rose-400
+- Completed/total, progress bar, current/best streak
 
 #### AddWidgetsModal
-- Column selector (left/center/right)
-- Shows hidden widgets with metadata
-- Plus button to add each widget
+- Column selector, hidden widgets list, add button
 
 #### SortableWidgetCard
-- `@dnd-kit/sortable` integration
-- Edit mode: outline highlight, drag handle, close button
+- `@dnd-kit/sortable` integration with edit mode
 
-### Habit Components (`components/habits/`)
+### Habit Components (`components/habits/`) — 5 files
 
 #### HabitCard
-- Icon emoji (3xl), name + progress count
+- Icon emoji, name, progress count
 - Flame badge for active streaks
 - Large circular toggle button (w-14 h-14)
-- Progress bar (h-2)
 - Undo strip when completed
 - Glow on active: `shadow-[0_0_12px_var(--glow-primary)]`
 
-#### HabitList
-- Maps HabitCard components
-- Empty state: "Nenhum hábito ainda"
+#### HabitList — Maps HabitCard components
+#### HabitForm — Bottom sheet (mobile) / centered modal (desktop), 12 emoji options
+#### HabitManagementModal — Full CRUD, inline editing, deletion confirmation
+#### WeeklyPulseBanner — Weekly habit pulse summary
 
-#### HabitForm
-- Bottom sheet (mobile) / centered modal (desktop)
-- 12 emoji options: 🎯 💪 📚 🏃 🧘 💧 🥗 😴 ✍️ 🎨 🎵 💰
-- Fields: name, icon, monthly goal (1-31)
+#### MedicineChecklistCard (`components/meals/`)
+- Medicine-category habit checklist with time display
 
-#### HabitManagementModal
-- Full modal with all habits listed
-- Add, edit, delete operations inline
-- Emoji picker with ring highlight
-- Confirmation for deletion
-
-### Task Components (`components/tasks/`)
+### Task Components (`components/tasks/`) — 5 files
 
 #### TaskCard
 - Left border color-coded by priority (low=green, medium=yellow, high=red)
-- Drag handle (GripVertical), checkbox, title, time
+- Drag handle, checkbox, title, time
 - Completed: opacity-60 + strikethrough
-- Delete button on hover
 
-#### TaskForm
-- Title input, priority selector (color buttons), time input
-- Bottom sheet animation
+#### TaskCardHabitStyle — Alternative task card with habit-style layout
+#### TaskForm — Title, priority selector, time input, bottom sheet animation
+#### TaskQuickCard — Today's completed/total count with progress bar
+#### WeekView — 7-day responsive grid (1 col mobile → 7 cols desktop)
 
-#### TaskQuickCard
-- Today's completed/total count
-- Progress bar
-- Compact grid showing counts
+### Meal Components (`components/meals/`) — 12 files
 
-#### WeekView
-- 7-day responsive grid (1 col mobile → 7 cols desktop)
-- Today indicator: `ring-2 ring-primary-500`
-- Task cards per day with add button
+#### MealForm — Meal type selector, quality, macros input
+#### MealPhotoEstimateModal — Camera/image upload + AI estimation via OpenAI Vision
+#### MealBarcodeEstimateModal — Barcode scanner (html5-qrcode) + AI estimation
+#### MealPlanCard — Displays AI-generated weekly meal plan
+#### MealPlanWizardModal — Multi-step wizard for plan generation
+#### MealPlanAdjustModal — Text-based plan modification
+#### MacrosSummaryCard — Macro breakdown with progress bars
+#### MacrosQuickCard — Compact macro overview for dashboard
+#### MealQuickCard — Meals today (X/4) with quality categories
+#### TodayMealsList — Timeline view of today's meals
+#### WaterCard — Daily intake tracker with goal visualization
+#### WaterQuickModal — Quick water intake options (250ml, 500ml, 750ml, 1L)
 
-### Meal Components (`components/meals/`)
+### Finance Components (`components/finance/`) — 19 files
 
-#### MealQuickCard
-- Meals today (X/4)
-- Three quality categories (🟢 Healthy, 🟡 OK, 🔴 Heavy)
+#### FinanceDashboardCard — Balance, mini chart, income/expense indicators
+#### FinanceQuickCard — Month balance, income/expense boxes
+#### FinanceMiniChart — SVG mini area chart (7 days)
+#### TransactionForm — Type, amount, category, note
+#### TransactionList — Transaction history
+#### TransactionManagementModal — Full transaction management
+#### BalanceLineChart — Multi-period balance chart
+#### CategoryDonutChart — Category breakdown donut
+#### IncomeExpenseBarChart — Income vs expense bars
+#### CategoryTransactionsModal — Drill-down by category
+#### IncomeExpenseDetailModal — Drill-down by type
+#### AiAnalysisModal — AI financial analysis display
+#### BankConnectionCard — Pluggy bank connection card
+#### PluggyConnectModal — Pluggy Connect widget wrapper
+#### PluggyTransactionsList — Open Finance transactions
+#### PluggyFinanceSummaryCard — Open Finance summary
+#### CreditCardSummaryCard — Credit card details (limit, balance, due dates)
+#### LoanSummaryCard — Loan details (CET, installments, balance)
+#### OpenFinanceSection — Open Finance tab container
 
-#### MealForm
-- Meal type selector, quality selector
-- Macros input (calories, protein, carbs, fat)
-- Optional notes
+### Reminder Components (`components/reminders/`) — 3 files
 
-#### MealPhotoEstimateModal
-- Camera/image upload
-- Plate size selector (small/medium/large)
-- AI-powered macro estimation via OpenAI Vision
+#### ReminderCard — Title, amount, due date, resolve button
+#### ReminderForm — Title, note, amount, due date inputs
+#### ReminderDetailModal — Full reminder details
 
-#### MealPlanCard
-- Displays AI-generated weekly meal plan
-
-#### MealPlanWizardModal
-- Multi-step wizard for plan generation
-- Goal, dietary preferences, restrictions
-
-#### MealPlanAdjustModal
-- Text-based plan modification
-
-#### MacrosSummaryCard
-- Macro breakdown (protein, carbs, fat)
-- Progress bars, calorie display
-
-#### WaterCard
-- Daily intake tracker with goal visualization
-- Plus/minus buttons
-
-#### WaterQuickModal
-- Quick water intake options (250ml, 500ml, 750ml, 1L)
-
-#### TodayMealsList
-- Timeline view of today's meals
-
-### Finance Components (`components/finance/`)
-
-#### FinanceDashboardCard
-- Balance (color-coded: green/red)
-- Mini chart (last 7 days)
-- Income (TrendingUp green) / Expense (TrendingDown red)
-- Daily expense insight
-
-#### FinanceQuickCard
-- Month balance, income/expense boxes
-- Light theme support
-
-#### FinanceMiniChart
-- SVG mini area chart (7 days)
-
-#### TransactionForm
-- Type selector (income/expense)
-- Amount input, category selector, note
-
-### Layout Components (`components/layout/`)
+### Layout Components (`components/layout/`) — 3 files
 
 #### Header
-- **Desktop**: Logo "LifeQuest" left, UserProfileMenu right
-- **Mobile (2 rows)**:
-  - Row 1: Level badge (Shield), streak (Flame), XP (Sparkles), coins, settings
-  - Row 2: Title, XP progress bar
+- **Desktop**: Logo "Lumeon" left, UserProfileMenu right
+- **Mobile (2 rows)**: Level badge, streak, XP, coins, settings + title, XP progress bar
 
-#### BottomNav
-- 6 navigation items
-- Active state: primary color + background
-- Sticky bottom (z-40)
-- Hidden on public routes
+#### BottomNav — 6 navigation items, sticky bottom (z-40)
+#### AppShell — Layout wrapper with responsive padding
 
-### Profile Components (`components/profile/`)
+### Profile Components (`components/profile/`) — 3 files
 
 #### UserAvatar
-- Initials from name
-- SVG progress ring
+- Initials from name, SVG progress ring
 - Ring color by level (green < 5, blue < 10, purple < 20, yellow 20+)
-- Level badge (bottom-right)
-- Sizes: sm, md, lg, xl
 
-#### UserProfileDropdown
-- Avatar, name, title
-- Level + streak badges
-- XP progress bar
-- Links: Profile, Settings, Logout
+#### UserProfileDropdown — Avatar, name, title, level, links
+#### UserProfileMenu — Desktop profile trigger
 
-#### UserProfileMenu
-- Desktop profile trigger from header
-
-### Tools Components (`components/tools/`)
+### Tools Components (`components/tools/`) — 3 files
 
 #### PomodoroTimer
-- SVG circular progress ring (280x280, 120px radius)
-- Phase colors: work=#E02B2B, shortBreak=#10B981, longBreak=#3B82F6
-- Cycle dots (filled/empty)
-- Controls: Reset, Play/Pause, Skip
-- Settings panel: work/break durations, cycle count
+- SVG circular progress ring (280x280)
+- Phase colors: work=red, shortBreak=green, longBreak=blue
+- Cycle dots, controls (Reset, Play/Pause, Skip), settings panel
 
-#### WorkTimer
-- Stopwatch style (HH:MM:SS)
-- Start/pause/reset controls
+#### WorkTimer — Stopwatch style (HH:MM:SS), start/pause/reset
+#### FloatingPomodoroWidget — Fixed bottom-right, pulsing status dot, click → `/tools`
 
-#### FloatingPomodoroWidget
-- Fixed bottom-right position
-- Shows both timers if active
-- Pulsing status dot (color-coded)
-- Click navigates to `/tools`
-- Hidden on `/tools` page and public routes
+### UI Components (`components/ui/`) — 20 files
 
-### UI Components (`components/ui/`)
-
-#### Button
-- Variants: primary, secondary, ghost, danger
-- Sizes: sm, md, lg
-- Active scale: 0.98
-- Focus ring with theme color
-
-#### Card
-- `Card`: rounded-2xl, border, shadow
-- `CardHeader`: px-4 py-3, border-b
-- `CardContent`: p-4
-
-#### Badge
-- Variants: default, success, warning, danger, info
-- Rounded-full, px-2 py-0.5
-
-#### Input
-- Optional label, error message
-- Min height 40px, focus ring primary
-- Error state: red border + ring
-
-#### Progress
-- Smooth 500ms transition
-- Glow at 80%: `--glow-primary`
-- Enhanced glow at 100%: `--glow-primary-intense`
-
-#### Skeleton
-- `animate-pulse` with zinc-800 background
-
-#### LoadingSpinner
-- Star icon with `animate-spin-slow` (3s)
-- Pulsing ring + 3 bouncing dots
-
-#### LevelUpModal
-- 50 confetti particles
-- Trophy icon with gradient
-- Reward sound
-- Sparkle animations
-
-#### Toast
-- Auto-dismiss: 3 seconds
-- Bonus detection (XP >= 10 or coins >= 2)
-- Gradient background for bonuses
-- Confetti explosion on bonus
-
-#### Confetti
-- 30 particles, random colors
-- Random size: 4-12px
-- CSS animation: 1.5s with 720deg rotation
-- Auto-cleanup: 2 seconds
-
-#### DynamicBackground
-- 3 animated gradient blobs (red gradients, 20-30s cycles)
-- Vignette overlay (radial gradient)
-- SVG noise texture (fractal noise)
-- Respects `prefers-reduced-motion`
-
-#### CollapsibleSection
-- ChevronDown rotation on toggle
-- Grid-based collapse animation
-- Smooth 200ms transition
-
-#### SortablePageSections
-- localStorage persistence
-- Edit mode: drag handles, close buttons, outline
-- Add/remove sections modal
-- Reset to default layout
-- `@dnd-kit/sortable` integration
-
-#### MissionCard
-- Status: pending, active, completed
-- Progress bar, habit count
-- Global streak badge (Flame icon)
-- Context-specific buttons
-- Glow when active
+| Component | Key Features |
+|-----------|-------------|
+| **Button** | Variants: primary, secondary, ghost, danger. Sizes: sm, md, lg |
+| **Card** | CardHeader + CardContent, rounded-2xl, border, shadow |
+| **Badge** | Variants: default, success, warning, danger, info |
+| **Input** | Optional label, error message, focus ring |
+| **Progress** | Smooth 500ms transition, glow at 80%, enhanced at 100% |
+| **Skeleton** | animate-pulse with surface-skeleton background |
+| **LoadingSpinner** | Star icon + pulsing ring + bouncing dots |
+| **LevelUpModal** | 50 confetti particles, trophy icon, reward sound |
+| **Toast** | Auto-dismiss 3s, bonus detection, gradient on bonus |
+| **Confetti** | 30 particles, random colors, CSS animation |
+| **DynamicBackground** | 3 animated gradient blobs, vignette, SVG noise |
+| **CollapsibleSection** | ChevronDown rotation, grid-based collapse |
+| **SortablePageSections** | localStorage persistence, drag-and-drop |
+| **SortablePageGrid** | Grid-based sortable layout variant |
+| **MissionCard** | Status badge, progress bar, streak, glow when active |
+| **CheckInPromptModal** | Morning check-in prompt |
+| **TabLoading** | Tab-specific loading skeleton |
 
 ---
 
 ## 11. Custom Hooks
 
 ### useServerDate (`src/hooks/use-server-date.ts`)
-Prevents client-side date manipulation.
-- Fetches from `/api/server-time`
-- 5-minute cache (module-level)
+- Fetches from `/api/server-time`, 5-minute cache
 - Deduplicates concurrent requests
 - Returns: `{ serverDate, loading, refetch }`
-- Standalone `fetchServerDate()` for non-hook usage
 
 ### useMealPlan (`src/hooks/useMealPlan.ts`)
-Manages AI meal plan lifecycle.
 - States: `loading`, `generating`, `adjusting`, `error`, `data`
 - Methods: `generatePlan()`, `adjustPlan()`, `deletePlan()`, `refetch()`
-- Tracks generation/adjustment counts and limits
+
+### useCountUp (`src/hooks/use-count-up.ts`)
+- Animated number counting for stats display
 
 ### useMacrosSummary (`src/lib/hooks/use-macros-summary.ts`)
 - GET `/api/meals/macros-summary`
 - Returns: today's totals, by-meal-type, last 7 days
-- Properties: caloriesKcal, proteinG, carbsG, fatG
 
 ### useMealPhotoEstimate (`src/lib/hooks/use-meal-photo-estimate.ts`)
 - Input: `{ imageBase64, description?, plateSize }`
 - POST to `/api/meals/estimate-photo`
-- Returns estimated items with macros
 
 ### useMealTextEstimate (`src/lib/hooks/use-meal-text-estimate.ts`)
 - Input: text description
 - POST to `/api/meals/estimate-text`
-- Returns estimated items with macros
+
+### useMealBarcodeEstimate (`src/lib/hooks/use-meal-barcode-estimate.ts`)
+- Input: barcode string
+- POST to `/api/meals/estimate-barcode`
 
 ### usePomodoroSound (`src/lib/hooks/use-pomodoro-sound.ts`)
 - Web Audio API: 3 sequential beeps (880Hz, A5 note)
-- Duration: 0.2s per beep, 0.3s spacing
-- Exponential gain ramp (0.3 → 0.01)
 
 ### useRewardSound (`src/lib/hooks/use-reward-sound.ts`)
-- Loads `/sounds/reward.m4a` lazily
-- Volume: 50%
-- Plays on demand (habit completion, level-up)
+- Loads `/sounds/reward.m4a` lazily, volume 50%
 
 ---
 
@@ -1081,44 +1179,28 @@ Manages AI meal plan lifecycle.
 {
   phase: "work" | "shortBreak" | "longBreak",
   status: "idle" | "running" | "paused",
-  timeRemaining: number,           // seconds
+  timeRemaining: number,
   currentCycle: number,
   completedPomodoros: number,
-  settings: {
-    workDuration: number,          // minutes (default 25)
-    shortBreakDuration: number,    // minutes (default 5)
-    longBreakDuration: number,     // minutes (default 15)
-    cyclesBeforeLongBreak: number  // default 4
-  },
+  settings: { workDuration, shortBreakDuration, longBreakDuration, cyclesBeforeLongBreak },
   phaseDuration: number
 }
 ```
 
 **Methods:** `start()`, `pause()`, `resume()`, `reset()`, `skip()`, `updateSettings()`
 
-**Persistence:**
-- localStorage keys: `lifequest-pomodoro-settings`, `lifequest-pomodoro-count`, `lifequest-pomodoro-date`, `lifequest-pomodoro-timer-state`
-- Server sync: `PUT /api/timer/pomodoro`
-- Running timers restored on reload with elapsed time calculation
-- Plays beeps on phase completion
+**Persistence:** localStorage + server sync (`PUT /api/timer/pomodoro`)
 
 ### WorkTimerContext (`src/contexts/work-timer-context.tsx`)
 
-**State:**
-```typescript
-{
-  elapsed: number,     // seconds
-  running: boolean,
-  startedAt: number | null
-}
-```
+**State:** `{ elapsed: number, running: boolean, startedAt: number | null }`
 
 **Methods:** `start()`, `pause()`, `reset()`
 
-**Persistence:**
-- localStorage key: `lifequest-work-timer-state`
-- Server sync: `PUT /api/timer/work`
-- Auto-resumes on reload
+**Persistence:** localStorage + server sync (`PUT /api/timer/work`)
+
+### TabContext (`src/contexts/tab-context.tsx`)
+- Tab navigation state management for multi-tab pages (e.g., finance)
 
 ### Provider Composition (`src/components/providers/client-providers.tsx`)
 ```
@@ -1149,35 +1231,36 @@ getServerDate() → string      // YYYY-MM-DD (server time)
 getServerNow() → Date         // Date object (server time)
 getServerYesterday() → string // YYYY-MM-DD (yesterday, server time)
 ```
-Used in all API routes to prevent client-side date manipulation.
 
 ### TDEE Calculator (`src/lib/tdee.ts`)
 ```typescript
 calculateTDEE(weightKg, heightCm, age, objective, goalWeightKg?) → {
-  dailyCalories: number,
-  dailyProteinG: number,
-  dailyCarbsG: number,
-  dailyFatG: number
+  dailyCalories, dailyProteinG, dailyCarbsG, dailyFatG
 }
 ```
-- Algorithm: Mifflin-St Jeor formula
-- Activity multiplier: 1.55 (moderately active)
-- Objectives: "emagrecer" (-500 deficit), "ganhar_massa" (+300 surplus), "manter"/"energia"/"equilibrar" (maintenance)
+- Algorithm: Mifflin-St Jeor formula, activity multiplier 1.55
+- Objectives: "emagrecer" (-500), "ganhar_massa" (+300), "manter"/"energia"/"equilibrar"
 - Minimum: 1200 kcal
 
-### Time Messages (`src/lib/time-messages.ts`)
-Returns motivational Portuguese messages based on check-in/check-out timing:
-- **Check-in early** (>60 min): "Madrugador!" praise
-- **Check-in on-time** (≤15 min): Discipline praise
-- **Check-in late** (15-120 min): Forgiveness messages
-- **Check-in very late** (>120 min): Sleeping jokes
-- Similar patterns for check-out
+### AI Utilities
+- `ai-classify.ts` — AI transaction classification for Pluggy transactions
+- `ai-financial-analysis.ts` — GPT-powered financial analysis with hash-based caching
+- `ai-usage.ts` — Token counting and cost tracking for all AI calls
 
-### User Session (`src/lib/get-user.ts`)
-Retrieves authenticated user from NextAuth session.
+### Pluggy Utilities
+- `pluggy.ts` — Pluggy SDK client initialization
+- `pluggy-sync.ts` — Data sync logic (accounts, transactions, loans)
+- `pluggy-categories.ts` — Category mapping for bank transactions
+- `pluggy-filter.ts` — Transaction filtering utilities
 
-### Database Client (`src/lib/db.ts`)
-Prisma singleton (prevents connection exhaustion in dev).
+### Other Utilities
+- `time-messages.ts` — Motivational Portuguese messages based on check-in/out timing
+- `get-user.ts` — Session user retrieval
+- `db.ts` — Prisma singleton
+- `admin.ts` — Admin email whitelist check
+- `last-seen.ts` — User last-seen tracking
+- `category-groups.ts` — Financial category grouping logic
+- `actions.ts` — Shared server actions
 
 ---
 
@@ -1186,12 +1269,16 @@ Prisma singleton (prevents connection exhaustion in dev).
 ### Meal Photo Estimation (`src/server/meals/estimateFromPhoto.ts`)
 - Uses OpenAI Vision API
 - Input: base64 image + optional description + plate size
-- Returns: items with estimated macros (calories, protein, carbs, fat)
+- Returns: items with estimated macros
 
 ### Meal Text Estimation (`src/server/meals/estimateFromText.ts`)
 - Uses OpenAI text completion
 - Input: plain text meal description
 - Returns: same structure as photo estimation
+
+### Meal Barcode Estimation (`src/server/meals/estimateFromBarcode.ts`)
+- Barcode → product lookup → AI estimation
+- Returns: items with estimated macros
 
 ### Meal Plan Generation (`src/server/mealPlan/generateMealPlan.ts`)
 - Uses OpenAI to generate dietary plans
@@ -1200,14 +1287,13 @@ Prisma singleton (prevents connection exhaustion in dev).
 - Output: structured JSON meal plan
 
 ### Estimate Normalization (`src/server/meals/normalizeEstimateResult.ts`)
-- Normalizes OpenAI response format
-- Ensures consistent item structure
+- Normalizes OpenAI response format for consistent item structure
 
 ---
 
 ## 15. Design System
 
-### Theme: Cyberpunk Neon Red
+### Theme: Cyberpunk Controlled — "Luz que organiza o caos"
 
 **Dark mode only** — HTML always has `class="dark"`
 
@@ -1215,42 +1301,56 @@ Prisma singleton (prevents connection exhaustion in dev).
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| primary-50 | #fef1f1 | Lightest tint |
-| primary-100 | #fee0e0 | Light backgrounds |
-| primary-200 | #ffc7c7 | Light accents |
-| primary-300 | #ff9e9e | Hover states |
-| primary-400 | #ff5252 | Active elements |
-| **primary-500** | **#E02B2B** | **Main brand color** |
-| primary-600 | #c41e1e | Button backgrounds |
-| primary-700 | #a51a1a | Hover states (dark) |
-| primary-800 | #881919 | Dark accents |
-| primary-900 | #6e1616 | Very dark |
-| primary-950 | #3c0808 | Darkest |
+| primary-50 | #f5f3ff | Lightest tint |
+| primary-100 | #ede9fe | Light backgrounds |
+| primary-200 | #ddd6fe | Light accents |
+| primary-300 | #c4b5fd | Hover states |
+| primary-400 | #a78bfa | Active elements |
+| **primary-500** | **#8B5CF6** | **Main brand color (Violet Pulse)** |
+| primary-600 | #7c3aed | Button backgrounds |
+| primary-700 | #6d28d9 | Hover states (dark) |
+| primary-800 | #5b21b6 | Dark accents |
+| primary-900 | #4c1d95 | Very dark |
+| primary-950 | #2e1065 | Darkest |
+
+### Surface Colors
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| surface-base | #0B0F1A | Page background |
+| surface-card | #0F172A | Card backgrounds |
+| surface-elevated | #111827 | Elevated surfaces |
+| surface-skeleton | #1E293B | Loading skeletons |
+
+### Neon Colors
+
+| Token | Value |
+|-------|-------|
+| neon-blue | #00E5FF |
+| neon-violet | #8B5CF6 |
+| neon-magenta | #FF2E9F |
+| neon-pink | #FF4FD8 |
 
 ### CSS Custom Properties
 
 ```css
 :root {
-  --background: #0E0F12;              /* Page background */
-  --foreground: #EDEDED;              /* Primary text */
-  --glow-primary: rgba(224, 43, 43, 0.15);        /* Subtle glow */
-  --glow-primary-intense: rgba(224, 43, 43, 0.3);  /* Medium glow */
-  --glow-primary-max: rgba(224, 43, 43, 0.5);      /* Strong glow */
-  --neon-red: rgba(255, 46, 46, 0.6);              /* Neon effect */
-  --neon-red-soft: rgba(255, 46, 46, 0.2);         /* Soft neon */
+  --background: #0B0F1A;
+  --foreground: #EDEDED;
+  --glow-primary: rgba(139, 92, 246, 0.15);        /* Subtle violet glow */
+  --glow-primary-intense: rgba(139, 92, 246, 0.25);  /* Medium glow */
+  --glow-primary-max: rgba(139, 92, 246, 0.35);      /* Strong glow (max 35%) */
+  --neon-glow: rgba(0, 229, 255, 0.5);               /* Cyan neon effect */
+  --neon-glow-soft: rgba(0, 229, 255, 0.15);          /* Soft cyan neon */
 }
 ```
 
-### Key Colors
+### Text Colors
 
 | Element | Color |
 |---------|-------|
-| Background | #0E0F12 |
-| Card background | #111217 |
-| Skeleton | #16171C |
 | Primary text | #EDEDED |
 | Secondary text | #8A8F98 |
-| Accent | #FF2E2E |
 
 ### Glow Utilities (globals.css)
 
@@ -1262,6 +1362,8 @@ Prisma singleton (prevents connection exhaustion in dev).
 .glow-pulse-subtle   /* 3s gentle pulsing */
 .neon-breathe        /* 3s drop-shadow breathing */
 ```
+
+**Glow rule**: Max 35% opacity, controlled blur — futuristic elegant, NOT gamer.
 
 ### Animations (globals.css)
 
@@ -1278,12 +1380,10 @@ Prisma singleton (prevents connection exhaustion in dev).
 
 ### Widget Responsive Sizing
 
-Uses `data-widget-size` attribute to dynamically resize components:
-- **xs** (<150px): Ultra compact — heavily reduced padding, spacing, fonts
-- **sm** (150-220px): Compact — moderate reductions
+Uses `data-widget-size` attribute (via ResizeObserver) to dynamically resize:
+- **xs** (<150px): Ultra compact
+- **sm** (150-220px): Compact
 - **md** (220-350px): Light reductions
-
-Affects padding, margins, gaps, typography, icon sizes, border radius, buttons.
 
 ### Responsive Design
 - **Mobile-first**: Default styles for mobile
@@ -1292,20 +1392,17 @@ Affects padding, margins, gaps, typography, icon sizes, border radius, buttons.
 - **Navigation**: Bottom nav (always), header (desktop)
 - **Dashboard**: Single column (mobile) / 3-column grid (desktop)
 
-### Modal Patterns
+### Modal Pattern
 ```
 Backdrop: fixed inset-0 bg-black/50 backdrop-blur-sm
 Mobile: flex items-end (bottom sheet)
 Desktop: flex items-center (centered)
 Click outside: closes modal (stopPropagation on content)
-Mobile animation: slide-in-from-bottom
-Desktop animation: zoom-in-95
 ```
 
-### Touch Targets
-- Minimum 48px height for mobile buttons
-- Large circular buttons: w-14 h-14 for habit toggle
-- Min-width 60px for bottom nav items
+### Font
+- **Inter** via `next/font/google` (variable `--font-inter`)
+- Fallback: system-ui, sans-serif
 
 ---
 
@@ -1316,13 +1413,14 @@ Desktop animation: zoom-in-95
 ```typescript
 interface Habit {
   id: string; name: string; icon: string;
-  monthlyGoal: number; createdAt: Date; updatedAt: Date;
+  monthlyGoal: number; dailyFrequency: number;
+  category: string; time?: string | null;
+  createdAt: Date; updatedAt: Date;
 }
 
 interface HabitWithProgress extends Habit {
-  completedThisMonth: number;
-  streak: number;
-  completedToday: boolean;
+  completedThisMonth: number; streak: number;
+  completedToday: boolean; completionCountToday: number;
 }
 
 interface Day {
@@ -1332,7 +1430,8 @@ interface Day {
 }
 
 interface Completion {
-  id: string; habitId: string; date: string; createdAt: Date;
+  id: string; habitId: string; date: string;
+  count: number; createdAt: Date;
 }
 
 interface UserStats {
@@ -1341,12 +1440,10 @@ interface UserStats {
 }
 
 interface Settings {
-  id: string; checkInTime: string;
-  checkOutTime: string; waterGoalMl: number;
+  id: string; checkInTime: string; checkOutTime: string;
+  waterGoalMl: number; mealPlanDismissed: boolean;
+  macrosDismissed: boolean;
 }
-
-interface DayProgress { total: number; completed: number; percentage: number; }
-interface MonthProgress { totalPossible: number; totalCompleted: number; percentage: number; }
 
 interface Toast {
   id: string; message: string;
@@ -1364,7 +1461,14 @@ interface Transaction {
 }
 
 interface FinanceSummary {
-  totalIncome: number; totalExpense: number; balance: number; todayExpense: number;
+  totalIncome: number; totalExpense: number;
+  periodBalance: number; currentBalance: number;
+  todayExpense: number; bankBalance: number;
+}
+
+interface CategoryBreakdown {
+  name: string; emoji: string; amount: number;
+  color: string; percentage: number;
 }
 
 type MealType = "breakfast" | "lunch" | "dinner" | "snack";
@@ -1397,34 +1501,63 @@ interface TaskSummary {
 }
 ```
 
+### Open Finance Types (`src/types/index.ts`)
+
+```typescript
+type PluggyItemStatus = "CONNECTING" | "CONNECTED" | "UPDATING" | "ERROR" | "DISCONNECTED";
+
+interface PluggyItem {
+  id: string; pluggyItemId: string;
+  connectorName: string | null; connectorId: number | null;
+  status: PluggyItemStatus; lastSyncAt: string | null;
+  accounts: PluggyAccount[];
+}
+
+interface PluggyAccount {
+  id: string; pluggyAccountId: string;
+  type: "BANK" | "CREDIT"; subtype: string | null;
+  name: string; balance: number; creditLimit: number | null;
+}
+
+interface PluggyTransaction {
+  id: string; description: string; amount: number;
+  date: string; type: "DEBIT" | "CREDIT";
+  status: "PENDING" | "POSTED";
+  aiCategory: string | null; aiEmoji: string | null; aiMerchant: string | null;
+  pluggyAccount: { id: string; name: string; type: string; pluggyItem: { connectorName: string | null } };
+}
+
+interface PluggyAccountsSummary {
+  accounts: PluggyAccount[];
+  summary: { totalBalance: number; totalCreditUsed: number };
+}
+```
+
+### Reminder Types (`src/types/index.ts`)
+
+```typescript
+interface Reminder {
+  id: string; title: string;
+  note?: string | null; amount?: number | null;
+  dueDate?: string | null; resolved: boolean;
+  resolvedAt?: Date | null; deletedAt?: Date | null;
+  createdAt: Date;
+}
+```
+
 ### Meal Estimation Types (`src/types/meal-estimate.ts`)
 ```typescript
 type PlateSize = "small" | "medium" | "large";
-
-interface MealPhotoEstimateInput {
-  imageBase64: string;
-  description?: string;
-  plateSize: PlateSize;
-}
-
-interface MealPhotoEstimateResult {
-  items: MealItemEstimate[];
-  // ... totals
-}
+interface MealPhotoEstimateInput { imageBase64: string; description?: string; plateSize: PlateSize; }
+interface MealPhotoEstimateResult { items: MealItemEstimate[]; /* totals */ }
 ```
 
 ### Meal Plan Types (`src/types/meal-plan.ts`)
 ```typescript
-type MealPlanObjective = string;    // emagrecer, ganhar_massa, etc.
-type MealPlanMealsPerDay = number;
-type DietaryStyleOption = string;   // simples, rapida, barata, variada
-type RestrictionOption = string;    // nenhuma, vegetariano, vegano, etc.
-
 interface MealPlanOnboarding {
   objective, mealsPerDay, heightCm, weightKg, age,
-  goalWeightKg, dietaryStyle, restrictions, notes
+  goalWeightKg, deadlineWeeks, dietaryStyle, restrictions, notes
 }
-
 interface MealPlanJson { /* AI-generated structured plan */ }
 interface MealPlanData { /* Full plan with TDEE data */ }
 ```
@@ -1448,14 +1581,15 @@ REWARDS = {
   TASK_COMPLETE:          { xp: 3,  coins: 0 },
   WATER_GLASS:            { xp: 1,  coins: 0 },
   WATER_GOAL_REACHED:     { xp: 5,  coins: 1 },
+  REMINDER_RESOLVE:       { xp: 3,  coins: 0 },
 }
 ```
 
 ### Water Tracking
 ```typescript
-WATER_GOAL_ML = 2500         // Daily goal in ml
+WATER_GOAL_ML = 2500
 WATER_GOAL_LITERS = 2.5
-WATER_QUICK_ADD = [250, 500, 750, 1000]  // Quick add options (ml)
+WATER_QUICK_ADD = [250, 500, 750, 1000]  // ml
 ```
 
 ### Levels
@@ -1478,14 +1612,14 @@ XP_PER_LEVEL_AFTER_10 = 500
 ### Default Financial Categories
 ```typescript
 DEFAULT_CATEGORIES = [
-  { name: "Alimentação", emoji: "🍔", color: "orange" },
-  { name: "Transporte",  emoji: "🚗", color: "blue" },
-  { name: "Moradia",     emoji: "🏠", color: "amber" },
-  { name: "Saúde",       emoji: "💊", color: "green" },
-  { name: "Lazer",       emoji: "🎮", color: "purple" },
-  { name: "Educação",    emoji: "📚", color: "cyan" },
-  { name: "Compras",     emoji: "🛒", color: "pink" },
-  { name: "Outros",      emoji: "📦", color: "zinc" },
+  { name: "Alimentação", emoji: "🍔", color: "orange", group: "alimentacao" },
+  { name: "Transporte",  emoji: "🚗", color: "blue",   group: "transporte" },
+  { name: "Moradia",     emoji: "🏠", color: "amber",  group: "moradia" },
+  { name: "Saúde",       emoji: "💊", color: "green",  group: "saude" },
+  { name: "Lazer",       emoji: "🎮", color: "purple", group: "lazer" },
+  { name: "Educação",    emoji: "📚", color: "cyan",   group: "educacao" },
+  { name: "Compras",     emoji: "🛒", color: "pink",   group: "compras" },
+  { name: "Outros",      emoji: "📦", color: "zinc",   group: "outros" },
 ]
 ```
 
@@ -1542,13 +1676,13 @@ sudo PATH=/root/.nvm/versions/node/v22.19.0/bin:$PATH \
 ### Start (Production)
 ```bash
 sudo bash -c 'export PATH=/root/.nvm/versions/node/v22.19.0/bin:$PATH && \
-  cd /home/ubuntu/lifequest-planner && nohup npm start > /dev/null 2>&1 &'
+  cd /home/ubuntu/lumeon && nohup npm start > /dev/null 2>&1 &'
 ```
 
 ### Infrastructure
 - **Server port**: 3000
-- **Domain**: naturaltadala.online
-- **Nginx**: Reverse proxy at `/etc/nginx/sites-enabled/naturaltadala.online`
+- **Domain**: lumeonapp.com
+- **Nginx**: Reverse proxy at `/etc/nginx/sites-enabled/lumeonapp.com`
 - **Node.js**: v22.19.0 (via nvm at `/root/.nvm/`)
 - **Database**: PostgreSQL on Supabase
 
@@ -1562,10 +1696,10 @@ sudo bash -c 'export PATH=/root/.nvm/versions/node/v22.19.0/bin:$PATH && \
 ## 19. Architectural Patterns
 
 ### Server-Side Date Enforcement
-All API routes use `getServerDate()` instead of client-provided dates. This prevents users from manipulating their local clock to cheat the gamification system.
+All API routes use `getServerDate()` instead of client-provided dates. Prevents clock manipulation for gamification cheating.
 
 ### Aggregated Dashboard Endpoint
-`GET /api/dashboard` combines ~10 separate queries into 1 parallel request using `Promise.all()`, reducing network overhead for the main page.
+`GET /api/dashboard` combines ~15 separate queries into 1 parallel request using `Promise.all()`, reducing network overhead.
 
 ### Upsert Pattern
 Used for UserStats, Settings, timer states to handle race conditions and first-creation scenarios.
@@ -1577,18 +1711,17 @@ Every API route:
 3. Filters all DB queries by `userId`
 
 ### Toggle Pattern (Completions)
-Instead of separate "complete" and "uncomplete" endpoints, a single toggle:
+Single toggle endpoint:
 - Exists → delete + remove XP/coins
 - Doesn't exist → create + award XP/coins + check level-up
 
 ### Persistence Dual-Layer (Timers)
-Both Pomodoro and Work Timer use:
 1. `localStorage` for instant client-side state
 2. Server `PUT` endpoint for cross-device persistence
 3. On load: try server first → fallback to localStorage
 
 ### Widget Responsive System
-Dashboard widgets use `data-widget-size` attribute (measured via ResizeObserver) to dynamically adjust all internal spacing, typography, and sizing through CSS attribute selectors.
+Dashboard widgets use `data-widget-size` attribute (measured via ResizeObserver) to dynamically adjust all internal spacing via CSS attribute selectors.
 
 ### Component Modal Pattern
 - Mobile: bottom sheet (`items-end`, slide-in-from-bottom)
@@ -1596,11 +1729,20 @@ Dashboard widgets use `data-widget-size` attribute (measured via ResizeObserver)
 - Backdrop: `bg-black/50 backdrop-blur-sm`
 - Click-outside-to-close via `stopPropagation`
 
+### AI Usage Tracking
+All AI calls (meal estimation, plan generation, financial analysis, transaction classification) are logged in `AiUsageLog` with token counts and costs.
+
+### Open Finance Architecture
+- **Pluggy SDK** for bank connections
+- **Webhook-driven** sync for real-time updates
+- **AI classification** with merchant learning (MerchantCategory cache)
+- **Dual finance view**: Manual transactions + bank transactions unified in summary
+
 ### Data Flow: Habit Completion
 ```
 Client: POST /completions/toggle { habitId }
   → Route: Verify auth, get server date
-  → DB: Check existing completion (unique: habitId + date + userId)
+  → DB: Check existing completion (unique: habitId + date)
   → If exists: Delete + remove XP/coins from UserStats
   → If not: Create + award XP/coins + check level-up
   → Update UserStats (upsert)
@@ -1613,6 +1755,8 @@ Client: POST /completions/toggle { habitId }
 - Server dates: Prevents clock manipulation
 - Authorization: Every route checks userId ownership
 - Middleware: Redirects unauthenticated users
+- Admin: Email whitelist for admin routes
+- Webhook: Pluggy webhook verification
 - Validation: Zod schemas for registration
 
 ---
@@ -1622,8 +1766,9 @@ Client: POST /completions/toggle { habitId }
 | Purpose | File Path |
 |---------|-----------|
 | Root layout | `src/app/layout.tsx` |
-| Main today page | `src/app/today-client.tsx` (898 lines) |
-| Dashboard grid | `src/components/dashboard/dashboard-grid.tsx` (534 lines) |
+| Main today page | `src/app/today-client.tsx` |
+| Dashboard grid | `src/components/dashboard/dashboard-grid.tsx` |
+| Admin panel | `src/app/admin/page.tsx` |
 | Auth config | `src/lib/auth.ts` |
 | Prisma schema | `prisma/schema.prisma` |
 | Middleware | `middleware.ts` |
@@ -1637,14 +1782,21 @@ Client: POST /completions/toggle { habitId }
 | Global CSS | `src/app/globals.css` |
 | Pomodoro context | `src/contexts/pomodoro-context.tsx` |
 | Work timer context | `src/contexts/work-timer-context.tsx` |
+| Tab context | `src/contexts/tab-context.tsx` |
 | Client providers | `src/components/providers/client-providers.tsx` |
 | AI photo estimate | `src/server/meals/estimateFromPhoto.ts` |
 | AI text estimate | `src/server/meals/estimateFromText.ts` |
+| AI barcode estimate | `src/server/meals/estimateFromBarcode.ts` |
 | AI meal plan | `src/server/mealPlan/generateMealPlan.ts` |
+| AI classify | `src/lib/ai-classify.ts` |
+| AI financial analysis | `src/lib/ai-financial-analysis.ts` |
+| AI usage tracking | `src/lib/ai-usage.ts` |
+| Pluggy client | `src/lib/pluggy.ts` |
+| Pluggy sync | `src/lib/pluggy-sync.ts` |
+| Admin helper | `src/lib/admin.ts` |
 | Auth validation | `src/lib/validations/auth.ts` |
 | Registration action | `src/app/actions/auth.ts` |
 | Prisma client | `src/lib/db.ts` |
-| Widget types | `src/components/dashboard/widget-types.ts` |
 
 ---
 
@@ -1652,16 +1804,17 @@ Client: POST /completions/toggle { habitId }
 
 | Metric | Value |
 |--------|-------|
-| Total source files | ~145 TS/TSX |
-| Component files | 62 |
-| API route files | 38+ |
+| Total source files | 208 TS/TSX |
+| Component files | 79 |
+| API route files | 55 |
 | Pages | 12 |
-| Database models | 14 |
-| Custom hooks | 7 |
-| Context providers | 2 |
-| Largest component | today-client.tsx (898 lines) |
-| Second largest | dashboard-grid.tsx (534 lines) |
+| Database models | 20 + 1 enum |
+| Custom hooks | 9 |
+| Context providers | 3 |
+| Lib utility files | 20 |
+| Server-side files | 5 |
+| Type definition files | 4 |
 
 ---
 
-*This document provides a complete technical reference for the LifeQuest Planner codebase. All file paths are relative to `/home/ubuntu/lifequest-planner/` unless otherwise noted.*
+*This document provides a complete technical reference for the Lumeon codebase. All file paths are relative to `/home/ubuntu/lumeon/` unless otherwise noted.*

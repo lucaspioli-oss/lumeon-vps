@@ -114,8 +114,8 @@ export function UserAvatar({
 
       {/* Level badge */}
       {level > 0 && (
-        <div className="absolute -bottom-1 -right-1 z-20 flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 border-2 border-zinc-900 shadow-lg">
-          <span className="text-[10px] font-black text-zinc-900">{level}</span>
+        <div className="absolute -bottom-1 -right-1 z-20 flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 border-2 border-zinc-900 shadow-lg">
+          <span className="text-[10px] font-black text-white">{level}</span>
         </div>
       )}
     </div>

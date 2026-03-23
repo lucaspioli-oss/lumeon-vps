@@ -84,7 +84,11 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-500 border-t-transparent" />
+        <div className="dot-spinner">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="dot-spinner__dot" style={{ animationDelay: `${i * 0.15}s`, transform: `rotate(${i * 45}deg) translateY(-18px)` }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -98,7 +102,7 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
         return (
           <div
             key={day.toISOString()}
-            className={`bg-zinc-50 dark:bg-zinc-900 rounded-lg p-4 min-h-[200px] max-h-[500px] overflow-y-auto ${
+            className={`bg-zinc-50 dark:bg-surface-card rounded-lg p-4 min-h-[200px] max-h-[500px] overflow-y-auto ${
               isToday(day) ? "ring-2 ring-primary-500" : ""
             }`}
           >

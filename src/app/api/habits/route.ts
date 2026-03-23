@@ -11,9 +11,14 @@ export async function GET() {
 
     const habits = await prisma.habit.findMany({
       where: { userId: session.user.id },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
-    return NextResponse.json(habits);
+    return NextResponse.json(
+      habits.map((h) => ({
+        ...h,
+        weekdays: h.weekdays ? JSON.parse(h.weekdays) : null,
+      }))
+    );
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch habits" }, { status: 500 });
   }
@@ -27,18 +32,53 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+
+    // Novo hábito vai pro final da lista
+    const lastHabit = await prisma.habit.findFirst({
+      where: { userId: session.user.id },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const nextPosition = (lastHabit?.position ?? -1) + 1;
+
+    const category = body.category || "general";
+    const time = body.time || null;
+
+    // Remédios exigem horário
+    if (category === "medicine" && !time) {
+      return NextResponse.json(
+        { error: "Horário é obrigatório para remédios" },
+        { status: 400 }
+      );
+    }
+
+    // Auto-calcular meta mensal baseado nos dias da semana
+    const weekdays: number[] | null = body.weekdays && Array.isArray(body.weekdays) && body.weekdays.length < 7
+      ? body.weekdays
+      : null;
+    const monthlyGoal = body.monthlyGoal
+      || (weekdays ? Math.round(weekdays.length * 4.33) : 30);
+
     const habit = await prisma.habit.create({
       data: {
         name: body.name,
         icon: body.icon || "🎯",
-        monthlyGoal: body.monthlyGoal || 30,
+        monthlyGoal,
         dailyFrequency: body.dailyFrequency || 1,
-        category: body.category || "general",
-        time: body.time || null,
+        category,
+        time,
+        weekdays: weekdays ? JSON.stringify(weekdays) : null,
+        notes: body.notes || null,
+        tag: body.tag || null,
+        position: nextPosition,
         userId: session.user.id,
       },
     });
-    return NextResponse.json(habit);
+
+    return NextResponse.json({
+      ...habit,
+      weekdays: habit.weekdays ? JSON.parse(habit.weekdays) : null,
+    });
   } catch (error) {
     return NextResponse.json({ error: "Failed to create habit" }, { status: 500 });
   }

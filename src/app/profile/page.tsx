@@ -1,9 +1,17 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { calculateLevel, getLevelInfo } from "@/lib/levels";
-import { UserAvatar } from "@/components/profile/user-avatar";
-import { Trophy, TrendingUp, Flame, Calendar, Award, Star } from "lucide-react";
+import { getLevelInfo } from "@/lib/levels";
+import { BADGES, BADGE_RARITY_CONFIG } from "@/lib/constants";
+import { ProfileEditor } from "@/components/profile/profile-editor";
+import { BadgeGrid } from "@/components/profile/badge-grid";
+import { FriendsSection } from "@/components/social/friends-section";
+import { ProfileUsernameGuard } from "./profile-username-guard";
+import { TrendingUp, Flame, Calendar, Star, Shield, Trophy, ChevronRight, MessageCircle, Castle } from "lucide-react";
+import Link from "next/link";
+import { ROOM_RARITY_CONFIG } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+import type { BadgeWithStatus, BadgeRarity, RoomRarity } from "@/types";
 
 export default async function ProfilePage() {
   const session = await auth();
@@ -13,59 +21,98 @@ export default async function ProfilePage() {
   }
 
   // Busca dados do usuário
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      stats: true,
-    },
-  });
+  let user, userBadges, userRoom, totalDays, completedDays, habitsAgg;
+  try {
+    user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: { stats: true },
+    });
 
-  if (!user || !user.stats) {
-    redirect("/");
+    if (!user || !user.stats) redirect("/dash");
+
+    [userBadges, userRoom, [totalDays, completedDays, habitsAgg]] = await Promise.all([
+      prisma.userBadge.findMany({ where: { userId: session.user.id } }),
+      prisma.userRoom.findUnique({
+        where: { userId: session.user.id },
+        include: {
+          template: { select: { name: true, rarity: true, previewUrl: true, thumbnailUrl: true } },
+          character: { select: { name: true } },
+        },
+      }),
+      Promise.all([
+        prisma.day.count({ where: { userId: session.user.id } }),
+        prisma.day.count({ where: { userId: session.user.id, status: "completed" } }),
+        prisma.completion.aggregate({ where: { userId: session.user.id }, _sum: { count: true } }),
+      ]),
+    ]);
+  } catch {
+    redirect("/dash");
   }
+
+  if (!user || !user.stats) redirect("/dash");
 
   const levelInfo = getLevelInfo(user.stats.totalXp);
 
-  // Mock de badges (implementar depois)
-  const mockBadges = [
-    { id: "1", name: "Primeira Missão", icon: "🎯", description: "Complete seu primeiro check-in", unlockedAt: new Date() },
-    { id: "2", name: "Streak de Fogo", icon: "🔥", description: "7 dias consecutivos", unlockedAt: new Date() },
-    { id: "3", name: "Nível 5", icon: "⭐", description: "Alcançou o nível 5", unlockedAt: new Date() },
-    { id: "4", name: "100 XP", icon: "✨", description: "Acumulou 100 XP", unlockedAt: new Date() },
-    { id: "5", name: "Mestre das Moedas", icon: "🪙", description: "Acumulou 50 moedas", unlockedAt: new Date() },
-  ];
+  const unlockedMap = new Map((userBadges ?? []).map(ub => [ub.badgeId, ub.unlockedAt]));
 
-  // Mock de stats (implementar depois)
+  const badges: BadgeWithStatus[] = BADGES.map(badge => ({
+    ...badge,
+    unlocked: unlockedMap.has(badge.id),
+    unlockedAt: unlockedMap.get(badge.id) || null,
+  }));
+
+  const totalUnlocked = (userBadges ?? []).length;
+
+  // Render cache (MP4 animado)
+  let roomRenderUrl: string | null = null;
+  if (userRoom?.characterId) {
+    try {
+      const renderCache = await prisma.roomCharacterRender.findUnique({
+        where: { templateId_characterId: { templateId: userRoom.templateId, characterId: userRoom.characterId } },
+        select: { status: true, outputUrl: true },
+      });
+      if (renderCache?.status === "completed") roomRenderUrl = renderCache.outputUrl;
+    } catch { /* non-critical */ }
+  }
+
+  const td = (totalDays as number) ?? 0;
+  const cd = (completedDays as number) ?? 0;
+  const ha = habitsAgg as { _sum: { count: number | null } } | undefined;
   const profileStats = {
-    totalDays: 30,
-    completedDays: 22,
-    completionRate: 73,
-    bestStreak: 14,
-    totalHabitsCompleted: 156,
+    totalDays: td,
+    completedDays: cd,
+    completionRate: td > 0 ? Math.round((cd / td) * 100) : 0,
+    bestStreak: user.stats.bestStreak,
+    totalHabitsCompleted: ha?._sum?.count ?? 0,
   };
 
+  // Conquistas em destaque (3 mais raras desbloqueadas)
+  const RARITY_RANK: Record<string, number> = { lendario: 4, epico: 3, raro: 2, comum: 1 };
+  const featuredBadges = badges
+    .filter(b => b.unlocked)
+    .sort((a, b) => (RARITY_RANK[b.rarity] ?? 0) - (RARITY_RANK[a.rarity] ?? 0))
+    .slice(0, 3);
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-20">
+    <div className="min-h-screen bg-surface-base pb-20">
+      {/* Username prompt for existing users */}
+      <ProfileUsernameGuard hasUsername={!!user.username} />
+
       {/* Hero Header */}
-      <div className="relative bg-gradient-to-br from-primary-500/20 via-purple-500/10 to-transparent border-b border-zinc-800">
+      <div className="relative bg-gradient-to-br from-neon-blue/15 via-primary-500/10 to-transparent border-b border-slate-700/60">
         <div className="max-w-4xl mx-auto px-6 py-12">
-          <div className="flex flex-col lg:flex-row items-center lg:items-start gap-6">
-            {/* Avatar Grande */}
-            <UserAvatar
-              name={user.name || "Usuário"}
+          <div className="space-y-6">
+            <ProfileEditor
+              initialName={user.name || "Usuário"}
+              initialImage={user.image || null}
               level={levelInfo.level}
               xpProgress={levelInfo.progressPercentage}
-              size="xl"
-              showRing={true}
+              levelTitle={levelInfo.title}
+              username={user.username || undefined}
             />
 
-            {/* Info */}
-            <div className="flex-1 text-center lg:text-left">
-              <h1 className="text-3xl lg:text-4xl font-black text-zinc-100 mb-2">
-                {user.name || "Usuário"}
-              </h1>
-              <p className="text-lg text-zinc-400 mb-4">{levelInfo.title}</p>
-
+            {/* Info extra */}
+            <div className="text-center lg:text-left">
               {/* Badges rápidos */}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-6">
                 <div className="px-3 py-1.5 rounded-full bg-yellow-500/20 border border-yellow-500/30">
@@ -90,109 +137,216 @@ export default async function ProfilePage() {
                   <span>Progresso para Nível {levelInfo.level + 1}</span>
                   <span className="font-mono">{levelInfo.xpProgress}/{levelInfo.xpNeeded} XP</span>
                 </div>
-                <div className="h-3 bg-zinc-800 rounded-full overflow-hidden">
+                <div className="h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-primary-500 to-purple-500 rounded-full transition-all"
+                    className="h-full bg-gradient-to-r from-neon-blue to-primary-500 rounded-full transition-all"
                     style={{ width: `${levelInfo.progressPercentage}%` }}
                   />
                 </div>
               </div>
+
+              {/* Membro desde */}
+              <p className="text-xs text-zinc-500 mt-3">
+                Membro desde {new Date(user.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
       <div className="max-w-4xl mx-auto px-6 py-8">
+        {/* Amigos */}
+        <FriendsSection username={user.username || undefined} />
+
+        {/* Quarto — Status Banner */}
+        {userRoom && (() => {
+          const roomConfig = ROOM_RARITY_CONFIG[userRoom.template.rarity as RoomRarity];
+          const hasVideo = roomRenderUrl?.split("?")[0].endsWith(".mp4");
+          return (
+            <div className="mb-8">
+              <Link
+                href="/room"
+                className={cn(
+                  "block relative rounded-2xl overflow-hidden border-2 transition-all hover:scale-[1.005]",
+                  roomConfig.colors.border,
+                  roomConfig.colors.glow && `shadow-lg ${roomConfig.colors.glow}`
+                )}
+              >
+                {/* Room media — 16:10 aspect ratio */}
+                <div className="relative aspect-[16/10] bg-surface-elevated">
+                  {hasVideo ? (
+                    <video
+                      src={roomRenderUrl!}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={roomRenderUrl || userRoom.template.previewUrl || userRoom.template.thumbnailUrl || ""}
+                      alt={userRoom.template.name}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+
+                  {/* Gradient overlay */}
+                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent" />
+
+                  {/* Room info overlay */}
+                  <div className="absolute bottom-0 inset-x-0 p-4 flex items-end justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Castle className="w-5 h-5 text-white/80" />
+                        <p className="text-lg font-bold text-white">{userRoom.template.name}</p>
+                      </div>
+                      {userRoom.character && (
+                        <p className="text-sm text-white/70">
+                          Personagem: {userRoom.character.name}
+                        </p>
+                      )}
+                    </div>
+                    <span className={cn(
+                      "px-2.5 py-1 text-xs font-bold rounded-full border",
+                      roomConfig.colors.badge
+                    )}>
+                      {roomConfig.label}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </div>
+          );
+        })()}
+
+        {/* Ranking */}
+        <Link
+          href="/ranking"
+          className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-primary-500/10 to-neon-blue/10 border border-primary-500/20 hover:border-primary-500/40 transition-colors mb-4"
+        >
+          <div className="flex items-center gap-3">
+            <Trophy className="w-5 h-5 text-yellow-400" />
+            <div>
+              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">Ranking</p>
+              <p className="text-xs text-zinc-500">Veja sua posição entre todos os usuários</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </Link>
+
+        {/* Mensagens */}
+        <Link
+          href="/messages"
+          className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-primary-500/10 to-neon-blue/10 border border-primary-500/20 hover:border-primary-500/40 transition-colors mb-8"
+        >
+          <div className="flex items-center gap-3">
+            <MessageCircle className="w-5 h-5 text-primary-400" />
+            <div>
+              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">Mensagens</p>
+              <p className="text-xs text-zinc-500">Converse com seus amigos</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-zinc-500" />
+        </Link>
+
         {/* Grid de Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Calendar className="w-4 h-4 text-blue-400" />
-              <span className="text-xs text-zinc-500">Dias ativos</span>
-            </div>
-            <p className="text-2xl font-bold text-zinc-100">{profileStats.completedDays}</p>
-            <p className="text-xs text-zinc-600">de {profileStats.totalDays} dias</p>
-          </div>
-
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <TrendingUp className="w-4 h-4 text-green-400" />
-              <span className="text-xs text-zinc-500">Taxa de sucesso</span>
-            </div>
-            <p className="text-2xl font-bold text-zinc-100">{profileStats.completionRate}%</p>
-            <p className="text-xs text-zinc-600">completude</p>
-          </div>
-
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Flame className="w-4 h-4 text-orange-400" />
-              <span className="text-xs text-zinc-500">Melhor streak</span>
+              <span className="text-xs text-zinc-500">Sequência Atual</span>
             </div>
-            <p className="text-2xl font-bold text-zinc-100">{profileStats.bestStreak}</p>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.globalStreak}</p>
+            <p className="text-xs text-zinc-600">dias ativos</p>
+          </div>
+
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className="w-4 h-4 text-green-400" />
+              <span className="text-xs text-zinc-500">Melhor Streak</span>
+            </div>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.bestStreak}</p>
             <p className="text-xs text-zinc-600">dias consecutivos</p>
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Star className="w-4 h-4 text-yellow-400" />
+              <span className="text-xs text-zinc-500">Dias Perfeitos</span>
+            </div>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.perfectStreak}</p>
+            <p className="text-xs text-zinc-600">sequência atual</p>
+          </div>
+
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Shield className="w-4 h-4 text-cyan-400" />
+              <span className="text-xs text-zinc-500">Escudos</span>
+            </div>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.streakShields}</p>
+            <p className="text-xs text-zinc-600">disponíveis</p>
+          </div>
+
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Calendar className="w-4 h-4 text-blue-400" />
+              <span className="text-xs text-zinc-500">Dias Ativos</span>
+            </div>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.completedDays}</p>
+            <p className="text-xs text-zinc-600">de {profileStats.totalDays} dias</p>
+          </div>
+
+          <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Star className="w-4 h-4 text-purple-400" />
               <span className="text-xs text-zinc-500">Hábitos</span>
             </div>
-            <p className="text-2xl font-bold text-zinc-100">{profileStats.totalHabitsCompleted}</p>
+            <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.totalHabitsCompleted}</p>
             <p className="text-xs text-zinc-600">completados</p>
           </div>
         </div>
 
-        {/* Conquistas */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 rounded-lg bg-yellow-500/10">
-              <Trophy className="w-5 h-5 text-yellow-500" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-zinc-100">Conquistas</h2>
-              <p className="text-sm text-zinc-500">{mockBadges.length} badges desbloqueados</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 lg:grid-cols-5 gap-4">
-            {mockBadges.map((badge) => (
-              <div
-                key={badge.id}
-                className="group relative aspect-square rounded-xl bg-zinc-800 border border-zinc-700 hover:border-primary-500/50 transition-all cursor-pointer flex flex-col items-center justify-center p-3"
-              >
-                <span className="text-4xl mb-2">{badge.icon}</span>
-                <p className="text-xs font-medium text-zinc-400 text-center">{badge.name}</p>
-
-                {/* Tooltip */}
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 w-48">
-                  <div className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2">
-                    <p className="text-xs font-medium text-zinc-100 mb-1">{badge.name}</p>
-                    <p className="text-xs text-zinc-400">{badge.description}</p>
+        {/* Conquistas em destaque */}
+        {featuredBadges.length > 0 && (
+          <div className="mb-8">
+            <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">
+              Conquistas em destaque
+            </h3>
+            <div className="flex gap-3">
+              {featuredBadges.map(badge => {
+                const rarityConfig = BADGE_RARITY_CONFIG[badge.rarity as BadgeRarity];
+                return (
+                  <div
+                    key={badge.id}
+                    className={cn(
+                      "flex-1 rounded-xl border-2 p-4 text-center",
+                      badge.rarity === "comum" && "border-zinc-500/40 bg-zinc-500/10",
+                      badge.rarity === "raro" && "border-blue-400/60 bg-blue-500/10 shadow-md shadow-blue-500/10",
+                      badge.rarity === "epico" && "border-purple-400/60 bg-purple-500/10 shadow-md shadow-purple-500/10",
+                      badge.rarity === "lendario" && "border-yellow-400/60 bg-yellow-500/10 shadow-md shadow-yellow-500/10",
+                    )}
+                  >
+                    <span className="text-3xl block mb-1">{badge.icon}</span>
+                    <p className="text-xs font-medium text-zinc-200 truncate">{badge.name}</p>
+                    <p className={cn(
+                      "text-[10px] font-medium mt-0.5",
+                      badge.rarity === "comum" && "text-zinc-400",
+                      badge.rarity === "raro" && "text-blue-400",
+                      badge.rarity === "epico" && "text-purple-400",
+                      badge.rarity === "lendario" && "text-yellow-400",
+                    )}>
+                      {rarityConfig?.label ?? badge.rarity}
+                    </p>
                   </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Locked badges */}
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={`locked-${i}`}
-                className="aspect-square rounded-xl bg-zinc-800/50 border-2 border-dashed border-zinc-700 flex items-center justify-center"
-              >
-                <span className="text-4xl text-zinc-700">🔒</span>
-              </div>
-            ))}
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Em breve */}
-        <div className="bg-gradient-to-br from-primary-500/5 to-purple-500/5 border border-primary-500/20 rounded-2xl p-8 text-center">
-          <Award className="w-12 h-12 text-primary-500 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-zinc-100 mb-2">Mais funcionalidades em breve!</h3>
-          <p className="text-sm text-zinc-400 max-w-md mx-auto">
-            Histórico detalhado, rankings, perfil público compartilhável e muito mais chegando em breve.
-          </p>
-        </div>
+        {/* Conquistas */}
+        <BadgeGrid badges={badges} totalUnlocked={totalUnlocked} />
       </div>
     </div>
   );

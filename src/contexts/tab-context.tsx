@@ -2,24 +2,29 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 
-export type TabId = "home" | "month" | "finance" | "meals" | "analytics" | "tools";
+export type TabId = "home" | "month" | "agenda" | "finance" | "meals" | "room" | "tools" | "training";
 
 const TAB_TO_PATH: Record<TabId, string> = {
-  home: "/",
+  home: "/dash",
   month: "/month",
+  agenda: "/agenda",
   finance: "/finance",
   meals: "/meals",
-  analytics: "/analytics",
+  room: "/room",
   tools: "/tools",
+  training: "/training",
 };
 
 const PATH_TO_TAB: Record<string, TabId> = {
   "/": "home",
+  "/dash": "home",
   "/month": "month",
+  "/agenda": "agenda",
   "/finance": "finance",
   "/meals": "meals",
-  "/analytics": "analytics",
+  "/room": "room",
   "/tools": "tools",
+  "/training": "training",
 };
 
 interface TabContextValue {

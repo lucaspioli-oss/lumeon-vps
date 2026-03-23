@@ -262,9 +262,36 @@ export async function syncLoans(pluggyItemId: string): Promise<number> {
 }
 
 /**
+ * Aguarda o item sair do status UPDATING/CONNECTING antes de sincronizar.
+ * Faz polling na API da Pluggy a cada 3s, até 60s.
+ */
+async function waitForItemReady(pluggyItemId: string): Promise<boolean> {
+  const MAX_ATTEMPTS = 20;
+  const DELAY_MS = 3000;
+
+  for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    const item = await pluggyClient.fetchItem(pluggyItemId);
+    const status = item.status;
+
+    if (status === "UPDATED" || status === "LOGIN_ERROR" || status === "OUTDATED") {
+      return status === "UPDATED";
+    }
+
+    // Still processing — wait and retry
+    await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
+  }
+
+  console.warn(`[fullSync] Item ${pluggyItemId} still not ready after ${MAX_ATTEMPTS} attempts`);
+  return false;
+}
+
+/**
  * Sync completo: Item → Accounts → Transactions de todas as contas → Loans → AI Classify
  */
 export async function fullSync(pluggyItemId: string): Promise<void> {
+  // 0. Aguardar item ficar pronto (se ainda processando)
+  await waitForItemReady(pluggyItemId);
+
   // 1. Sync item status
   await syncItem(pluggyItemId);
 

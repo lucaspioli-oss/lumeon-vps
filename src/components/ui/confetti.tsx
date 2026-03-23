@@ -1,72 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
-interface Confetti {
-  id: number;
-  x: number;
-  y: number;
-  rotation: number;
-  color: string;
-  size: number;
-  delay: number;
-}
+const COLORS = ["#8B5CF6", "#00E5FF", "#FFD700", "#FF2E9F", "#FF4FD8", "#a78bfa", "#10B981"];
 
 export function ConfettiExplosion() {
-  const [confetti, setConfetti] = useState<Confetti[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Gera 30 confetes com posições e cores aleatórias
-    const newConfetti: Confetti[] = Array.from({ length: 30 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 200 - 100, // -100 a 100
-      y: Math.random() * -150 - 50, // -50 a -200 (para cima)
-      rotation: Math.random() * 360,
-      color: [
-        '#E02B2B', // primary red
-        '#FF2E2E', // accent red
-        '#FFD700', // gold
-        '#00D4FF', // cyan
-        '#FF6B9D', // pink
-        '#9333EA', // purple
-      ][Math.floor(Math.random() * 6)],
-      size: Math.random() * 8 + 4, // 4 a 12px
-      delay: Math.random() * 100, // 0 a 100ms
-    }));
+    const container = containerRef.current;
+    if (!container) return;
 
-    setConfetti(newConfetti);
+    const count = 40;
 
-    // Remove confetes após animação
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("div");
+      const size = 4 + Math.random() * 6;
+      const isRect = Math.random() > 0.5;
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+      const distance = 60 + Math.random() * 180;
+      const tx = Math.cos(angle) * distance;
+      const ty = Math.sin(angle) * distance - 30;
+      const rot = Math.random() * 720 - 360;
+
+      el.style.cssText = `
+        position: absolute;
+        left: 50%;
+        top: 0;
+        width: ${size}px;
+        height: ${isRect ? size * 1.6 : size}px;
+        background: ${color};
+        border-radius: ${isRect ? "1px" : "50%"};
+        pointer-events: none;
+      `;
+
+      container.appendChild(el);
+
+      el.animate(
+        [
+          { transform: "translate(-50%, 0) rotate(0deg) scale(1)", opacity: 1 },
+          { opacity: 1, offset: 0.7 },
+          { transform: `translate(calc(-50% + ${tx}px), ${ty}px) rotate(${rot}deg) scale(0.2)`, opacity: 0 },
+        ],
+        {
+          duration: 900 + Math.random() * 400,
+          delay: Math.random() * 120,
+          easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
+          fill: "forwards",
+        }
+      );
+    }
+
     const timeout = setTimeout(() => {
-      setConfetti([]);
+      if (container) container.innerHTML = "";
     }, 2000);
 
     return () => clearTimeout(timeout);
   }, []);
 
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {confetti.map((c) => (
-        <div
-          key={c.id}
-          className="absolute top-1/2 left-1/2 animate-confetti"
-          style={{
-            '--x': `${c.x}px`,
-            '--y': `${c.y}px`,
-            animationDelay: `${c.delay}ms`,
-          } as React.CSSProperties}
-        >
-          <div
-            className="rounded-full"
-            style={{
-              width: `${c.size}px`,
-              height: `${c.size}px`,
-              backgroundColor: c.color,
-              transform: `rotate(${c.rotation}deg)`,
-            }}
-          />
-        </div>
-      ))}
-    </div>
+    <div
+      ref={containerRef}
+      className="fixed left-0 right-0 top-16 pointer-events-none z-[100]"
+      style={{ height: 0 }}
+    />
   );
 }

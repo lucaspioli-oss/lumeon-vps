@@ -4,10 +4,12 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, Coins, Flame } from "lucide-react";
 import { UserAvatar } from "./user-avatar";
 import { UserProfileDropdown } from "./user-profile-dropdown";
+import { BugReportModal } from "@/components/bug-report/bug-report-modal";
 import { signOut } from "next-auth/react";
 
 interface UserStats {
   name: string;
+  imageUrl?: string;
   level: number;
   currentXp: number;
   xpNeeded: number;
@@ -25,6 +27,7 @@ interface UserProfileMenuProps {
 
 export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [bugReportOpen, setBugReportOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Fecha dropdown ao clicar fora
@@ -87,21 +90,22 @@ export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
         {/* Avatar + Nome (clicável) */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-zinc-800/50 transition-all group"
+          className="flex items-center gap-3 px-3 py-2 rounded-xl transition-all group"
         >
           <div className="text-right">
-            <p className="text-sm font-semibold text-zinc-100 group-hover:text-primary-400 transition-colors">
+            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-primary-400 transition-colors">
               {user.name}
             </p>
             <p className="text-xs text-zinc-500">Nível {user.level}</p>
           </div>
           <UserAvatar
             name={user.name}
+            imageUrl={user.imageUrl}
             level={user.level}
             xpProgress={user.xpProgress}
             size="md"
             showRing={true}
-            className="ring-2 ring-transparent group-hover:ring-primary-500/30 transition-all"
+            className="transition-all"
           />
         </button>
       </div>
@@ -109,10 +113,12 @@ export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
       {/* Mobile View */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="lg:hidden flex items-center gap-2"
+        className="lg:hidden flex items-center gap-2 p-0.5"
+        aria-label="Perfil"
       >
         <UserAvatar
           name={user.name}
+          imageUrl={user.imageUrl}
           level={user.level}
           xpProgress={user.xpProgress}
           size="sm"
@@ -127,8 +133,11 @@ export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
           badges={badges}
           onLogout={handleLogout}
           onClose={() => setIsOpen(false)}
+          onBugReport={() => { setIsOpen(false); setBugReportOpen(true); }}
         />
       )}
+
+      <BugReportModal isOpen={bugReportOpen} onClose={() => setBugReportOpen(false)} />
     </div>
   );
 }

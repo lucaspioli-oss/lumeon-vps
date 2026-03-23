@@ -16,6 +16,7 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json();
     const { accountId, billDueDay, billClosingDay } = body;
+    console.log("[Pluggy PATCH] Received:", JSON.stringify({ accountId, billDueDay, billClosingDay }));
 
     if (!accountId) {
       return NextResponse.json({ error: "accountId obrigatório" }, { status: 400 });
@@ -42,10 +43,12 @@ export async function PATCH(request: NextRequest) {
       data.billClosingDay = billClosingDay != null ? clamp(billClosingDay) : null;
     }
 
+    console.log("[Pluggy PATCH] Updating with data:", JSON.stringify(data));
     const updated = await prisma.pluggyAccount.update({
       where: { id: accountId },
       data,
     });
+    console.log("[Pluggy PATCH] Updated OK:", { billDueDay: updated.billDueDay, billClosingDay: updated.billClosingDay });
 
     // Invalidate credit cards cache for this user
     const cacheKey = `cc-${session.user.id}`;

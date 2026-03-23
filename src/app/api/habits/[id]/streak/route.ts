@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { getServerDate, getServerYesterday } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
 import { format } from "date-fns";
 
 export async function GET(
@@ -36,9 +36,11 @@ export async function GET(
     }
 
     let streak = 0;
-    let currentDate = new Date();
-    const today = getServerDate();
-    const yesterday = getServerYesterday();
+    const today = await getActiveDate(session.user.id);
+    let currentDate = new Date(today + "T12:00:00");
+    const yesterdayDate = new Date(today + "T12:00:00");
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterday = format(yesterdayDate, "yyyy-MM-dd");
 
     if (fullyDone[0].date !== today) {
       if (fullyDone[0].date !== yesterday) {

@@ -28,7 +28,7 @@ async function main() {
   const demoUser = await prisma.user.create({
     data: {
       id: "demo-user",
-      email: "demo@lifequest.app",
+      email: "demo@lumeon.app",
       password: "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.O2V7TvPj6UO.Iq", // password: Demo123!
       name: "Demo User",
     },

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getServerYesterday } from "@/lib/server-date";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,20 +12,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // SEGURANÇA: Ignora data do cliente, usa data do servidor
-    const date = getServerDate();
-
+    // Busca o dia concluído mais recente (hoje ou ontem, para cobrir checkout pós-meia-noite)
     const existingDay = await prisma.day.findFirst({
-      where: { date, userId: session.user.id }
+      where: {
+        userId: session.user.id,
+        status: "completed",
+        date: { gte: getServerYesterday() },
+      },
+      orderBy: { date: "desc" },
     });
 
     if (!existingDay) {
-      return NextResponse.json({ error: "Day not found" }, { status: 404 });
+      return NextResponse.json({ error: "No completed day found" }, { status: 404 });
     }
 
-    if (existingDay.status !== "completed") {
-      return NextResponse.json({ error: "Day is not completed" }, { status: 400 });
-    }
+    const date = existingDay.date;
 
     // Verifica se todos os hábitos foram completados (para saber se deve remover o bônus)
     const [habits, completions] = await Promise.all([
@@ -49,7 +50,6 @@ export async function POST(request: NextRequest) {
       const bonusCoins = allCompleted ? REWARDS.ALL_HABITS_BONUS.coins : 0;
       const newXp = Math.max(0, previousXp - bonusXp);
       const newCoins = Math.max(0, currentStats.totalCoins - bonusCoins);
-      const newStreak = Math.max(0, currentStats.globalStreak - 1);
 
       const { level, title } = calculateLevel(newXp);
 
@@ -58,7 +58,6 @@ export async function POST(request: NextRequest) {
         data: {
           totalXp: newXp,
           totalCoins: newCoins,
-          globalStreak: newStreak,
           level,
           title,
         },

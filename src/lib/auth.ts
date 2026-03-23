@@ -51,11 +51,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id
       }
+      // Refresh plan status from DB periodically
+      // Short interval (15s) ensures quick activation after checkout webhook
+      const now = Date.now()
+      // Usa intervalo curto enquanto onboarding não completou (pra pegar flag atualizada do DB)
+      const refreshInterval = (token.planStatus === "active" && token.onboardingCompleted !== false) ? 5 * 60 * 1000 : 15 * 1000
+      if (!token.planRefreshedAt || now - (token.planRefreshedAt as number) > refreshInterval) {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id as string },
+            select: { planStatus: true, planExpiresAt: true, onboardingCompleted: true },
+          })
+          const isExpired = dbUser?.planExpiresAt && new Date(dbUser.planExpiresAt) < new Date()
+          token.planStatus = isExpired ? "expired" : (dbUser?.planStatus || null)
+          token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
+          token.planRefreshedAt = now
+        } catch {
+          // Keep existing token data on error
+        }
+      } else if (token.onboardingCompleted === false && token.id) {
+        // Re-lê onboardingCompleted a cada request enquanto não completou —
+        // garante que o middleware enxerga true imediatamente após /api/onboarding/preferences
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id as string },
+            select: { onboardingCompleted: true },
+          })
+          token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
+        } catch {
+          // mantém valor existente em caso de erro
+        }
+      }
       return token
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string
+        ;(session.user as Record<string, unknown>).planStatus = token.planStatus || null
+        ;(session.user as Record<string, unknown>).onboardingCompleted = token.onboardingCompleted ?? false
       }
       return session
     }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { PluggyConnect } from "react-pluggy-connect";
-import { Loader2 } from "lucide-react";
+import {} from "lucide-react";
+import { DotSpinner } from "@/components/ui/dot-spinner";
 
 type PluggyProduct = "ACCOUNTS" | "CREDIT_CARDS" | "TRANSACTIONS" | "IDENTITY" | "INVESTMENTS" | "PAYMENT_DATA" | "LOANS";
 
-const DEFAULT_PRODUCTS: PluggyProduct[] = ["ACCOUNTS", "CREDIT_CARDS", "TRANSACTIONS", "IDENTITY", "INVESTMENTS", "PAYMENT_DATA", "LOANS"];
+const DEFAULT_PRODUCTS: PluggyProduct[] = ["ACCOUNTS", "CREDIT_CARDS", "TRANSACTIONS", "IDENTITY", "INVESTMENTS", "PAYMENT_DATA"];
 
 interface PluggyConnectModalProps {
   isOpen: boolean;
@@ -28,6 +29,12 @@ export function PluggyConnectModal({
   const [connectToken, setConnectToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Refs para callbacks — evita recriar fetchToken a cada render
+  const onCloseRef = useRef(onClose);
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
+
   const fetchToken = useCallback(async () => {
     setLoading(true);
     try {
@@ -42,20 +49,20 @@ export function PluggyConnectModal({
 
       if (!res.ok) {
         const data = await res.json();
-        onError?.(data.error || "Falha ao gerar token");
-        onClose();
+        onErrorRef.current?.(data.error || "Falha ao gerar token");
+        onCloseRef.current();
         return;
       }
 
       const data = await res.json();
       setConnectToken(data.connectToken);
     } catch {
-      onError?.("Erro de conexão ao gerar token");
-      onClose();
+      onErrorRef.current?.("Erro de conexão ao gerar token");
+      onCloseRef.current();
     } finally {
       setLoading(false);
     }
-  }, [reconnectItemId, onError, onClose]);
+  }, [reconnectItemId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -75,9 +82,13 @@ export function PluggyConnectModal({
 
         if (!res.ok) {
           const errData = await res.json();
-          if (res.status !== 409) {
+          if (res.status === 409) {
+            // Já existia — tudo certo, segue o fluxo
+            onSuccess(data.item.id);
+          } else {
             onError?.(errData.error || "Falha ao registrar conexão");
           }
+          return;
         }
 
         onSuccess(data.item.id);
@@ -92,9 +103,9 @@ export function PluggyConnectModal({
 
   if (loading || !connectToken) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-        <div className="flex flex-col items-center gap-3 p-8 bg-zinc-900 rounded-2xl border border-zinc-800">
-          <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="flex flex-col items-center gap-3 p-8 bg-surface-card rounded-2xl border border-zinc-800">
+          <DotSpinner size="md" className="text-primary-500" />
           <p className="text-sm text-zinc-400">Conectando ao Open Finance...</p>
         </div>
       </div>

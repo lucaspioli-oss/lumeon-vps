@@ -37,7 +37,7 @@ export function MissionCard({
     <Card
       className={cn(
         "relative overflow-hidden border-2 transition-all",
-        isActive && "border-primary-500 shadow-[0_0_16px_var(--glow-primary)]",
+        isActive && "border-primary-500 shadow-[0_0_16px_var(--glow-primary)] neon-breathe",
         isCompleted && "border-green-500",
         isPending && "border-zinc-300 dark:border-zinc-700"
       )}

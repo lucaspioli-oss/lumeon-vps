@@ -1,21 +1,226 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* v2 */
+:root { --build: 2; }
 
+/* ═══════════════════════════════════════════════════════════════
+   THEME SYSTEM — Palettes + Dark/Light Mode
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Surface & Foreground (Dark = default) ───────────────────── */
 :root {
-  --background: #0E0F12;
-  --foreground: #EDEDED;
-  --glow-primary: rgba(224, 43, 43, 0.15);
-  --glow-primary-intense: rgba(224, 43, 43, 0.3);
-  --glow-primary-max: rgba(224, 43, 43, 0.5);
-  --neon-red: rgba(255, 46, 46, 0.6);
-  --neon-red-soft: rgba(255, 46, 46, 0.2);
+  --surface-base: 11 15 26;
+  --surface-card: 15 23 42;
+  --surface-elevated: 17 24 39;
+  --surface-skeleton: 30 41 59;
+  --foreground: 237 237 237;
+  --foreground-secondary: 156 163 175;
+  --background: 11 15 26;
 }
 
+.light {
+  --surface-base: 249 250 251;
+  --surface-card: 255 255 255;
+  --surface-elevated: 243 244 246;
+  --surface-skeleton: 229 231 235;
+  --foreground: 17 24 39;
+  --foreground-secondary: 107 114 128;
+  --background: 249 250 251;
+}
+
+/* ── Palette: Violet (default) ───────────────────────────────── */
+[data-palette="violet"], :root {
+  --primary-50: 245 243 255;
+  --primary-100: 237 233 254;
+  --primary-200: 221 214 254;
+  --primary-300: 196 181 253;
+  --primary-400: 167 139 250;
+  --primary-500: 139 92 246;
+  --primary-600: 124 58 237;
+  --primary-700: 109 40 217;
+  --primary-800: 91 33 182;
+  --primary-900: 76 29 149;
+  --primary-950: 46 16 101;
+  --neon-blue: 0 229 255;
+  --neon-accent: 139 92 246;
+  --neon-magenta: 255 46 159;
+  --neon-pink: 255 79 216;
+  --glow-primary: rgba(139, 92, 246, 0.15);
+  --glow-primary-intense: rgba(139, 92, 246, 0.25);
+  --glow-primary-max: rgba(139, 92, 246, 0.35);
+  --neon-glow: rgba(0, 229, 255, 0.5);
+  --neon-glow-soft: rgba(0, 229, 255, 0.15);
+}
+
+/* ── Palette: Blue ───────────────────────────────────────────── */
+[data-palette="blue"] {
+  --primary-50: 239 246 255;
+  --primary-100: 219 234 254;
+  --primary-200: 191 219 254;
+  --primary-300: 147 197 253;
+  --primary-400: 96 165 250;
+  --primary-500: 59 130 246;
+  --primary-600: 37 99 235;
+  --primary-700: 29 78 216;
+  --primary-800: 30 64 175;
+  --primary-900: 30 58 138;
+  --primary-950: 23 37 84;
+  --neon-blue: 56 189 248;
+  --neon-accent: 59 130 246;
+  --neon-magenta: 99 102 241;
+  --neon-pink: 129 140 248;
+  --glow-primary: rgba(59, 130, 246, 0.15);
+  --glow-primary-intense: rgba(59, 130, 246, 0.25);
+  --glow-primary-max: rgba(59, 130, 246, 0.35);
+  --neon-glow: rgba(56, 189, 248, 0.5);
+  --neon-glow-soft: rgba(56, 189, 248, 0.15);
+}
+
+/* ── Palette: Green ──────────────────────────────────────────── */
+[data-palette="green"] {
+  --primary-50: 236 253 245;
+  --primary-100: 209 250 229;
+  --primary-200: 167 243 208;
+  --primary-300: 110 231 183;
+  --primary-400: 52 211 153;
+  --primary-500: 16 185 129;
+  --primary-600: 5 150 105;
+  --primary-700: 4 120 87;
+  --primary-800: 6 95 70;
+  --primary-900: 6 78 59;
+  --primary-950: 2 44 34;
+  --neon-blue: 52 211 153;
+  --neon-accent: 16 185 129;
+  --neon-magenta: 20 184 166;
+  --neon-pink: 94 234 212;
+  --glow-primary: rgba(16, 185, 129, 0.15);
+  --glow-primary-intense: rgba(16, 185, 129, 0.25);
+  --glow-primary-max: rgba(16, 185, 129, 0.35);
+  --neon-glow: rgba(52, 211, 153, 0.5);
+  --neon-glow-soft: rgba(52, 211, 153, 0.15);
+}
+
+/* ── Palette: Rose ───────────────────────────────────────────── */
+[data-palette="rose"] {
+  --primary-50: 255 241 242;
+  --primary-100: 255 228 230;
+  --primary-200: 254 205 211;
+  --primary-300: 253 164 175;
+  --primary-400: 251 113 133;
+  --primary-500: 244 63 94;
+  --primary-600: 225 29 72;
+  --primary-700: 190 18 60;
+  --primary-800: 159 18 57;
+  --primary-900: 136 19 55;
+  --primary-950: 76 5 25;
+  --neon-blue: 251 113 133;
+  --neon-accent: 244 63 94;
+  --neon-magenta: 236 72 153;
+  --neon-pink: 244 114 182;
+  --glow-primary: rgba(244, 63, 94, 0.15);
+  --glow-primary-intense: rgba(244, 63, 94, 0.25);
+  --glow-primary-max: rgba(244, 63, 94, 0.35);
+  --neon-glow: rgba(251, 113, 133, 0.5);
+  --neon-glow-soft: rgba(251, 113, 133, 0.15);
+}
+
+/* ── Palette: Amber ──────────────────────────────────────────── */
+[data-palette="amber"] {
+  --primary-50: 255 251 235;
+  --primary-100: 254 243 199;
+  --primary-200: 253 230 138;
+  --primary-300: 252 211 77;
+  --primary-400: 251 191 36;
+  --primary-500: 245 158 11;
+  --primary-600: 217 119 6;
+  --primary-700: 180 83 9;
+  --primary-800: 146 64 14;
+  --primary-900: 120 53 15;
+  --primary-950: 69 26 3;
+  --neon-blue: 251 191 36;
+  --neon-accent: 245 158 11;
+  --neon-magenta: 249 115 22;
+  --neon-pink: 251 146 60;
+  --glow-primary: rgba(245, 158, 11, 0.15);
+  --glow-primary-intense: rgba(245, 158, 11, 0.25);
+  --glow-primary-max: rgba(245, 158, 11, 0.35);
+  --neon-glow: rgba(251, 191, 36, 0.5);
+  --neon-glow-soft: rgba(251, 191, 36, 0.15);
+}
+
+/* ── Light mode glow reduction ───────────────────────────────── */
+.light[data-palette="violet"] {
+  --glow-primary: rgba(139, 92, 246, 0.08);
+  --glow-primary-intense: rgba(139, 92, 246, 0.15);
+  --glow-primary-max: rgba(139, 92, 246, 0.22);
+  --neon-glow: rgba(0, 229, 255, 0.25);
+  --neon-glow-soft: rgba(0, 229, 255, 0.08);
+}
+.light[data-palette="blue"] {
+  --glow-primary: rgba(59, 130, 246, 0.08);
+  --glow-primary-intense: rgba(59, 130, 246, 0.15);
+  --glow-primary-max: rgba(59, 130, 246, 0.22);
+  --neon-glow: rgba(56, 189, 248, 0.25);
+  --neon-glow-soft: rgba(56, 189, 248, 0.08);
+}
+.light[data-palette="green"] {
+  --glow-primary: rgba(16, 185, 129, 0.08);
+  --glow-primary-intense: rgba(16, 185, 129, 0.15);
+  --glow-primary-max: rgba(16, 185, 129, 0.22);
+  --neon-glow: rgba(52, 211, 153, 0.25);
+  --neon-glow-soft: rgba(52, 211, 153, 0.08);
+}
+.light[data-palette="rose"] {
+  --glow-primary: rgba(244, 63, 94, 0.08);
+  --glow-primary-intense: rgba(244, 63, 94, 0.15);
+  --glow-primary-max: rgba(244, 63, 94, 0.22);
+  --neon-glow: rgba(251, 113, 133, 0.25);
+  --neon-glow-soft: rgba(251, 113, 133, 0.08);
+}
+.light[data-palette="amber"] {
+  --glow-primary: rgba(245, 158, 11, 0.08);
+  --glow-primary-intense: rgba(245, 158, 11, 0.15);
+  --glow-primary-max: rgba(245, 158, 11, 0.22);
+  --neon-glow: rgba(251, 191, 36, 0.25);
+  --neon-glow-soft: rgba(251, 191, 36, 0.08);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   VIEW TRANSITION — Wave animation for dark/light toggle
+   ═══════════════════════════════════════════════════════════════ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: clip-reveal 0.7s ease-out;
+}
+
+@keyframes clip-reveal {
+  from {
+    clip-path: circle(0% at var(--toggle-x, 50%) var(--toggle-y, 50%));
+  }
+  to {
+    clip-path: circle(150% at var(--toggle-x, 50%) var(--toggle-y, 50%));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BASE STYLES
+   ═══════════════════════════════════════════════════════════════ */
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: rgb(var(--background));
+  color: rgb(var(--foreground));
+  overscroll-behavior-y: contain;
 }
 
 /* Custom scrollbar */
@@ -38,11 +243,11 @@ body {
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: #334155;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+  background: #475569;
 }
 
 /* Animations */
@@ -100,11 +305,22 @@ body {
 
 @keyframes neon-breathe {
   0%, 100% {
-    filter: drop-shadow(0 0 2px var(--neon-red-soft));
+    filter: drop-shadow(0 0 2px var(--neon-glow-soft));
   }
   50% {
-    filter: drop-shadow(0 0 6px var(--neon-red));
+    filter: drop-shadow(0 0 6px var(--neon-glow));
   }
+}
+
+@keyframes room-glow-breathe {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes room-shine-sweep {
+  0% { transform: translateX(-100%) skewX(-15deg); opacity: 0; }
+  40% { opacity: 0.15; }
+  100% { transform: translateX(200%) skewX(-15deg); opacity: 0; }
 }
 
 /* Utility Classes for Text Overflow */
@@ -132,6 +348,33 @@ body {
 
   .neon-breathe {
     animation: neon-breathe 3s ease-in-out infinite;
+  }
+
+  .room-glow-breathe {
+    animation: room-glow-breathe 4s ease-in-out infinite;
+  }
+
+  .room-shine-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .room-shine-sweep::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.06) 45%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.06) 55%,
+      transparent 100%
+    );
+    animation: room-shine-sweep 6s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 5;
+    transform: translateX(-100%) skewX(-15deg);
   }
 
   /* Hide scrollbar but keep functionality */
@@ -168,6 +411,7 @@ body {
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
+
 
 /* ═══════════════════════════════════════════════════════════════
    Widget Resize - Adaptação dinâmica de conteúdo
@@ -328,49 +572,503 @@ body {
   animation: slide-in-from-right 300ms ease-out both;
 }
 
-/* Confetti Animation */
-@keyframes confetti {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--x), var(--y)) rotate(720deg);
-    opacity: 0;
-  }
+/* Trophy bounce (Level-Up) */
+@keyframes trophy-bounce-kf {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.15); }
+  50% { transform: scale(0.95); }
+  75% { transform: scale(1.05); }
 }
 
-.animate-confetti {
-  animation: confetti 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+.trophy-bounce {
+  animation: trophy-bounce-kf 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s;
 }
 
-/* Dot Spinner Loading Animation */
-@keyframes dot-spin {
-  0%, 80%, 100% {
-    opacity: 0.12;
-    transform: rotate(var(--dot-angle)) translateY(-18px) scale(0.7);
+@keyframes levelup-flash {
+  0% { opacity: 0.4; }
+  100% { opacity: 0; }
+}
+
+.animate-levelup-flash {
+  animation: levelup-flash 0.4s ease-out forwards;
+}
+
+/* Landing page — scrolling phone mockup */
+@keyframes scroll-mockup {
+  0%, 10% { transform: translateY(0); }
+  45%, 55% { transform: translateY(-60%); }
+  90%, 100% { transform: translateY(0); }
+}
+
+.animate-scroll-mockup {
+  animation: scroll-mockup 14s ease-in-out infinite;
+}
+
+/* Badge Unlock Animations */
+@keyframes badge-bounce-kf {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.2); }
+  50% { transform: scale(0.9); }
+  75% { transform: scale(1.1); }
+}
+
+.badge-bounce {
+  animation: badge-bounce-kf 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s;
+}
+
+@keyframes badge-shine-kf {
+  0%, 100% { opacity: 0; transform: translateX(-100%) rotate(30deg); }
+  50% { opacity: 0.3; transform: translateX(100%) rotate(30deg); }
+}
+
+.badge-shine {
+  animation: badge-shine-kf 2s ease-in-out infinite;
+}
+
+/* Dot Spinner Loading Animation
+   Dots are positioned with top/left (not transform) so that
+   transform: scale() can animate freely on the GPU. */
+@keyframes dot-pulse {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.65);
   }
   40% {
     opacity: 1;
-    transform: rotate(var(--dot-angle)) translateY(-18px) scale(1);
+    transform: scale(1);
   }
-}
-
-.dot-spinner {
-  position: relative;
-  width: 48px;
-  height: 48px;
+  80% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
 }
 
 .dot-spinner__dot {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px;
   border-radius: 50%;
-  background-color: #E02B2B;
-  box-shadow: 0 0 6px rgba(224, 43, 43, 0.3);
-  animation: dot-spin 1.2s ease-in-out infinite;
+  background-color: rgb(var(--primary-500));
+  box-shadow: 0 0 6px var(--glow-primary);
+  animation: dot-pulse 1.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* ── Voice FAB Animations ── */
+
+/* ─── Shared: rotating shimmer overlay on all orb states ─── */
+.voice-orb-recording::before,
+.voice-orb-processing::before,
+.voice-orb-speaking::before,
+.voice-orb-listening::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── Orb backgrounds ─── */
+.voice-orb-recording {
+  background: radial-gradient(circle at 40% 40%, #06B6D4 0%, #0891B2 60%, #164E63 100%);
+  box-shadow: 0 0 22px rgba(6, 182, 212, 0.4), inset 0 0 14px rgba(6, 182, 212, 0.2);
+  animation: orb-breathe 1.8s ease-in-out infinite;
+}
+.voice-orb-recording::before {
+  background: conic-gradient(from 0deg, transparent 55%, rgba(103, 232, 249, 0.3) 70%, rgba(34, 211, 238, 0.15) 80%, transparent 90%);
+  animation: shimmer-rotate 2.5s linear infinite;
+}
+
+.voice-orb-processing {
+  background: radial-gradient(circle at 40% 40%, #312E81 0%, #1E1B4B 50%, #0F172A 100%);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+  animation: orb-breathe-processing 2s ease-in-out infinite;
+}
+.voice-orb-processing::before {
+  background: conic-gradient(from 0deg, transparent 40%, rgba(139, 92, 246, 0.25) 55%, rgba(167, 139, 250, 0.15) 70%, transparent 85%);
+  animation: shimmer-rotate-reverse 2s linear infinite;
+}
+
+.voice-orb-speaking {
+  background: radial-gradient(circle at 45% 40%, #7C3AED 0%, #5B21B6 50%, #3B0764 100%);
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.35), inset 0 0 10px rgba(167, 139, 250, 0.2);
+  animation: orb-glow-speak 1.2s ease-in-out infinite;
+}
+.voice-orb-speaking::before {
+  background: radial-gradient(circle at 30% 30%, rgba(196, 181, 253, 0.3) 0%, transparent 55%);
+  animation: shimmer-float 2s ease-in-out infinite;
+}
+
+.voice-orb-listening {
+  background: radial-gradient(circle at 45% 45%, #065F46 0%, #064E3B 60%, #0F172A 100%);
+  box-shadow: 0 0 20px rgba(52, 211, 153, 0.25);
+  animation: orb-breathe-listen 3s ease-in-out infinite;
+}
+.voice-orb-listening::before {
+  background: conic-gradient(from 0deg, transparent 65%, rgba(52, 211, 153, 0.15) 80%, transparent 92%);
+  animation: shimmer-rotate 4s linear infinite;
+}
+
+/* ─── Orb keyframes ─── */
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.15); }
+}
+@keyframes orb-breathe-processing {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 18px rgba(139, 92, 246, 0.25); }
+  50%      { transform: scale(1.08); box-shadow: 0 0 30px rgba(139, 92, 246, 0.45); }
+}
+@keyframes orb-glow-speak {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 24px rgba(139, 92, 246, 0.3), inset 0 0 8px rgba(167, 139, 250, 0.15);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 36px rgba(139, 92, 246, 0.5), inset 0 0 16px rgba(167, 139, 250, 0.3);
+  }
+}
+@keyframes orb-breathe-listen {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 18px rgba(52, 211, 153, 0.2); }
+  50%      { transform: scale(1.05); box-shadow: 0 0 24px rgba(52, 211, 153, 0.35); }
+}
+
+/* ─── Shimmer keyframes ─── */
+@keyframes shimmer-rotate {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes shimmer-rotate-reverse {
+  0%   { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes shimmer-float {
+  0%, 100% { transform: rotate(0deg)   scale(1);   opacity: 0.6; }
+  50%      { transform: rotate(180deg) scale(1.15); opacity: 1; }
+}
+
+/* ─── Outer glow rings ─── */
+.voice-ring-recording {
+  border: 1.5px solid rgba(6, 182, 212, 0.4);
+  animation: ring-pulse-cyan 1.6s ease-in-out infinite;
+}
+.voice-ring-processing {
+  border: 1.5px solid rgba(139, 92, 246, 0.25);
+  border-top-color: rgba(139, 92, 246, 0.7);
+  border-right-color: rgba(167, 139, 250, 0.4);
+  animation: ring-spin-processing 1.5s linear infinite;
+}
+/* Second counter-rotating ring for processing */
+.voice-ring-processing::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid rgba(139, 92, 246, 0.1);
+  border-bottom-color: rgba(167, 139, 250, 0.4);
+  border-left-color: rgba(139, 92, 246, 0.2);
+  animation: ring-spin-reverse 2.5s linear infinite;
+}
+.voice-ring-speaking {
+  border: 1.5px solid rgba(167, 139, 250, 0.35);
+  animation: ring-pulse-speak 0.8s ease-in-out infinite;
+}
+.voice-ring-listening {
+  border: 1.5px solid rgba(52, 211, 153, 0.35);
+  animation: ring-pulse-listen 1.8s ease-in-out infinite;
+}
+
+@keyframes ring-pulse-cyan {
+  0%, 100% { transform: scale(1);    opacity: 0.5; border-color: rgba(6, 182, 212, 0.35); }
+  50%      { transform: scale(1.18); opacity: 1;   border-color: rgba(6, 182, 212, 0.7); }
+}
+@keyframes ring-spin-processing {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes ring-spin-reverse {
+  0%   { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes ring-pulse-speak {
+  0%, 100% { transform: scale(1);    opacity: 0.5; }
+  40%      { transform: scale(1.12); opacity: 1; }
+  60%      { transform: scale(1.06); opacity: 0.8; }
+}
+@keyframes ring-pulse-listen {
+  0%, 100% { transform: scale(1);    opacity: 0.4; }
+  50%      { transform: scale(1.14); opacity: 0.9; }
+}
+
+/* ─── Recording: audio wave visualization ─── */
+.voice-wave-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 24px;
+  filter: drop-shadow(0 0 4px rgba(6, 182, 212, 0.5));
+  z-index: 1;
+}
+.voice-wave {
+  width: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #67E8F9, #06B6D4);
+  animation: wave-dance var(--wave-dur, 0.8s) ease-in-out var(--wave-delay, 0s) infinite;
+}
+.voice-wave-1 { --wave-dur: 0.55s; --wave-delay: 0s; }
+.voice-wave-2 { --wave-dur: 0.45s; --wave-delay: 0.08s; }
+.voice-wave-3 { --wave-dur: 0.65s; --wave-delay: 0.03s; }
+.voice-wave-4 { --wave-dur: 0.5s;  --wave-delay: 0.12s; }
+.voice-wave-5 { --wave-dur: 0.6s;  --wave-delay: 0.06s; }
+
+@keyframes wave-dance {
+  0%, 100% { height: 4px;  opacity: 0.5; }
+  35%      { height: 20px; opacity: 1; }
+  65%      { height: 10px; opacity: 0.8; }
+  85%      { height: 16px; opacity: 1; }
+}
+
+/* ─── Speaking: radial pulse rings ─── */
+.voice-speak-pulse {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgba(167, 139, 250, 0.5);
+  width: 20px;
+  height: 20px;
+  z-index: 1;
+}
+.voice-speak-pulse-1 { animation: speak-ripple 1.4s ease-out infinite; }
+.voice-speak-pulse-2 { animation: speak-ripple 1.4s ease-out 0.3s infinite; }
+.voice-speak-pulse-3 { animation: speak-ripple 1.4s ease-out 0.6s infinite; }
+.voice-speak-core {
+  animation: speak-core-pulse 0.9s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes speak-ripple {
+  0%   { transform: scale(0.4); opacity: 0.9; border-color: rgba(196, 181, 253, 0.7); }
+  50%  { border-color: rgba(167, 139, 250, 0.4); }
+  100% { transform: scale(2.4); opacity: 0;   border-color: rgba(139, 92, 246, 0); }
+}
+@keyframes speak-core-pulse {
+  0%, 100% { transform: scale(1);   opacity: 0.8; box-shadow: 0 0 6px rgba(167, 139, 250, 0.4); }
+  30%      { transform: scale(1.4); opacity: 1;   box-shadow: 0 0 18px rgba(167, 139, 250, 0.8); }
+  60%      { transform: scale(1.1); opacity: 0.9; box-shadow: 0 0 10px rgba(167, 139, 250, 0.5); }
+}
+
+/* ─── Processing: orbital dots with comet trails ─── */
+.voice-orbit-container {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  animation: orbit-spin 1.5s linear infinite;
+  z-index: 1;
+}
+/* Counter-rotating inner orbit ring */
+.voice-orbit-container::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px solid rgba(139, 92, 246, 0.08);
+  border-top-color: rgba(167, 139, 250, 0.25);
+  animation: orbit-spin-reverse 2.5s linear infinite;
+}
+.voice-orbit-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(196, 181, 253, 0.95);
+  box-shadow:
+    0 0 8px rgba(139, 92, 246, 0.6),
+    -3px 0 6px rgba(167, 139, 250, 0.4),
+    -6px 0 4px rgba(139, 92, 246, 0.2);
+}
+.voice-orbit-dot-1 {
+  top: 0; left: 50%;
+  width: 6px; height: 6px; margin-left: -3px;
+  animation: orbit-dot-pulse 1s ease-in-out infinite;
+}
+.voice-orbit-dot-2 {
+  bottom: 3px; left: 2px;
+  width: 4px; height: 4px;
+  animation: orbit-dot-pulse 1s ease-in-out 0.33s infinite;
+}
+.voice-orbit-dot-3 {
+  bottom: 3px; right: 2px;
+  width: 5px; height: 5px;
+  animation: orbit-dot-pulse 1s ease-in-out 0.66s infinite;
+}
+.voice-pulse-core {
+  animation: pulse-glow 1.2s ease-in-out infinite;
+  z-index: 1;
+}
+
+@keyframes orbit-spin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes orbit-spin-reverse {
+  0%   { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes orbit-dot-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.7); box-shadow: 0 0 6px rgba(139, 92, 246, 0.4); }
+  50%      { opacity: 1;   transform: scale(1.3); box-shadow: 0 0 12px rgba(167, 139, 250, 0.8), -4px 0 8px rgba(139, 92, 246, 0.4); }
+}
+@keyframes pulse-glow {
+  0%, 100% { transform: scale(1);   opacity: 0.5; box-shadow: 0 0 4px rgba(139, 92, 246, 0.3); }
+  50%      { transform: scale(1.5); opacity: 1;   box-shadow: 0 0 16px rgba(167, 139, 250, 0.7); }
+}
+
+/* ─── Listening: expanding ripple rings + heartbeat core ─── */
+.voice-listen-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgba(52, 211, 153, 0.5);
+  z-index: 1;
+}
+.voice-listen-ring-1 {
+  width: 24px; height: 24px;
+  animation: listen-ripple 1.8s ease-out infinite;
+}
+.voice-listen-ring-2 {
+  width: 24px; height: 24px;
+  animation: listen-ripple 1.8s ease-out 0.6s infinite;
+}
+.voice-listen-core {
+  animation: listen-heartbeat 1.4s ease-in-out infinite;
+  z-index: 2;
+}
+@keyframes listen-ripple {
+  0%   { transform: scale(0.5); opacity: 0.8; border-color: rgba(52, 211, 153, 0.6); }
+  100% { transform: scale(2.2); opacity: 0;   border-color: rgba(52, 211, 153, 0); }
+}
+/* Heartbeat: quick double-pulse (lub-dub) then rest */
+@keyframes listen-heartbeat {
+  0%        { transform: scale(1);    opacity: 0.6; box-shadow: 0 0 4px rgba(52, 211, 153, 0.3); }
+  12%       { transform: scale(1.45); opacity: 1;   box-shadow: 0 0 12px rgba(52, 211, 153, 0.6); }
+  24%       { transform: scale(1);    opacity: 0.7; box-shadow: 0 0 4px rgba(52, 211, 153, 0.3); }
+  36%       { transform: scale(1.3);  opacity: 0.9; box-shadow: 0 0 8px rgba(52, 211, 153, 0.5); }
+  50%, 100% { transform: scale(1);    opacity: 0.6; box-shadow: 0 0 4px rgba(52, 211, 153, 0.3); }
+}
+
+/* ─── Idle mic button: breathing dots ─── */
+@keyframes breathe-dot {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50%      { opacity: 1;   transform: scale(1.3); }
+}
+.animate-breathe-1 { animation: breathe-dot 1.5s ease-in-out infinite; }
+.animate-breathe-2 { animation: breathe-dot 1.5s ease-in-out 0.3s infinite; }
+.animate-breathe-3 { animation: breathe-dot 1.5s ease-in-out 0.6s infinite; }
+
+/* ═══════════════════════════════════════════════════════════════
+   SIDEBAR — auto-hide: always 68px padding, sidebar overlays on hover
+   ═══════════════════════════════════════════════════════════════ */
+@media (min-width: 1024px) {
+  #main-content {
+    padding-left: 68px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTON FEEDBACK — Global press/click visual feedback
+   ═══════════════════════════════════════════════════════════════ */
+
+/* All buttons: scale down on press + brief brightness flash */
+button:not(:disabled):active,
+[role="button"]:not(:disabled):active,
+a[class*="rounded"]:active {
+  transform: scale(0.96);
+  filter: brightness(0.85);
+  transition: transform 0.08s ease-out, filter 0.08s ease-out;
+}
+
+/* Restore after press */
+button:not(:disabled),
+[role="button"]:not(:disabled),
+a[class*="rounded"] {
+  transition: transform 0.15s ease-out, filter 0.15s ease-out, background-color 0.15s, color 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+
+/* Disabled buttons: no feedback, show not-allowed cursor */
+button:disabled,
+[role="button"]:disabled {
+  cursor: not-allowed;
+}
+
+/* Clickable cards/interactive items: subtle press */
+[class*="hover:bg-"]:not(button):not(a):active {
+  transform: scale(0.98);
+  transition: transform 0.08s ease-out;
+}
+
+/* Checkbox/toggle inputs: press feedback */
+input[type="checkbox"]:active,
+input[type="radio"]:active {
+  transform: scale(0.9);
+  transition: transform 0.08s ease-out;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ACCESSIBILITY — Reduced Motion
+   Preserva animações essenciais (spinners, pulse, loaders)
+   ═══════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot),
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::before,
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SKELETON SHIMMER
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0) 25%,
+    rgba(139, 92, 246, 0.06) 50%,
+    rgba(139, 92, 246, 0) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PULL TO REFRESH
+   ═══════════════════════════════════════════════════════════════ */
+.pull-indicator {
+  transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+}
+
+.pull-indicator.refreshing {
+  animation: dotFade 1.2s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ONBOARDING STEP TRANSITION
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes onboardingSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.onboarding-step-enter {
+  animation: onboardingSlideIn 0.35s ease-out both;
 }

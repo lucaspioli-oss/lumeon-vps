@@ -51,9 +51,9 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
   if (meals.length === 0) {
     return (
       <Card className="p-8 text-center">
-        <UtensilsCrossed className="w-10 h-10 mx-auto mb-3 text-zinc-600" />
-        <p className="text-zinc-400 mb-1">Nenhuma refeição registrada hoje</p>
-        <p className="text-xs text-zinc-600 mb-4">Comece registrando sua primeira refeição do dia</p>
+        <UtensilsCrossed className="w-10 h-10 mx-auto mb-3 text-zinc-400 dark:text-zinc-600" />
+        <p className="text-zinc-500 dark:text-zinc-400 mb-1">Nenhuma refeição registrada hoje</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-600 mb-4">Comece registrando sua primeira refeição do dia</p>
         <button
           onClick={onAddMeal}
           className="px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-500 transition-colors"
@@ -71,10 +71,10 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-zinc-100">
+        <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
           Refeições de Hoje
         </h2>
-        <span className="text-sm text-zinc-500">
+        <span className="text-sm text-zinc-500 dark:text-zinc-500">
           {meals.length} / 4 refeições
         </span>
       </div>
@@ -93,7 +93,7 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-medium text-zinc-100 text-sm">{typeConf.label}</span>
+                  <span className="font-medium text-zinc-800 dark:text-zinc-100 text-sm">{typeConf.label}</span>
                   <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${qualityConf.bgColor}`}>
                     {qualityConf.label}
                   </span>
@@ -105,7 +105,7 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
                       <button
                         onClick={() => onEdit(meal)}
                         title="Editar refeição"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                        className="p-2.5 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -114,7 +114,7 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
                       <button
                         onClick={() => onDelete(meal.id)}
                         title="Remover refeição"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-900/20 transition-colors"
+                        className="p-2.5 rounded-lg text-zinc-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -130,17 +130,17 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
                     </span>
                     {meal.proteinG != null && (
                       <span className="text-zinc-500">
-                        P:<strong className="text-zinc-300">{meal.proteinG}g</strong>
+                        P:<strong className="text-zinc-700 dark:text-zinc-300">{meal.proteinG}g</strong>
                       </span>
                     )}
                     {meal.carbsG != null && (
                       <span className="text-zinc-500">
-                        C:<strong className="text-zinc-300">{meal.carbsG}g</strong>
+                        C:<strong className="text-zinc-700 dark:text-zinc-300">{meal.carbsG}g</strong>
                       </span>
                     )}
                     {meal.fatG != null && (
                       <span className="text-zinc-500">
-                        G:<strong className="text-zinc-300">{meal.fatG}g</strong>
+                        G:<strong className="text-zinc-700 dark:text-zinc-300">{meal.fatG}g</strong>
                       </span>
                     )}
                   </div>
@@ -152,10 +152,10 @@ export function TodayMealsList({ meals, onAddMeal, onEdit, onDelete }: TodayMeal
                     {meal.items.map((item) => (
                       <span
                         key={item.id}
-                        className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700/50"
+                        className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700/50"
                       >
                         {item.name}
-                        {item.portion && <span className="text-zinc-600 ml-1">({item.portion})</span>}
+                        {item.portion && <span className="text-zinc-500 dark:text-zinc-600 ml-1">({item.portion})</span>}
                       </span>
                     ))}
                   </div>

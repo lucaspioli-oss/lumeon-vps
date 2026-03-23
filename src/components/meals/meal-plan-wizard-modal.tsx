@@ -3,7 +3,8 @@
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, ChevronLeft, ChevronRight, Sparkles, Loader2 } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { GeneratingOverlay } from "./generating-overlay";
 import { cn } from "@/lib/utils";
 import { calculateTDEE, calculateTDEEWithDeadline, validateDeadline } from "@/lib/tdee";
 import type {
@@ -12,6 +13,8 @@ import type {
   MealPlanMealsPerDay,
   DietaryStyleOption,
   RestrictionOption,
+  Gender,
+  ActivityLevel,
 } from "@/types/meal-plan";
 
 interface MealPlanWizardModalProps {
@@ -52,6 +55,19 @@ const RESTRICTIONS: { value: RestrictionOption; label: string; emoji: string }[]
   { value: "outra", label: "Outra", emoji: "📝" },
 ];
 
+const GENDERS: { value: Gender; label: string; emoji: string }[] = [
+  { value: "male", label: "Masculino", emoji: "♂️" },
+  { value: "female", label: "Feminino", emoji: "♀️" },
+];
+
+const ACTIVITY_LEVELS: { value: ActivityLevel; label: string; emoji: string }[] = [
+  { value: "sedentary", label: "Sedentário", emoji: "🪑" },
+  { value: "light", label: "Leve", emoji: "🚶" },
+  { value: "moderate", label: "Moderado", emoji: "🏃" },
+  { value: "active", label: "Ativo", emoji: "💪" },
+  { value: "very_active", label: "Muito ativo", emoji: "🏋️" },
+];
+
 const DEADLINE_OPTIONS: { value: number; label: string }[] = [
   { value: 4, label: "1 mês" },
   { value: 8, label: "2 meses" },
@@ -77,6 +93,12 @@ export function MealPlanWizardModal({
   );
   const [mealsPerDay, setMealsPerDay] = useState<MealPlanMealsPerDay>(
     initialData?.mealsPerDay ?? 4
+  );
+  const [gender, setGender] = useState<Gender | null>(
+    initialData?.gender ?? null
+  );
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
+    initialData?.activityLevel ?? "moderate"
   );
   const [heightCm, setHeightCm] = useState<string>(
     initialData?.heightCm?.toString() ?? ""
@@ -109,15 +131,17 @@ export function MealPlanWizardModal({
     const w = Number(weightKg);
     const h = Number(heightCm);
     const a = Number(age);
+    const g = gender ?? "male";
+    const al = activityLevel;
     if (w > 0 && h > 0 && a > 0) {
       const gw = Number(goalWeightKg);
       if (needsDeadline && gw > 0 && deadlineWeeks && deadlineWeeks > 0) {
-        return calculateTDEEWithDeadline(w, h, a, objective, gw, deadlineWeeks);
+        return calculateTDEEWithDeadline(w, h, a, objective, gw, deadlineWeeks, g, al);
       }
-      return calculateTDEE(w, h, a, objective, gw || undefined);
+      return calculateTDEE(w, h, a, objective, gw || undefined, g, al);
     }
     return null;
-  }, [weightKg, heightCm, age, goalWeightKg, objective, deadlineWeeks, needsDeadline]);
+  }, [weightKg, heightCm, age, goalWeightKg, objective, deadlineWeeks, needsDeadline, gender, activityLevel]);
 
   // Deadline validation
   const deadlineValidation = useMemo(() => {
@@ -199,6 +223,8 @@ export function MealPlanWizardModal({
     const payload: MealPlanOnboarding = {
       objective,
       mealsPerDay,
+      gender: gender ?? undefined,
+      activityLevel,
       heightCm: heightCm ? Number(heightCm) : undefined,
       weightKg: weightKg ? Number(weightKg) : undefined,
       age: age ? Number(age) : undefined,
@@ -221,11 +247,11 @@ export function MealPlanWizardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-t-2xl sm:rounded-2xl w-full max-w-lg p-6 animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-lg p-6 animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -257,8 +283,13 @@ export function MealPlanWizardModal({
           ))}
         </div>
 
+        {/* Generating overlay */}
+        {generating && (
+          <GeneratingOverlay active={generating} type="generate" />
+        )}
+
         {/* Step 0: Objective + Meals Per Day */}
-        {step === 0 && (
+        {!generating && step === 0 && (
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
@@ -309,12 +340,63 @@ export function MealPlanWizardModal({
           </div>
         )}
 
-        {/* Step 1: Biometrics (Height, Weight, Age, Goal Weight) */}
-        {step === 1 && (
+        {/* Step 1: Biometrics (Gender, Activity Level, Height, Weight, Age, Goal Weight) */}
+        {!generating && step === 1 && (
           <div className="space-y-4">
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
               Preencha para calcular suas metas de calorias e macros.
             </p>
+
+            {/* Gender */}
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                Sexo biológico (opcional)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {GENDERS.map((g) => (
+                  <button
+                    key={g.value}
+                    type="button"
+                    onClick={() => setGender(gender === g.value ? null : g.value)}
+                    className={cn(
+                      "py-2.5 px-3 rounded-xl font-medium transition-all text-sm",
+                      gender === g.value
+                        ? "bg-primary-600 text-white glow-sm"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                    )}
+                  >
+                    <span className="mr-1.5">{g.emoji}</span>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Activity Level */}
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                Nível de atividade
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {ACTIVITY_LEVELS.map((al) => (
+                  <button
+                    key={al.value}
+                    type="button"
+                    onClick={() => setActivityLevel(al.value)}
+                    className={cn(
+                      "py-2 px-2 rounded-xl font-medium transition-all text-xs",
+                      activityLevel === al.value
+                        ? "bg-primary-600 text-white glow-sm"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                    )}
+                  >
+                    <span className="mr-1">{al.emoji}</span>
+                    {al.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <Input
                 label="Idade"
@@ -358,7 +440,7 @@ export function MealPlanWizardModal({
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                   Em quanto tempo quer atingir {Number(goalWeightKg)}kg?
                 </label>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
                   {DEADLINE_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
@@ -392,7 +474,7 @@ export function MealPlanWizardModal({
                       <button
                         type="button"
                         onClick={() => setDeadlineWeeks(deadlineValidation.suggestedWeeks)}
-                        className="ml-2 underline hover:text-zinc-100 transition-colors"
+                        className="ml-2 underline hover:text-zinc-800 dark:hover:text-zinc-100 transition-colors"
                       >
                         Usar {deadlineValidation.suggestedWeeks} sem
                       </button>
@@ -406,9 +488,9 @@ export function MealPlanWizardModal({
             {tdeePreview && (
               <div className="bg-primary-500/10 border border-primary-500/30 rounded-xl p-3">
                 <p className="text-xs font-semibold text-primary-400 mb-1.5">Meta diária estimada</p>
-                <div className="grid grid-cols-4 gap-2 text-center">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-center">
                   <div>
-                    <p className="text-lg font-bold text-zinc-100">{tdeePreview.dailyCalories}</p>
+                    <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{tdeePreview.dailyCalories}</p>
                     <p className="text-[10px] text-zinc-400">kcal</p>
                   </div>
                   <div>
@@ -430,7 +512,7 @@ export function MealPlanWizardModal({
         )}
 
         {/* Step 2: Dietary Style + Restrictions */}
-        {step === 2 && (
+        {!generating && step === 2 && (
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
@@ -484,7 +566,7 @@ export function MealPlanWizardModal({
         )}
 
         {/* Step 3: Notes + Confirmation */}
-        {step === 3 && (
+        {!generating && step === 3 && (
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -521,6 +603,16 @@ export function MealPlanWizardModal({
                 <p>
                   <span className="font-medium text-zinc-900 dark:text-zinc-200">Refeições:</span>{" "}
                   {mealsPerDay} por dia
+                </p>
+                {gender && (
+                  <p>
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Sexo:</span>{" "}
+                    {GENDERS.find((g) => g.value === gender)?.label}
+                  </p>
+                )}
+                <p>
+                  <span className="font-medium text-zinc-900 dark:text-zinc-200">Atividade:</span>{" "}
+                  {ACTIVITY_LEVELS.find((al) => al.value === activityLevel)?.label}
                 </p>
                 {age && (
                   <p>
@@ -581,7 +673,7 @@ export function MealPlanWizardModal({
               {tdeePreview && (
                 <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
                   <p className="text-xs font-semibold text-primary-400 mb-1">Meta diária</p>
-                  <p className="text-sm text-zinc-300">
+                  <p className="text-sm text-zinc-600 dark:text-zinc-300">
                     ~{tdeePreview.dailyCalories} kcal | {tdeePreview.dailyProteinG}g prot | {tdeePreview.dailyCarbsG}g carb | {tdeePreview.dailyFatG}g fat
                   </p>
                 </div>
@@ -591,46 +683,37 @@ export function MealPlanWizardModal({
         )}
 
         {/* Navigation */}
-        <div className="flex items-center justify-between mt-6 gap-3">
-          {step > 0 ? (
-            <Button
-              variant="secondary"
-              onClick={handleBack}
-              disabled={generating}
-              className="gap-1"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Voltar
-            </Button>
-          ) : (
-            <div />
-          )}
+        {!generating && (
+          <div className="flex items-center justify-between mt-6 gap-3">
+            {step > 0 ? (
+              <Button
+                variant="secondary"
+                onClick={handleBack}
+                className="gap-1"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Voltar
+              </Button>
+            ) : (
+              <div />
+            )}
 
-          {step < TOTAL_STEPS - 1 ? (
-            <Button onClick={handleNext} className="gap-1">
-              Próximo
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          ) : (
-            <Button
-              onClick={handleGenerate}
-              disabled={generating}
-              className="gap-2 glow-sm"
-            >
-              {generating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Gerando...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Gerar Plano
-                </>
-              )}
-            </Button>
-          )}
-        </div>
+            {step < TOTAL_STEPS - 1 ? (
+              <Button onClick={handleNext} className="gap-1">
+                Próximo
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            ) : (
+              <Button
+                onClick={handleGenerate}
+                className="gap-2 glow-sm"
+              >
+                <Sparkles className="w-4 h-4" />
+                Gerar Plano
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

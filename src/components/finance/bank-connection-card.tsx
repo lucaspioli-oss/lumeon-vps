@@ -91,7 +91,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             <Building2 className="w-5 h-5 text-primary-400" />
           </div>
           <div className="min-w-0">
-            <h4 className="font-semibold text-zinc-100 truncate">
+            <h4 className="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
               {item.connectorName || "Instituição"}
             </h4>
             <div className="flex items-center gap-2 mt-0.5">
@@ -145,7 +145,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             <div className="min-w-0">
               {hasBankAccount ? (
                 <>
-                  <p className="text-sm text-zinc-200 truncate">{bankAccounts[0].name}</p>
+                  <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{bankAccounts[0].name}</p>
                   <p className="text-xs text-zinc-500">
                     {bankAccounts[0].subtype === "SAVINGS_ACCOUNT" ? "Poupança" : "Corrente"}
                   </p>
@@ -184,7 +184,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             <div className="min-w-0">
               {hasCreditCard ? (
                 <>
-                  <p className="text-sm text-zinc-200 truncate">{creditAccounts[0].name}</p>
+                  <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{creditAccounts[0].name}</p>
                   <p className="text-xs text-zinc-500">
                     Limite: {formatCurrency(creditAccounts[0].creditLimit ?? 0)}
                   </p>
@@ -215,7 +215,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             <div className="flex items-center gap-2 min-w-0">
               <Wallet className="w-4 h-4 text-green-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-zinc-200 truncate">{account.name}</p>
+                <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{account.name}</p>
                 <p className="text-xs text-zinc-500">
                   {account.subtype === "SAVINGS_ACCOUNT" ? "Poupança" : "Corrente"}
                 </p>
@@ -241,7 +241,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             <div className="flex items-center gap-2 min-w-0">
               <CreditCard className="w-4 h-4 text-purple-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm text-zinc-200 truncate">{account.name}</p>
+                <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{account.name}</p>
                 <p className="text-xs text-zinc-500">
                   Limite: {formatCurrency(account.creditLimit ?? 0)}
                 </p>
@@ -276,7 +276,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             </button>
             <button
               onClick={() => setConfirmDelete(false)}
-              className="px-3 py-1.5 text-sm rounded-lg bg-zinc-700 text-zinc-200 hover:bg-zinc-600 transition-colors"
+              className="px-3 py-1.5 text-sm rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition-colors"
             >
               Cancelar
             </button>

@@ -67,9 +67,9 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       const macros = await macrosRes.json();
       setMacrosData(macros);
 
-      // Check meal plan goals first
+      // Check meal plan goals first (show even if plan was deleted with keepGoals=true)
       const plan = await planRes.json();
-      if (plan.hasPlan && plan.dailyCalories) {
+      if (plan.dailyCalories) {
         setGoals({
           calories: plan.dailyCalories,
           protein: Math.round(plan.dailyProteinG || 0),
@@ -165,9 +165,9 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-zinc-800 rounded w-40" />
-          <div className="h-10 bg-zinc-800 rounded" />
-          <div className="h-3 bg-zinc-800 rounded w-32" />
+          <div className="h-5 bg-zinc-200 dark:bg-zinc-800 rounded w-40" />
+          <div className="h-10 bg-zinc-200 dark:bg-zinc-800 rounded" />
+          <div className="h-3 bg-zinc-200 dark:bg-zinc-800 rounded w-32" />
         </div>
       </Card>
     );
@@ -180,16 +180,16 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
   // Setup / Onboarding screen (no goals set yet)
   if (!hasGoals && !showSetup && !editingGoals) {
     return (
-      <Card className="p-5 border border-zinc-800">
+      <Card className="p-5 border border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2 mb-4">
           <Flame className="w-5 h-5 text-primary-500" />
-          <h3 className="text-lg font-semibold text-zinc-100">Macros & Calorias</h3>
+          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h3>
         </div>
 
         {hasData ? (
           <div className="space-y-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-zinc-100 tabular-nums">
+              <span className="text-3xl font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
                 {totals.caloriesKcal}
               </span>
               <span className="text-sm text-zinc-500">kcal hoje</span>
@@ -241,17 +241,17 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
   // Manual goals setup form
   if (showSetup || editingGoals) {
     return (
-      <Card className="p-5 border border-zinc-800">
+      <Card className="p-5 border border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-primary-500" />
-            <h3 className="text-lg font-semibold text-zinc-100">
+            <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
               {editingGoals ? "Editar Metas" : "Definir Metas"}
             </h3>
           </div>
           <button
             onClick={() => { setShowSetup(false); setEditingGoals(false); }}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -265,7 +265,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               value={formCalories}
               onChange={(e) => setFormCalories(e.target.value)}
               placeholder="ex: 2000"
-              className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
+              className="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -276,7 +276,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
                 value={formProtein}
                 onChange={(e) => setFormProtein(e.target.value)}
                 placeholder="150"
-                className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
               />
             </div>
             <div>
@@ -286,7 +286,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
                 value={formCarbs}
                 onChange={(e) => setFormCarbs(e.target.value)}
                 placeholder="250"
-                className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
               />
             </div>
             <div>
@@ -296,7 +296,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
                 value={formFat}
                 onChange={(e) => setFormFat(e.target.value)}
                 placeholder="65"
-                className="w-full px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
               />
             </div>
           </div>
@@ -335,16 +335,16 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
   const remaining = hasGoals ? goals.calories - totals!.caloriesKcal : 0;
 
   return (
-    <Card className="p-5 border border-zinc-800">
+    <Card className="p-5 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Flame className="w-5 h-5 text-primary-500" />
-          <h3 className="text-lg font-semibold text-zinc-100">Macros & Calorias</h3>
+          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h3>
         </div>
         <button
           onClick={openEditGoals}
           title={goalsSource === "plan" ? "Ajustar metas (via plano alimentar)" : "Editar metas"}
-          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
         >
           <Settings className="w-4 h-4" />
         </button>
@@ -352,14 +352,14 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
 
       {/* Calories big number */}
       <div className="flex items-baseline gap-2 mb-2">
-        <span className="text-3xl font-bold text-zinc-100 tabular-nums">
+        <span className="text-3xl font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
           {totals?.caloriesKcal ?? 0}
         </span>
         <span className="text-sm text-zinc-500">/ {goals.calories} kcal</span>
       </div>
 
       {/* Calorie progress bar */}
-      <div className="relative h-2.5 bg-zinc-800 rounded-full overflow-hidden mb-3">
+      <div className="relative h-2.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-3">
         <div
           className={cn(
             "absolute inset-y-0 left-0 rounded-full transition-all duration-500",
@@ -372,9 +372,9 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       {/* Remaining / completed message */}
       {remaining > 0 ? (
         <p className="text-xs text-zinc-500 mb-3">
-          Faltam <span className="text-zinc-300 font-medium">{remaining} kcal</span>
+          Faltam <span className="text-zinc-700 dark:text-zinc-300 font-medium">{remaining} kcal</span>
           {goals.protein > 0 && totals && totals.proteinG < goals.protein && (
-            <> e <span className="text-zinc-300 font-medium">
+            <> e <span className="text-zinc-700 dark:text-zinc-300 font-medium">
               {Math.round(goals.protein - totals.proteinG)}g de proteina
             </span></>
           )}
@@ -419,7 +419,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       {macrosData && macrosData.hasMacrosData && (
         <button
           onClick={() => setShowDetails(!showDetails)}
-          className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors mt-3"
+          className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors mt-3"
         >
           {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           Por refeicao
@@ -433,11 +433,11 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
             return (
               <div
                 key={type}
-                className="flex items-center justify-between p-2 rounded-lg bg-zinc-800/50 text-sm"
+                className="flex items-center justify-between p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 text-sm"
               >
-                <span className="text-zinc-300">{mealTypeLabels[type] || type}</span>
-                <div className="text-right text-zinc-400">
-                  <span className="font-semibold text-zinc-200">{data.caloriesKcal} kcal</span>
+                <span className="text-zinc-700 dark:text-zinc-300">{mealTypeLabels[type] || type}</span>
+                <div className="text-right text-zinc-500 dark:text-zinc-400">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">{data.caloriesKcal} kcal</span>
                   <span className="ml-2 text-xs">
                     P:{data.proteinG}g C:{data.carbsG}g G:{data.fatG}g
                   </span>
@@ -475,7 +475,7 @@ function MacroBar({
 
   return (
     <div className="text-center">
-      <div className="relative h-1 bg-zinc-800 rounded-full mb-1.5 overflow-hidden">
+      <div className="relative h-1 bg-zinc-200 dark:bg-zinc-800 rounded-full mb-1.5 overflow-hidden">
         <div
           className={cn(
             "absolute inset-y-0 left-0 rounded-full transition-all",
@@ -484,7 +484,7 @@ function MacroBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-sm font-semibold text-zinc-100 tabular-nums">
+      <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 tabular-nums">
         {Math.round(value)}{unit}
         {hasGoal && (
           <span className="text-zinc-500 font-normal text-xs">/{Math.round(goal)}</span>

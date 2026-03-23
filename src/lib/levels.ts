@@ -1,4 +1,4 @@
-import { LEVELS, XP_PER_LEVEL_AFTER_10 } from "./constants";
+import { LEVELS, XP_PER_LEVEL_AFTER_MAX } from "./constants";
 
 export interface LevelInfo {
   level: number;
@@ -27,13 +27,14 @@ function romanNumeral(num: number): string {
 }
 
 export function calculateLevel(totalXp: number): { level: number; title: string } {
+  const maxLevel = LEVELS[LEVELS.length - 1];
   for (let i = LEVELS.length - 1; i >= 0; i--) {
     if (totalXp >= LEVELS[i].xpRequired) {
       if (i === LEVELS.length - 1) {
-        const xpAfterLevel10 = totalXp - LEVELS[i].xpRequired;
-        const extraLevels = Math.floor(xpAfterLevel10 / XP_PER_LEVEL_AFTER_10);
-        const level = 10 + extraLevels;
-        const title = extraLevels > 0 ? "Lenda " + romanNumeral(extraLevels + 1) : "Lenda";
+        const xpAfterMax = totalXp - maxLevel.xpRequired;
+        const extraLevels = Math.floor(xpAfterMax / XP_PER_LEVEL_AFTER_MAX);
+        const level = maxLevel.level + extraLevels;
+        const title = extraLevels > 0 ? maxLevel.title + " " + romanNumeral(extraLevels + 1) : maxLevel.title;
         return { level, title };
       }
       return { level: LEVELS[i].level, title: LEVELS[i].title };
@@ -47,13 +48,14 @@ export function getLevelInfo(totalXp: number): LevelInfo {
   let xpForCurrentLevel: number;
   let xpForNextLevel: number;
   
-  if (level <= 10) {
+  const maxDefinedLevel = LEVELS[LEVELS.length - 1].level;
+  if (level <= maxDefinedLevel) {
     xpForCurrentLevel = LEVELS[level - 1].xpRequired;
-    xpForNextLevel = level < 10 ? LEVELS[level].xpRequired : LEVELS[9].xpRequired + XP_PER_LEVEL_AFTER_10;
+    xpForNextLevel = level < maxDefinedLevel ? LEVELS[level].xpRequired : LEVELS[LEVELS.length - 1].xpRequired + XP_PER_LEVEL_AFTER_MAX;
   } else {
-    const levelsAbove10 = level - 10;
-    xpForCurrentLevel = LEVELS[9].xpRequired + (levelsAbove10 * XP_PER_LEVEL_AFTER_10);
-    xpForNextLevel = xpForCurrentLevel + XP_PER_LEVEL_AFTER_10;
+    const levelsAboveMax = level - maxDefinedLevel;
+    xpForCurrentLevel = LEVELS[LEVELS.length - 1].xpRequired + (levelsAboveMax * XP_PER_LEVEL_AFTER_MAX);
+    xpForNextLevel = xpForCurrentLevel + XP_PER_LEVEL_AFTER_MAX;
   }
   
   const xpProgress = totalXp - xpForCurrentLevel;

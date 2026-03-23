@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
 import { getServerDate } from "@/lib/server-date";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 // GET /api/transactions - Retorna transações filtradas por data
 export async function GET(request: NextRequest) {
@@ -106,10 +108,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    logAudit({ userId: session.user.id, action: "xp_earn", amount: REWARDS.TRANSACTION_REGISTER.xp, field: "totalXp", before: previousXp, after: newXp, source: "transaction", detail: `${type}: R$${parseFloat(amount).toFixed(2)}` }).catch(() => {});
+
+    const newBadges = await checkBadges(session.user.id, "finance");
+
     return NextResponse.json({
       transaction,
       xp: REWARDS.TRANSACTION_REGISTER.xp,
       coins: REWARDS.TRANSACTION_REGISTER.coins,
+      newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
   } catch (error) {
     console.error("Error creating transaction:", error);

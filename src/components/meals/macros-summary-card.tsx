@@ -44,9 +44,9 @@ export function MacrosSummaryCard({
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-zinc-800 rounded w-40" />
-          <div className="h-12 bg-zinc-800 rounded" />
-          <div className="h-4 bg-zinc-800 rounded w-32" />
+          <div className="h-5 bg-zinc-200 dark:bg-zinc-800 rounded w-40" />
+          <div className="h-12 bg-zinc-200 dark:bg-zinc-800 rounded" />
+          <div className="h-4 bg-zinc-200 dark:bg-zinc-800 rounded w-32" />
         </div>
       </Card>
     );
@@ -59,17 +59,17 @@ export function MacrosSummaryCard({
 
   if (!hasMacrosData && !hasGoals) {
     return (
-      <Card className="relative p-5 border border-zinc-800">
+      <Card className="relative p-5 border border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-primary-500" />
-            <h2 className="text-lg font-semibold text-zinc-100">Macros & Calorias</h2>
+            <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h2>
           </div>
           {onDismiss && (
             <button
               onClick={onDismiss}
               title="Ocultar acompanhamento de macros"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -87,17 +87,17 @@ export function MacrosSummaryCard({
   const hasToday = todayTotals.caloriesKcal > 0;
 
   return (
-    <Card className="relative p-5 border border-zinc-800">
+    <Card className="relative p-5 border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Flame className="w-5 h-5 text-primary-500" />
-          <h2 className="text-lg font-semibold text-zinc-100">Macros & Calorias</h2>
+          <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h2>
         </div>
         {onDismiss && (
           <button
             onClick={onDismiss}
             title="Ocultar acompanhamento de macros"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -108,7 +108,7 @@ export function MacrosSummaryCard({
       <div className="space-y-3">
         {/* Kcal big number */}
         <div className="flex items-baseline gap-2">
-          <span className="text-3xl font-bold text-zinc-100 tabular-nums">
+          <span className="text-3xl font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
             {todayTotals.caloriesKcal}
           </span>
           {hasGoals ? (
@@ -156,13 +156,13 @@ export function MacrosSummaryCard({
         {hasGoals && todayTotals.caloriesKcal < dailyCalorieGoal! && (
           <p className="text-xs text-zinc-500">
             Faltam{" "}
-            <span className="text-zinc-300 font-medium">
+            <span className="text-zinc-700 dark:text-zinc-300 font-medium">
               {dailyCalorieGoal! - todayTotals.caloriesKcal} kcal
             </span>
             {dailyProteinGoal != null && todayTotals.proteinG < dailyProteinGoal && (
               <>
                 {" "}e{" "}
-                <span className="text-zinc-300 font-medium">
+                <span className="text-zinc-700 dark:text-zinc-300 font-medium">
                   {Math.round(dailyProteinGoal - todayTotals.proteinG)}g de proteína
                 </span>
               </>
@@ -182,7 +182,7 @@ export function MacrosSummaryCard({
           <>
             <button
               onClick={() => setShowDetails(!showDetails)}
-              className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
             >
               {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               Por refeição
@@ -195,11 +195,11 @@ export function MacrosSummaryCard({
                   return (
                     <div
                       key={type}
-                      className="flex items-center justify-between p-2 rounded-lg bg-zinc-800/50 text-sm"
+                      className="flex items-center justify-between p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 text-sm"
                     >
-                      <span className="text-zinc-300">{mealTypeLabels[type] || type}</span>
+                      <span className="text-zinc-600 dark:text-zinc-300">{mealTypeLabels[type] || type}</span>
                       <div className="text-right text-zinc-400">
-                        <span className="font-semibold text-zinc-200">{totals.caloriesKcal} kcal</span>
+                        <span className="font-semibold text-zinc-700 dark:text-zinc-200">{totals.caloriesKcal} kcal</span>
                         <span className="ml-2 text-xs">
                           P:{totals.proteinG}g C:{totals.carbsG}g G:{totals.fatG}g
                         </span>
@@ -215,10 +215,10 @@ export function MacrosSummaryCard({
 
       {/* Last 7 days */}
       {last7Days.some((d) => d.caloriesKcal > 0) && (
-        <div className="mt-4 pt-4 border-t border-zinc-800">
+        <div className="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800">
           <button
             onClick={() => setShowHistory(!showHistory)}
-            className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors mb-2"
+            className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors mb-2"
           >
             <Zap className="w-3.5 h-3.5" />
             {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -248,7 +248,7 @@ export function MacrosSummaryCard({
                         {format(new Date(day.date + "T00:00:00"), "EEE, dd/MM", { locale: ptBR })}
                       </span>
                       <div className="flex items-center gap-2 text-zinc-400">
-                        <span className="font-semibold text-zinc-200 tabular-nums">{day.caloriesKcal}</span>
+                        <span className="font-semibold text-zinc-700 dark:text-zinc-200 tabular-nums">{day.caloriesKcal}</span>
                         {hasGoals && (
                           <span className="text-[10px] text-zinc-500">/ {dailyCalorieGoal}</span>
                         )}
@@ -261,7 +261,7 @@ export function MacrosSummaryCard({
                       </div>
                     </div>
                     {hasGoals && (
-                      <div className="relative h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                      <div className="relative h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
                         <div
                           className={cn("absolute inset-y-0 left-0 rounded-full transition-all", barColor)}
                           style={{ width: `${barPct}%` }}
@@ -297,7 +297,7 @@ function MacroProgressBar({
   const isOver = current > goal;
 
   return (
-    <div className="relative h-2 bg-zinc-800 rounded-full overflow-hidden">
+    <div className="relative h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
       <div
         className={cn(
           "absolute inset-y-0 left-0 rounded-full transition-all",
@@ -328,7 +328,7 @@ function MacroBar({
 
   return (
     <div className="text-center">
-      <div className="relative h-1 bg-zinc-800 rounded-full mb-1.5 overflow-hidden">
+      <div className="relative h-1 bg-zinc-200 dark:bg-zinc-800 rounded-full mb-1.5 overflow-hidden">
         <div
           className={cn(
             "absolute inset-y-0 left-0 rounded-full transition-all",
@@ -337,7 +337,7 @@ function MacroBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-sm font-semibold text-zinc-100 tabular-nums">
+      <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 tabular-nums">
         {value}{unit}
         {hasGoal && (
           <span className="text-zinc-500 font-normal text-xs">/{Math.round(goal)}</span>

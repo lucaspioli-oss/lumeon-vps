@@ -9,6 +9,10 @@ export type MealPlanObjective =
 
 export type MealPlanMealsPerDay = 3 | 4 | 5;
 
+export type Gender = "male" | "female";
+
+export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
+
 export type DietaryStyleOption =
   | "simples"
   | "rapida"
@@ -23,9 +27,33 @@ export type RestrictionOption =
   | "gluten"
   | "outra";
 
+export type ShoppingCategory =
+  | "proteinas"
+  | "frutas"
+  | "verduras"
+  | "graos"
+  | "laticinios"
+  | "temperos"
+  | "outros";
+
+export interface ShoppingListItem {
+  item: string;
+  quantity: number;
+  unit: string;               // "g", "kg", "un", "ml", "L"
+  estimatedCostBRL: number;   // custo estimado para 1 semana
+  category: ShoppingCategory;
+}
+
+export interface RecipeStep {
+  order: number;
+  instruction: string;
+}
+
 export interface MealPlanOnboarding {
   objective: MealPlanObjective;
   mealsPerDay: MealPlanMealsPerDay;
+  gender?: Gender;
+  activityLevel?: ActivityLevel;
   heightCm?: number;
   weightKg?: number;
   age?: number;
@@ -34,17 +62,22 @@ export interface MealPlanOnboarding {
   dietaryStyle: DietaryStyleOption[];
   restrictions: RestrictionOption[];
   notes?: string;
+  favorites?: string[];
   locale?: "pt-BR";
 }
 
 export interface MealPlanOption {
   title: string;
   items: string[];
+  itemQuantities?: string[];     // paralelo a items: "200g", "1 un", etc.
   portionNotes?: string;
   estimatedCalories?: number;
   estimatedProteinG?: number;
   estimatedCarbsG?: number;
   estimatedFatG?: number;
+  recipe?: RecipeStep[];
+  prepTimeMinutes?: number;
+  servings?: number;
 }
 
 export interface MealPlanMeal {
@@ -67,7 +100,8 @@ export interface MealPlanMeta {
 export interface MealPlanJson {
   meta: MealPlanMeta;
   meals: MealPlanMeal[];
-  shoppingList: string[];
+  shoppingList: ShoppingListItem[];
+  shoppingListTotal: number;
   guidelines: string[];
   substitutions: string[];
 }
@@ -79,8 +113,12 @@ export interface MealPlanData {
   monthlyUsed?: number;
   monthlyLimit?: number;
   monthlyRemaining?: number;
+  swapUsed?: number;
+  swapLimit?: number;
+  swapRemaining?: number;
   dailyCalories?: number;
   dailyProteinG?: number;
   dailyCarbsG?: number;
   dailyFatG?: number;
+  usageByOption?: Record<string, number>;
 }

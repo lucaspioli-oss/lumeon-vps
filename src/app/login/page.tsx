@@ -1,15 +1,15 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { LoginForm } from "@/components/auth/login-form"
-import { Sparkles } from "lucide-react"
+import Image from "next/image"
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950 flex flex-col">
-      <header className="p-6">
-        <Link href="/welcome" className="flex items-center gap-2 text-white font-bold text-xl">
-          <Sparkles className="text-primary-500" />
-          LifeQuest
+    <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-card to-surface-base flex flex-col">
+      <header className="px-6 py-4">
+        <Link href="/welcome" className="inline-block">
+          <Image src="/logo-lumeon-light.png" alt="Lumeon" width={600} height={122} className="h-6 w-auto dark:hidden" priority />
+          <Image src="/logo-lumeon.png" alt="Lumeon" width={600} height={122} className="h-6 w-auto hidden dark:block" priority />
         </Link>
       </header>
 

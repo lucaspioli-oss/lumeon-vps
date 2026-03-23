@@ -11,6 +11,8 @@ const VALID_OBJECTIVES = ["emagrecer", "manter", "ganhar_massa", "energia", "equ
 const VALID_MEALS_PER_DAY = [3, 4, 5];
 const VALID_DIETARY_STYLES = ["simples", "rapida", "barata", "variada"];
 const VALID_RESTRICTIONS = ["nenhuma", "vegetariano", "vegano", "lactose", "gluten", "outra"];
+const VALID_GENDERS = ["male", "female"];
+const VALID_ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "active", "very_active"];
 
 function validateOnboarding(body: unknown): { valid: true; data: MealPlanOnboarding } | { valid: false; error: string } {
   if (!body || typeof body !== "object") {
@@ -77,6 +79,18 @@ function validateOnboarding(body: unknown): { valid: true; data: MealPlanOnboard
     }
   }
 
+  if (b.gender !== undefined && b.gender !== null) {
+    if (!VALID_GENDERS.includes(b.gender as string)) {
+      return { valid: false, error: "Sexo inválido" };
+    }
+  }
+
+  if (b.activityLevel !== undefined && b.activityLevel !== null) {
+    if (!VALID_ACTIVITY_LEVELS.includes(b.activityLevel as string)) {
+      return { valid: false, error: "Nível de atividade inválido" };
+    }
+  }
+
   const notes = typeof b.notes === "string" ? b.notes.slice(0, 500) : undefined;
 
   return {
@@ -84,6 +98,8 @@ function validateOnboarding(body: unknown): { valid: true; data: MealPlanOnboard
     data: {
       objective: b.objective as MealPlanOnboarding["objective"],
       mealsPerDay: mealsPerDay as MealPlanOnboarding["mealsPerDay"],
+      gender: b.gender ? (b.gender as MealPlanOnboarding["gender"]) : undefined,
+      activityLevel: b.activityLevel ? (b.activityLevel as MealPlanOnboarding["activityLevel"]) : undefined,
       heightCm: b.heightCm != null ? Number(b.heightCm) : undefined,
       weightKg: b.weightKg != null ? Number(b.weightKg) : undefined,
       age: b.age != null ? Number(b.age) : undefined,
@@ -137,6 +153,10 @@ export async function POST(request: NextRequest) {
 
     const { plan: planJson, usage } = await generateMealPlanFromOnboarding(validation.data);
     await upsertMealPlan(session.user.id, validation.data, planJson);
+
+    // Award badge for generating meal plan (non-blocking)
+    const { checkBadges } = await import("@/lib/badges");
+    checkBadges(session.user.id, "meal_plan").catch(() => {});
 
     // Log AI usage
     const { logAiUsage } = await import("@/lib/ai-usage");

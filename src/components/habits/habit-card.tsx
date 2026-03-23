@@ -4,17 +4,21 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { Check, Clock, Flame, Undo2 } from "lucide-react";
+import { PREDEFINED_TAGS, WEEKDAY_LABELS } from "@/lib/constants";
 import type { HabitWithProgress } from "@/types";
+import type { DragHandleProps } from "@/components/ui/sortable-list";
 
 interface HabitCardProps {
   habit: HabitWithProgress;
   onToggle: (habitId: string, action: "increment" | "undo") => void;
   disabled?: boolean;
   serverDate?: string; // YYYY-MM-DD
+  dragHandleProps?: DragHandleProps;
 }
 
-export function HabitCard({ habit, onToggle, disabled, serverDate }: HabitCardProps) {
-  const progressPercentage = (habit.completedThisMonth / habit.monthlyGoal) * 100;
+export function HabitCard({ habit, onToggle, disabled, serverDate, dragHandleProps }: HabitCardProps) {
+  const completed = habit.completedThisMonth ?? 0;
+  const progressPercentage = (completed / habit.monthlyGoal) * 100;
   const freq = habit.dailyFrequency ?? 1;
   const countToday = habit.completionCountToday ?? 0;
   const isMulti = freq > 1;
@@ -25,8 +29,8 @@ export function HabitCard({ habit, onToggle, disabled, serverDate }: HabitCardPr
   const dayOfMonth = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const expectedByNow = (habit.monthlyGoal / daysInMonth) * dayOfMonth;
-  const monthPct = habit.monthlyGoal > 0 ? Math.round((habit.completedThisMonth / habit.monthlyGoal) * 100) : 0;
-  const paceRatio = expectedByNow > 0 ? habit.completedThisMonth / expectedByNow : 1;
+  const monthPct = habit.monthlyGoal > 0 ? Math.round((completed / habit.monthlyGoal) * 100) : 0;
+  const paceRatio = expectedByNow > 0 ? completed / expectedByNow : 1;
   // ahead/on-track = green, close = primary, behind = orange
   const paceColor = paceRatio >= 0.9 ? "green" : paceRatio >= 0.7 ? "primary" : "orange";
   const paceBarClass = paceColor === "green"
@@ -44,8 +48,18 @@ export function HabitCard({ habit, onToggle, disabled, serverDate }: HabitCardPr
     >
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
-          {/* Icon and name */}
+          {/* Drag handle + Icon and name */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
+            {dragHandleProps && (
+              <button
+                {...dragHandleProps.listeners}
+                {...dragHandleProps.attributes}
+                className="touch-none cursor-grab active:cursor-grabbing p-2 -ml-1 text-zinc-400 dark:text-zinc-600 hover:text-zinc-600 dark:hover:text-zinc-400 transition-colors flex-shrink-0"
+                aria-label="Arrastar para reordenar"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+              </button>
+            )}
             <span className={cn(
               "text-3xl flex-shrink-0 transition-transform duration-300",
               habit.completedToday && "scale-110"
@@ -64,38 +78,58 @@ export function HabitCard({ habit, onToggle, disabled, serverDate }: HabitCardPr
               >
                 {habit.name}
               </h3>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <span className="text-sm text-zinc-500 whitespace-nowrap font-medium">
-                  {Number.isInteger(habit.completedThisMonth) ? habit.completedThisMonth : habit.completedThisMonth.toFixed(1)}/{habit.monthlyGoal}
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                <span className="text-xs text-zinc-500 whitespace-nowrap">
+                  {Number.isInteger(completed) ? completed : completed.toFixed(1)}/{habit.monthlyGoal} · {monthPct}%
                 </span>
                 {isMulti && (
-                  <span className="px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-xs text-primary-600 dark:text-primary-400 font-medium flex-shrink-0">
-                    {countToday}/{freq}/dia
-                  </span>
-                )}
-                {habit.time && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 flex-shrink-0">
-                    <Clock className="w-3 h-3 text-zinc-400" />
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
-                      {habit.time}
-                    </span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-xs text-primary-600 dark:text-primary-400 font-medium flex-shrink-0">
+                    {countToday}/{freq}
                   </span>
                 )}
                 {habit.streak > 0 && (
-                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 dark:bg-orange-900/30 flex-shrink-0">
-                    <Flame className="w-4 h-4 text-orange-500 flex-shrink-0" />
-                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/30 flex-shrink-0">
+                    <Flame className="w-3 h-3 text-orange-500 flex-shrink-0" />
+                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
                       {habit.streak}
                     </span>
                   </span>
                 )}
+                {habit.time && (
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 flex-shrink-0">
+                    <Clock className="w-3 h-3 text-zinc-400" />
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {habit.time}
+                    </span>
+                  </span>
+                )}
+                {habit.weekdays && habit.weekdays.length < 7 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400 flex-shrink-0">
+                    {habit.weekdays.sort((a, b) => a - b).map((d) => WEEKDAY_LABELS.find((w) => w.value === d)?.short || "").join(" ")}
+                  </span>
+                )}
+                {(() => {
+                  const tagInfo = habit.tag ? PREDEFINED_TAGS.find((t) => t.id === habit.tag) : null;
+                  return tagInfo ? (
+                    <span
+                      className="text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0"
+                      style={{ backgroundColor: `${tagInfo.color}20`, color: tagInfo.color }}
+                    >
+                      {tagInfo.label}
+                    </span>
+                  ) : null;
+                })()}
               </div>
             </div>
           </div>
 
           {/* Toggle button */}
           <button
-            onClick={() => onToggle(habit.id, "increment")}
+            onClick={() => {
+              // For freq=1, don't allow incrementing beyond completion (prevents double-tap corruption)
+              if (!isMulti && habit.completedToday) return;
+              onToggle(habit.id, "increment");
+            }}
             disabled={disabled}
             className={cn(
               "flex-shrink-0 w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-200",
@@ -119,23 +153,9 @@ export function HabitCard({ habit, onToggle, disabled, serverDate }: HabitCardPr
           </button>
         </div>
 
-        {/* Progress bar + monthly pace */}
-        <div className="mt-4 space-y-1.5">
-          <Progress value={progressPercentage} className="h-2" barClassName={paceBarClass} />
-          <div className="flex items-center justify-between">
-            <span className={cn(
-              "text-[11px] font-medium",
-              paceColor === "green" ? "text-green-500" : paceColor === "orange" ? "text-orange-400" : "text-zinc-500"
-            )}>
-              {monthPct}% do mês
-            </span>
-            <span className={cn(
-              "text-[10px] font-semibold",
-              paceColor === "green" ? "text-green-500/70" : paceColor === "orange" ? "text-orange-400/70" : "text-zinc-600"
-            )}>
-              {paceColor === "green" ? "No ritmo" : paceColor === "orange" ? "Atrasado" : "Quase lá"}
-            </span>
-          </div>
+        {/* Progress bar */}
+        <div className="mt-3">
+          <Progress value={progressPercentage} className="h-1.5" barClassName={paceBarClass} />
         </div>
       </div>
 

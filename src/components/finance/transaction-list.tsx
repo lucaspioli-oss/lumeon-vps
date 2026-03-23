@@ -82,7 +82,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-4">
         <Receipt className="w-5 h-5 text-primary-500" />
-        <h2 className="text-sm font-semibold text-zinc-100">Transações Recentes</h2>
+        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Transações Recentes</h2>
         {transactions.length > 0 && (
           <span className="text-[10px] text-zinc-500 ml-auto">{transactions.length} total</span>
         )}
@@ -91,7 +91,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-10 bg-zinc-800/50 rounded-lg animate-pulse" />
+            <div key={i} className="h-10 bg-zinc-200 dark:bg-zinc-800/50 rounded-lg animate-pulse" />
           ))}
         </div>
       ) : transactions.length === 0 ? (
@@ -104,12 +104,12 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
             {pagedTransactions.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-zinc-800/30 transition-colors"
+                className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/30 transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="text-base shrink-0">{t.category?.emoji || (t.type === "income" ? "💰" : "💸")}</span>
                   <div className="min-w-0">
-                    <p className="text-xs text-zinc-200 truncate">
+                    <p className="text-xs text-zinc-700 dark:text-zinc-200 truncate">
                       {t.note || t.category?.name || (t.type === "income" ? "Receita" : "Despesa")}
                     </p>
                     <p className="text-[10px] text-zinc-500">{formatDate(t.date)}</p>
@@ -128,7 +128,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-800/50">
+            <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800/50">
               <button
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
@@ -136,7 +136,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
                   "flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-colors",
                   page === 0
                     ? "text-zinc-600 cursor-not-allowed"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
+                    : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
                 )}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
                   "flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs transition-colors",
                   page >= totalPages - 1
                     ? "text-zinc-600 cursor-not-allowed"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
+                    : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
                 )}
               >
                 Próximo

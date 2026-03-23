@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
         resolved: false,
         deletedAt: null,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
     });
 
     return NextResponse.json(reminders);
@@ -53,10 +53,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, note, amount } = body;
+    const { title, note, amount, dueDate } = body;
 
     if (!title || typeof title !== "string" || title.trim().length === 0) {
       return NextResponse.json({ error: "Titulo obrigatorio" }, { status: 400 });
+    }
+
+    // Validate dueDate format if provided
+    let validDueDate: string | null = null;
+    if (dueDate && typeof dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      validDueDate = dueDate;
     }
 
     const reminder = await prisma.reminder.create({
@@ -64,6 +70,7 @@ export async function POST(request: NextRequest) {
         title: title.trim(),
         note: note?.trim() || null,
         amount: amount && Number(amount) > 0 ? Number(amount) : null,
+        dueDate: validDueDate,
         userId: session.user.id,
       },
     });

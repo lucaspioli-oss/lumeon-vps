@@ -9,7 +9,7 @@ export { Skeleton } from "./skeleton";
 export { MissionCard } from "./mission-card";
 export { CollapsibleSection } from "./collapsible-section";
 export { DynamicBackground } from "./dynamic-background";
-export { LoadingSpinner } from "./loading-spinner";
+export { DotSpinner } from "./dot-spinner";
 export { ConfettiExplosion } from "./confetti";
 export { SortablePageSections } from "./sortable-page-sections";
 export type { PageSection } from "./sortable-page-sections";

@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { calculateLevel } from "@/lib/levels";
 import { getServerDate, getServerYesterday, getServerNow } from "@/lib/server-date";
+import { calculateStreaks } from "@/lib/streak";
+import { generateRecurringTasks } from "@/lib/recurring-tasks";
 
 /**
  * Endpoint agregado para Dashboard (Home)
@@ -16,10 +18,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const userId = session.user.id;
+
+    // Check if user still exists in DB (handles post-reset sessions)
+    const userExists = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!userExists) {
+      return NextResponse.json({ error: "USER_NOT_FOUND" }, { status: 410 });
+    }
+
     // SEGURANÇA: Ignora data do cliente, usa data do servidor
     const date = getServerDate();
-
-    const userId = session.user.id;
     const now = getServerNow();
     const year = now.getFullYear();
     const month = now.getMonth();
@@ -30,30 +41,61 @@ export async function GET(request: NextRequest) {
     // Calcular data de ontem (do servidor)
     const yesterdayStr = getServerYesterday();
 
-    // Verifica se há um check-in ativo de dia anterior (reset automático à meia-noite)
-    const previousActiveDay = await prisma.day.findFirst({
-      where: {
-        userId,
-        status: "active",
-        date: { lt: date }, // Dia anterior ainda ativo
-      },
-    });
+    // Verifica se há um check-in ativo de dia anterior (reset inteligente com janela de checkout)
+    const [previousActiveDay, userSettings] = await Promise.all([
+      prisma.day.findFirst({
+        where: {
+          userId,
+          status: "active",
+          date: { lt: date },
+        },
+      }),
+      prisma.settings.findUnique({
+        where: { userId },
+        select: { checkOutTime: true, whatsappVerified: true },
+      }),
+    ]);
 
     let missedCheckoutWarning: string | null = null;
+    let effectiveDate = date; // dia lógico (padrão: data do calendário)
+
     if (previousActiveDay) {
-      // Reset automático: marca como "completed" sem check-out
-      await prisma.day.update({
-        where: { id: previousActiveDay.id },
-        data: {
-          status: "pending", // Reseta para pending (dia não foi concluído corretamente)
-          checkOutAt: null,
-        },
-      });
-      missedCheckoutWarning = `Você não fez check-out em ${previousActiveDay.date}`;
+      const checkOutTime = userSettings?.checkOutTime ?? "22:00";
+      const [coHour, coMinute] = checkOutTime.split(":").map(Number);
+      const crossesMidnight = coHour < 6; // 00:00-05:59 = checkout pós-meia-noite
+      const isYesterday = previousActiveDay.date === yesterdayStr;
+
+      let shouldReset = true;
+
+      if (isYesterday && crossesMidnight) {
+        // Checkout cruza meia-noite — verifica se estamos dentro da janela
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        if (currentHour < coHour || (currentHour === coHour && currentMinute < coMinute)) {
+          shouldReset = false; // Ainda dentro da janela válida
+        }
+      }
+
+      if (shouldReset) {
+        await prisma.day.update({
+          where: { id: previousActiveDay.id },
+          data: {
+            status: "pending",
+            checkOutAt: null,
+          },
+        });
+        missedCheckoutWarning = `Você não fez check-out em ${previousActiveDay.date}`;
+      } else {
+        // Dia ativo de ontem ainda é válido — usar como dia lógico
+        effectiveDate = previousActiveDay.date;
+      }
     }
 
+    // Gerar tarefas recorrentes para hoje (idempotente)
+    await generateRecurringTasks(userId, effectiveDate).catch(console.error);
+
     // Buscar tudo em paralelo (Promise.all)
-    const [stats, day, habits, completionsToday, completionsMonth, tasksToday, tasksYesterday] = await Promise.all([
+    const [stats, day, habits, completionsToday, completionsMonth, tasksToday, tasksYesterday, userProfile] = await Promise.all([
       // 1. Stats
       prisma.userStats.findUnique({
         where: { userId },
@@ -81,20 +123,20 @@ export async function GET(request: NextRequest) {
         return stats;
       }),
 
-      // 2. Day
+      // 2. Day (usa effectiveDate para encontrar o dia lógico)
       prisma.day.findFirst({
-        where: { date, userId }
+        where: { date: effectiveDate, userId }
       }),
 
-      // 3. Habits
+      // 3. Habits (ordenados por position do usuário)
       prisma.habit.findMany({
         where: { userId },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       }),
 
-      // 4. Completions do dia
+      // 4. Completions do dia (usa effectiveDate)
       prisma.completion.findMany({
-        where: { date, userId },
+        where: { date: effectiveDate, userId },
       }),
 
       // 5. Completions do mês (para streak)
@@ -108,26 +150,36 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      // 6. Tarefas de hoje
+      // 6. Tarefas de hoje (usa effectiveDate)
       prisma.task.findMany({
-        where: { userId, date },
-        orderBy: { createdAt: "asc" },
+        where: { userId, date: effectiveDate },
+        include: { subtasks: { orderBy: { position: "asc" } } },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       }),
 
-      // 7. Tarefas de dias anteriores não concluídas (não só ontem)
+      // 7. Tarefas de dias anteriores não concluídas (relativo ao dia lógico)
       prisma.task.findMany({
         where: {
           userId,
-          date: { lt: date },
+          date: { lt: effectiveDate },
           completed: false,
         },
         orderBy: { date: "desc" },
       }),
+
+      // 8. Perfil do usuário (nome + imagem)
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, image: true },
+      }),
     ]);
 
-    // Buscar TODAS as completions de uma vez para calcular streaks (otimização)
+    // Buscar completions dos últimos 90 dias para calcular streaks (evita carregar histórico todo)
+    const ninetyDaysAgo = new Date(now);
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+    const ninetyDaysAgoStr = ninetyDaysAgo.toISOString().split("T")[0];
     const allCompletions = await prisma.completion.findMany({
-      where: { userId },
+      where: { userId, date: { gte: ninetyDaysAgoStr } },
       orderBy: { date: "desc" },
     });
 
@@ -155,7 +207,7 @@ export async function GET(request: NextRequest) {
         .sort((a, b) => b.localeCompare(a));
 
       let streak = 0;
-      const today = getServerDate();
+      const today = effectiveDate;
 
       if (habitCompletions.length > 0) {
         let expectedDate = today;
@@ -173,6 +225,7 @@ export async function GET(request: NextRequest) {
 
       return {
         ...habit,
+        weekdays: habit.weekdays ? JSON.parse(habit.weekdays) : null,
         completedThisMonth,
         completedToday,
         completionCountToday,
@@ -180,23 +233,54 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // Ordenar: hábitos com horário primeiro (por horário ASC), depois sem horário (ordem de criação)
-    habitsWithProgress.sort((a, b) => {
-      if (a.time && b.time) return a.time.localeCompare(b.time);
-      if (a.time && !b.time) return -1;
-      if (!a.time && b.time) return 1;
-      return 0;
-    });
+    // Recalcular streaks baseado em completions reais (não depende de checkout)
+    const existingShieldedDates: string[] = JSON.parse(stats.shieldedDates || "[]");
+    const streakResult = calculateStreaks(
+      allCompletions.map(c => ({ habitId: c.habitId, date: c.date, count: c.count ?? 1, createdAt: c.createdAt })),
+      habits.map(h => ({ id: h.id, dailyFrequency: h.dailyFrequency ?? 1 })),
+      effectiveDate,
+      existingShieldedDates,
+      stats.streakShields,
+      stats.bestStreak,
+    );
+
+    // Atualizar streaks no banco se mudaram
+    const streakChanged =
+      stats.globalStreak !== streakResult.activeStreak ||
+      stats.perfectStreak !== streakResult.perfectStreak ||
+      stats.bestStreak !== streakResult.bestStreak ||
+      streakResult.shieldsUsed > 0;
+
+    let updatedStats = stats;
+    if (streakChanged) {
+      updatedStats = await prisma.userStats.update({
+        where: { userId },
+        data: {
+          globalStreak: streakResult.activeStreak,
+          perfectStreak: streakResult.perfectStreak,
+          bestStreak: streakResult.bestStreak,
+          ...(streakResult.shieldsUsed > 0 && {
+            streakShields: { decrement: streakResult.shieldsUsed },
+            shieldedDates: JSON.stringify(streakResult.newShieldedDates),
+          }),
+        },
+      });
+    }
 
     return NextResponse.json({
-      stats,
+      stats: updatedStats,
       day,
       habits: habitsWithProgress,
       completionsToday,
       completionsMonth,
-      tasksToday,
+      tasksToday: tasksToday.map((t: any) => ({ ...t, recurrence: t.recurrence ? JSON.parse(t.recurrence) : null })),
       tasksYesterday,
       missedCheckoutWarning,
+      logicalDate: effectiveDate,
+      shieldsUsed: streakResult.shieldsUsed,
+      userName: userProfile?.name || null,
+      userImage: userProfile?.image || null,
+      whatsappVerified: !!userSettings?.whatsappVerified,
     });
   } catch (error) {
     console.error("Dashboard API error:", error);

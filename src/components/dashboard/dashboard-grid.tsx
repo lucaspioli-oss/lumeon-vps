@@ -34,6 +34,7 @@ import {
   type DashboardLayoutV3,
   type ColumnType,
   loadWidgetLayout,
+  loadWidgetLayoutSync,
   saveWidgetLayout,
   getDefaultLayout,
   resetLayoutToDefault,
@@ -78,23 +79,28 @@ function DroppableColumn({
 
 export function DashboardGrid({ widgets }: DashboardGridProps) {
   const [isEditMode, setIsEditMode] = useState(false);
-  const [layout, setLayout] = useState<DashboardLayoutV3>(getDefaultLayout());
+  const [layout, setLayout] = useState<DashboardLayoutV3>(() => loadWidgetLayoutSync() ?? getDefaultLayout());
   const [activeId, setActiveId] = useState<WidgetId | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [activeRect, setActiveRect] = useState<{ width: number; height: number } | null>(null);
+  // Se localStorage não tinha layout, espera o fetch da API antes de renderizar
+  const [isLayoutReady, setIsLayoutReady] = useState(() => loadWidgetLayoutSync() !== null);
 
   // Ref para ter sempre o layout atualizado no auto-save
   const layoutRef = useRef<DashboardLayoutV3>(layout);
 
-  // Carrega layout salvo do banco de dados ao montar
+  // Sincroniza com o banco de dados (fonte de verdade)
   useEffect(() => {
-    async function loadLayout() {
-      const savedLayout = await loadWidgetLayout();
-      if (savedLayout) {
-        setLayout(savedLayout);
+    async function syncLayout() {
+      const serverLayout = await loadWidgetLayout();
+      if (serverLayout) {
+        setLayout(serverLayout);
+        // Atualiza cache local
+        localStorage.setItem('lumeon-dashboard-layout', JSON.stringify(serverLayout));
       }
+      setIsLayoutReady(true);
     }
-    loadLayout();
+    syncLayout();
   }, []);
 
   // Mantém o layoutRef sincronizado
@@ -348,6 +354,11 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
     }),
   };
 
+  // Enquanto espera o layout do servidor, não renderiza nada (evita flash do default)
+  if (!isLayoutReady) {
+    return <div className="min-h-[400px]" />;
+  }
+
   return (
     <div className="relative">
       {/* Botões de controle - Desktop Only */}
@@ -367,7 +378,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
               onClick={handleResetLayout}
               variant="ghost"
               size="sm"
-              className="gap-2 text-zinc-400 hover:text-zinc-100"
+              className="gap-2 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
             >
               <RotateCcw className="w-4 h-4" />
               Resetar

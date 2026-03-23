@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
 import { format, subDays } from "date-fns";
 
 export async function GET(request: NextRequest) {
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     }
 
     const dateParam = request.nextUrl.searchParams.get("date");
-    const today = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : getServerDate();
+    const today = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : await getActiveDate(session.user.id);
     const userId = session.user.id;
 
     // Fetch meals for the target date

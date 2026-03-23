@@ -1,12 +1,12 @@
-import OpenAI from "openai";
+import { openai } from "@/lib/openai";
 import { prisma } from "@/lib/db";
 import { MACRO_CATEGORIES } from "@/lib/category-groups";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
 
 const MACRO_IDS = MACRO_CATEGORIES.map((m) => m.id);
 
-const SYSTEM_PROMPT = `Você é um classificador de transações financeiras brasileiras. Para cada transação, analise a descrição e identifique:
+export const CLASSIFY_SYSTEM_PROMPT = `Você é um classificador de transações financeiras brasileiras. Para cada transação, analise a descrição e identifique:
 
 1. merchantName: nome legível do estabelecimento/serviço (ex: "Claude AI", "iFood", "Spotify")
 2. aiCategory: subcategoria específica em português (ex: "Streaming de Música", "Assinatura de IA", "Delivery de Comida", "Supermercado Online", "Farmácia Online")
@@ -25,7 +25,7 @@ FORMATO DE RESPOSTA (JSON array estrito):
 
 // Normaliza a descrição da transação em uma chave de merchant para cache.
 // Remove sufixos como asterisco/XXXX, números de parcela, datas, etc.
-function normalizeMerchantKey(description: string): string {
+export function normalizeMerchantKey(description: string): string {
   return description
     .toUpperCase()
     .replace(/\s*\*.*$/, "") // Remove tudo após *
@@ -124,10 +124,10 @@ export async function classifyTransactions(userId: string): Promise<{ classified
   let aiOutputTokens = 0;
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: "gpt-4.1-nano",
       temperature: 0.1,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: CLASSIFY_SYSTEM_PROMPT },
         { role: "user", content: `Classifique as seguintes transações:\n\n${prompt}` },
       ],
     });

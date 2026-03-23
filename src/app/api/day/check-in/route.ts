@@ -3,12 +3,27 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { getCheckInMessage } from "@/lib/time-messages";
+import { touchLastSeen } from "@/lib/last-seen";
+import { checkBadges } from "@/lib/badges";
 
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    touchLastSeen(session.user.id);
+
+    // Guard: rejeita check-in se já há um dia ativo (qualquer data)
+    const anyActive = await prisma.day.findFirst({
+      where: { userId: session.user.id, status: "active" },
+    });
+    if (anyActive) {
+      return NextResponse.json(
+        { error: "Faça check-out do dia atual primeiro" },
+        { status: 409 }
+      );
     }
 
     // SEGURANÇA: Ignora data do cliente, usa data do servidor
@@ -38,15 +53,23 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Gera mensagem baseada no horário configurado vs horário real
-    const settings = await prisma.settings.findUnique({
-      where: { userId: session.user.id },
-    });
+    // Gera mensagem IA baseada no horário configurado vs horário real
+    const [settings, stats] = await Promise.all([
+      prisma.settings.findUnique({ where: { userId: session.user.id } }),
+      prisma.userStats.findFirst({ where: { userId: session.user.id } }),
+    ]);
     const checkInTime = settings?.checkInTime || "06:00";
     const now = new Date();
-    const timeMessage = getCheckInMessage(now, checkInTime);
+    const [timeMessage, newBadges] = await Promise.all([
+      getCheckInMessage(now, checkInTime, {
+        streak: stats?.globalStreak ?? 0,
+        level: stats?.level ?? 1,
+        title: stats?.title ?? "Iniciante",
+      }),
+      checkBadges(session.user.id, "checkin"),
+    ]);
 
-    return NextResponse.json({ ...day, timeMessage });
+    return NextResponse.json({ ...day, timeMessage, newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })) });
   } catch (error) {
     return NextResponse.json({ error: "Failed to check in" }, { status: 500 });
   }

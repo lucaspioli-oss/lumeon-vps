@@ -7,10 +7,12 @@ interface UseMealPlanReturn {
   loading: boolean;
   generating: boolean;
   adjusting: boolean;
+  swapping: boolean;
   error: string | null;
   data: MealPlanData;
   generatePlan: (payload: MealPlanOnboarding) => Promise<MealPlanJson | null>;
   adjustPlan: (adjustmentText: string) => Promise<MealPlanJson | null>;
+  swapOption: (mealType: string, optionIndex: number, reason?: string) => Promise<boolean>;
   deletePlan: (keepGoals?: boolean) => Promise<boolean>;
   refetch: () => Promise<void>;
 }
@@ -19,6 +21,7 @@ export function useMealPlan(): UseMealPlanReturn {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<MealPlanData>({
     hasPlan: false,
@@ -43,6 +46,9 @@ export function useMealPlan(): UseMealPlanReturn {
         monthlyUsed: json.monthlyUsed,
         monthlyLimit: json.monthlyLimit,
         monthlyRemaining: json.monthlyRemaining,
+        swapUsed: json.swapUsed,
+        swapLimit: json.swapLimit,
+        swapRemaining: json.swapRemaining,
         dailyCalories: json.dailyCalories,
         dailyProteinG: json.dailyProteinG,
         dailyCarbsG: json.dailyCarbsG,
@@ -64,11 +70,18 @@ export function useMealPlan(): UseMealPlanReturn {
     try {
       setGenerating(true);
       setError(null);
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90_000); // 90s timeout
+
       const res = await fetch("/api/meals/plan/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeout);
 
       const json = await res.json();
 
@@ -81,9 +94,12 @@ export function useMealPlan(): UseMealPlanReturn {
       return json.plan;
     } catch (err) {
       console.error("[useMealPlan] generate error:", err);
-      const msg = err instanceof Error ? err.message : "Erro ao gerar plano";
+      const isAbort = err instanceof DOMException && err.name === "AbortError";
+      const msg = isAbort
+        ? "A geração demorou demais. O plano pode ter sido salvo — recarregue a página."
+        : err instanceof Error ? err.message : "Erro ao gerar plano";
       setError(msg);
-      throw err;
+      throw new Error(msg);
     } finally {
       setGenerating(false);
     }
@@ -119,6 +135,40 @@ export function useMealPlan(): UseMealPlanReturn {
     }
   }, []);
 
+  const swapOption = useCallback(async (mealType: string, optionIndex: number, reason?: string): Promise<boolean> => {
+    try {
+      setSwapping(true);
+      setError(null);
+      const res = await fetch("/api/meals/plan/swap-option", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mealType, optionIndex, reason }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        throw new Error(json.error || "Erro ao trocar opção");
+      }
+
+      // Update plan data with the new plan from server
+      if (json.plan) {
+        setData((prev) => ({ ...prev, plan: json.plan }));
+      }
+
+      // Refetch to update swap counts
+      await fetchPlan();
+      return true;
+    } catch (err) {
+      console.error("[useMealPlan] swap error:", err);
+      const msg = err instanceof Error ? err.message : "Erro ao trocar opção";
+      setError(msg);
+      throw err;
+    } finally {
+      setSwapping(false);
+    }
+  }, [fetchPlan]);
+
   const deletePlan = useCallback(async (keepGoals?: boolean): Promise<boolean> => {
     try {
       setError(null);
@@ -143,10 +193,12 @@ export function useMealPlan(): UseMealPlanReturn {
     loading,
     generating,
     adjusting,
+    swapping,
     error,
     data,
     generatePlan,
     adjustPlan,
+    swapOption,
     deletePlan,
     refetch: fetchPlan,
   };

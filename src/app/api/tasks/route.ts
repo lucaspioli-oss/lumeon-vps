@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
+import { touchLastSeen } from "@/lib/last-seen";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,10 +13,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    touchLastSeen(session.user.id);
+
     const { searchParams } = new URL(request.url);
     const week = searchParams.get("week");
-    // SEGURANÇA: Usa data do servidor
-    const date = getServerDate();
+    // Usa dia lógico (active day)
+    const date = await getActiveDate(session.user.id);
 
     let whereClause: any = { userId: session.user.id };
 
@@ -36,13 +39,19 @@ export async function GET(request: NextRequest) {
 
     const tasks = await prisma.task.findMany({
       where: whereClause,
+      include: { subtasks: { orderBy: { position: "asc" } } },
       orderBy: [
         { date: "asc" },
         { position: "asc" },
       ],
     });
 
-    return NextResponse.json(tasks);
+    return NextResponse.json(
+      tasks.map((t) => ({
+        ...t,
+        recurrence: t.recurrence ? JSON.parse(t.recurrence) : null,
+      }))
+    );
   } catch (error) {
     console.error("Error fetching tasks:", error);
     return NextResponse.json({ error: "Failed to fetch tasks" }, { status: 500 });
@@ -57,12 +66,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, type, priority, time } = body;
-    // Permite data do cliente para tarefas/eventos futuros, fallback para data do servidor
-    const serverDate = getServerDate();
-    const date = body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date >= serverDate
+    const { title, type, priority, time, description, tag, subtasks, recurrence } = body;
+    // Permite data do cliente para tarefas/eventos futuros, fallback para dia lógico
+    const activeDate = await getActiveDate(session.user.id);
+    const date = body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date >= activeDate
       ? body.date
-      : serverDate;
+      : activeDate;
 
     if (!title) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -83,13 +92,28 @@ export async function POST(request: NextRequest) {
         type: type || "normal",
         priority: priority || "medium",
         time,
+        description: description || null,
+        tag: tag || null,
+        recurrence: recurrence ? JSON.stringify(recurrence) : null,
         position: nextPosition,
         completed: false,
         userId: session.user.id,
+        ...(subtasks?.length > 0 && {
+          subtasks: {
+            create: subtasks.map((s: { text: string }, i: number) => ({
+              text: s.text,
+              position: i,
+            })),
+          },
+        }),
       },
+      include: { subtasks: { orderBy: { position: "asc" } } },
     });
 
-    return NextResponse.json(task);
+    return NextResponse.json({
+      ...task,
+      recurrence: task.recurrence ? JSON.parse(task.recurrence) : null,
+    });
   } catch (error) {
     console.error("Error creating task:", error);
     return NextResponse.json({ error: "Failed to create task" }, { status: 500 });

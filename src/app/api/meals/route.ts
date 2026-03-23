@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     // Aceita ?date=YYYY-MM-DD para consultar outro dia (leitura apenas)
     const dateParam = request.nextUrl.searchParams.get("date");
-    const date = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : getServerDate();
+    const date = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : await getActiveDate(session.user.id);
 
     const whereClause: any = { userId: session.user.id, date };
 
@@ -40,11 +42,11 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;
-    const serverDate = getServerDate();
+    const activeDate = await getActiveDate(session.user.id);
 
     // Permite registrar em dias anteriores, mas nunca no futuro
-    let date = serverDate;
-    if (body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date <= serverDate) {
+    let date = activeDate;
+    if (body.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date <= activeDate) {
       date = body.date;
     }
 
@@ -108,10 +110,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    logAudit({ userId: session.user.id, action: "xp_earn", amount: REWARDS.MEAL_REGISTER.xp, field: "totalXp", before: previousXp, after: newXp, source: "meal", detail: `Refeição: ${type}` }).catch(() => {});
+
+    const newBadges = await checkBadges(session.user.id, "meal", { estimateSource });
+
     return NextResponse.json({
       meal,
       xp: REWARDS.MEAL_REGISTER.xp,
       coins: REWARDS.MEAL_REGISTER.coins,
+      newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
   } catch (error: unknown) {
     console.error("Error creating meal:", error);

@@ -87,9 +87,9 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-zinc-800 rounded w-48" />
+          <div className="h-5 bg-zinc-200 dark:bg-zinc-800 rounded w-48" />
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-14 bg-zinc-800 rounded" />
+            <div key={i} className="h-14 bg-zinc-200 dark:bg-zinc-800 rounded" />
           ))}
         </div>
       </Card>
@@ -102,7 +102,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Receipt className="w-5 h-5 text-primary-500" />
-          <h3 className="font-semibold text-zinc-100">
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">
             Movimentações Bancárias
           </h3>
           {total > 0 && (
@@ -113,7 +113,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
           onClick={() => setShowFilters(!showFilters)}
           className={cn(
             "p-2 rounded-lg transition-colors",
-            showFilters ? "bg-primary-900/30 text-primary-400" : "hover:bg-zinc-800 text-zinc-400"
+            showFilters ? "bg-primary-900/30 text-primary-400" : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"
           )}
         >
           <Filter className="w-4 h-4" />
@@ -122,11 +122,11 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
 
       {/* Filters */}
       {showFilters && (
-        <div className="flex flex-wrap gap-2 mb-4 p-3 rounded-lg bg-zinc-800/50">
+        <div className="flex flex-wrap gap-2 mb-4 p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/50">
           <select
             value={filterAccount}
             onChange={(e) => { setFilterAccount(e.target.value); setPage(1); }}
-            className="flex-1 min-w-[140px] px-3 py-1.5 text-sm rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            className="flex-1 min-w-[140px] px-3 py-1.5 text-sm rounded-lg bg-white dark:bg-surface-card border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500"
           >
             <option value="">Todas as contas</option>
             {accounts.map((acc) => (
@@ -138,7 +138,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
           <select
             value={filterType}
             onChange={(e) => { setFilterType(e.target.value); setPage(1); }}
-            className="px-3 py-1.5 text-sm rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            className="px-3 py-1.5 text-sm rounded-lg bg-white dark:bg-surface-card border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500"
           >
             <option value="">Todas as movimentações</option>
             <option value="DEBIT">Saídas</option>
@@ -161,7 +161,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
           {transactions.map((tx) => (
             <div
               key={tx.id}
-              className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-zinc-800/50 transition-colors"
+              className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-colors"
             >
               {/* Category emoji */}
               <div
@@ -177,7 +177,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
 
               {/* Description */}
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-zinc-200 truncate">
+                <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">
                   {tx.aiMerchant || tx.description}
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
@@ -208,11 +208,11 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-800">
+        <div className="flex items-center justify-between mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-30 text-zinc-400"
+            className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-30 text-zinc-400"
           >
             <ChevronLeft className="w-4 h-4" />
             Anterior
@@ -223,7 +223,7 @@ export function PluggyTransactionsList({ refreshKey, valuesHidden, dateFrom, dat
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-30 text-zinc-400"
+            className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-30 text-zinc-400"
           >
             Próxima
             <ChevronRight className="w-4 h-4" />

@@ -94,6 +94,24 @@ function saveLayout(storageKey: string, layout: ColumnLayout) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(layout));
   } catch { /* ignore */ }
+
+  // Persist to database (fire-and-forget)
+  fetch("/api/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pageLayouts: { [storageKey]: layout } }),
+  }).catch(() => {});
+}
+
+async function loadLayoutFromApi(storageKey: string): Promise<ColumnLayout | null> {
+  try {
+    const res = await fetch("/api/settings");
+    if (!res.ok) return null;
+    const settings = await res.json();
+    const layouts = settings.pageLayouts as Record<string, ColumnLayout> | null;
+    if (layouts && layouts[storageKey]) return layouts[storageKey];
+  } catch { /* ignore */ }
+  return null;
 }
 
 function findContainer(layout: ColumnLayout, itemId: string): ColumnId | null {
@@ -232,11 +250,11 @@ function AddGridSectionsModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-md p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
@@ -319,6 +337,31 @@ export function SortablePageGrid({
   // Re-sync when storageKey/defaults change (e.g. switching tabs)
   useEffect(() => {
     setLayout(loadLayout(storageKey, defaultLeftIds, defaultRightIds));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Background sync from database (like dashboard does)
+  useEffect(() => {
+    loadLayoutFromApi(storageKey).then((serverLayout) => {
+      if (serverLayout) {
+        // Validate: ensure all default sections exist
+        if (!serverLayout.hidden) serverLayout.hidden = [];
+        const allSaved = [...(serverLayout.left || []), ...(serverLayout.right || []), ...(serverLayout.hidden || [])];
+        const allDefault = [...defaultLeftIds, ...defaultRightIds];
+        const missing = allDefault.filter((id) => !allSaved.includes(id));
+        for (const id of missing) {
+          if (defaultLeftIds.includes(id)) serverLayout.left.push(id);
+          else serverLayout.right.push(id);
+        }
+        serverLayout.left = serverLayout.left.filter((id: string) => allDefault.includes(id));
+        serverLayout.right = serverLayout.right.filter((id: string) => allDefault.includes(id));
+        serverLayout.hidden = serverLayout.hidden.filter((id: string) => allDefault.includes(id));
+
+        setLayout(serverLayout);
+        // Update localStorage cache
+        try { localStorage.setItem(storageKey, JSON.stringify(serverLayout)); } catch {}
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
@@ -504,7 +547,7 @@ export function SortablePageGrid({
               onClick={handleReset}
               variant="ghost"
               size="sm"
-              className="gap-2 text-zinc-400 hover:text-zinc-100"
+              className="gap-2 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
             >
               <RotateCcw className="w-4 h-4" />
               Resetar

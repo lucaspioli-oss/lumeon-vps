@@ -1,46 +1,100 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WeekdaySelector } from "@/components/ui/weekday-selector";
+import { TagSelector } from "@/components/ui/tag-selector";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MicButton } from "@/components/voice/mic-button";
+import type { Habit } from "@/types";
 
-const EMOJI_OPTIONS = ["🎯", "💪", "📚", "🏃", "🧘", "💧", "🥗", "😴", "✍️", "🎨", "🎵", "💰"];
+const EMOJI_OPTIONS = [
+  "🎯", "💪", "🏃", "🚴", "🏋️", "🧘", "🤸", "⚽", "🏊", "🥊", "🧗", "🏄",
+  "🥗", "🍎", "🥦", "🍳", "💧", "🫖", "☕",
+  "📚", "✍️", "💻", "🧠", "📖", "🎓", "📝",
+  "🎨", "🎵", "🎸", "📷", "🎮", "🎬",
+  "😴", "🌅", "🧹", "🪥", "🛁", "🌿", "🧴",
+  "🙏", "❤️", "👨‍👩‍👧", "🤝", "💬",
+  "💰", "📊", "⏰", "📅", "✅",
+  "🐕", "🐈", "🌱", "🌻",
+];
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
 interface HabitFormProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  editingHabit?: Habit | null;
+  defaultCategory?: string;
 }
 
-export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
+export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCategory }: HabitFormProps) {
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🎯");
   const [monthlyMeta, setMonthlyMeta] = useState(30);
   const [dailyFrequency, setDailyFrequency] = useState(1);
   const [category, setCategory] = useState("general");
   const [time, setTime] = useState("");
+  const [weekdays, setWeekdays] = useState<number[]>(ALL_WEEKDAYS);
+  const [notes, setNotes] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [manualGoal, setManualGoal] = useState(false);
+
+  const isEditing = !!editingHabit;
+
+  useEffect(() => {
+    if (editingHabit) {
+      setName(editingHabit.name);
+      setIcon(editingHabit.icon);
+      setMonthlyMeta(editingHabit.monthlyGoal);
+      setDailyFrequency(editingHabit.dailyFrequency);
+      setCategory(editingHabit.category);
+      setTime(editingHabit.time || "");
+      setWeekdays(editingHabit.weekdays || ALL_WEEKDAYS);
+      setNotes(editingHabit.notes || "");
+      setTag(editingHabit.tag || null);
+      setManualGoal(true);
+    } else if (defaultCategory) {
+      setCategory(defaultCategory);
+      if (defaultCategory === "medicine") setIcon("💊");
+    }
+  }, [editingHabit, defaultCategory]);
+
+  const handleWeekdaysChange = (days: number[]) => {
+    setWeekdays(days);
+    if (!manualGoal) {
+      setMonthlyMeta(days.length === 7 ? 30 : Math.round(days.length * 4.33));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (category === "medicine" && !time) return;
 
     setLoading(true);
-
     try {
-      const res = await fetch("/api/habits", {
-        method: "POST",
+      const payload = {
+        name,
+        icon,
+        monthlyGoal: monthlyMeta,
+        dailyFrequency,
+        category,
+        time: time || null,
+        weekdays: weekdays.length === 7 ? null : weekdays,
+        notes: notes.trim() || null,
+        tag,
+      };
+
+      const url = isEditing ? `/api/habits/${editingHabit!.id}` : "/api/habits";
+      const res = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          icon,
-          monthlyMeta,
-          dailyFrequency,
-          category,
-          time: time || null,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
@@ -48,7 +102,7 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
         handleClose();
       }
     } catch (error) {
-      console.error("Error creating habit:", error);
+      console.error("Error saving habit:", error);
     } finally {
       setLoading(false);
     }
@@ -61,6 +115,10 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
     setDailyFrequency(1);
     setCategory("general");
     setTime("");
+    setWeekdays(ALL_WEEKDAYS);
+    setNotes("");
+    setTag(null);
+    setManualGoal(false);
     onClose();
   };
 
@@ -68,16 +126,16 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            Novo Hábito
+            {isEditing ? "Editar Hábito" : "Novo Hábito"}
           </h2>
           <button
             onClick={handleClose}
@@ -121,32 +179,38 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
             </div>
           </div>
 
+          {/* Nome */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
               {category === "medicine" ? "Nome do Remédio" : "Nome do Hábito"}
             </label>
-            <Input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={category === "medicine" ? "ex.: Vitamina D" : "ex.: Exercício Matinal"}
-              required
-            />
+            <div className="flex gap-2">
+              <Input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={category === "medicine" ? "ex.: Vitamina D" : "ex.: Exercício Matinal"}
+                required
+                className="flex-1"
+              />
+              <MicButton onTranscription={(t) => setName(t)} />
+            </div>
           </div>
 
+          {/* Ícone (apenas hábitos gerais) */}
           {category !== "medicine" && (
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                 Ícone
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 p-2">
                 {EMOJI_OPTIONS.map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
                     onClick={() => setIcon(emoji)}
                     className={cn(
-                      "w-10 h-10 rounded-lg text-xl flex items-center justify-center transition-colors",
+                      "w-9 h-9 rounded-lg text-lg flex items-center justify-center transition-colors",
                       icon === emoji
                         ? "bg-primary-100 dark:bg-primary-900/30 ring-2 ring-primary-500"
                         : "bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700"
@@ -159,6 +223,20 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
             </div>
           )}
 
+          {/* Dias da semana */}
+          <div>
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+              Dias da Semana
+            </label>
+            <WeekdaySelector value={weekdays} onChange={handleWeekdaysChange} />
+            {weekdays.length < 7 && (
+              <p className="text-[10px] text-zinc-400 mt-1.5">
+                Meta mensal estimada: ~{weekdays.length === 7 ? 30 : Math.round(weekdays.length * 4.33)} dias
+              </p>
+            )}
+          </div>
+
+          {/* Meta e Frequência */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -169,7 +247,7 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
                 min={1}
                 max={31}
                 value={monthlyMeta}
-                onChange={(e) => setMonthlyMeta(parseInt(e.target.value) || 30)}
+                onChange={(e) => { setMonthlyMeta(parseInt(e.target.value) || 30); setManualGoal(true); }}
               />
             </div>
             <div>
@@ -192,20 +270,56 @@ export function HabitForm({ isOpen, onClose, onSuccess }: HabitFormProps) {
             </div>
           </div>
 
+          {/* Horário */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Horário Preferido <span className="text-zinc-400 font-normal">(opcional)</span>
+              {category === "medicine" ? (
+                <>Horário <span className="text-red-400">*</span></>
+              ) : (
+                <>Horário Preferido <span className="text-zinc-400 font-normal">(opcional)</span></>
+              )}
             </label>
             <Input
               type="time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              placeholder="ex.: 07:00"
+              required={category === "medicine"}
+              className={cn(
+                category === "medicine" && !time && "ring-1 ring-red-500/50"
+              )}
+            />
+            {category === "medicine" && (
+              <p className="text-[10px] text-zinc-400 mt-1">
+                Obrigatório para receber lembrete no WhatsApp
+              </p>
+            )}
+          </div>
+
+          {/* Observações */}
+          <div>
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+              Observações <span className="text-zinc-400 font-normal">(opcional)</span>
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={category === "medicine" ? "ex.: Tomar em jejum, 2 comprimidos..." : "ex.: Fazer antes do café..."}
+              maxLength={500}
+              rows={2}
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Criando..." : "Criar"}
+          {/* Tag */}
+          <div>
+            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+              Categoria <span className="text-zinc-400 font-normal">(opcional)</span>
+            </label>
+            <TagSelector value={tag} onChange={setTag} />
+          </div>
+
+          <Button type="submit" className="w-full" disabled={loading || (category === "medicine" && !time)}>
+            {loading ? (isEditing ? "Salvando..." : "Criando...") : (isEditing ? "Salvar" : "Criar")}
           </Button>
         </form>
       </div>

@@ -5,11 +5,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Droplet, Plus, Minus, Trophy } from "lucide-react";
 import { WATER_QUICK_ADD } from "@/lib/constants";
+import { emitBadgeUnlock, emitLevelUp } from "@/lib/badge-events";
 
 interface WaterCardProps {
   onRefresh?: () => void;
   refreshKey?: number;
   onNavigate?: () => void;
+  onXpGain?: (xp: number, coins: number) => void;
+  date?: string; // YYYY-MM-DD — se passado, busca dados desse dia (read-only para dias passados)
 }
 
 interface WaterIntake {
@@ -18,20 +21,23 @@ interface WaterIntake {
   date: string;
 }
 
-export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps) {
+export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }: WaterCardProps) {
   const [water, setWater] = useState<WaterIntake>({
     milliliters: 0,
     goalReached: false,
     date: "",
   });
-  const [waterGoalMl, setWaterGoalMl] = useState(2500); // meta padrão
+  const [waterGoalMl, setWaterGoalMl] = useState(2500);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+
+  const todayStr = new Date().toISOString().split("T")[0];
+  const isToday = !date || date === todayStr;
 
   useEffect(() => {
     loadWater();
     loadSettings();
-  }, [refreshKey]);
+  }, [refreshKey, date]);
 
   const loadSettings = async () => {
     try {
@@ -47,7 +53,8 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
 
   const loadWater = async () => {
     try {
-      const res = await fetch(`/api/water`);
+      const url = date ? `/api/water?date=${date}` : "/api/water";
+      const res = await fetch(url);
       const data = await res.json();
       setWater(data);
     } catch (error) {
@@ -59,6 +66,12 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
 
   const addWater = async (ml: number) => {
     setAdding(true);
+    // Optimistic update
+    const prev = { ...water };
+    const newMl = water.milliliters + ml;
+    setWater(w => ({ ...w, milliliters: newMl, goalReached: newMl >= waterGoalMl }));
+    try { navigator?.vibrate?.(20); } catch {}
+
     try {
       const res = await fetch("/api/water", {
         method: "POST",
@@ -68,20 +81,19 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to add water");
+      if (!res.ok) {
+        setWater(prev); // Rollback
+        throw new Error("Failed to add water");
+      }
 
       const data = await res.json();
       setWater(data.waterIntake);
 
-      // Notificar recompensas
-      if (data.xp || data.coins) {
-        // Aqui você pode adicionar um toast se quiser
-        console.log(`+${data.xp} XP, +${data.coins} coins`);
+      if ((data.xp || data.coins) && onXpGain) {
+        onXpGain(data.xp || 0, data.coins || 0);
       }
-
-      if (data.leveledUp) {
-        console.log(`Level up! New level: ${data.newLevel} - ${data.newTitle}`);
-      }
+      if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
+      if (data.leveledUp) emitLevelUp(data.newLevel, data.newTitle);
 
       onRefresh?.();
     } catch (error) {
@@ -117,12 +129,20 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
   const goalLiters = waterGoalMl / 1000;
   const percentage = Math.min((water.milliliters / waterGoalMl) * 100, 100);
 
+  // Format date label for past days
+  const dateLabel = isToday
+    ? "Hoje"
+    : (() => {
+        const d = new Date(date + "T00:00:00");
+        return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", weekday: "short" }).replace(".", "");
+      })();
+
   if (loading) {
     return (
       <Card className="p-4">
         <div className="animate-pulse">
-          <div className="h-5 bg-zinc-200 dark:bg-zinc-700 rounded w-32 mb-3" />
-          <div className="h-8 bg-zinc-200 dark:bg-zinc-700 rounded w-24" />
+          <div className="h-5 bg-surface-skeleton rounded w-32 mb-3" />
+          <div className="h-8 bg-surface-skeleton rounded w-24" />
         </div>
       </Card>
     );
@@ -163,7 +183,7 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
       {/* Progresso */}
       <div className="mb-4">
         <div className="flex items-baseline justify-between mb-2">
-          <span className="text-sm text-zinc-600 dark:text-zinc-400">Hoje</span>
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">{dateLabel}</span>
           <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
             {liters.toFixed(1)}L <span className="text-sm text-zinc-500">/ {goalLiters}L</span>
           </span>
@@ -180,49 +200,53 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
             style={{ width: `${percentage}%` }}
           />
         </div>
-        <div className="text-xs text-center text-zinc-500 mt-1">
-          {percentage.toFixed(0)}%
+        <div className="flex items-center justify-between text-xs text-zinc-500 mt-1.5">
+          <span>{percentage.toFixed(0)}%</span>
+          {!water.goalReached && water.milliliters > 0 && (
+            <span>Faltam {((waterGoalMl - water.milliliters) / 1000).toFixed(1)}L</span>
+          )}
         </div>
       </div>
 
-      {/* Botões de adição rápida */}
-      <div className="space-y-2">
-        <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-2">
-          Adicionar:
-        </p>
-        <div className="grid grid-cols-4 gap-2">
-          {WATER_QUICK_ADD.map(({ ml, label }) => (
+      {/* Botões de adição rápida — só para hoje */}
+      {isToday && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-2">
+            Adicionar:
+          </p>
+          <div className="grid grid-cols-4 gap-2">
+            {WATER_QUICK_ADD.map(({ ml, label }) => (
+              <Button
+                key={ml}
+                size="sm"
+                variant="secondary"
+                onClick={() => addWater(ml)}
+                disabled={adding}
+                className="text-xs"
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                {label}
+              </Button>
+            ))}
+          </div>
+
+          {water.milliliters > 0 && (
             <Button
-              key={ml}
               size="sm"
-              variant="secondary"
-              onClick={() => addWater(ml)}
+              variant="ghost"
+              onClick={() => removeWater(250)}
               disabled={adding}
-              className="text-xs"
+              className="w-full text-xs text-zinc-600 dark:text-zinc-400"
             >
-              <Plus className="w-3 h-3 mr-1" />
-              {label}
+              <Minus className="w-3 h-3 mr-1" />
+              Remover 250ml
             </Button>
-          ))}
+          )}
         </div>
-
-        {/* Botão de remover */}
-        {water.milliliters > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => removeWater(250)}
-            disabled={adding}
-            className="w-full text-xs text-zinc-600 dark:text-zinc-400"
-          >
-            <Minus className="w-3 h-3 mr-1" />
-            Remover 250ml
-          </Button>
-        )}
-      </div>
+      )}
 
       {/* Insights */}
-      {water.milliliters > 0 && (
+      {isToday && water.milliliters > 0 && (
         <div className="mt-4 p-3 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800">
           <p className="text-xs text-cyan-700 dark:text-cyan-400">
             {water.goalReached ? (
@@ -232,6 +256,28 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate }: WaterCardProps)
             ) : (
               <>💧 Lembre-se de beber água regularmente ao longo do dia!</>
             )}
+          </p>
+        </div>
+      )}
+
+      {/* Aviso para dia passado sem registro */}
+      {!isToday && water.milliliters === 0 && (
+        <div className="mt-2 p-3 rounded-lg bg-amber-900/15 border border-amber-800/30">
+          <p className="text-xs text-amber-400/90">
+            Nenhum registro de água neste dia.
+          </p>
+        </div>
+      )}
+
+      {/* Aviso de hidratação baixa em dia passado */}
+      {!isToday && water.milliliters > 0 && !water.goalReached && (
+        <div className="mt-2 p-3 rounded-lg bg-amber-900/15 border border-amber-800/30">
+          <p className="text-xs text-amber-400/90">
+            {percentage < 30
+              ? "⚠️ Hidratação muito abaixo do recomendado neste dia."
+              : percentage < 60
+                ? "Hidratação abaixo da meta neste dia."
+                : "Quase lá! Ficou perto da meta."}
           </p>
         </div>
       )}

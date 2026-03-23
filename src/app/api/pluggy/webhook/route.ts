@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { pluggyClient } from "@/lib/pluggy";
 import {
   syncItem,
   syncAccounts,
@@ -7,6 +8,7 @@ import {
   deleteTransactions,
   fullSync,
 } from "@/lib/pluggy-sync";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
  * Pluggy Webhook Endpoint
@@ -45,14 +47,55 @@ async function processEvent(payload: PluggyWebhookPayload, logId: string) {
       case "item/updated":
       case "item/login_succeeded": {
         if (!itemId) break;
-        // Verificar se o item existe localmente
-        const exists = await prisma.pluggyItem.findUnique({
+
+        // Verificar se o item existe localmente — se não, auto-criar
+        let exists = await prisma.pluggyItem.findUnique({
           where: { pluggyItemId: itemId },
         });
-        if (!exists) break;
+
+        if (!exists) {
+          // Auto-criar: busca dados do item na Pluggy pra descobrir o userId
+          try {
+            const pluggyItem = await pluggyClient.fetchItem(itemId);
+            const userId = payload.clientUserId || pluggyItem.clientUserId;
+            if (!userId) {
+              console.log(`[Pluggy Webhook] Item ${itemId} sem userId, ignorando`);
+              break;
+            }
+            // Verificar se o userId existe no banco
+            const user = await prisma.user.findUnique({ where: { id: userId } });
+            if (!user) {
+              console.log(`[Pluggy Webhook] userId ${userId} não encontrado, ignorando`);
+              break;
+            }
+            exists = await prisma.pluggyItem.create({
+              data: {
+                pluggyItemId: itemId,
+                connectorName: pluggyItem.connector?.name ?? null,
+                connectorId: pluggyItem.connector?.id ?? null,
+                status: "CONNECTING",
+                userId,
+              },
+            });
+            console.log(`[Pluggy Webhook] Item ${itemId} auto-criado para user ${userId}`);
+          } catch (err) {
+            console.error(`[Pluggy Webhook] Falha ao auto-criar item ${itemId}:`, err);
+            break;
+          }
+        }
 
         // Sync completo: item → accounts → transactions
         await fullSync(itemId);
+
+        // Award badge for Pluggy connection (non-blocking)
+        const connectedItem = await prisma.pluggyItem.findUnique({
+          where: { pluggyItemId: itemId },
+          select: { userId: true, status: true },
+        });
+        if (connectedItem?.status === "CONNECTED") {
+          const { checkBadges } = await import("@/lib/badges");
+          checkBadges(connectedItem.userId, "pluggy").catch(() => {});
+        }
         break;
       }
 
@@ -144,13 +187,41 @@ async function processEvent(payload: PluggyWebhookPayload, logId: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    // Webhook authentication via secret token in URL
+    const webhookSecret = process.env.PLUGGY_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const token = new URL(request.url).searchParams.get("token");
+      if (token !== webhookSecret) {
+        console.log("[Pluggy Webhook] Rejected: invalid or missing token");
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
+    // Rate limit by IP: max 30 requests per minute
+    const ip = getClientIp(request);
+    const rl = rateLimit(`pluggy-wh:${ip}`, 30, 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const payload: PluggyWebhookPayload = await request.json();
 
     console.log(
       `[Pluggy Webhook] event=${payload.event} eventId=${payload.eventId} itemId=${payload.itemId ?? "n/a"}`
     );
 
-    // 1. Gravar log de auditoria (sem dados sensíveis)
+    // 1. Idempotência: verificar se já processamos este eventId
+    if (payload.eventId) {
+      const existing = await prisma.pluggyWebhookLog.findFirst({
+        where: { eventId: payload.eventId },
+      });
+      if (existing) {
+        console.log(`[Pluggy Webhook] Evento duplicado ignorado: ${payload.eventId}`);
+        return NextResponse.json({ received: true });
+      }
+    }
+
+    // 2. Gravar log de auditoria
     const log = await prisma.pluggyWebhookLog.create({
       data: {
         eventId: payload.eventId,
@@ -160,7 +231,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // 2. Processar em background (fire-and-forget) — responde 200 imediatamente
+    // 3. Processar em background (fire-and-forget) — responde 200 imediatamente
     processEvent(payload, log.id).catch((err) =>
       console.error("[Pluggy Webhook] Erro não capturado:", err)
     );

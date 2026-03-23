@@ -19,19 +19,19 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-2xl mx-4 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-lg lg:max-w-2xl bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-zinc-800">
+        <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
           <div>
-            <h2 className="text-2xl font-bold text-zinc-100">Adicionar Cards</h2>
+            <h2 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Adicionar Cards</h2>
             <p className="text-sm text-zinc-400 mt-1">
               Selecione cards ocultos para adicionar de volta ao dashboard
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+            className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             aria-label="Fechar"
           >
             <X className="w-5 h-5 text-zinc-400" />
@@ -42,7 +42,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
         <div className="p-6">
           {hiddenWidgets.length === 0 ? (
             <div className="py-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-zinc-800 mb-4">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 mb-4">
                 <Plus className="w-8 h-8 text-zinc-500" />
               </div>
               <p className="text-zinc-400">Nenhum card oculto</p>
@@ -54,7 +54,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
             <>
               {/* Seletor de Coluna */}
               <div className="mb-6">
-                <label className="block text-sm font-medium text-zinc-300 mb-2">
+                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                   Adicionar na coluna:
                 </label>
                 <div className="flex gap-2">
@@ -63,7 +63,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                     className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
                       selectedColumn === "left"
                         ? "bg-primary-500 text-white shadow-lg shadow-primary-500/30"
-                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
                     Esquerda
@@ -73,7 +73,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                     className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
                       selectedColumn === "center"
                         ? "bg-primary-500 text-white shadow-lg shadow-primary-500/30"
-                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
                     Centro
@@ -83,7 +83,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                     className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
                       selectedColumn === "right"
                         ? "bg-primary-500 text-white shadow-lg shadow-primary-500/30"
-                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
                     Direita
@@ -98,10 +98,10 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                   return (
                     <div
                       key={widgetId}
-                      className="flex items-center justify-between p-4 bg-zinc-800/50 border border-zinc-700 rounded-lg hover:bg-zinc-800 transition-colors"
+                      className="flex items-center justify-between p-4 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                     >
                       <div className="flex-1">
-                        <h3 className="font-semibold text-zinc-100">{widget.title}</h3>
+                        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{widget.title}</h3>
                         {widget.description && (
                           <p className="text-sm text-zinc-400 mt-0.5">{widget.description}</p>
                         )}
@@ -123,7 +123,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-zinc-800">
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-zinc-200 dark:border-zinc-800">
           <Button onClick={onClose} variant="secondary">
             Fechar
           </Button>

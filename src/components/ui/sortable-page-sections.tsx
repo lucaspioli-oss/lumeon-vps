@@ -68,6 +68,24 @@ function savePageLayout(storageKey: string, layout: SortablePageLayout): void {
   try {
     localStorage.setItem(storageKey, JSON.stringify(layout));
   } catch {}
+
+  // Persist to database (fire-and-forget)
+  fetch("/api/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pageLayouts: { [storageKey]: layout } }),
+  }).catch(() => {});
+}
+
+async function loadPageLayoutFromApi(storageKey: string): Promise<SortablePageLayout | null> {
+  try {
+    const res = await fetch("/api/settings");
+    if (!res.ok) return null;
+    const settings = await res.json();
+    const layouts = settings.pageLayouts as Record<string, SortablePageLayout> | null;
+    if (layouts && layouts[storageKey]) return layouts[storageKey];
+  } catch {}
+  return null;
 }
 
 // ─── Sortable Item ───
@@ -163,11 +181,11 @@ function AddSectionsModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-md p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 mx-4 animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
@@ -241,6 +259,34 @@ export function SortablePageSections({
     setLayout(loadPageLayout(storageKey, allIds));
     setMounted(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Background sync from database (like dashboard does)
+  useEffect(() => {
+    loadPageLayoutFromApi(storageKey).then((serverLayout) => {
+      if (serverLayout) {
+        // Validate: ensure all sections exist
+        const seen = new Set<string>();
+        const order = (serverLayout.order || []).filter((id: string) => {
+          if (!allIds.includes(id) || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        const hidden = (serverLayout.hidden || []).filter((id: string) => {
+          if (!allIds.includes(id) || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        const missing = allIds.filter((id) => !seen.has(id));
+        order.push(...missing);
+        const validLayout = { order, hidden };
+
+        setLayout(validLayout);
+        // Update localStorage cache
+        try { localStorage.setItem(storageKey, JSON.stringify(validLayout)); } catch {}
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
   const sensors = useSensors(
@@ -326,7 +372,7 @@ export function SortablePageSections({
               onClick={handleReset}
               variant="ghost"
               size="sm"
-              className="gap-1.5 text-zinc-400 hover:text-zinc-100"
+              className="gap-1.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
             >
               <RotateCcw className="w-4 h-4" />
               Resetar

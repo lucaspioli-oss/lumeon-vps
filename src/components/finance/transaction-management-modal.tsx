@@ -106,17 +106,17 @@ export function TransactionManagementModal({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
         onClick={onClose}
       >
         <div
-          className="bg-zinc-900 rounded-t-2xl lg:rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+          className="bg-surface-card rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-zinc-800 flex-shrink-0">
             <div>
-              <h2 className="text-lg font-bold text-zinc-100">Gerenciar Transações</h2>
+              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Gerenciar Transações</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
                 {transactions.length} transações
               </p>
@@ -146,7 +146,7 @@ export function TransactionManagementModal({
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 max={currentMonth}
-                className="flex-1 h-8 px-2 text-sm rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 [color-scheme:dark]"
+                className="flex-1 h-8 px-2 text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 [color-scheme:dark]"
               />
               {selectedMonth !== currentMonth && (
                 <button
@@ -202,7 +202,7 @@ export function TransactionManagementModal({
 
                     {/* Info */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-zinc-200 truncate">
+                      <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">
                         {t.note || t.category?.name || (t.type === "income" ? "Receita" : "Despesa")}
                       </p>
                       <p className="text-xs text-zinc-500">
@@ -237,9 +237,9 @@ export function TransactionManagementModal({
                         </button>
                         <button
                           onClick={() => setConfirmDeleteId(null)}
-                          className="p-1.5 rounded bg-zinc-700 hover:bg-zinc-600 transition-colors"
+                          className="p-1.5 rounded bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition-colors"
                         >
-                          <X className="w-3.5 h-3.5 text-zinc-300" />
+                          <X className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
                         </button>
                       </div>
                     ) : (

@@ -42,7 +42,7 @@ const COLOR_MAP: Record<string, string> = {
 
 function resolveColor(color: string): string {
   if (color.startsWith("#")) return color;
-  return COLOR_MAP[color] || "#E02B2B";
+  return COLOR_MAP[color] || "#8B5CF6";
 }
 
 const formatCurrencyRaw = (v: number) =>
@@ -208,9 +208,9 @@ function DonutSvg({
             <div className="bg-[#18191E] border border-zinc-700/60 rounded-lg px-3 py-2 shadow-xl whitespace-nowrap">
               <div className="flex items-center gap-1.5 mb-0.5">
                 <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: hoveredArc.hex }} />
-                <span className="text-[11px] font-medium text-zinc-200">{hoveredArc.name}</span>
+                <span className="text-[11px] font-medium text-zinc-700 dark:text-zinc-200">{hoveredArc.name}</span>
               </div>
-              <div className="text-xs font-bold text-zinc-100">
+              <div className="text-xs font-bold text-zinc-800 dark:text-zinc-100">
                 {valuesHidden ? "R$ ••••" : formatCurrencyRaw(hoveredArc.amount)}
               </div>
             </div>
@@ -246,15 +246,15 @@ function CategoryCard({ emoji, name, amount, color, percentage, onClick, valuesH
         <span className="text-lg shrink-0">{emoji}</span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-200 truncate">{name}</span>
-            <span className="text-sm font-semibold text-zinc-100 shrink-0 ml-2">
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{name}</span>
+            <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 shrink-0 ml-2">
               {valuesHidden ? "R$ ••••" : formatCurrencyRaw(amount)}
             </span>
           </div>
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex-1 h-1.5 bg-zinc-700/50 rounded-full overflow-hidden">
+        <div className="flex-1 h-1.5 bg-zinc-200 dark:bg-zinc-700/50 rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{ width: `${Math.min(100, percentage)}%`, backgroundColor: hex }}
@@ -306,7 +306,7 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm font-medium text-zinc-200 truncate">{group.name}</span>
+                <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{group.name}</span>
                 {hasSubs && (
                   <ChevronDown className={cn(
                     "w-3.5 h-3.5 text-zinc-500 transition-transform shrink-0",
@@ -314,7 +314,7 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
                   )} />
                 )}
               </div>
-              <span className="text-sm font-semibold text-zinc-100 shrink-0 ml-2">
+              <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 shrink-0 ml-2">
                 {valuesHidden ? "R$ ••••" : formatCurrencyRaw(group.amount)}
               </span>
             </div>
@@ -327,7 +327,7 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-1.5 bg-zinc-700/50 rounded-full overflow-hidden">
+          <div className="flex-1 h-1.5 bg-zinc-200 dark:bg-zinc-700/50 rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, group.percentage)}%`, backgroundColor: hex }}
@@ -355,10 +355,10 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
               >
                 <span className="text-sm shrink-0">{sub.emoji}</span>
                 <span className="text-xs text-zinc-400 truncate flex-1">{sub.name}</span>
-                <span className="text-xs font-medium text-zinc-300 shrink-0">
+                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 shrink-0">
                   {valuesHidden ? "R$ ••••" : formatCurrencyRaw(sub.amount)}
                 </span>
-                <div className="w-12 h-1 bg-zinc-700/50 rounded-full overflow-hidden shrink-0">
+                <div className="w-12 h-1 bg-zinc-200 dark:bg-zinc-700/50 rounded-full overflow-hidden shrink-0">
                   <div
                     className="h-full rounded-full"
                     style={{ width: `${Math.min(100, sub.percentage)}%`, backgroundColor: subHex }}

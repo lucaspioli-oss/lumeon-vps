@@ -4,19 +4,25 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { Check, Clock, Undo2, Trash2 } from "lucide-react";
+import { Check, Clock, Undo2, Trash2, Pencil, Repeat, ChevronDown, ChevronUp } from "lucide-react";
+import { PREDEFINED_TAGS } from "@/lib/constants";
 import type { Task } from "@/types";
+import type { DragHandleProps } from "@/components/ui/sortable-list";
 
 interface TaskCardProps {
   task: Task;
   onToggle: (taskId: string) => void;
   onDelete?: (taskId: string) => void;
+  onEdit?: (task: Task) => void;
+  onSubtaskToggle?: (taskId: string, subtaskId: string) => void;
   disabled?: boolean;
+  dragHandleProps?: DragHandleProps;
 }
 
-export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) {
+export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, disabled, dragHandleProps }: TaskCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Emoji de prioridade
+  const [showSubtasks, setShowSubtasks] = useState(false);
+
   const priorityEmoji = {
     low: "🟢",
     medium: "🟡",
@@ -29,6 +35,12 @@ export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) 
     high: "Alta",
   }[task.priority];
 
+  const subtasks = task.subtasks || [];
+  const completedSubtasks = subtasks.filter((s) => s.completed).length;
+  const hasSubtasks = subtasks.length > 0;
+
+  const tagInfo = task.tag ? PREDEFINED_TAGS.find((t) => t.id === task.tag) : null;
+
   return (
     <Card
       className={cn(
@@ -38,8 +50,18 @@ export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) 
     >
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
-          {/* Icon and name */}
+          {/* Drag handle + Icon and name */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
+            {dragHandleProps && (
+              <button
+                {...dragHandleProps.listeners}
+                {...dragHandleProps.attributes}
+                className="touch-none cursor-grab active:cursor-grabbing p-1 -ml-1 text-zinc-400 dark:text-zinc-600 hover:text-zinc-600 dark:hover:text-zinc-400 transition-colors flex-shrink-0"
+                aria-label="Arrastar para reordenar"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+              </button>
+            )}
             <span className={cn(
               "text-3xl flex-shrink-0 transition-transform duration-300",
               task.completed && "scale-110"
@@ -58,23 +80,68 @@ export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) 
               >
                 {task.title}
               </h3>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <span className="text-sm text-zinc-500 whitespace-nowrap font-medium">
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                <span className="text-xs text-zinc-500 whitespace-nowrap font-medium">
                   {priorityLabel}
                 </span>
                 {task.time && (
-                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 flex-shrink-0">
-                    <Clock className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
-                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 flex-shrink-0">
+                    <Clock className="w-3 h-3 text-blue-500 flex-shrink-0" />
+                    <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
                       {task.time}
                     </span>
                   </span>
                 )}
+                {task.recurrence && (
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/30 flex-shrink-0">
+                    <Repeat className="w-3 h-3 text-violet-500" />
+                  </span>
+                )}
+                {hasSubtasks && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSubtasks(!showSubtasks)}
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 flex-shrink-0 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                  >
+                    <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                      {completedSubtasks}/{subtasks.length}
+                    </span>
+                    {showSubtasks ? (
+                      <ChevronUp className="w-3 h-3 text-zinc-400" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3 text-zinc-400" />
+                    )}
+                  </button>
+                )}
+                {tagInfo && (
+                  <span
+                    className="text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0"
+                    style={{ backgroundColor: `${tagInfo.color}20`, color: tagInfo.color }}
+                  >
+                    {tagInfo.label}
+                  </span>
+                )}
               </div>
+              {task.description && !task.completed && (
+                <p className="text-[11px] text-zinc-400 mt-1 truncate">
+                  {task.description}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {/* Edit button */}
+            {onEdit && !task.completed && (
+              <button
+                onClick={() => onEdit(task)}
+                className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-500 hover:text-primary-400 hover:bg-zinc-800 transition-all active:scale-95"
+                title="Editar tarefa"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+            )}
+
             {/* Delete button */}
             {onDelete && (
               confirmDelete ? (
@@ -97,7 +164,7 @@ export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) 
               )
             )}
 
-            {/* Toggle button - Larger for mobile */}
+            {/* Toggle button */}
             <button
               onClick={() => onToggle(task.id)}
               disabled={disabled}
@@ -120,9 +187,47 @@ export function TaskCard({ task, onToggle, onDelete, disabled }: TaskCardProps) 
           </div>
         </div>
 
-        {/* Progress bar - sempre em 0% ou 100% para tarefas */}
-        <div className="mt-4">
-          <Progress value={task.completed ? 100 : 0} className="h-2" />
+        {/* Subtasks expandable */}
+        {showSubtasks && hasSubtasks && (
+          <div className="mt-3 space-y-1 pl-12">
+            {subtasks.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => onSubtaskToggle?.(task.id, st.id)}
+                className="flex items-center gap-2 w-full text-left py-1 group"
+              >
+                <div
+                  className={cn(
+                    "w-4 h-4 rounded border-2 flex items-center justify-center transition-colors flex-shrink-0",
+                    st.completed
+                      ? "bg-primary-500 border-primary-500"
+                      : "border-zinc-400 group-hover:border-primary-400"
+                  )}
+                >
+                  {st.completed && <Check className="w-3 h-3 text-white" />}
+                </div>
+                <span
+                  className={cn(
+                    "text-sm truncate",
+                    st.completed
+                      ? "text-zinc-400 line-through"
+                      : "text-zinc-600 dark:text-zinc-300"
+                  )}
+                >
+                  {st.text}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Progress bar */}
+        <div className="mt-3">
+          <Progress
+            value={hasSubtasks ? (subtasks.length > 0 ? (completedSubtasks / subtasks.length) * 100 : 0) : (task.completed ? 100 : 0)}
+            className="h-1.5"
+          />
         </div>
       </div>
 

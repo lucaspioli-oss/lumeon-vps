@@ -1,4 +1,4 @@
-import type { MealPlanObjective } from "@/types/meal-plan";
+import type { MealPlanObjective, Gender, ActivityLevel } from "@/types/meal-plan";
 
 export interface TDEEResult {
   dailyCalories: number;
@@ -7,23 +7,33 @@ export interface TDEEResult {
   dailyFatG: number;
 }
 
+const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+  very_active: 1.9,
+};
+
 /**
  * Calcula TDEE e distribuicao de macros usando Mifflin-St Jeor.
- * Usa formula masculina como padrao (simplificacao - sem perguntar genero).
- * Multiplicador de atividade: 1.55 (moderadamente ativo).
+ * Suporta genero (male/female) e nível de atividade.
  */
 export function calculateTDEE(
   weightKg: number,
   heightCm: number,
   age: number,
   objective: MealPlanObjective,
-  goalWeightKg?: number
+  goalWeightKg?: number,
+  gender: Gender = "male",
+  activityLevel: ActivityLevel = "moderate"
 ): TDEEResult {
-  // Mifflin-St Jeor (male formula as default)
-  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + 5;
+  // Mifflin-St Jeor: male +5, female -161
+  const genderOffset = gender === "female" ? -161 : 5;
+  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + genderOffset;
 
-  // Activity multiplier: moderately active
-  let tdee = Math.round(bmr * 1.55);
+  const multiplier = ACTIVITY_MULTIPLIERS[activityLevel] ?? 1.55;
+  let tdee = Math.round(bmr * multiplier);
 
   // Adjust based on objective
   switch (objective) {
@@ -76,11 +86,15 @@ export function calculateTDEEWithDeadline(
   age: number,
   objective: MealPlanObjective,
   goalWeightKg: number,
-  deadlineWeeks: number
+  deadlineWeeks: number,
+  gender: Gender = "male",
+  activityLevel: ActivityLevel = "moderate"
 ): TDEEResult {
   // BMR + TDEE base (sem ajuste de objetivo)
-  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + 5;
-  let tdee = Math.round(bmr * 1.55);
+  const genderOffset = gender === "female" ? -161 : 5;
+  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + genderOffset;
+  const multiplier = ACTIVITY_MULTIPLIERS[activityLevel] ?? 1.55;
+  let tdee = Math.round(bmr * multiplier);
 
   // Calcula ajuste baseado no prazo: 1kg gordura ≈ 7700 kcal
   const weightDelta = goalWeightKg - weightKg; // negativo = perda

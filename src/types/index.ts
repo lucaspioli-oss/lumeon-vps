@@ -6,6 +6,9 @@ export interface Habit {
   dailyFrequency: number;
   category: string; // "general" | "medicine"
   time?: string | null;
+  weekdays?: number[] | null;
+  notes?: string | null;
+  tag?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,6 +36,10 @@ export interface UserStats {
   totalXp: number;
   totalCoins: number;
   globalStreak: number;
+  bestStreak: number;
+  perfectStreak: number;
+  streakShields: number;
+  shieldedDates: string;
   level: number;
   title: string;
   updatedAt: Date;
@@ -45,6 +52,29 @@ export interface Settings {
   waterGoalMl: number;
   mealPlanDismissed: boolean;
   macrosDismissed: boolean;
+  palette: string;
+  colorMode: string;
+  // WhatsApp Notifications
+  whatsappPhone?: string | null;
+  whatsappVerified?: boolean;
+  whatsappOptIn?: boolean;
+  notifCheckIn?: boolean;
+  notifCheckOut?: boolean;
+  notifHabitReminder?: boolean;
+  notifReminderDue?: boolean;
+  notifStreakRisk?: boolean;
+  notifDailySummary?: boolean;
+  notifEventReminder?: boolean;
+  notifMedicineReminder?: boolean;
+  notifMedicineFollowup?: boolean;
+  notifHabitIncomplete?: boolean;
+  notifAgendaMorning?: boolean;
+  notifDailyInsight?: boolean;
+  notifQuietStart?: string | null;
+  notifQuietEnd?: string | null;
+  nightRoutine?: boolean;
+  notifTerritoryStolen?: boolean;
+  activityVersion?: number;
 }
 
 export interface HabitWithProgress extends Habit {
@@ -69,11 +99,111 @@ export interface MonthProgress {
 export interface Toast {
   id: string;
   message: string;
-  type: "success" | "error" | "info" | "levelup";
+  type: "success" | "error" | "info" | "levelup" | "badge";
   xp?: number;
   coins?: number;
   level?: number;
   title?: string;
+  duration?: number;
+  badgeIcon?: string;
+  badgeRarity?: BadgeRarity;
+}
+
+// ==================== SISTEMA DE BADGES ====================
+
+export type BadgeRarity = "comum" | "raro" | "epico" | "lendario";
+
+export type BadgeCategory =
+  | "primeiros_passos"
+  | "streaks"
+  | "xp_niveis"
+  | "habitos"
+  | "financas"
+  | "alimentacao"
+  | "produtividade"
+  | "especiais"
+  | "social"
+  | "treino"
+  | "cardio"
+  | "territorio";
+
+export type BadgeCriteriaType =
+  | "first_checkin"
+  | "first_habit"
+  | "first_task"
+  | "first_meal"
+  | "first_pomodoro"
+  | "profile_complete"
+  | "streak_days"
+  | "shield_used"
+  | "xp_total"
+  | "level_reached"
+  | "perfect_day"
+  | "perfect_streak"
+  | "habit_count"
+  | "medicine_streak"
+  | "early_checkin_streak"
+  | "late_checkout_streak"
+  | "habit_goal_half"
+  | "transaction_count"
+  | "pluggy_connected"
+  | "finance_analysis"
+  | "positive_month"
+  | "positive_months_streak"
+  | "reminders_resolved"
+  | "water_goal_once"
+  | "water_goal_days"
+  | "meal_photo"
+  | "meal_all_days"
+  | "meal_plan_generated"
+  | "meal_barcode"
+  | "pomodoro_count"
+  | "work_hours_total"
+  | "work_hours_day"
+  | "tasks_in_day"
+  | "voice_used"
+  | "google_calendar"
+  | "all_pages"
+  | "night_usage"
+  | "vampiro"
+  | "friend_count"
+  | "first_workout"
+  | "first_template"
+  | "training_week_count"
+  | "training_streak_weeks"
+  | "workout_total_count"
+  | "pr_count"
+  | "first_cardio"
+  | "cardio_distance"
+  | "strava_connected"
+  | "cardio_streak_weeks"
+  | "cardio_total_km"
+  | "first_hex_capture"
+  | "hex_owned_count"
+  | "hex_stolen_count"
+  | "hex_recaptured"
+  | "hex_area_domination";
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  category: BadgeCategory;
+  rarity: BadgeRarity;
+  criteriaType: BadgeCriteriaType;
+  criteriaValue?: number;
+  secret?: boolean;
+}
+
+export interface BadgeWithStatus extends BadgeDefinition {
+  unlocked: boolean;
+  unlockedAt?: string;
+}
+
+export interface NewBadgeUnlock {
+  badge: BadgeDefinition;
+  unlockedAt: Date;
 }
 
 // ==================== MÓDULO FINANCEIRO ====================
@@ -150,6 +280,19 @@ export interface WaterIntake {
 export type TaskType = "normal" | "draggable" | "recurring";
 export type TaskPriority = "low" | "medium" | "high";
 
+export interface Subtask {
+  id: string;
+  text: string;
+  completed: boolean;
+  position: number;
+}
+
+export interface TaskRecurrence {
+  type: "daily" | "weekly" | "monthly";
+  weekdays?: number[];
+  dayOfMonth?: number;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -160,6 +303,11 @@ export interface Task {
   completedAt?: Date;
   position?: number;
   time?: string;
+  description?: string | null;
+  subtasks?: Subtask[];
+  recurrence?: TaskRecurrence | null;
+  parentTaskId?: string | null;
+  tag?: string | null;
   createdAt: Date;
 }
 
@@ -231,6 +379,42 @@ export interface PluggyAccountsSummary {
   };
 }
 
+// ==================== MÓDULO AGENDA (EVENTOS) ====================
+
+export type EventCategory = "trabalho" | "pessoal" | "saude" | "educacao" | "outro";
+export type EventRecurrence = "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description?: string | null;
+  startDate: string;  // YYYY-MM-DD
+  startTime: string;  // HH:MM
+  endDate: string;    // YYYY-MM-DD
+  endTime: string;    // HH:MM
+  color: string;
+  category: EventCategory | "google";
+  recurrence?: EventRecurrence | null;
+  recurrenceEnd?: string | null;
+  weekdays?: string | null;
+  exceptions?: string | null;
+  isGoogleEvent?: boolean;
+  isGoogleTask?: boolean;
+  isAllDay?: boolean;
+  googleEventId?: string | null;
+  googleCalendarId?: string | null;
+  googleRecurringEventId?: string | null;
+  htmlLink?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface EventOccurrence extends CalendarEvent {
+  isRecurring: boolean;
+  originalEventId: string;
+  occurrenceDate: string;  // YYYY-MM-DD da ocorrência específica
+}
+
 // ==================== MÓDULO LEMBRETES ====================
 
 export interface Reminder {
@@ -238,8 +422,91 @@ export interface Reminder {
   title: string;
   note?: string | null;
   amount?: number | null;
+  dueDate?: string | null;
   resolved: boolean;
   resolvedAt?: Date | null;
   deletedAt?: Date | null;
   createdAt: Date;
+}
+
+// ==================== RANKING ====================
+
+export interface RankingEntry {
+  rank: number;
+  userId: string;
+  username: string | null;
+  name: string | null;
+  image: string | null;
+  level: number;
+  title: string;
+  totalXp: number;
+  globalStreak: number;
+  isCurrentUser: boolean;
+}
+
+export interface RankingData {
+  tab: "global" | "friends";
+  rankings: RankingEntry[];
+  totalUsers?: number;
+  currentUser: RankingEntry;
+  currentUserInList: boolean;
+}
+
+// ==================== LOJA DE QUARTOS ====================
+
+export type RoomRarity = "common" | "rare" | "epic" | "legendary" | "exclusive";
+
+export interface RoomTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  rarity: RoomRarity;
+  priceCoins: number;
+  previewUrl: string;
+  thumbnailUrl: string | null;
+  available: boolean;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface RoomTemplateWithOwnership extends RoomTemplate {
+  owned: boolean;
+  isActive: boolean;
+}
+
+export interface UserRoomData {
+  templateId: string;
+  templateName: string;
+  previewUrl: string;
+  thumbnailUrl: string | null;
+  rarity: RoomRarity;
+}
+
+// ==================== PERSONAGENS ====================
+
+export interface CharacterTemplate {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  rarity: RoomRarity;
+  priceCoins: number;
+  requiredLevel: number;
+  previewUrl: string;
+  thumbnailUrl: string | null;
+  isStarter: boolean;
+  starterGender: string | null;
+  available: boolean;
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface CharacterWithOwnership extends CharacterTemplate {
+  owned: boolean;
+  isActive: boolean;
+}
+
+export interface RoomCharacterRenderStatus {
+  status: "pending" | "rendering" | "completed" | "failed" | null;
+  outputUrl: string | null;
 }

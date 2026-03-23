@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useMemo } from "react";
 import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { MONTHS } from "@/lib/constants";
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Flame } from "lucide-react";
-import type { Habit, UserStats } from "@/types";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import type { Habit, Completion, UserStats } from "@/types";
 
 interface HabitProgress extends Habit {
   completed: number;
@@ -15,95 +16,64 @@ interface HabitProgress extends Habit {
   isOnTrack: boolean;
 }
 
-interface AnalyticsData {
-  totalPossible: number;
-  totalCompleted: number;
-  percentage: number;
-  dailyCounts: Record<string, number>;
-  habitsAtRisk: HabitProgress[];
-  habitsOnTrack: HabitProgress[];
-}
-
 export default function AnalyticsPage() {
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
-  const [stats, setStats] = useState<UserStats | null>(null);
-  const [loading, setLoading] = useState(true);
-
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
 
-  const loadData = useCallback(async () => {
-    try {
-      const [habitsRes, completionsRes, statsRes] = await Promise.all([
-        fetch("/api/habits"),
-        fetch(`/api/completions?year=${year}&month=${month}`),
-        fetch("/api/stats"),
-      ]);
+  const { data: habits } = useCachedFetch<Habit[]>("/api/habits");
+  const { data: completions } = useCachedFetch<Completion[]>(`/api/completions?year=${year}&month=${month}`);
+  const { data: stats } = useCachedFetch<UserStats>("/api/stats");
 
-      const habits: Habit[] = await habitsRes.json();
-      const completions = await completionsRes.json();
-      const statsData = await statsRes.json();
+  const analytics = useMemo(() => {
+    if (!habits || !completions) return null;
 
-      // Calculate analytics
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const today = new Date();
-      const daysElapsed = today.getDate();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const daysElapsed = today.getDate();
 
-      const totalPossible = habits.length * daysElapsed;
-      const totalCompleted = completions.filter((c: any) => {
-        const habit = habits.find((h: Habit) => h.id === c.habitId);
+    const totalPossible = habits.length * daysElapsed;
+    const totalCompleted = completions.filter((c) => {
+      const habit = habits.find((h) => h.id === c.habitId);
+      const freq = habit?.dailyFrequency ?? 1;
+      return (c.count ?? 1) >= freq;
+    }).length;
+    const percentage = totalPossible > 0 ? (totalCompleted / totalPossible) * 100 : 0;
+
+    const dailyCounts: Record<string, number> = {};
+    for (let day = 1; day <= daysElapsed; day++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      dailyCounts[dateStr] = completions.filter((c) => {
+        if (c.date !== dateStr) return false;
+        const habit = habits.find((h) => h.id === c.habitId);
         const freq = habit?.dailyFrequency ?? 1;
         return (c.count ?? 1) >= freq;
       }).length;
-      const percentage = totalPossible > 0 ? (totalCompleted / totalPossible) * 100 : 0;
-
-      // Daily counts — only fully done
-      const dailyCounts: Record<string, number> = {};
-      for (let day = 1; day <= daysElapsed; day++) {
-        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        dailyCounts[dateStr] = completions.filter((c: any) => {
-          if (c.date !== dateStr) return false;
-          const habit = habits.find((h: Habit) => h.id === c.habitId);
-          const freq = habit?.dailyFrequency ?? 1;
-          return (c.count ?? 1) >= freq;
-        }).length;
-      }
-
-      // Habit progress — only fully done days
-      const habitProgress = habits.map((habit) => {
-        const freq = habit.dailyFrequency ?? 1;
-        const completed = completions.filter((c: any) => c.habitId === habit.id && (c.count ?? 1) >= freq).length;
-        const expectedPace = Math.round((habit.monthlyGoal / daysInMonth) * daysElapsed);
-        return {
-          ...habit,
-          completed,
-          expectedPace,
-          isOnTrack: completed >= expectedPace * 0.8,
-        };
-      });
-
-      setAnalytics({
-        totalPossible,
-        totalCompleted,
-        percentage,
-        dailyCounts,
-        habitsAtRisk: habitProgress.filter((h) => !h.isOnTrack),
-        habitsOnTrack: habitProgress.filter((h) => h.isOnTrack),
-      });
-      setStats(statsData);
-    } catch (error) {
-      console.error("Error loading analytics:", error);
-    } finally {
-      setLoading(false);
     }
-  }, [year, month]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const habitProgress = habits.map((habit) => {
+      const freq = habit.dailyFrequency ?? 1;
+      const completed = completions.filter((c) => c.habitId === habit.id && (c.count ?? 1) >= freq).length;
+      const expectedPace = Math.round((habit.monthlyGoal / daysInMonth) * daysElapsed);
+      return {
+        ...habit,
+        completed,
+        expectedPace,
+        isOnTrack: completed >= expectedPace * 0.8,
+      };
+    });
 
-  if (loading || !analytics) {
+    return {
+      totalPossible,
+      totalCompleted,
+      percentage,
+      dailyCounts,
+      habitsAtRisk: habitProgress.filter((h) => !h.isOnTrack),
+      habitsOnTrack: habitProgress.filter((h) => h.isOnTrack),
+    };
+  }, [habits, completions, year, month]);
+
+  if (!analytics) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="dot-spinner">
@@ -132,7 +102,7 @@ export default function AnalyticsPage() {
               {MONTHS[month]} - Visão Geral
             </h2>
 
-            <div className="grid grid-cols-3 gap-4 text-center mb-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center mb-4">
               <div>
                 <p className="text-2xl font-bold text-primary-600">
                   {Math.round(analytics.percentage)}%
@@ -220,7 +190,7 @@ export default function AnalyticsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <CheckCircle className="w-5 h-5 text-green-500" />
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  On Track
+                  Em Dia
                 </h3>
               </div>
               <div className="space-y-3">

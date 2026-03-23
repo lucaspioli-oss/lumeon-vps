@@ -1,8 +1,8 @@
-import OpenAI from "openai";
+import { openai } from "@/lib/openai";
 import type { MealPhotoEstimateResult } from "@/types/meal-estimate";
 import { normalizeEstimateResult } from "./normalizeEstimateResult";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
 
 const SYSTEM_PROMPT = `Você é um assistente de estimativa nutricional. O usuário vai descrever o que comeu em texto e você deve estimar calorias e macronutrientes.
 
@@ -61,7 +61,7 @@ export async function estimateFromText(
     attempts++;
     try {
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4.1-nano",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           {

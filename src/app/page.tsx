@@ -1,13 +1,11 @@
-import { redirect } from "next/navigation"
-import { auth } from "@/lib/auth"
-import { AppShell } from "@/components/layout/app-shell"
+import { LandingClient12 } from "./welcome/landing-client"
 
-export default async function TodayPage() {
-  const session = await auth()
+export const metadata = {
+  title: "Lumeon — O Sistema Operacional da Sua Vida",
+  description:
+    "Hábitos, finanças, nutrição, tarefas, produtividade e calendário — tudo num único lugar com IA e gamificação.",
+}
 
-  if (!session?.user) {
-    redirect("/welcome")
-  }
-
-  return <AppShell />
+export default function RootPage() {
+  return <LandingClient12 />
 }

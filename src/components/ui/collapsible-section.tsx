@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, ReactNode } from "react";
+import { useState, useId, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +18,15 @@ export function CollapsibleSection({
   defaultOpen = true,
 }: CollapsibleSectionProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const regionId = useId();
 
   return (
     <div className="space-y-3">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center justify-between w-full text-left group"
+        aria-expanded={isOpen}
+        aria-controls={regionId}
+        className="flex items-center justify-between w-full text-left group min-h-[44px]"
       >
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
@@ -44,6 +47,9 @@ export function CollapsibleSection({
       </button>
 
       <div
+        id={regionId}
+        role="region"
+        aria-labelledby={undefined}
         className={cn(
           "grid transition-all duration-200 ease-in-out",
           isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"

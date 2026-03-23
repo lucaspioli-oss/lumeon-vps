@@ -49,10 +49,10 @@ const DEFAULT_SETTINGS: PomodoroSettings = {
   cyclesBeforeLongBreak: 4,
 };
 
-const STORAGE_KEY = "lifequest-pomodoro-settings";
-const POMODOROS_KEY = "lifequest-pomodoro-count";
-const POMODOROS_DATE_KEY = "lifequest-pomodoro-date";
-const TIMER_STATE_KEY = "lifequest-pomodoro-timer-state";
+const STORAGE_KEY = "lumeon-pomodoro-settings";
+const POMODOROS_KEY = "lumeon-pomodoro-count";
+const POMODOROS_DATE_KEY = "lumeon-pomodoro-date";
+const TIMER_STATE_KEY = "lumeon-pomodoro-timer-state";
 
 interface PersistedTimerState {
   phase: Phase;

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,8 +10,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // SEGURANÇA: Usa data do servidor
-    const date = getServerDate();
+    // Usa dia lógico (active day)
+    const date = await getActiveDate(session.user.id);
 
     const existing = await prisma.day.findFirst({
       where: { date, userId: session.user.id, status: "active" },
@@ -19,19 +19,19 @@ export async function POST(request: NextRequest) {
 
     if (!existing) {
       return NextResponse.json(
-        { error: "No active check-in found for today" },
+        { error: "Nenhum check-in ativo encontrado" },
         { status: 404 }
       );
     }
 
-    // Verifica se não tem completions hoje (hábitos marcados)
+    // Verifica se não tem completions no dia lógico (hábitos marcados)
     const completionsToday = await prisma.completion.count({
       where: { userId: session.user.id, date },
     });
 
     if (completionsToday > 0) {
       return NextResponse.json(
-        { error: "Cannot cancel check-in with completed habits. Uncheck habits first." },
+        { error: "Não é possível cancelar o check-in com hábitos concluídos. Desmarque os hábitos primeiro." },
         { status: 400 }
       );
     }
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Error canceling check-in:", error);
     return NextResponse.json(
-      { error: "Failed to cancel check-in" },
+      { error: "Erro ao cancelar check-in" },
       { status: 500 }
     );
   }

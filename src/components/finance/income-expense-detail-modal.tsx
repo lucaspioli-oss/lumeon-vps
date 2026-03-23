@@ -119,11 +119,11 @@ export function IncomeExpenseDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-zinc-900 rounded-t-2xl lg:rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+        className="bg-surface-card rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -142,7 +142,7 @@ export function IncomeExpenseDetailModal({
               }
             </div>
             <div>
-              <h2 className="text-lg font-bold text-zinc-100">
+              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
                 {isResult ? "Diferença no Período" : isIncome ? "Total que entrou" : "Total que saiu"}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -171,7 +171,7 @@ export function IncomeExpenseDetailModal({
                 <span className="text-sm font-semibold text-red-400">{formatCurrency(totalExpense, valuesHidden)}</span>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-zinc-800/50">
-                <span className="text-sm font-medium text-zinc-300">Diferença</span>
+                <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Diferença</span>
                 <span className={cn("text-lg font-bold", total >= 0 ? "text-blue-400" : "text-orange-400")}>
                   {total >= 0 ? "+" : ""}{formatCurrency(total, valuesHidden)}
                 </span>
@@ -192,13 +192,13 @@ export function IncomeExpenseDetailModal({
 
         {/* Category summary */}
         {sortedCategories.length > 1 && (
-          <div className="px-5 py-3 border-b border-zinc-800 flex-shrink-0">
+          <div className="px-5 py-3 border-b border-zinc-800 flex-shrink-0 max-h-[140px] overflow-y-auto">
             <div className="flex flex-wrap gap-2">
               {sortedCategories.map(([name, data]) => (
                 <div key={name} className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-zinc-800/50 text-xs">
                   <span>{data.emoji}</span>
                   <span className="text-zinc-400">{name}</span>
-                  <span className={cn("font-semibold", isResult ? "text-zinc-200" : isIncome ? "text-green-400" : "text-red-400")}>
+                  <span className={cn("font-semibold", isResult ? "text-zinc-700 dark:text-zinc-200" : isIncome ? "text-green-400" : "text-red-400")}>
                     {formatCurrency(data.amount, valuesHidden)}
                   </span>
                 </div>
@@ -243,7 +243,7 @@ export function IncomeExpenseDetailModal({
                   {/* Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <p className="text-sm text-zinc-200 truncate">
+                      <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">
                         {t.description || t.categoryName}
                       </p>
                       {t.isLoan && (

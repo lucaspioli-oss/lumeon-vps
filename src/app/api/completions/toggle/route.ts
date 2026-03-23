@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { REWARDS } from "@/lib/constants";
+import { REWARDS, getStreakMultiplier } from "@/lib/constants";
 import { auth } from "@/lib/auth";
 import { checkLevelUp, calculateLevel } from "@/lib/levels";
-import { getServerDate } from "@/lib/server-date";
+import { getActiveDate } from "@/lib/server-date";
+import { touchLastSeen } from "@/lib/last-seen";
+import { calculateStreaks } from "@/lib/streak";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,58 +16,96 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    touchLastSeen(session.user.id);
+
     const body = await request.json();
     const { habitId, date: clientDate, action } = body;
 
-    const serverToday = getServerDate();
-    const date = clientDate && /^\d{4}-\d{2}-\d{2}$/.test(clientDate) ? clientDate : serverToday;
-    const isToday = date === serverToday;
+    const activeDate = await getActiveDate(session.user.id);
+    const date = clientDate && /^\d{4}-\d{2}-\d{2}$/.test(clientDate) ? clientDate : activeDate;
+    const isToday = date === activeDate;
 
-    // Buscar hábito para saber a frequência diária
-    const habit = await prisma.habit.findFirst({
-      where: { id: habitId, userId: session.user.id },
-      select: { dailyFrequency: true },
-    });
+    // Buscar tudo em paralelo (incluindo day record)
+    const [habit, existing, currentStats, dayRecord] = await Promise.all([
+      prisma.habit.findFirst({
+        where: { id: habitId, userId: session.user.id },
+        select: { dailyFrequency: true, category: true, name: true },
+      }),
+      prisma.completion.findFirst({
+        where: { habitId, date, userId: session.user.id },
+      }),
+      prisma.userStats.findUnique({
+        where: { userId: session.user.id },
+      }),
+      isToday
+        ? prisma.day.findFirst({
+            where: { date: activeDate, userId: session.user.id },
+            select: { status: true },
+          })
+        : null,
+    ]);
     const freq = habit?.dailyFrequency ?? 1;
-
-    const existing = await prisma.completion.findFirst({
-      where: { habitId, date, userId: session.user.id },
-    });
-
-    const currentStats = await prisma.userStats.findUnique({
-      where: { userId: session.user.id },
-    });
+    const isMedicine = habit?.category === "medicine";
     const previousXp = currentStats?.totalXp ?? 0;
 
+    // Remédios não exigem check-in; hábitos gerais sim
+    if (isToday && !isMedicine) {
+      if (!dayRecord || dayRecord.status === "pending") {
+        return NextResponse.json(
+          { error: "CHECK_IN_REQUIRED", message: "Faça check-in antes de registrar hábitos de hoje" },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Streak multiplier (aplica no ganho, não no undo)
+    const streakMultiplier = getStreakMultiplier(currentStats?.globalStreak ?? 0);
+    const multipliedXp = Math.round(REWARDS.HABIT_COMPLETE.xp * streakMultiplier);
+    const multipliedCoins = Math.round(REWARDS.HABIT_COMPLETE.coins * streakMultiplier);
+
     // Frequência simples (1): comportamento original — criar/deletar
-    // With explicit action: "undo" always deletes, "increment" always creates
     const shouldDeleteSingle = action === "undo" ? !!existing : action === "increment" ? false : !!existing;
     if (freq <= 1) {
+      // Guard: don't create duplicate for freq=1 if already completed
+      if (action === "increment" && existing) {
+        return NextResponse.json({
+          completed: true,
+          count: 1,
+          dailyFrequency: freq,
+          xp: 0,
+          coins: 0,
+          leveledUp: false,
+          multiplier: 1,
+        });
+      }
       if (shouldDeleteSingle) {
         await prisma.completion.delete({ where: { id: existing.id } });
 
         if (isToday) {
-          const newXp = Math.max(0, previousXp - REWARDS.HABIT_COMPLETE.xp);
+          const newXp = Math.max(0, previousXp - multipliedXp);
           const { level, title } = calculateLevel(newXp);
           await prisma.userStats.upsert({
             where: { userId: session.user.id },
             create: { userId: session.user.id, totalXp: 0, totalCoins: 0, globalStreak: 0, level: 1, title: "Iniciante" },
             update: {
-              totalXp: { decrement: REWARDS.HABIT_COMPLETE.xp },
-              totalCoins: { decrement: REWARDS.HABIT_COMPLETE.coins },
+              totalXp: { decrement: multipliedXp },
+              totalCoins: { decrement: multipliedCoins },
               level,
               title,
             },
           });
+          logAudit({ userId: session.user.id, action: "xp_lose", amount: -multipliedXp, field: "totalXp", before: previousXp, after: newXp, source: "habit", detail: `Undo: ${habit?.name} -${multipliedXp}xp` }).catch(() => {});
         }
 
+        if (isToday) recalcStreaks(session.user.id, activeDate);
         return NextResponse.json({
           completed: false,
           count: 0,
           dailyFrequency: freq,
-          xp: isToday ? -REWARDS.HABIT_COMPLETE.xp : 0,
-          coins: isToday ? -REWARDS.HABIT_COMPLETE.coins : 0,
+          xp: isToday ? -multipliedXp : 0,
+          coins: isToday ? -multipliedCoins : 0,
           leveledUp: false,
+          multiplier: streakMultiplier,
         });
       } else {
         await prisma.completion.create({
@@ -73,30 +115,46 @@ export async function POST(request: NextRequest) {
         let levelUpInfo = { leveledUp: false, newLevel: 0, newTitle: "" };
 
         if (isToday) {
-          const newXp = previousXp + REWARDS.HABIT_COMPLETE.xp;
+          const newXp = previousXp + multipliedXp;
           const { level, title } = calculateLevel(newXp);
           levelUpInfo = checkLevelUp(previousXp, newXp);
           await prisma.userStats.upsert({
             where: { userId: session.user.id },
-            create: { userId: session.user.id, totalXp: REWARDS.HABIT_COMPLETE.xp, totalCoins: REWARDS.HABIT_COMPLETE.coins, globalStreak: 0, level, title },
+            create: { userId: session.user.id, totalXp: multipliedXp, totalCoins: multipliedCoins, globalStreak: 0, level, title },
             update: {
-              totalXp: { increment: REWARDS.HABIT_COMPLETE.xp },
-              totalCoins: { increment: REWARDS.HABIT_COMPLETE.coins },
+              totalXp: { increment: multipliedXp },
+              totalCoins: { increment: multipliedCoins },
               level,
               title,
             },
           });
+          logAudit({ userId: session.user.id, action: "xp_earn", amount: multipliedXp, field: "totalXp", before: previousXp, after: newXp, source: "habit", detail: `${habit?.name} +${multipliedXp}xp` }).catch(() => {});
+          if (multipliedCoins > 0) {
+            logAudit({ userId: session.user.id, action: "coins_earn", amount: multipliedCoins, field: "totalCoins", before: currentStats?.totalCoins ?? 0, after: (currentStats?.totalCoins ?? 0) + multipliedCoins, source: "habit", detail: `${habit?.name} +${multipliedCoins} coins` }).catch(() => {});
+          }
+          if (levelUpInfo.leveledUp) {
+            logAudit({ userId: session.user.id, action: "level_up", amount: levelUpInfo.newLevel, field: "level", before: currentStats?.level ?? 1, after: levelUpInfo.newLevel, source: "habit", detail: `Level ${levelUpInfo.newLevel}: ${levelUpInfo.newTitle}`, snapshot: true }).catch(() => {});
+          }
         }
+
+        // Non-blocking: streaks + badges
+        if (isToday) recalcStreaks(session.user.id, activeDate);
+        checkBadges(session.user.id, "habit", { date }).then((newBadges) => {
+          if (newBadges.length > 0) {
+            console.log(`[badges] ${newBadges.length} new badge(s) for ${session.user!.id}`);
+          }
+        }).catch((err) => console.error("[badges] Error:", err));
 
         return NextResponse.json({
           completed: true,
           count: 1,
           dailyFrequency: freq,
-          xp: isToday ? REWARDS.HABIT_COMPLETE.xp : 0,
-          coins: isToday ? REWARDS.HABIT_COMPLETE.coins : 0,
+          xp: isToday ? multipliedXp : 0,
+          coins: isToday ? multipliedCoins : 0,
           leveledUp: levelUpInfo.leveledUp,
           newLevel: levelUpInfo.newLevel,
           newTitle: levelUpInfo.newTitle,
+          multiplier: streakMultiplier,
         });
       }
     }
@@ -104,15 +162,13 @@ export async function POST(request: NextRequest) {
     // Multi-frequência (freq > 1)
     const currentCount = existing?.count ?? 0;
 
-    // Decide direction: explicit action wins, otherwise fallback to old logic
     const shouldUndo = action === "undo"
-      ? currentCount > 0  // only undo if there's something to undo
+      ? currentCount > 0
       : action === "increment"
         ? false
         : currentCount >= freq;
 
     if (shouldUndo) {
-      // UNDO (decrement)
       if (currentCount <= 1) {
         await prisma.completion.delete({ where: { id: existing!.id } });
       } else {
@@ -123,31 +179,33 @@ export async function POST(request: NextRequest) {
       }
 
       if (isToday) {
-        const newXp = Math.max(0, previousXp - REWARDS.HABIT_COMPLETE.xp);
+        const newXp = Math.max(0, previousXp - multipliedXp);
         const { level, title } = calculateLevel(newXp);
         await prisma.userStats.upsert({
           where: { userId: session.user.id },
           create: { userId: session.user.id, totalXp: 0, totalCoins: 0, globalStreak: 0, level: 1, title: "Iniciante" },
           update: {
-            totalXp: { decrement: REWARDS.HABIT_COMPLETE.xp },
-            totalCoins: { decrement: REWARDS.HABIT_COMPLETE.coins },
+            totalXp: { decrement: multipliedXp },
+            totalCoins: { decrement: multipliedCoins },
             level,
             title,
           },
         });
+        logAudit({ userId: session.user.id, action: "xp_lose", amount: -multipliedXp, field: "totalXp", before: previousXp, after: newXp, source: "habit", detail: `Undo multi: ${habit?.name} -${multipliedXp}xp` }).catch(() => {});
       }
 
       const newCount = currentCount - 1;
+      if (isToday) recalcStreaks(session.user.id, activeDate);
       return NextResponse.json({
         completed: newCount >= freq,
         count: newCount,
         dailyFrequency: freq,
-        xp: isToday ? -REWARDS.HABIT_COMPLETE.xp : 0,
-        coins: isToday ? -REWARDS.HABIT_COMPLETE.coins : 0,
+        xp: isToday ? -multipliedXp : 0,
+        coins: isToday ? -multipliedCoins : 0,
         leveledUp: false,
+        multiplier: streakMultiplier,
       });
     } else {
-      // Incrementar
       let newCount: number;
       if (!existing) {
         await prisma.completion.create({
@@ -165,34 +223,107 @@ export async function POST(request: NextRequest) {
       let levelUpInfo = { leveledUp: false, newLevel: 0, newTitle: "" };
 
       if (isToday) {
-        const newXp = previousXp + REWARDS.HABIT_COMPLETE.xp;
+        const newXp = previousXp + multipliedXp;
         const { level, title } = calculateLevel(newXp);
         levelUpInfo = checkLevelUp(previousXp, newXp);
         await prisma.userStats.upsert({
           where: { userId: session.user.id },
-          create: { userId: session.user.id, totalXp: REWARDS.HABIT_COMPLETE.xp, totalCoins: REWARDS.HABIT_COMPLETE.coins, globalStreak: 0, level, title },
+          create: { userId: session.user.id, totalXp: multipliedXp, totalCoins: multipliedCoins, globalStreak: 0, level, title },
           update: {
-            totalXp: { increment: REWARDS.HABIT_COMPLETE.xp },
-            totalCoins: { increment: REWARDS.HABIT_COMPLETE.coins },
+            totalXp: { increment: multipliedXp },
+            totalCoins: { increment: multipliedCoins },
             level,
             title,
           },
         });
+        logAudit({ userId: session.user.id, action: "xp_earn", amount: multipliedXp, field: "totalXp", before: previousXp, after: newXp, source: "habit", detail: `${habit?.name} (multi ${newCount}/${freq}) +${multipliedXp}xp` }).catch(() => {});
+        if (multipliedCoins > 0) {
+          logAudit({ userId: session.user.id, action: "coins_earn", amount: multipliedCoins, field: "totalCoins", before: currentStats?.totalCoins ?? 0, after: (currentStats?.totalCoins ?? 0) + multipliedCoins, source: "habit", detail: `${habit?.name} +${multipliedCoins} coins` }).catch(() => {});
+        }
+        if (levelUpInfo.leveledUp) {
+          logAudit({ userId: session.user.id, action: "level_up", amount: levelUpInfo.newLevel, field: "level", before: currentStats?.level ?? 1, after: levelUpInfo.newLevel, source: "habit", detail: `Level ${levelUpInfo.newLevel}: ${levelUpInfo.newTitle}`, snapshot: true }).catch(() => {});
+        }
       }
+
+      // Non-blocking: streaks (só para hoje) + badges
+      if (isToday) recalcStreaks(session.user.id, activeDate);
+      checkBadges(session.user.id, "habit", { date }).then((newBadges) => {
+        if (newBadges.length > 0) {
+          console.log(`[badges] ${newBadges.length} new badge(s) for ${session.user!.id}`);
+        }
+      }).catch((err) => console.error("[badges] Error:", err));
 
       return NextResponse.json({
         completed: newCount >= freq,
         count: newCount,
         dailyFrequency: freq,
-        xp: isToday ? REWARDS.HABIT_COMPLETE.xp : 0,
-        coins: isToday ? REWARDS.HABIT_COMPLETE.coins : 0,
+        xp: isToday ? multipliedXp : 0,
+        coins: isToday ? multipliedCoins : 0,
         leveledUp: levelUpInfo.leveledUp,
         newLevel: levelUpInfo.newLevel,
         newTitle: levelUpInfo.newTitle,
+        multiplier: streakMultiplier,
       });
     }
   } catch (error) {
     console.error("Toggle error:", error);
     return NextResponse.json({ error: "Failed to toggle completion" }, { status: 500 });
+  }
+}
+
+async function recalcStreaks(userId: string, today: string) {
+  try {
+    const ninetyDaysAgo = new Date(today);
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+    const minDate = ninetyDaysAgo.toISOString().slice(0, 10);
+
+    const [allCompletions, habits, stats] = await Promise.all([
+      prisma.completion.findMany({ where: { userId, date: { gte: minDate } }, orderBy: { date: "desc" } }),
+      prisma.habit.findMany({ where: { userId }, select: { id: true, dailyFrequency: true } }),
+      prisma.userStats.findUnique({ where: { userId } }),
+    ]);
+
+    if (!stats || habits.length === 0) return;
+
+    const existingShieldedDates: string[] = JSON.parse(stats.shieldedDates || "[]");
+    const result = calculateStreaks(
+      allCompletions.map(c => ({ habitId: c.habitId, date: c.date, count: c.count ?? 1, createdAt: c.createdAt })),
+      habits.map(h => ({ id: h.id, dailyFrequency: h.dailyFrequency ?? 1 })),
+      today,
+      existingShieldedDates,
+      stats.streakShields,
+      stats.bestStreak,
+    );
+
+    const safeBestStreak = Math.max(stats.bestStreak, result.bestStreak);
+
+    const changed =
+      stats.globalStreak !== result.activeStreak ||
+      stats.perfectStreak !== result.perfectStreak ||
+      stats.bestStreak !== safeBestStreak ||
+      result.shieldsUsed > 0;
+
+    if (changed) {
+      await prisma.userStats.update({
+        where: { userId },
+        data: {
+          globalStreak: result.activeStreak,
+          perfectStreak: result.perfectStreak,
+          bestStreak: safeBestStreak,
+          ...(result.shieldsUsed > 0 && {
+            streakShields: { decrement: result.shieldsUsed },
+            shieldedDates: JSON.stringify(result.newShieldedDates),
+          }),
+        },
+      });
+      if (result.shieldsUsed > 0) {
+        logAudit({ userId, action: "shield_use", amount: -result.shieldsUsed, field: "streakShields", before: stats.streakShields, after: stats.streakShields - result.shieldsUsed, source: "streak", detail: `Auto-use ${result.shieldsUsed} shield(s)` }).catch(() => {});
+      }
+      if (stats.globalStreak !== result.activeStreak) {
+        logAudit({ userId, action: "streak_update", amount: result.activeStreak, field: "globalStreak", before: stats.globalStreak, after: result.activeStreak, source: "streak" }).catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.error("Streak recalc error:", err);
   }
 }

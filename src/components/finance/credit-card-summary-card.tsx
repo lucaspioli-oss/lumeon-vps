@@ -11,6 +11,7 @@ interface CreditCardData {
   issuer: string;
   currency: string;
   dueDate: string | null;
+  closingDate: string | null;
   minimumPayment: number | null;
   creditLimit: number;
   availableCreditLimit: number;
@@ -84,16 +85,23 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
       if (dueDay !== undefined) body.billDueDay = dueDay;
       if (closingDay !== undefined) body.billClosingDay = closingDay;
 
-      await fetch("/api/pluggy/accounts", {
+      console.log("[CreditCard] Saving billing days:", body);
+      const res = await fetch("/api/pluggy/accounts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      const resData = await res.json();
+      console.log("[CreditCard] PATCH response:", res.status, resData);
+
+      if (!res.ok) {
+        console.error("[CreditCard] PATCH failed:", resData);
+      }
 
       // Reload to get recalculated values from backend
       await loadCards();
-    } catch {
-      // silent
+    } catch (err) {
+      console.error("[CreditCard] Save error:", err);
     } finally {
       setSaving(false);
       setEditingId(null);
@@ -132,8 +140,8 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-[#16171C] rounded w-40" />
-          <div className="h-24 bg-[#16171C] rounded" />
+          <div className="h-5 bg-surface-skeleton rounded w-40" />
+          <div className="h-24 bg-surface-skeleton rounded" />
         </div>
       </Card>
     );
@@ -145,14 +153,14 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-3">
           <CreditCard className="w-5 h-5 text-purple-400" />
-          <h3 className="font-semibold text-zinc-100">Fatura do Cartão</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
         </div>
         <div className="text-center py-6">
           <AlertCircle className="w-8 h-8 text-red-400/60 mx-auto mb-2" />
           <p className="text-sm text-zinc-400 mb-3">Não foi possível carregar dados do cartão</p>
           <button
             onClick={loadCards}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Tentar novamente
@@ -168,7 +176,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-3">
           <CreditCard className="w-5 h-5 text-purple-400" />
-          <h3 className="font-semibold text-zinc-100">Fatura do Cartão</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
         </div>
         <p className="text-sm text-zinc-500 text-center py-6">
           Nenhum cartão de crédito conectado
@@ -181,7 +189,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-4">
         <CreditCard className="w-5 h-5 text-purple-400" />
-        <h3 className="font-semibold text-zinc-100">Fatura do Cartão</h3>
+        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
       </div>
 
       <div className="space-y-4">
@@ -207,7 +215,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
               {/* Card Header */}
               <div className="flex items-center justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-zinc-200 truncate">{card.name}</p>
+                  <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{card.name}</p>
                   <p className="text-xs text-zinc-500">{card.issuer}</p>
                 </div>
               </div>
@@ -264,7 +272,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
 
               {/* Fechamento / Vencimento (informativo + lembrete) */}
               {isEditing ? (
-                <div className="p-2.5 rounded-lg bg-zinc-900/60 border border-zinc-700/50 space-y-2">
+                <div className="p-2.5 rounded-lg bg-surface-card/60 border border-zinc-700/50 space-y-2">
                   <div className="flex items-center gap-3">
                     <div className="flex-1">
                       <label className="text-[10px] text-zinc-500 uppercase tracking-wider">Fecha dia</label>
@@ -275,7 +283,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                         value={editClosingDay}
                         onChange={(e) => setEditClosingDay(e.target.value)}
                         placeholder="—"
-                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-800 border border-zinc-700 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
                         autoFocus
                       />
                     </div>
@@ -288,7 +296,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                         value={editDueDay}
                         onChange={(e) => setEditDueDay(e.target.value)}
                         placeholder="—"
-                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-800 border border-zinc-700 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        className="w-full h-7 px-2 text-xs text-center rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
                         onKeyDown={(e) => {
                           if (e.key === "Enter") handleSaveDays(card.id);
                           if (e.key === "Escape") { setEditingId(null); setEditDueDay(""); setEditClosingDay(""); }
@@ -306,7 +314,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                       </button>
                       <button
                         onClick={() => { setEditingId(null); setEditDueDay(""); setEditClosingDay(""); }}
-                        className="p-1 rounded hover:bg-zinc-700 transition-colors"
+                        className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
                         title="Cancelar"
                       >
                         <X className="w-4 h-4 text-zinc-500" />
@@ -325,7 +333,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   )}
                 </div>
               ) : (card.billClosingDay != null || card.billDueDay != null) ? (
-                <div className="p-2 rounded-lg bg-zinc-900/40 border border-zinc-800/50 space-y-1.5">
+                <div className="p-2 rounded-lg bg-surface-card/40 border border-zinc-800/50 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       <CalendarClock className="w-3.5 h-3.5 text-zinc-500" />
@@ -380,7 +388,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                         {utilization.toFixed(0)}%
                       </span>
                     </div>
-                    <div className="h-2 bg-zinc-700 rounded-full overflow-hidden">
+                    <div className="h-2 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                       <div
                         className={cn("h-full rounded-full transition-all duration-500", utilizationColor)}
                         style={{ width: `${Math.min(100, utilization)}%` }}
@@ -392,7 +400,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   <div className="grid grid-cols-2 gap-2 text-center">
                     <div>
                       <p className="text-xs text-zinc-500">Limite total</p>
-                      <p className="text-xs font-medium text-zinc-300">
+                      <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
                         {formatCurrency(card.creditLimit)}
                       </p>
                     </div>

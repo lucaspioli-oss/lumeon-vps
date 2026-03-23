@@ -15,9 +15,12 @@ import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
-import { LoanSummaryCard } from "@/components/finance/loan-summary-card";
+// LoanSummaryCard removed — loans feature disabled
 import { CategoryTransactionsModal } from "@/components/finance/category-transactions-modal";
 import { IncomeExpenseDetailModal } from "@/components/finance/income-expense-detail-modal";
+import { AiAnalysisModal } from "@/components/finance/ai-analysis-modal";
+import { StatementUploadCard } from "@/components/finance/statement-upload-card";
+import { StatementUploadModal } from "@/components/finance/statement-upload-modal";
 import {
   TrendingUp,
   TrendingDown,
@@ -32,11 +35,13 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { UserStats } from "@/types";
 import { useCountUp } from "@/hooks/use-count-up";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 
 interface FinanceSummary {
   totalIncome: number;
@@ -74,29 +79,24 @@ interface GroupData {
 
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
-  { id: "loans", title: "Empréstimos", description: "Saldo devedor e parcelas" },
-  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
+  { id: "insights", title: "Insights", description: "Insights do período" },
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
-  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
+  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
+  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
   { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
   { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
-  { id: "insights", title: "Insights", description: "Insights do período" },
 ];
 
 const FINANCE_LEFT_SECTIONS: PageSection[] = [
-  { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
   { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
+  { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
 ];
 
 const FINANCE_RIGHT_SECTIONS: PageSection[] = [
-  { id: "loans", title: "Empréstimos", description: "Saldo devedor e parcelas" },
-  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
-  { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
-  { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
-  { id: "insights", title: "Insights", description: "Insights do período" },
+  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
 ];
 
 type PeriodType = "today" | "day" | "week" | "thismonth" | "month" | "year" | "custom";
@@ -135,7 +135,7 @@ function getDateRange(period: PeriodType, month: string, cStart: string, cEnd: s
   }
 }
 
-const HIDDEN_KEY = "lifequest-finance-hidden";
+const HIDDEN_KEY = "lumeon-finance-hidden";
 
 interface PluggyFinanceSummaryData {
   hasData: boolean;
@@ -176,9 +176,13 @@ export default function FinancePage() {
   });
   const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().split("T")[0]);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isAiAnalysisOpen, setIsAiAnalysisOpen] = useState(false);
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [valuesHidden, setValuesHidden] = useState(true);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [userImage, setUserImage] = useState<string | null>(null);
   const [drillDownCategory, setDrillDownCategory] = useState<{ name: string; emoji: string; color: string; groupId?: string } | null>(null);
   const [detailType, setDetailType] = useState<"income" | "expense" | "result" | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -208,6 +212,18 @@ export default function FinancePage() {
     });
   };
 
+  // SWR-cached shared endpoints (instant on page navigation)
+  const { data: cachedStats } = useCachedFetch<UserStats>("/api/stats");
+  const { data: cachedProfile } = useCachedFetch<{name: string; image: string | null} | null>("/api/profile");
+
+  useEffect(() => { if (cachedStats) setStats(cachedStats); }, [cachedStats]);
+  useEffect(() => {
+    if (cachedProfile) {
+      setUserName(cachedProfile.name || null);
+      setUserImage(cachedProfile.image || null);
+    }
+  }, [cachedProfile]);
+
   const loadData = useCallback(async () => {
     try {
       let params = `period=${period}`;
@@ -221,22 +237,19 @@ export default function FinancePage() {
       const dateRange = getDateRange(period, selectedMonth, customStart, customEnd);
       const pluggyUrl = `/api/pluggy/finance-summary?from=${dateRange.from}&to=${dateRange.to}`;
 
-      const [statsRes, summaryRes, chartRes, pluggyRes] = await Promise.all([
-        fetch("/api/stats"),
+      const [summaryRes, chartRes, pluggyRes] = await Promise.all([
         fetch(summaryUrl),
         fetch(chartUrl),
         fetch(pluggyUrl).catch(() => null),
       ]);
 
-      const [statsData, summaryData, chartResData] = await Promise.all([
-        statsRes.json(),
+      const [summaryData, chartResData] = await Promise.all([
         summaryRes.json(),
         chartRes.json(),
       ]);
 
       const pluggySummaryData = pluggyRes && pluggyRes.ok ? await pluggyRes.json() : null;
 
-      setStats(statsData);
       setSummary(summaryData);
       setChartData(chartResData.chartData || []);
       setCategoryData(chartResData.categoryBreakdown || []);
@@ -363,17 +376,17 @@ export default function FinancePage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigateMonth(-1)}
-            className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-100"
+            className="p-2.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="text-sm font-medium text-zinc-200 min-w-[100px] text-center capitalize">
+          <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 min-w-[100px] text-center capitalize">
             {monthLabel}
           </span>
           <button
             onClick={() => navigateMonth(1)}
             disabled={selectedMonth >= currentMonth}
-            className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -397,7 +410,7 @@ export default function FinancePage() {
             value={customStart}
             onChange={(e) => setCustomStart(e.target.value)}
             max={customEnd || new Date().toISOString().split("T")[0]}
-            className="h-8 px-2 text-sm rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 [color-scheme:dark]"
+            className="h-11 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:[color-scheme:dark]"
           />
           <label className="text-xs text-zinc-400">Até</label>
           <input
@@ -406,7 +419,7 @@ export default function FinancePage() {
             onChange={(e) => setCustomEnd(e.target.value)}
             min={customStart}
             max={new Date().toISOString().split("T")[0]}
-            className="h-8 px-2 text-sm rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 [color-scheme:dark]"
+            className="h-11 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:[color-scheme:dark]"
           />
         </div>
       )}
@@ -441,7 +454,7 @@ export default function FinancePage() {
         </p>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
+      <Card className="p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-zinc-400">Total que entrou</span>
           <ArrowUpRight className="w-4 h-4 text-green-500" />
@@ -451,7 +464,7 @@ export default function FinancePage() {
         </p>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-red-500/50 cursor-pointer hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
+      <Card className="p-4 border-l-4 border-l-red-500/50 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-zinc-400">Total que saiu</span>
           <ArrowDownRight className="w-4 h-4 text-red-500" />
@@ -462,7 +475,7 @@ export default function FinancePage() {
       </Card>
 
       <Card
-        className={`p-4 border-l-4 cursor-pointer hover:bg-zinc-800/50 transition-colors ${
+        className={`p-4 border-l-4 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors ${
           pBal >= 0 ? "border-l-blue-500" : "border-l-orange-500"
         }`}
         onClick={() => setDetailType("result")}
@@ -495,7 +508,7 @@ export default function FinancePage() {
     <Card className="p-6">
       <div className="flex items-center gap-2 mb-1">
         <TrendingUp className="w-5 h-5 text-primary-500" />
-        <h2 className="text-lg font-semibold text-zinc-100">
+        <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
           Evolução do seu padrão financeiro
         </h2>
       </div>
@@ -513,7 +526,7 @@ export default function FinancePage() {
     <Card className="p-6">
       <div className="flex items-center gap-2 mb-1">
         <TrendingDown className="w-5 h-5 text-orange-500" />
-        <h2 className="text-lg font-semibold text-zinc-100">
+        <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
           O que entrou vs o que saiu
         </h2>
       </div>
@@ -528,7 +541,7 @@ export default function FinancePage() {
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-4">
         <PieChart className="w-5 h-5 text-purple-500" />
-        <h2 className="text-sm font-semibold text-zinc-100">
+        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
           Despesas por Categoria
         </h2>
       </div>
@@ -570,16 +583,21 @@ export default function FinancePage() {
     </Card>
   );
 
-  const loansSummary = <LoanSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
   const creditCards = <CreditCardSummaryCard refreshKey={refreshKey} valuesHidden={valuesHidden} />;
-  const bankConnections = <OpenFinanceSection refreshKey={refreshKey} />;
+  const bankConnections = (
+    <div className="space-y-3">
+      <OpenFinanceSection refreshKey={refreshKey} />
+      {!pluggyData?.hasData && (
+        <StatementUploadCard onUpload={() => setIsUploadOpen(true)} />
+      )}
+    </div>
+  );
   const txDateRange = getDateRange(period, selectedMonth, customStart, customEnd);
   const bankTransactions = <PluggyTransactionsList refreshKey={refreshKey} valuesHidden={valuesHidden} dateFrom={txDateRange.from} dateTo={txDateRange.to} />;
 
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
-    "loans": loansSummary,
     "credit-cards": creditCards,
     "balance-chart": balanceChart,
     "income-expense-chart": incomeExpenseChart,
@@ -591,11 +609,20 @@ export default function FinancePage() {
 
   return (
     <>
-      <Header stats={stats} />
+      <Header stats={stats} userName={userName} userImage={userImage} />
       <TransactionManagementModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         onRefresh={() => loadData()}
+      />
+      <AiAnalysisModal
+        isOpen={isAiAnalysisOpen}
+        onClose={() => setIsAiAnalysisOpen(false)}
+      />
+      <StatementUploadModal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        onSuccess={() => loadData()}
       />
       {drillDownCategory && (
         <CategoryTransactionsModal
@@ -629,7 +656,7 @@ export default function FinancePage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-100">Finanças</h1>
+            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Finanças</h1>
             <p className="text-sm text-zinc-500">
               {period === "today" ? "Hoje" :
                period === "day" ? "Últimos 7 dias" :
@@ -643,16 +670,23 @@ export default function FinancePage() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setIsAiAnalysisOpen(true)}
+              className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors group"
+              title="Análise por IA"
+            >
+              <Sparkles className="w-5 h-5 text-primary-400 group-hover:text-primary-300" />
+            </button>
+            <button
               onClick={handleSyncAll}
               disabled={syncing}
-              className="p-2 rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50"
+              className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
               title="Sincronizar dados bancários"
             >
               <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
             </button>
             <button
               onClick={toggleHidden}
-              className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+              className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               title={valuesHidden ? "Mostrar valores" : "Ocultar valores"}
             >
               {valuesHidden ? (
@@ -673,21 +707,31 @@ export default function FinancePage() {
           {periodSelector}
         </div>
 
-        {/* Desktop: multi-column with cross-column drag-and-drop */}
-        <div className="hidden lg:block">
+        {/* Desktop: full-width sections + 2-column grid */}
+        <div className="hidden lg:block space-y-4">
+          {/* Full-width: Summary Cards */}
+          {sectionWidgets["summary-cards"]}
+
+          {/* Full-width: Insights */}
+          {sectionWidgets["insights"]}
+
+          {/* 2-column grid for analysis cards */}
           <SortablePageGrid
-            storageKey="lifequest-finance-grid-v2"
+            storageKey="lumeon-finance-grid-v3"
             defaultLeft={FINANCE_LEFT_SECTIONS}
             defaultRight={FINANCE_RIGHT_SECTIONS}
           >
             {sectionWidgets}
           </SortablePageGrid>
+
+          {/* Full-width: Bank Transactions */}
+          {sectionWidgets["bank-transactions"]}
         </div>
 
         {/* Mobile: single-column sortable layout */}
         <div className="lg:hidden">
           <SortablePageSections
-            storageKey="lifequest-finance-layout-v2"
+            storageKey="lumeon-finance-layout-v3"
             sections={FINANCE_SECTIONS}
           >
             {sectionWidgets}

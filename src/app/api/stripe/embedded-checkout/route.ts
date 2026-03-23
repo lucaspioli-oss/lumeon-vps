@@ -1,0 +1,133 @@
+import { NextRequest, NextResponse } from "next/server";
+import { stripe, PRICE_IDS, PlanInterval } from "@/lib/stripe";
+import { prisma } from "@/lib/db";
+
+const VALID_PLANS: PlanInterval[] = ["monthly", "quarterly", "annual"];
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const plan = body.plan as PlanInterval;
+    const email = typeof body.email === "string" && body.email.includes("@") ? body.email.toLowerCase().trim() : undefined;
+    const withTrial = body.trial === true && plan === "monthly";
+    const utms = (body.utms && typeof body.utms === "object") ? body.utms as Record<string, string> : {};
+    const lpSessionId = typeof body.lpSessionId === "string" ? body.lpSessionId.slice(0, 64) : undefined;
+    const lpPage = typeof body.lpPage === "string" ? body.lpPage.slice(0, 32) : (typeof body.page === "string" ? body.page.slice(0, 32) : undefined);
+    const fbp = typeof body.fbp === "string" ? body.fbp.slice(0, 128) : undefined;
+    const fbc = typeof body.fbc === "string" ? body.fbc.slice(0, 128) : undefined;
+
+    if (!plan || !VALID_PLANS.includes(plan) || !PRICE_IDS[plan]) {
+      console.warn("[lp12-embedded] Invalid plan received:", plan);
+      return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
+    }
+
+    // Bloqueia duplicata: se o email já tem assinatura ativa/trial no banco, não cria novo checkout
+    if (email) {
+      const existing = await prisma.user.findUnique({
+        where: { email },
+        select: { planStatus: true },
+      });
+      if (existing?.planStatus === "active" || existing?.planStatus === "trialing") {
+        console.warn(`[lp12-embedded] Duplicate checkout blocked for email: ${email} (status: ${existing.planStatus})`);
+        return NextResponse.json({ error: "already_subscribed" }, { status: 409 });
+      }
+    }
+
+    console.log("[lp12-embedded] Creating embedded checkout session, plan:", plan, withTrial ? "with 7-day trial" : "", email ? `email: ${email}` : "");
+
+    // Captura IP e User Agent do navegador do usuario para CAPI
+    const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || null;
+    const clientUa = request.headers.get("user-agent") || null;
+
+    const metadata: Record<string, string> = {
+      plan,
+      ...(utms.source ? { utm_source: String(utms.source).slice(0, 64) } : {}),
+      ...(utms.medium ? { utm_medium: String(utms.medium).slice(0, 64) } : {}),
+      ...(utms.campaign ? { utm_campaign: String(utms.campaign).slice(0, 128) } : {}),
+      ...(utms.content ? { utm_content: String(utms.content).slice(0, 64) } : {}),
+      ...(utms.term ? { utm_term: String(utms.term).slice(0, 64) } : {}),
+      ...(lpSessionId ? { lp_session_id: lpSessionId } : {}),
+      ...(lpPage ? { lp_page: lpPage } : {}),
+      ...(fbp ? { fb_fbp: fbp } : {}),
+      ...(fbc ? { fb_fbc: fbc } : {}),
+      ...(clientIp ? { client_ip: clientIp } : {}),
+      ...(clientUa ? { client_ua: clientUa.slice(0, 500) } : {}),
+    };
+
+    const hosted = body.hosted === true;
+
+    const checkoutSession = await stripe.checkout.sessions.create({
+      ui_mode: hosted ? "hosted" : "embedded",
+      mode: "subscription",
+      line_items: [{ price: PRICE_IDS[plan], quantity: 1 }],
+      ...(hosted
+        ? {
+            success_url: `${process.env.NEXTAUTH_URL}/bem-vindo?session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${process.env.NEXTAUTH_URL}/`,
+          }
+        : {
+            return_url: `${process.env.NEXTAUTH_URL}/bem-vindo?session_id={CHECKOUT_SESSION_ID}`,
+          }),
+      metadata,
+      subscription_data: {
+        metadata: { plan },
+        ...(withTrial ? { trial_period_days: 7 } : {}),
+      },
+      ...(email ? { customer_email: email } : {}),
+    });
+
+    // CAPI: InitiateCheckout server-side (dedup com pixel via event_id)
+    // Busca nome e telefone do usuario se email disponivel (enriquece match quality)
+    let userName: string | null = null;
+    let userPhone: string | null = null;
+    if (email) {
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+        select: { name: true },
+      }).catch(() => null);
+      if (existingUser?.name) userName = existingUser.name;
+      // Busca telefone WhatsApp se usuario existe
+      if (existingUser) {
+        const settings = await prisma.settings.findFirst({
+          where: { user: { email }, whatsappVerified: true },
+          select: { whatsappPhone: true },
+        }).catch(() => null);
+        if (settings?.whatsappPhone) userPhone = settings.whatsappPhone;
+      }
+    }
+    import("@/lib/fb-capi").then(({ sendFbCapiInitiateCheckout }) => {
+      sendFbCapiInitiateCheckout({
+        email: email || null,
+        name: userName,
+        phone: userPhone,
+        fbp: typeof body.fbp === "string" ? body.fbp : null,
+        fbc: typeof body.fbc === "string" ? body.fbc : null,
+        clientIp: clientIp,
+        clientUa: clientUa,
+        plan,
+        sessionId: checkoutSession.id,
+        sourceUrl: `${process.env.NEXTAUTH_URL}/${lpPage || "welcome"}`,
+      }).catch(() => {});
+    });
+
+    if (hosted) {
+      if (!checkoutSession.url) {
+        console.error("[lp12-embedded] Stripe returned hosted session without url");
+        return NextResponse.json({ error: "Failed to create checkout" }, { status: 500 });
+      }
+      console.log("[lp12-embedded] Hosted session created:", checkoutSession.id);
+      return NextResponse.json({ url: checkoutSession.url, sessionId: checkoutSession.id });
+    }
+
+    if (!checkoutSession.client_secret) {
+      console.error("[lp12-embedded] Stripe returned session without client_secret");
+      return NextResponse.json({ error: "Failed to create checkout" }, { status: 500 });
+    }
+
+    console.log("[lp12-embedded] Session created:", checkoutSession.id);
+    return NextResponse.json({ clientSecret: checkoutSession.client_secret });
+  } catch (error) {
+    console.error("[lp12-embedded] Stripe embedded checkout error:", error);
+    return NextResponse.json({ error: "Failed to create checkout" }, { status: 500 });
+  }
+}

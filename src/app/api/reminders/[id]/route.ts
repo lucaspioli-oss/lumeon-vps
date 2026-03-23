@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { REWARDS } from "@/lib/constants";
 import { calculateLevel, checkLevelUp } from "@/lib/levels";
+import { checkBadges } from "@/lib/badges";
+import { logAudit } from "@/lib/audit";
 
 // PUT — resolver, editar ou restaurar lembrete
 export async function PUT(
@@ -41,12 +43,23 @@ export async function PUT(
 
     const isResolving = body.resolved === true && !existing.resolved;
 
+    // Validate dueDate if provided
+    let dueDateUpdate: Record<string, unknown> = {};
+    if (body.dueDate !== undefined) {
+      if (body.dueDate === null || body.dueDate === "") {
+        dueDateUpdate = { dueDate: null };
+      } else if (typeof body.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)) {
+        dueDateUpdate = { dueDate: body.dueDate };
+      }
+    }
+
     const updated = await prisma.reminder.update({
       where: { id },
       data: {
         ...(body.title !== undefined && { title: body.title }),
         ...(body.note !== undefined && { note: body.note }),
         ...(body.amount !== undefined && { amount: body.amount }),
+        ...dueDateUpdate,
         ...(body.resolved !== undefined && {
           resolved: body.resolved,
           resolvedAt: body.resolved ? new Date() : null,
@@ -94,7 +107,14 @@ export async function PUT(
           title,
         },
       });
+
+      logAudit({ userId: session.user.id, action: "xp_earn", amount: xp, field: "totalXp", before: previousXp, after: updatedXp, source: "reminder", detail: existing.title }).catch(() => {});
+      if (leveledUp) {
+        logAudit({ userId: session.user.id, action: "level_up", amount: newLevel, field: "level", before: currentStats?.level ?? 1, after: newLevel, source: "reminder", detail: `Level ${newLevel}: ${newTitle}`, snapshot: true }).catch(() => {});
+      }
     }
+
+    const newBadges = isResolving ? await checkBadges(session.user.id, "reminder") : [];
 
     return NextResponse.json({
       reminder: updated,
@@ -103,6 +123,7 @@ export async function PUT(
       leveledUp,
       newLevel,
       newTitle,
+      newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
   } catch (error) {
     return NextResponse.json({ error: "Failed to update reminder" }, { status: 500 });

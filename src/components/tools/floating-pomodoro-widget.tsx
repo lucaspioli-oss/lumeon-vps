@@ -45,29 +45,30 @@ export function FloatingPomodoroWidget() {
 
   // Determine which timer(s) are active
   const pomodoroActive = pomodoro.status !== "idle";
-  const workTimerActive = workTimer.running || workTimer.elapsed > 0;
+  const workTimerActive = workTimer.mode !== "idle";
 
   // Re-show when timer resets to idle then starts again
   const showPomodoro = pomodoroActive && !pomodoroHidden;
   const showWorkTimer = workTimerActive && !workTimerHidden;
 
-  // Reset hidden state when timer becomes inactive (so it shows again next time)
+  // Reset hidden state when timer becomes inactive
   if (!pomodoroActive && pomodoroHidden) setPomodoroHidden(false);
   if (!workTimerActive && workTimerHidden) setWorkTimerHidden(false);
 
-  // Hide entirely on public routes, or on tools page, or when nothing to show
   if (isPublic || isToolsPage || (!showPomodoro && !showWorkTimer)) return null;
 
   const pomodoroRunning = pomodoro.status === "running";
+  const isWork = workTimer.mode === "work";
+  const isRest = workTimer.mode === "rest";
 
   return (
-    <div className="fixed bottom-24 right-4 z-[45] flex flex-col gap-2 animate-slide-in-right">
+    <div className="fixed bottom-24 lg:bottom-20 right-4 z-[45] flex flex-col gap-2 animate-slide-in-right">
       {/* Pomodoro widget */}
       {showPomodoro && (
         <div
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-full",
-            "bg-zinc-900/95 border backdrop-blur-sm shadow-lg",
+            "bg-surface-card/95 border backdrop-blur-sm shadow-lg",
             pomodoroRunning
               ? "border-primary-500/40 glow-pulse-subtle"
               : "border-zinc-700 opacity-80"
@@ -82,13 +83,13 @@ export function FloatingPomodoroWidget() {
           />
           <button
             onClick={() => setActiveTab("tools")}
-            className="text-sm font-mono tabular-nums text-zinc-200 hover:text-white transition-colors"
+            className="text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-200 hover:text-zinc-900 dark:hover:text-white transition-colors"
           >
             {formatTime(pomodoro.timeRemaining)}
           </button>
           <button
             onClick={pomodoroRunning ? pomodoro.pause : pomodoro.resume}
-            className="p-1 rounded-full text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="p-1 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
           >
             {pomodoroRunning ? (
               <Pause className="w-3.5 h-3.5" />
@@ -98,7 +99,7 @@ export function FloatingPomodoroWidget() {
           </button>
           <button
             onClick={() => setPomodoroHidden(true)}
-            className="p-1 -mr-1 rounded-full text-zinc-500 hover:text-zinc-200 transition-colors"
+            className="p-1 -mr-1 rounded-full text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -110,30 +111,34 @@ export function FloatingPomodoroWidget() {
         <div
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-full",
-            "bg-zinc-900/95 border backdrop-blur-sm shadow-lg",
-            workTimer.running
-              ? "border-amber-500/40"
-              : "border-zinc-700 opacity-80"
+            "bg-surface-card/95 border backdrop-blur-sm shadow-lg",
+            isWork
+              ? "border-green-500/40"
+              : "border-blue-500/40 opacity-90"
           )}
-          style={workTimer.running ? { boxShadow: "0 0 12px rgba(245, 158, 11, 0.15)" } : undefined}
+          style={isWork
+            ? { boxShadow: "0 0 12px rgba(34, 197, 94, 0.15)" }
+            : { boxShadow: "0 0 12px rgba(59, 130, 246, 0.15)" }
+          }
         >
           <div
             className={cn(
-              "w-2 h-2 rounded-full flex-shrink-0 bg-amber-400",
-              workTimer.running && "animate-pulse"
+              "w-2 h-2 rounded-full flex-shrink-0",
+              isWork ? "bg-green-400" : "bg-blue-400",
+              "animate-pulse"
             )}
           />
           <button
             onClick={() => setActiveTab("tools")}
-            className="text-sm font-mono tabular-nums text-zinc-200 hover:text-white transition-colors"
+            className="text-sm font-mono tabular-nums text-zinc-700 dark:text-zinc-200 hover:text-zinc-900 dark:hover:text-white transition-colors"
           >
-            {formatStopwatch(workTimer.elapsed)}
+            {formatStopwatch(isWork ? workTimer.workElapsed : workTimer.restElapsed)}
           </button>
           <button
-            onClick={workTimer.running ? workTimer.pause : workTimer.start}
-            className="p-1 rounded-full text-zinc-400 hover:text-zinc-200 transition-colors"
+            onClick={isWork ? workTimer.pauseWork : workTimer.resumeWork}
+            className="p-1 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
           >
-            {workTimer.running ? (
+            {isWork ? (
               <Pause className="w-3.5 h-3.5" />
             ) : (
               <Play className="w-3.5 h-3.5 ml-0.5" />
@@ -141,7 +146,7 @@ export function FloatingPomodoroWidget() {
           </button>
           <button
             onClick={() => setWorkTimerHidden(true)}
-            className="p-1 -mr-1 rounded-full text-zinc-500 hover:text-zinc-200 transition-colors"
+            className="p-1 -mr-1 rounded-full text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>

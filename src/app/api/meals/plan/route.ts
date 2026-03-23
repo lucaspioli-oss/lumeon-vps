@@ -15,8 +15,9 @@ export async function GET() {
       where: { userId: session.user.id },
     });
 
-    const { canUseMealPlanAi } = await import("@/lib/ai-usage");
+    const { canUseMealPlanAi, canSwapMealOption } = await import("@/lib/ai-usage");
     const monthlyUsage = await canUseMealPlanAi(session.user.id);
+    const swapUsage = await canSwapMealOption(session.user.id);
 
     if (!mealPlan) {
       return NextResponse.json({
@@ -26,6 +27,9 @@ export async function GET() {
         monthlyUsed: monthlyUsage.used,
         monthlyLimit: monthlyUsage.limit,
         monthlyRemaining: monthlyUsage.remaining,
+        swapUsed: swapUsage.used,
+        swapLimit: swapUsage.limit,
+        swapRemaining: swapUsage.remaining,
       });
     }
 
@@ -36,6 +40,8 @@ export async function GET() {
     const onboarding: MealPlanOnboarding = {
       objective: mealPlan.objective as MealPlanOnboarding["objective"],
       mealsPerDay: mealPlan.mealsPerDay as MealPlanOnboarding["mealsPerDay"],
+      gender: (mealPlan.gender as MealPlanOnboarding["gender"]) ?? undefined,
+      activityLevel: (mealPlan.activityLevel as MealPlanOnboarding["activityLevel"]) ?? undefined,
       heightCm: mealPlan.heightCm ?? undefined,
       weightKg: mealPlan.weightKg ?? undefined,
       age: mealPlan.age ?? undefined,
@@ -54,6 +60,9 @@ export async function GET() {
       monthlyUsed: monthlyUsage.used,
       monthlyLimit: monthlyUsage.limit,
       monthlyRemaining: monthlyUsage.remaining,
+      swapUsed: swapUsage.used,
+      swapLimit: swapUsage.limit,
+      swapRemaining: swapUsage.remaining,
       dailyCalories: mealPlan.dailyCalories,
       dailyProteinG: mealPlan.dailyProteinG,
       dailyCarbsG: mealPlan.dailyCarbsG,

@@ -79,11 +79,11 @@ export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden, initialData
     return (
       <Card className="p-5">
         <div className="animate-pulse space-y-3">
-          <div className="h-5 bg-zinc-800 rounded w-40" />
-          <div className="h-10 bg-zinc-800 rounded w-48" />
+          <div className="h-5 bg-zinc-100 dark:bg-zinc-800 rounded w-40" />
+          <div className="h-10 bg-zinc-100 dark:bg-zinc-800 rounded w-48" />
           <div className="grid grid-cols-2 gap-3">
-            <div className="h-16 bg-zinc-800 rounded" />
-            <div className="h-16 bg-zinc-800 rounded" />
+            <div className="h-16 bg-zinc-100 dark:bg-zinc-800 rounded" />
+            <div className="h-16 bg-zinc-100 dark:bg-zinc-800 rounded" />
           </div>
         </div>
       </Card>
@@ -98,7 +98,7 @@ export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden, initialData
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Landmark className="w-5 h-5 text-primary-500" />
-          <h3 className="font-semibold text-zinc-100">Visão Bancária</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Visão Bancária</h3>
         </div>
         <div className="flex items-center gap-1.5 text-xs text-zinc-500">
           <Clock className="w-3 h-3" />
@@ -147,9 +147,9 @@ export function PluggyFinanceSummaryCard({ refreshKey, valuesHidden, initialData
       <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-800/50">
         <div className="flex items-center gap-2">
           <Wallet className="w-4 h-4 text-primary-400" />
-          <span className="text-sm text-zinc-300">Gasto Hoje</span>
+          <span className="text-sm text-zinc-600 dark:text-zinc-300">Gasto Hoje</span>
         </div>
-        <span className="text-sm font-semibold text-zinc-100">
+        <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
           {formatCurrency(animToday)}
         </span>
       </div>

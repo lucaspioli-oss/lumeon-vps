@@ -19,6 +19,10 @@ export async function GET() {
       elapsed: state.elapsed,
       running: state.running,
       startedAt: state.startedAt ? Number(state.startedAt) : null,
+      mode: state.mode,
+      restElapsed: state.restElapsed,
+      restStartedAt: state.restStartedAt ? Number(state.restStartedAt) : null,
+      sessionId: state.sessionId,
     });
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch timer state" }, { status: 500 });
@@ -34,6 +38,7 @@ export async function PUT(request: NextRequest) {
 
     const body = await request.json();
     const startedAt = body.startedAt != null ? BigInt(body.startedAt) : null;
+    const restStartedAt = body.restStartedAt != null ? BigInt(body.restStartedAt) : null;
 
     const state = await prisma.workTimerState.upsert({
       where: { userId: session.user.id },
@@ -42,11 +47,19 @@ export async function PUT(request: NextRequest) {
         elapsed: body.elapsed ?? 0,
         running: body.running ?? false,
         startedAt,
+        mode: body.mode ?? "idle",
+        restElapsed: body.restElapsed ?? 0,
+        restStartedAt,
+        sessionId: body.sessionId ?? null,
       },
       update: {
         elapsed: body.elapsed ?? 0,
         running: body.running ?? false,
         startedAt,
+        mode: body.mode ?? "idle",
+        restElapsed: body.restElapsed ?? 0,
+        restStartedAt,
+        sessionId: body.sessionId ?? null,
       },
     });
 
@@ -54,6 +67,10 @@ export async function PUT(request: NextRequest) {
       elapsed: state.elapsed,
       running: state.running,
       startedAt: state.startedAt ? Number(state.startedAt) : null,
+      mode: state.mode,
+      restElapsed: state.restElapsed,
+      restStartedAt: state.restStartedAt ? Number(state.restStartedAt) : null,
+      sessionId: state.sessionId,
     });
   } catch (error) {
     return NextResponse.json({ error: "Failed to update timer state" }, { status: 500 });

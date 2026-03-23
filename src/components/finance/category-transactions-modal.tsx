@@ -9,9 +9,9 @@ import {
   Receipt,
   ChevronDown,
   Check,
-  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface CategoryTransaction {
   id: string;
@@ -155,11 +155,11 @@ export function CategoryTransactionsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-zinc-900 rounded-t-2xl lg:rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+        className="bg-surface-card rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-300"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -167,7 +167,7 @@ export function CategoryTransactionsModal({
           <div className="flex items-center gap-3 min-w-0">
             <span className="text-2xl flex-shrink-0">{categoryEmoji}</span>
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-zinc-100 truncate">{categoryName}</h2>
+              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100 truncate">{categoryName}</h2>
               <p className="text-xs text-zinc-500">
                 {transactions.length} transaç{transactions.length === 1 ? "ão" : "ões"}
                 {pluggyCount > 0 && ` · ${manualCount} manual · ${pluggyCount} banco`}
@@ -227,7 +227,7 @@ export function CategoryTransactionsModal({
 
                     {/* Info */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-zinc-200 truncate">
+                      <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">
                         {t.description || t.categoryName}
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
@@ -267,10 +267,10 @@ export function CategoryTransactionsModal({
                       <button
                         onClick={() => setChangingId(changingId === t.id ? null : t.id)}
                         className={cn(
-                          "p-1.5 rounded-lg transition-all flex-shrink-0",
+                          "p-2.5 rounded-lg transition-all flex-shrink-0",
                           changingId === t.id
                             ? "bg-primary-600/20 text-primary-400"
-                            : "opacity-0 group-hover:opacity-100 hover:bg-zinc-700 text-zinc-500"
+                            : "lg:opacity-0 lg:group-hover:opacity-100 opacity-60 hover:bg-zinc-700 text-zinc-500"
                         )}
                         title="Alterar categoria"
                         style={{ opacity: changingId === t.id ? 1 : undefined }}
@@ -282,7 +282,7 @@ export function CategoryTransactionsModal({
 
                   {/* Category selector (inline, below the row) */}
                   {changingId === t.id && t.source === "manual" && (
-                    <div className="ml-11 mr-3 mb-2 p-3 rounded-lg bg-zinc-800/60 border border-zinc-700/50">
+                    <div className="ml-11 mr-3 mb-2 p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-700/50">
                       <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-2">
                         Mover para:
                       </p>
@@ -294,12 +294,12 @@ export function CategoryTransactionsModal({
                             disabled={savingId === t.id}
                             className={cn(
                               "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors",
-                              "bg-zinc-700/50 hover:bg-zinc-700 text-zinc-300 hover:text-zinc-100",
+                              "bg-zinc-200 dark:bg-zinc-700/50 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-800 dark:hover:text-zinc-100",
                               "disabled:opacity-50 disabled:cursor-not-allowed"
                             )}
                           >
                             {savingId === t.id ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <DotSpinner size="xs" />
                             ) : (
                               <span>{cat.emoji}</span>
                             )}

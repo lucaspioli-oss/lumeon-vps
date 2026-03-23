@@ -14,6 +14,7 @@ interface CreditCardSummary {
   issuer: string;
   currency: string;
   dueDate: string | null;
+  closingDate: string | null;
   minimumPayment: number | null;
   creditLimit: number;
   availableCreditLimit: number;
@@ -145,7 +146,7 @@ export async function GET() {
           availableCreditLimit = Math.max(0, creditLimit - debitSum - pendingSpend);
         }
 
-        // Due date calculation
+        // Due date calculation — prefer manual, fallback to Pluggy
         let dueDate: string | null = null;
         if (account.billDueDay) {
           const currentDay = parseInt(today.split("-")[2]);
@@ -156,7 +157,53 @@ export async function GET() {
             if (dueMonth > 12) { dueMonth = 1; dueYear += 1; }
           }
           dueDate = `${dueYear}-${String(dueMonth).padStart(2, "0")}-${String(account.billDueDay).padStart(2, "0")}`;
+        } else if (account.balanceDueDate) {
+          // Pluggy provides the exact due date — if it's in the past, project forward using the day
+          if (account.balanceDueDate >= today) {
+            dueDate = account.balanceDueDate;
+          } else {
+            const pluggyDueDay = parseInt(account.balanceDueDate.split("-")[2]);
+            const currentDay = parseInt(today.split("-")[2]);
+            let dueMonth = m;
+            let dueYear = y;
+            if (currentDay > pluggyDueDay) {
+              dueMonth += 1;
+              if (dueMonth > 12) { dueMonth = 1; dueYear += 1; }
+            }
+            dueDate = `${dueYear}-${String(dueMonth).padStart(2, "0")}-${String(pluggyDueDay).padStart(2, "0")}`;
+          }
         }
+
+        // Closing date — prefer manual, fallback to Pluggy
+        let closingDate: string | null = null;
+        if (account.billClosingDay) {
+          const currentDay = parseInt(today.split("-")[2]);
+          let closeMonth = m;
+          let closeYear = y;
+          if (currentDay > account.billClosingDay) {
+            closeMonth += 1;
+            if (closeMonth > 12) { closeMonth = 1; closeYear += 1; }
+          }
+          closingDate = `${closeYear}-${String(closeMonth).padStart(2, "0")}-${String(account.billClosingDay).padStart(2, "0")}`;
+        } else if (account.balanceCloseDate) {
+          if (account.balanceCloseDate >= today) {
+            closingDate = account.balanceCloseDate;
+          } else {
+            const pluggyCloseDay = parseInt(account.balanceCloseDate.split("-")[2]);
+            const currentDay = parseInt(today.split("-")[2]);
+            let closeMonth = m;
+            let closeYear = y;
+            if (currentDay > pluggyCloseDay) {
+              closeMonth += 1;
+              if (closeMonth > 12) { closeMonth = 1; closeYear += 1; }
+            }
+            closingDate = `${closeYear}-${String(closeMonth).padStart(2, "0")}-${String(pluggyCloseDay).padStart(2, "0")}`;
+          }
+        }
+
+        // Extract day-of-month for display (from manual or Pluggy-provided dates)
+        const effectiveDueDay = account.billDueDay ?? (account.balanceDueDate ? parseInt(account.balanceDueDate.split("-")[2]) : null);
+        const effectiveClosingDay = account.billClosingDay ?? (account.balanceCloseDate ? parseInt(account.balanceCloseDate.split("-")[2]) : null);
 
         cards.push({
           id: account.id,
@@ -164,11 +211,12 @@ export async function GET() {
           issuer: item.connectorName ?? "Instituição",
           currency: account.currencyCode || "BRL",
           dueDate,
+          closingDate,
           minimumPayment: account.minimumPayment ?? null,
           creditLimit,
           availableCreditLimit,
-          billDueDay: account.billDueDay,
-          billClosingDay: account.billClosingDay,
+          billDueDay: effectiveDueDay,
+          billClosingDay: effectiveClosingDay,
         });
       }
     }

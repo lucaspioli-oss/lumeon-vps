@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pluggyClient } from "@/lib/pluggy";
 import { prisma } from "@/lib/db";
+import { ensureWebhookRegistered } from "@/lib/pluggy-webhook-setup";
 
 /**
  * POST /api/pluggy/connect-token
@@ -40,6 +41,9 @@ export async function POST(request: Request) {
       }
       pluggyItemId = item.pluggyItemId;
     }
+
+    // Garantir webhook registrado (fire-and-forget, não bloqueia)
+    ensureWebhookRegistered().catch(() => {});
 
     const { accessToken } = await pluggyClient.createConnectToken(
       pluggyItemId,

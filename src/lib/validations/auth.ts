@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { usernameSchema } from "@/lib/validations/social"
 
 export const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -7,6 +8,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z.object({
   name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
+  username: usernameSchema,
   email: z.string().email("Email inválido"),
   password: z
     .string()
