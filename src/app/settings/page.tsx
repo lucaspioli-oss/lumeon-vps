@@ -1576,7 +1576,47 @@ export default function SettingsPage() {
             <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Plano</h3>
           </div>
 
-          {planData?.planStatus === "active" && planData.plan ? (
+          {planData?.planStatus === "trialing" ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
+                <div>
+                  <p className="text-sm font-medium text-primary-400">
+                    Teste grátis de 7 dias
+                  </p>
+                  {planData.planExpiresAt && (
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Expira em {new Date(planData.planExpiresAt).toLocaleDateString("pt-BR")}
+                    </p>
+                  )}
+                </div>
+                <span className="text-xs px-2 py-1 rounded-full bg-primary-500/20 text-primary-400 font-medium">Trial</span>
+              </div>
+              <Button
+                size="sm"
+                className="w-full"
+                onClick={() => router.push("/assinatura")}
+              >
+                Fazer upgrade
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full gap-2"
+                disabled={portalLoading}
+                onClick={async () => {
+                  setPortalLoading(true);
+                  try {
+                    const res = await fetch("/api/stripe/portal", { method: "POST" });
+                    const data = await res.json();
+                    if (data.url) window.location.href = data.url;
+                  } catch {} finally { setPortalLoading(false); }
+                }}
+              >
+                {portalLoading ? <DotSpinner size="xs" /> : <ExternalLink className="w-4 h-4" />}
+                Cancelar assinatura
+              </Button>
+            </div>
+          ) : planData?.planStatus === "active" && planData.plan ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between p-3 rounded-xl bg-green-500/10 border border-green-500/20">
                 <div>

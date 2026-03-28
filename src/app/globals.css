@@ -1016,9 +1016,9 @@ input[type="radio"]:active {
    Preserva animações essenciais (spinners, pulse, loaders)
    ═══════════════════════════════════════════════════════════════ */
 @media (prefers-reduced-motion: reduce) {
-  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot),
-  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::before,
-  *:not(.animate-spin):not(.animate-pulse):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::after {
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-pulse-slow):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot),
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-pulse-slow):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::before,
+  *:not(.animate-spin):not(.animate-pulse):not(.animate-pulse-slow):not(.animate-ping):not(.animate-bounce):not([class*="voice-"]):not(.loading-dot):not(.skeleton-shimmer):not(.dot-spinner__dot)::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

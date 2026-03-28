@@ -79,14 +79,11 @@ export async function GET(request: NextRequest) {
   const adminEmails = (process.env.ADMIN_EMAILS || "").split(",").map(e => e.trim().toLowerCase()).filter(Boolean);
   const EXCL_ADMIN = adminEmails.length > 0 ? { NOT: { email: { in: adminEmails } } } : {};
 
+  // Pagante = planStatus "active" (trialEnd é só registro histórico, não define se pagou)
   const PAYING_FILTER = {
     stripeCustomerId: { not: null },
     planStatus: "active",
     ...EXCL_ADMIN,
-    OR: [
-      { trialEnd: null },
-      { trialEnd: { lte: now } },
-    ],
   };
 
   const TRIAL_FILTER = {
@@ -140,9 +137,10 @@ export async function GET(request: NextRequest) {
   let excludedCustomerIds = new Set<string>();
   // Clientes reembolsados reais que podem não estar no banco (ex: refund antes do signup)
   let stripeRealRefundCustomerIds = new Set<string>();
+  let stripeSubs: { data: import("stripe").Stripe.Subscription[] } = { data: [] };
 
   try {
-    const [charges, refunds, stripeSubs, allTimeRefunds] = await Promise.all([
+    const [charges, refunds, stripeSubs_, allTimeRefunds] = await Promise.all([
       stripe.charges.list({
         created: {
           gte: Math.floor(since.getTime() / 1000),
@@ -162,6 +160,7 @@ export async function GET(request: NextRequest) {
       // Todos os reembolsos (sem filtro de data) para churn all-time preciso
       stripe.refunds.list({ limit: 100 }),
     ]);
+    stripeSubs = stripeSubs_;
 
     // Infere plano pelo valor cobrado
     const guessPlan = (amountBrl: number): string => {
@@ -176,7 +175,7 @@ export async function GET(request: NextRequest) {
         const amountBrl = c.amount / 100;
         const fee = amountBrl * STRIPE_FEE_PCT + STRIPE_FEE_FIXED;
         return {
-          date: new Date(c.created * 1000 - 3 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          date: new Date(c.created * 1000).toISOString().slice(0, 10),
           amountBrl,
           plan: (c.metadata?.plan as string) || guessPlan(amountBrl),
           fee: Math.round(fee * 100) / 100,
@@ -188,7 +187,7 @@ export async function GET(request: NextRequest) {
     refundList = refunds.data
       .filter(r => r.status === "succeeded")
       .map(r => ({
-        date: new Date((r.created || 0) * 1000 - 3 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        date: new Date((r.created || 0) * 1000).toISOString().slice(0, 10),
         amountBrl: r.amount / 100,
         reason: r.reason || "requested_by_customer",
         isTest: excludedRefundIds.has(r.id),
@@ -371,9 +370,12 @@ export async function GET(request: NextRequest) {
   const otherCostsPeriod = Math.round(otherCostsMonthly * (days / 30) * 100) / 100;
 
   const adSpendPeriod = adSpends.reduce((a, b) => a + b.amountBrl, 0);
+  const metaTaxRate = 0.13;
+  const metaTaxAmount = adSpendPeriod * metaTaxRate;
+  const adSpendWithTax = adSpendPeriod + metaTaxAmount;
   const aiCostBrl = ((aiCosts._sum.costCents || 0) / 100) * 5.8; // cents USD → BRL (approx)
   const taxAmount = netRevenuePeriod * taxRate;
-  const netProfit = netRevenuePeriod - adSpendPeriod - aiCostBrl - taxAmount - otherCostsPeriod;
+  const netProfit = netRevenuePeriod - adSpendWithTax - aiCostBrl - taxAmount - otherCostsPeriod;
 
   // ── 7. CAC & acquisition metrics ─────────────────────────────────
   // Pagante real = já efetuou pagamento (active sem trial ativo, canceled, refunded, disputed, past_due)
@@ -382,92 +384,134 @@ export async function GET(request: NextRequest) {
   const testExclFilter = excListForFilter.length > 0
     ? { NOT: { stripeCustomerId: { in: excListForFilter } } }
     : {};
+  // Pagante real = efetivamente fez pelo menos 1 pagamento
+  // - active com trialEnd null = pagou direto (nunca teve trial)
+  // - active com trialEnd no passado = converteu de trial (trial acabou, cobrança passou)
+  // - canceled/refunded com trialEnd null = pagou direto e depois cancelou
+  // EXCLUI: past_due (cobrança falhou, nunca pagou), canceled com trialEnd (trial cancelado, nunca pagou)
   const PAID_EVER_FILTER = {
     stripeCustomerId: { not: null },
     ...testExclFilter,
     ...EXCL_ADMIN,
     OR: [
-      // active sem trial ativo
-      { planStatus: "active", OR: [{ trialEnd: null }, { trialEnd: { lte: now } }] },
-      // canceled/refunded que NÃO tinham trial (pagaram direto)
-      { planStatus: { in: ["canceled", "refunded", "disputed", "past_due"] }, trialEnd: null },
-      // canceled/refunded que tinham trial MAS o trial já acabou (converteram e depois cancelaram)
-      { planStatus: { in: ["canceled", "refunded", "disputed", "past_due"] }, trialEnd: { lte: now } },
+      // active = pagante real (trialEnd é só registro histórico)
+      { planStatus: "active" },
+      // canceled/refunded que pagaram direto (sem trial) e depois cancelaram
+      { planStatus: { in: ["canceled", "refunded", "disputed"] }, trialEnd: null },
     ],
   };
 
-  const [newSubsInPeriod, allTimePaid, allTimeAdSpendAgg, trialConversions, trialCanceled] = await Promise.all([
-    // Novos pagantes REAIS criados no período (excl. acesso free manual e trials ativos)
-    prisma.user.count({
-      where: {
-        createdAt: dateFilter,
-        ...PAID_EVER_FILTER,
-      },
-    }),
+  const [allTimePaid, allTimeAdSpendAgg] = await Promise.all([
     // Total de usuários que já pagaram alguma vez (excl. free manual e trial ativo)
     prisma.user.count({ where: PAID_EVER_FILTER }),
     // Total de gasto com ads de todos os tempos
     prisma.adSpend.aggregate({ _sum: { amountBrl: true } }),
-    // Conversões de trial: usuários que começaram em trial e viraram pagantes
-    prisma.user.count({
-      where: { createdAt: dateFilter, stripeCustomerId: { not: null }, planStatus: "active", trialEnd: { not: null, lte: now }, ...EXCL_ADMIN },
-    }),
-    // Trials cancelados sem pagar
-    prisma.user.count({
-      where: { createdAt: dateFilter, stripeCustomerId: { not: null }, planStatus: "canceled", trialEnd: { not: null }, ...EXCL_ADMIN },
-    }),
   ]);
+  // Pagantes no período = charges succeeded (sem reembolso) no Stripe
+  const newSubsInPeriod = stripeInvoices.length;
 
   const allTimeAdSpendBrl = allTimeAdSpendAgg._sum.amountBrl || 0;
+  const allTimeAdSpendWithTax = allTimeAdSpendBrl * (1 + metaTaxRate);
 
-  // CAC do período: gasto ads do período / novos pagantes do período
-  const cacPeriod = newSubsInPeriod > 0 && adSpendPeriod > 0
-    ? adSpendPeriod / newSubsInPeriod : null;
+  // CAC do período: gasto ads do período (com imposto Meta) / novos pagantes do período
+  const cacPeriod = newSubsInPeriod > 0 && adSpendWithTax > 0
+    ? adSpendWithTax / newSubsInPeriod : null;
 
   // allTimePaidTotal: apenas pagantes reais do DB (stripeOnlyChurned excluído — são contas de teste/phantom)
   const allTimePaidTotal = allTimePaid;
 
-  const [newPaidUsers, newTrialUsers] = await Promise.all([
-    prisma.user.findMany({
-      where: { createdAt: dateFilter, ...PAID_EVER_FILTER },
-      select: { createdAt: true },
-    }),
-    prisma.user.findMany({
-      where: { createdAt: dateFilter, trialEnd: { not: null }, stripeCustomerId: { not: null }, ...EXCL_ADMIN },
-      select: { createdAt: true },
-    }),
-  ]);
-
-  // Converte UTC para BRT (UTC-3) ao agrupar por dia — usuários são brasileiros
+  // Helper: converte UTC para BRT (UTC-3) ao agrupar por dia
   const toBRT = (d: Date) => new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const newPaidByDay = new Map<string, number>();
-  for (const u of newPaidUsers) {
-    const date = toBRT(u.createdAt);
-    newPaidByDay.set(date, (newPaidByDay.get(date) || 0) + 1);
-  }
+  // Novos trials por dia (data de criação do user)
+  const newTrialUsers = await prisma.user.findMany({
+    where: { createdAt: dateFilter, trialEnd: { not: null }, stripeCustomerId: { not: null }, ...EXCL_ADMIN },
+    select: { createdAt: true },
+  });
   const newTrialsByDay = new Map<string, number>();
   for (const u of newTrialUsers) {
     const date = toBRT(u.createdAt);
     newTrialsByDay.set(date, (newTrialsByDay.get(date) || 0) + 1);
   }
+
+  // Ad spend por dia
   const adSpendByDay = new Map<string, number>();
   for (const a of adSpends) {
     const dateStr = a.date.toISOString().slice(0, 10);
     adSpendByDay.set(dateStr, (adSpendByDay.get(dateStr) || 0) + a.amountBrl);
   }
 
-  // Enriquecer daily com dados de marketing
+  // Trials convertidos por dia (data de conversão = trialEnd, quando cobrança passou)
+  const convertedTrials = await prisma.user.findMany({
+    where: {
+      planStatus: "active",
+      trialEnd: { not: null }, // inclui upgrades antecipados (trialEnd futuro mas já pagou)
+      stripeCustomerId: { not: null },
+      ...EXCL_ADMIN,
+    },
+    select: { trialEnd: true, createdAt: true },
+  });
+  // Convertidos agrupados pela data de CRIAÇÃO (dia que o trial iniciou)
+  // Assim o CAC reflete o retorno real do investimento daquele dia
+  const convertedByDay = new Map<string, number>();
+  for (const u of convertedTrials) {
+    if (u.createdAt) {
+      const date = toBRT(u.createdAt);
+      convertedByDay.set(date, (convertedByDay.get(date) || 0) + 1);
+    }
+  }
+
+  // Excluir admins e amigos com acesso manual — usado em pagantes + funil
+  const EXCL_FUNNEL_EMAILS = [...adminEmails, "marcoajpioli@gmail.com"];
+  const customerCache = new Map<string, { name: string; email: string; deleted: boolean }>();
+  async function getCust(custId: string) {
+    if (customerCache.has(custId)) return customerCache.get(custId)!;
+    try {
+      const c = await stripe.customers.retrieve(custId) as { deleted?: boolean; name?: string; email?: string };
+      const result = { name: c.name || "?", email: c.email || "?", deleted: !!c.deleted };
+      customerCache.set(custId, result);
+      return result;
+    } catch { const r = { name: "?", email: "?", deleted: true }; customerCache.set(custId, r); return r; }
+  }
+
+  // Buscar todas as subs em PARALELO com customer expandido (zero chamadas extras)
+  const [funnelActive, funnelTrialing, funnelPastDue, funnelCanceled] = await Promise.all([
+    stripe.subscriptions.list({ status: "active", limit: 100, expand: ["data.customer"] }),
+    stripe.subscriptions.list({ status: "trialing", limit: 100, expand: ["data.customer"] }),
+    stripe.subscriptions.list({ status: "past_due", limit: 100, expand: ["data.customer"] }),
+    stripe.subscriptions.list({ status: "canceled", limit: 100, expand: ["data.customer"] }),
+  ]);
+
+  // Pagantes e convertidos por dia — 100% baseado nas subs ATIVAS do Stripe
+  const newSubsByDay = new Map<string, number>();
+  const convertedByDayStripe = new Map<string, number>();
+
+  // Usar funnelActive (já tem customer expandido — zero chamadas extras)
+  for (const sub of funnelActive.data) {
+    const cust = sub.customer as unknown as { id: string; deleted?: boolean; email?: string };
+    if (!cust?.email || cust.deleted || EXCL_FUNNEL_EMAILS.includes(cust.email.toLowerCase())) continue;
+    const date = toBRT(new Date(sub.created * 1000));
+    newSubsByDay.set(date, (newSubsByDay.get(date) || 0) + 1);
+    if (sub.trial_end || sub.metadata?.fromTrial === "true") {
+      convertedByDayStripe.set(date, (convertedByDayStripe.get(date) || 0) + 1);
+    }
+  }
+
+  // Enriquecer daily com dados de marketing (100% Stripe como fonte)
+  // newSubs = TOTAL pagantes ativos cuja sub foi criada nesse dia (Stripe)
+  // newTrials = users que iniciaram trial nesse dia (DB)
+  // converted = subset dos pagantes que vieram de trial (Stripe: sub ativa com trial_end)
   const daily = dailyBase.map((d) => ({
     ...d,
     adSpend: Math.round((adSpendByDay.get(d.date) || 0) * 100) / 100,
-    newSubs: newPaidByDay.get(d.date) || 0,
+    newSubs: newSubsByDay.get(d.date) || 0,
     newTrials: newTrialsByDay.get(d.date) || 0,
+    converted: convertedByDayStripe.get(d.date) || 0,
   }));
 
   // CAC histórico: total gasto ads / total pagantes histórico (inclui churned fora do DB)
-  const cacAllTime = allTimePaidTotal > 0 && allTimeAdSpendBrl > 0
-    ? allTimeAdSpendBrl / allTimePaidTotal : null;
+  const cacAllTime = allTimePaidTotal > 0 && allTimeAdSpendWithTax > 0
+    ? allTimeAdSpendWithTax / allTimePaidTotal : null;
   const churned = effectiveTotalCanceled + effectiveTotalRefunded;
   const churnRateCumulative = allTimePaidTotal > 0 ? churned / allTimePaidTotal : 0;
 
@@ -507,40 +551,76 @@ export async function GET(request: NextRequest) {
   // Payback com CAC ideal
   const paybackIdeal = cacIdeal != null && arpu > 0 ? Math.round(cacIdeal / arpu * 10) / 10 : null;
 
-  // ── 8. Trial funnel — métricas avançadas ─────────────────────────
-  // Detalhes dos usuários em trial (plano, trialEnd, lpOrigin, canceledRenewal)
-  const trialsDetailed = await prisma.user.findMany({
-    where: TRIAL_FILTER,
-    select: { plan: true, trialEnd: true, lpOrigin: true, canceledRenewal: true },
-  });
+  // ── 8. Trial funnel — 100% baseado no Stripe (dedup por email) ──
+  // Excluir admins e amigos com acesso manual
 
-  // Quem cancelou renovação no trial conta como "cancelou", não "em trial"
-  const trialCanceledRenewal = trialsDetailed.filter(u => u.canceledRenewal).length;
-  const trialsReallyActive = trialsDetailed.filter(u => !u.canceledRenewal);
-  const effectiveTrialing = totalTrialing - trialCanceledRenewal;
-  const effectiveCanceled = trialCanceled + trialCanceledRenewal;
+  // Buscar todas as subs de todos os status no Stripe
+  type TrialSub = { name: string; email: string; status: string; created: number; hadTrial: boolean; trialEnd: number | null; cancelAt: number | null; plan: string };
+  const trialSubsByStatus: Record<string, TrialSub[]> = { active: [], trialing: [], past_due: [], canceled: [] };
 
-  const totalTrialStarted = trialConversions + effectiveCanceled + effectiveTrialing;
+  // Reutilizar subs já buscadas acima
+  const funnelSubsAll = { active: funnelActive.data, trialing: funnelTrialing.data, past_due: funnelPastDue.data, canceled: funnelCanceled.data };
+
+  for (const status of ["active", "trialing", "past_due", "canceled"] as const) {
+    for (const s of funnelSubsAll[status]) {
+      const cust = s.customer as unknown as { id: string; deleted?: boolean; name?: string; email?: string };
+      if (!cust?.email || cust.deleted) continue;
+      const name = cust.name || "?", email = cust.email;
+      if (EXCL_FUNNEL_EMAILS.includes(email.toLowerCase())) continue;
+      trialSubsByStatus[status].push({
+        name, email, status: s.status,
+        created: s.created,
+        hadTrial: !!s.trial_end || s.metadata?.fromTrial === "true",
+        trialEnd: s.trial_end || null,
+        cancelAt: s.cancel_at || null,
+        plan: s.metadata?.plan || "monthly",
+      });
+    }
+  }
+
+  // Dedup por email (prioridade: active > trialing > past_due > canceled)
+  const seenEmails = new Set<string>();
+  const dedupSubs: TrialSub[] = [];
+  for (const status of ["active", "trialing", "past_due", "canceled"]) {
+    for (const s of trialSubsByStatus[status as keyof typeof trialSubsByStatus] || []) {
+      if (seenEmails.has(s.email.toLowerCase())) continue;
+      seenEmails.add(s.email.toLowerCase());
+      dedupSubs.push(s);
+    }
+  }
+
+  // Filtrar só quem passou por trial
+  const allTrialSubs = dedupSubs.filter(s => s.hadTrial || s.status === "trialing" || s.status === "past_due");
+
+  // Categorizar
+  const trialActiveList = allTrialSubs.filter(s => s.status === "trialing" && !s.cancelAt);
+  const trialCanceledRenewal = allTrialSubs.filter(s => s.status === "trialing" && !!s.cancelAt).length;
+  const trialConverted = allTrialSubs.filter(s => s.status === "active").length;
+  const trialPastDue = allTrialSubs.filter(s => s.status === "past_due").length;
+  const trialCanceledCount = allTrialSubs.filter(s => s.status === "canceled").length;
+  const trialNotConverted = trialPastDue + trialCanceledRenewal + trialCanceledCount;
+  const effectiveTrialing = trialActiveList.length;
+
+  const totalTrialStarted = allTrialSubs.length;
   const trialConversionRate = totalTrialStarted > 0
-    ? Math.round((trialConversions / totalTrialStarted) * 1000) / 10 : null;
+    ? Math.round((trialConverted / totalTrialStarted) * 1000) / 10 : null;
   const trialChurnRate = totalTrialStarted > 0
-    ? Math.round((effectiveCanceled / totalTrialStarted) * 1000) / 10 : null;
+    ? Math.round((trialNotConverted / totalTrialStarted) * 1000) / 10 : null;
 
-  // Receita potencial: só quem realmente pode converter (sem canceledRenewal)
-  const trialPotentialRevenue = trialsReallyActive.reduce((sum, u) => {
-    const plan = (u.plan || "monthly") as keyof typeof PLAN_INVOICE_BRL;
+  // Receita potencial: só trials ativos sem cancelamento
+  const trialPotentialRevenue = trialActiveList.reduce((sum, s) => {
+    const plan = (s.plan || "monthly") as keyof typeof PLAN_INVOICE_BRL;
     return sum + (PLAN_INVOICE_BRL[plan] ?? PLAN_INVOICE_BRL.monthly);
   }, 0);
 
-  // Distribuição dia a dia (1–7 dias restantes) — só trials realmente ativos
-  // Usa BRT (UTC-3) para consistência com o fuso dos usuários brasileiros
+  // Distribuição dia a dia (1–7 dias restantes)
   const BRT_OFFSET = 3 * 60 * 60 * 1000;
   const nowBRT = new Date(now.getTime() - BRT_OFFSET);
   const todayDateBRT = new Date(nowBRT.toISOString().slice(0, 10) + "T12:00:00Z");
   const trialByDay: { day: number; count: number }[] = Array.from({ length: 7 }, (_, i) => ({ day: i + 1, count: 0 }));
-  for (const u of trialsReallyActive) {
-    if (u.trialEnd) {
-      const endBRT = new Date(u.trialEnd.getTime() - BRT_OFFSET);
+  for (const s of trialActiveList) {
+    if (s.trialEnd) {
+      const endBRT = new Date(s.trialEnd * 1000 - BRT_OFFSET);
       const endDateBRT = new Date(endBRT.toISOString().slice(0, 10) + "T12:00:00Z");
       const daysLeft = Math.round((endDateBRT.getTime() - todayDateBRT.getTime()) / 86400000);
       const bucket = Math.max(1, Math.min(7, daysLeft));
@@ -548,59 +628,9 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Por LP de origem (todos os trials históricos)
-  const allTrialUsers = await prisma.user.findMany({
-    where: { trialEnd: { not: null }, stripeCustomerId: { not: null }, ...EXCL_ADMIN },
-    select: { lpOrigin: true, planStatus: true, trialEnd: true, canceledRenewal: true },
-  });
-  const lpGroups = new Map<string, { started: number; inTrial: number; converted: number; canceled: number }>();
-  for (const u of allTrialUsers) {
-    const origin = u.lpOrigin || "direto";
-    if (!lpGroups.has(origin)) lpGroups.set(origin, { started: 0, inTrial: 0, converted: 0, canceled: 0 });
-    const g = lpGroups.get(origin)!;
-    g.started++;
-    const isInTrial = u.planStatus === "trialing" || (u.planStatus === "active" && u.trialEnd && u.trialEnd > now);
-    if (isInTrial && u.canceledRenewal) g.canceled++;
-    else if (isInTrial) g.inTrial++;
-    else if (u.planStatus === "active" && u.trialEnd && u.trialEnd <= now) g.converted++;
-    else if (u.planStatus === "canceled") g.canceled++;
-  }
-  const trialByLpOrigin = [...lpGroups.entries()].map(([origin, c]) => ({
-    origin,
-    ...c,
-    conversionRate: c.started > 0 ? Math.round((c.converted / c.started) * 1000) / 10 : null,
-  }));
-
-  // Cohort semanal (últimas 8 semanas)
-  const eightWeeksAgo = new Date(now.getTime() - 8 * 7 * 24 * 60 * 60 * 1000);
-  const trialCohortUsers = await prisma.user.findMany({
-    where: { trialEnd: { not: null }, stripeCustomerId: { not: null }, createdAt: { gte: eightWeeksAgo } },
-    select: { createdAt: true, planStatus: true, trialEnd: true, canceledRenewal: true },
-  });
-  const getWeekLabel = (d: Date) => {
-    const start = new Date(d);
-    start.setDate(d.getDate() - d.getDay() + 1); // Segunda-feira
-    return start.toISOString().slice(0, 10);
-  };
-  const weekGroups = new Map<string, { started: number; converted: number; inTrial: number; canceled: number }>();
-  for (const u of trialCohortUsers) {
-    const wk = getWeekLabel(u.createdAt);
-    if (!weekGroups.has(wk)) weekGroups.set(wk, { started: 0, converted: 0, inTrial: 0, canceled: 0 });
-    const g = weekGroups.get(wk)!;
-    g.started++;
-    const isInTrial = u.planStatus === "trialing" || (u.planStatus === "active" && u.trialEnd && u.trialEnd > now);
-    if (isInTrial && u.canceledRenewal) g.canceled++;
-    else if (isInTrial) g.inTrial++;
-    else if (u.planStatus === "active" && u.trialEnd && u.trialEnd <= now) g.converted++;
-    else if (u.planStatus === "canceled") g.canceled++;
-  }
-  const trialCohortByWeek = [...weekGroups.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([week, c]) => ({
-      week,
-      ...c,
-      conversionRate: c.started > 0 ? Math.round((c.converted / c.started) * 1000) / 10 : null,
-    }));
+  // LP origin e cohort não disponíveis via Stripe — usar dados simplificados
+  const trialByLpOrigin: { origin: string; started: number; inTrial: number; converted: number; canceled: number; conversionRate: number | null }[] = [];
+  const trialCohortByWeek: { week: string; started: number; converted: number; inTrial: number; canceled: number; conversionRate: number | null }[] = [];
 
   return NextResponse.json({
     // MRR / ARR
@@ -608,8 +638,8 @@ export async function GET(request: NextRequest) {
     arr: Math.round(arr * 100) / 100,
     arpu: Math.round(arpu * 100) / 100,
     totalActive,
-    totalTrialing: effectiveTrialing,
-    totalCanceled: effectiveTotalCanceled + trialCanceledRenewal,
+    totalTrialing: effectiveTrialing, // do Stripe (trials ativos sem cancelamento)
+    totalCanceled: trialCanceledRenewal + trialPastDue + trialCanceledCount, // renovação + cobrança falhou + canceladas
     totalRefunded: effectiveTotalRefunded,
     // Planos ativos
     planCounts,
@@ -623,6 +653,8 @@ export async function GET(request: NextRequest) {
     netRevenue: Math.round(netRevenuePeriod * 100) / 100,
     // Custos
     adSpendPeriod: Math.round(adSpendPeriod * 100) / 100,
+    metaTaxAmount: Math.round(metaTaxAmount * 100) / 100,
+    adSpendWithTax: Math.round(adSpendWithTax * 100) / 100,
     aiCostBrl: Math.round(aiCostBrl * 100) / 100,
     taxAmount: Math.round(taxAmount * 100) / 100,
     taxRate: parseFloat(configMap["tax_rate"] || "0"),
@@ -649,7 +681,7 @@ export async function GET(request: NextRequest) {
     cac: {
       newSubsInPeriod,
       allTimePaid: allTimePaidTotal,
-      allTimeAdSpendBrl: Math.round(allTimeAdSpendBrl * 100) / 100,
+      allTimeAdSpendBrl: Math.round(allTimeAdSpendWithTax * 100) / 100,
       cacPeriod: cacPeriod != null ? Math.round(cacPeriod * 100) / 100 : null,
       cacAllTime: cacAllTime != null ? Math.round(cacAllTime * 100) / 100 : null,
       paybackPeriod: paybackPeriod != null ? Math.round(paybackPeriod * 10) / 10 : null,
@@ -663,14 +695,16 @@ export async function GET(request: NextRequest) {
     },
     // Trial funnel
     trialFunnel: {
-      inTrialNow: effectiveTrialing,
-      converted: trialConversions,
-      canceledWithoutPaying: effectiveCanceled,
       totalStarted: totalTrialStarted,
+      inTrialNow: effectiveTrialing,
+      canceledRenewal: trialCanceledRenewal,
+      converted: trialConverted,
+      notConverted: trialNotConverted,
+      pastDue: trialPastDue,
+      canceledWithoutPaying: trialCanceledCount,
       conversionRate: trialConversionRate,
       churnRate: trialChurnRate,
       potentialRevenue: Math.round(trialPotentialRevenue * 100) / 100,
-      canceledRenewal: trialCanceledRenewal,
       byDay: trialByDay,
       byLpOrigin: trialByLpOrigin,
       cohortByWeek: trialCohortByWeek,

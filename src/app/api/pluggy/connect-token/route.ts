@@ -27,8 +27,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // Limite de 2 contas bancárias por usuário
     const body = await request.json().catch(() => ({}));
     const { itemId } = body as { itemId?: string };
+
+    if (!itemId) {
+      const itemCount = await prisma.pluggyItem.count({
+        where: { userId: session.user.id },
+      });
+      if (itemCount >= 2) {
+        return NextResponse.json(
+          { error: "Limite de 2 contas bancárias atingido" },
+          { status: 403 }
+        );
+      }
+    }
 
     // Se itemId passado, verificar se pertence ao user
     let pluggyItemId: string | undefined;

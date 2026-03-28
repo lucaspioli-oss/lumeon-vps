@@ -8,6 +8,8 @@ import { sendTrialStartEmail, sendWelcomeEmail } from "@/lib/email";
 
 import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from "@/lib/fb-capi";
 
+const PLAN_PRICES: Record<string, number> = { monthly: 29.9, quarterly: 74.9, annual: 238.8 };
+
 // Desconecta WhatsApp quando plano é revogado (cancelamento, reembolso, disputa)
 async function disconnectWhatsApp(userId: string) {
   try {
@@ -119,11 +121,21 @@ export async function POST(request: NextRequest) {
         });
         const newSubId = session.subscription as string;
         if (existingUser?.stripeSubId && existingUser.stripeSubId !== newSubId) {
+          // Verificar qual sub é mais recente — NUNCA cancelar a mais nova
           try {
-            await stripe.subscriptions.cancel(existingUser.stripeSubId);
-            console.log(`[stripe-webhook] Canceled duplicate old sub ${existingUser.stripeSubId} for user ${userId}`);
+            const existingSub = await stripe.subscriptions.retrieve(existingUser.stripeSubId);
+            const newSub = await stripe.subscriptions.retrieve(newSubId);
+            if (existingSub.created < newSub.created) {
+              // Sub existente é mais antiga → cancelar
+              await stripe.subscriptions.cancel(existingUser.stripeSubId);
+              console.log(`[stripe-webhook] Canceled older sub ${existingUser.stripeSubId} for user ${userId}`);
+            } else {
+              // Sub existente é mais NOVA → webhook atrasado, ignorar
+              console.log(`[stripe-webhook] Ignoring stale checkout — existing sub ${existingUser.stripeSubId} is newer than ${newSubId}`);
+              break;
+            }
           } catch (err) {
-            console.error(`[stripe-webhook] Failed to cancel old sub ${existingUser.stripeSubId}:`, err);
+            console.error(`[stripe-webhook] Failed to compare subs for user ${userId}:`, err);
           }
         }
 
@@ -267,7 +279,7 @@ export async function POST(request: NextRequest) {
           data: {
             planStatus: "active",
             planExpiresAt: expiresAt,
-            trialEnd: null,
+            // trialEnd é preservado como registro histórico (indica que user veio de trial)
           },
         });
 
@@ -332,10 +344,18 @@ export async function POST(request: NextRequest) {
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
 
+        // Safety: also match by customer ID to find user, then verify subId matches
         const user = await prisma.user.findFirst({
           where: { stripeSubId: sub.id },
-          select: { id: true, pendingPlan: true, stripeCustomerId: true },
+          select: { id: true, pendingPlan: true, stripeCustomerId: true, stripeSubId: true },
         });
+
+        // If user's current stripeSubId is DIFFERENT from the deleted sub, ignore
+        // (webhook for an old sub arrived after a new sub was already set)
+        if (user && user.stripeSubId && user.stripeSubId !== sub.id) {
+          console.log(`[stripe-webhook] Ignoring stale subscription.deleted for ${sub.id} — user has newer sub ${user.stripeSubId}`);
+          break;
+        }
 
         if (user) {
           if (user.pendingPlan && user.stripeCustomerId) {
@@ -471,10 +491,11 @@ export async function POST(request: NextRequest) {
           else console.log(`[stripe-webhook] Trial reativou renovação automática: user ${user.id}`);
         }
 
-        // Trial → Active: quando assinatura sai do trial e vira ativa (antes do invoice.payment_succeeded)
+        // Trial → Active: quando assinatura sai do trial e vira ativa
+        // Trial → Active: NÃO mudar aqui — esperar invoice.payment_succeeded confirmar o pagamento
+        // O Stripe muda status pra "active" antes do pagamento ser processado
         if (sub.status === "active" && user.planStatus === "trialing") {
-          // invoice.payment_succeeded vai cuidar disso — apenas log aqui
-          console.log(`[stripe-webhook] Subscription leaving trial for user ${user.id}`);
+          console.log(`[stripe-webhook] Subscription leaving trial for user ${user.id} — waiting for invoice.payment_succeeded`);
           break;
         }
 

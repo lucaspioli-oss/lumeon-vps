@@ -222,6 +222,7 @@ model Settings {
   notifQuietStart        String?
   notifQuietEnd          String?
   notifTerritoryStolen   Boolean @default(false)
+  notifPausedReason      String?   // "inactivity" = paused by system, null = active
 
   user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

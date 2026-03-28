@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
-interface DailyRow { date: string; gross: number; net: number; fees: number; count: number; adSpend: number; newSubs: number; newTrials: number; }
+interface DailyRow { date: string; gross: number; net: number; fees: number; count: number; adSpend: number; newSubs: number; newTrials: number; converted: number; }
 interface AdSpendRow { id: string; date: string; platform: string; amountBrl: number; notes?: string; }
 interface RecurringCostRow { id: string; description: string; category: string; costCents: number; notes?: string | null; }
 interface LtvScenario {
@@ -43,14 +43,16 @@ interface TrialCohortWeek {
 }
 
 interface TrialFunnelData {
-  inTrialNow: number;
-  converted: number;
-  canceledWithoutPaying: number;
   totalStarted: number;
+  inTrialNow: number;
+  canceledRenewal: number;
+  converted: number;
+  notConverted: number;
+  pastDue: number;
+  canceledWithoutPaying: number;
   conversionRate: number | null;
   churnRate: number | null;
   potentialRevenue: number;
-  canceledRenewal: number;
   byDay: { day: number; count: number }[];
   byLpOrigin: TrialByLpOrigin[];
   cohortByWeek: TrialCohortWeek[];
@@ -66,7 +68,7 @@ interface Data {
   planCounts: Record<string, number>;
   subscriptionBreakdown: SubscriptionBreakdownRow[];
   grossRevenue: number; refundAmount: number; refunds: Array<{ date: string; amountBrl: number; reason: string; isTest?: boolean }>; stripeFees: number; netRevenue: number;
-  adSpendPeriod: number; aiCostBrl: number; taxAmount: number;
+  adSpendPeriod: number; metaTaxAmount: number; adSpendWithTax: number; aiCostBrl: number; taxAmount: number;
   taxRate: number; otherCostsMonthly: number; otherCostsPeriod: number;
   netProfit: number; margin: number;
   daily: DailyRow[];
@@ -491,7 +493,7 @@ export default function RevenuePage() {
           </div>
 
           {/* ── Desempenho diário de marketing ── */}
-          {data.daily.some(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0) && (
+          {data.daily.some(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0 || d.converted > 0) && (
             <SectionCard title="Desempenho Diário de Marketing">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
@@ -499,15 +501,16 @@ export default function RevenuePage() {
                     <tr className="text-[#8A8F98] border-b border-slate-700/40">
                       <th className="text-left pb-2 pr-3 font-medium">Data</th>
                       <th className="text-right pb-2 pr-3 font-medium">Tráfego</th>
-                      <th className="text-right pb-2 pr-3 font-medium">Assinaturas</th>
+                      <th className="text-right pb-2 pr-3 font-medium">Pagantes</th>
                       <th className="text-right pb-2 pr-3 font-medium">Trials</th>
+                      <th className="text-right pb-2 pr-3 font-medium">Convertidos</th>
                       <th className="text-right pb-2 font-medium">CAC (dia)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-700/20">
                     {[...data.daily]
                       .reverse()
-                      .filter(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0)
+                      .filter(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0 || d.converted > 0)
                       .map((d) => {
                         const cac = d.adSpend > 0 && d.newSubs > 0 ? d.adSpend / d.newSubs : null;
                         return (
@@ -536,6 +539,13 @@ export default function RevenuePage() {
                                 <span className="text-slate-700">—</span>
                               )}
                             </td>
+                            <td className="py-2 pr-3 text-right">
+                              {d.converted > 0 ? (
+                                <span className="text-cyan-400 font-semibold">{d.converted}</span>
+                              ) : (
+                                <span className="text-slate-700">—</span>
+                              )}
+                            </td>
                             <td className="py-2 text-right">
                               {cac != null ? (
                                 <span className={cn("font-semibold",
@@ -556,6 +566,9 @@ export default function RevenuePage() {
                       <td className="pt-2 pr-3 text-right text-green-400 font-bold">{data.cac.newSubsInPeriod}</td>
                       <td className="pt-2 pr-3 text-right text-amber-400 font-bold">
                         {data.daily.reduce((s, d) => s + d.newTrials, 0)}
+                      </td>
+                      <td className="pt-2 pr-3 text-right text-cyan-400 font-bold">
+                        {data.daily.reduce((s, d) => s + d.converted, 0)}
                       </td>
                       <td className="pt-2 text-right">
                         {data.cac.cacPeriod != null ? (
@@ -639,6 +652,8 @@ export default function RevenuePage() {
                 { label: "Taxas Stripe", value: -data.stripeFees, color: "text-orange-400", desc: "~3,4% + R$0,60/tx" },
                 { label: "Receita Líquida", value: data.netRevenue, color: "text-green-400", desc: "após reembolsos e taxas" },
                 { label: "Gastos com Ads", value: -data.adSpendPeriod, color: "text-red-400", desc: "lançamentos manuais" },
+                { label: "Imposto Meta (13%)", value: -data.metaTaxAmount, color: "text-red-300", desc: `13% sobre ${R(data.adSpendPeriod)} em ads` },
+                { label: "Ads + Imposto Meta", value: -data.adSpendWithTax, color: "text-red-500", desc: "custo real com anúncios" },
                 { label: "Custos com IA", value: -data.aiCostBrl, color: "text-yellow-400", desc: "OpenAI período" },
                 { label: "Impostos", value: -data.taxAmount, color: "text-pink-400", desc: `${data.taxRate}% sobre líquida` },
                 { label: "Outros Custos", value: -data.otherCostsPeriod, color: "text-slate-400", desc: `custos fixos (${data.period.days}d / 30)` },
@@ -792,7 +807,8 @@ export default function RevenuePage() {
                     <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide font-medium">Resumo — {periodLabel}</p>
                     {[
                       { label: "Receita líquida Stripe", value: data.netRevenue, color: "text-white" },
-                      { label: "− Gastos ads", value: -data.adSpendPeriod, color: "text-red-400" },
+                      { label: "− Gastos com Ads", value: -data.adSpendPeriod, color: "text-red-400" },
+                      { label: "− Imposto Meta (13%)", value: -data.metaTaxAmount, color: "text-red-300" },
                       { label: "− Custos IA", value: -data.aiCostBrl, color: "text-yellow-400" },
                       { label: `− Impostos (${data.taxRate}%)`, value: -data.taxAmount, color: "text-pink-400" },
                       { label: `− Outros fixos (${data.period.days}d)`, value: -data.otherCostsPeriod, color: "text-slate-400" },
@@ -1224,31 +1240,24 @@ export default function RevenuePage() {
 
               {/* Funil visual */}
               <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {/* Iniciaram */}
-                  <div className="flex-1 min-w-28 bg-[#111827] rounded-xl p-4 text-center">
+                  <div className="bg-[#111827] rounded-xl p-4 text-center">
                     <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Iniciaram trial</p>
                     <p className="text-2xl font-bold text-white">{data.trialFunnel.totalStarted}</p>
-                    <p className="text-[10px] text-[#8A8F98] mt-1">100%</p>
                   </div>
-
-                  <ArrowRight size={14} className="text-slate-600 shrink-0" />
 
                   {/* Em trial agora */}
-                  <div className="flex-1 min-w-28 bg-[#111827] rounded-xl p-4 text-center border border-amber-500/20">
+                  <div className="bg-[#111827] rounded-xl p-4 text-center border border-amber-500/20">
                     <p className="text-[10px] text-amber-400 uppercase tracking-wide mb-1">Em trial agora</p>
                     <p className="text-2xl font-bold text-amber-400">{data.trialFunnel.inTrialNow}</p>
-                    <p className="text-[10px] text-[#8A8F98] mt-1">
-                      {data.trialFunnel.totalStarted > 0
-                        ? `${Math.round((data.trialFunnel.inTrialNow / data.trialFunnel.totalStarted) * 100)}%`
-                        : "—"}
-                    </p>
+                    {data.trialFunnel.canceledRenewal > 0 && (
+                      <p className="text-[10px] text-red-400 mt-1">{data.trialFunnel.canceledRenewal} cancelou renovação</p>
+                    )}
                   </div>
 
-                  <ArrowRight size={14} className="text-slate-600 shrink-0" />
-
                   {/* Converteram */}
-                  <div className="flex-1 min-w-28 bg-[#111827] rounded-xl p-4 text-center border border-green-500/20">
+                  <div className="bg-[#111827] rounded-xl p-4 text-center border border-green-500/20">
                     <p className="text-[10px] text-green-400 uppercase tracking-wide mb-1">Converteram</p>
                     <p className="text-2xl font-bold text-green-400">{data.trialFunnel.converted}</p>
                     <p className="text-[10px] text-[#8A8F98] mt-1">
@@ -1256,15 +1265,17 @@ export default function RevenuePage() {
                     </p>
                   </div>
 
-                  <ArrowRight size={14} className="text-slate-600 shrink-0" />
-
-                  {/* Cancelaram sem pagar */}
-                  <div className="flex-1 min-w-28 bg-[#111827] rounded-xl p-4 text-center border border-red-500/20">
-                    <p className="text-[10px] text-red-400 uppercase tracking-wide mb-1">Sem converter</p>
-                    <p className="text-2xl font-bold text-red-400">{data.trialFunnel.canceledWithoutPaying}</p>
-                    <p className="text-[10px] text-[#8A8F98] mt-1">
-                      {data.trialFunnel.churnRate != null ? `${data.trialFunnel.churnRate}%` : "—"}
-                    </p>
+                  {/* Não converteram */}
+                  <div className="bg-[#111827] rounded-xl p-4 text-center border border-red-500/20">
+                    <p className="text-[10px] text-red-400 uppercase tracking-wide mb-1">Não converteram</p>
+                    <p className="text-2xl font-bold text-red-400">{data.trialFunnel.notConverted}</p>
+                    {(data.trialFunnel.pastDue > 0 || data.trialFunnel.canceledWithoutPaying > 0) && (
+                      <div className="text-[10px] text-[#8A8F98] mt-1 space-y-0.5">
+                        {data.trialFunnel.pastDue > 0 && <p>{data.trialFunnel.pastDue} cobrança falhou</p>}
+                        {data.trialFunnel.canceledRenewal > 0 && <p>{data.trialFunnel.canceledRenewal} cancelaram renovação</p>}
+                        {data.trialFunnel.canceledWithoutPaying > 0 && <p>{data.trialFunnel.canceledWithoutPaying} canceladas</p>}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1273,7 +1284,7 @@ export default function RevenuePage() {
                   <div className="mt-4 pt-4 border-t border-slate-700/30 flex items-center justify-between flex-wrap gap-2">
                     <div>
                       <p className="text-xs text-[#8A8F98]">Taxa de conversão trial → pago</p>
-                      <p className="text-[10px] text-[#8A8F98] mt-0.5">De cada 100 pessoas no trial, <strong className="text-white">{data.trialFunnel.conversionRate}</strong> viraram pagantes</p>
+                      <p className="text-[10px] text-[#8A8F98] mt-0.5">De cada {data.trialFunnel.totalStarted} pessoas que iniciaram trial, <strong className="text-white">{data.trialFunnel.converted}</strong> pagaram</p>
                     </div>
                     <div className={cn(
                       "text-2xl font-bold px-4 py-2 rounded-xl",
@@ -1288,7 +1299,7 @@ export default function RevenuePage() {
 
                 {data.trialFunnel.totalStarted === 0 && (
                   <p className="text-xs text-[#8A8F98] text-center py-4">
-                    Nenhum dado de trial disponível ainda. Os dados serão coletados a partir dos próximos checkouts com trial.
+                    Nenhum dado de trial disponível ainda.
                   </p>
                 )}
               </div>

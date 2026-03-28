@@ -1,7 +1,7 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { type ReactNode, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { SWRConfig } from "swr";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { PomodoroProvider } from "@/contexts/pomodoro-context";
@@ -13,8 +13,14 @@ import { GamificationModals } from "@/components/gamification/gamification-modal
 import { TutorialProvider } from "@/contexts/tutorial-context";
 import { TutorialOverlay } from "@/components/tutorial/tutorial-overlay";
 import { ErrorReporter } from "@/components/error-reporter";
+import { ReactivateNotificationsModal } from "@/components/notifications/reactivate-modal";
 
 const swrFetcher = (url: string) => fetch(url).then((r) => {
+  if (r.status === 403) {
+    r.clone().json().then(b => {
+      if (b?.code === "PLAN_INACTIVE") window.location.href = "/assinatura";
+    }).catch(() => {});
+  }
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 });
@@ -22,6 +28,25 @@ const swrFetcher = (url: string) => fetch(url).then((r) => {
 export function ClientProviders({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isIsolatedPage = pathname === "/" || pathname === "/welcome" || pathname.startsWith("/welcome-") || pathname.startsWith("/quiz") || pathname.startsWith("/homepage") || pathname === "/bem-vindo";
+
+  // Global fetch interceptor: redirect to /assinatura on 403 PLAN_INACTIVE
+  useEffect(() => {
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      const res = await originalFetch(...args);
+      if (res.status === 403) {
+        try {
+          const cloned = res.clone();
+          const body = await cloned.json();
+          if (body?.code === "PLAN_INACTIVE") {
+            window.location.href = "/assinatura";
+          }
+        } catch { /* not json */ }
+      }
+      return res;
+    };
+    return () => { window.fetch = originalFetch; };
+  }, []);
 
   return (
     <SWRConfig value={{
@@ -43,6 +68,7 @@ export function ClientProviders({ children }: { children: ReactNode }) {
                     <VoiceFab />
                     <GamificationModals />
                     <TutorialOverlay />
+                    <ReactivateNotificationsModal />
                   </>
                 )}
               </TutorialProvider>

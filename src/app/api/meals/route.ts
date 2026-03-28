@@ -6,6 +6,7 @@ import { calculateLevel } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,10 +36,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const { type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;

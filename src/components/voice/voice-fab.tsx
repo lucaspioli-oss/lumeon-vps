@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useWakeWord } from "@/hooks/use-wake-word";
 import { useTTS } from "@/hooks/use-tts";
 import { cn } from "@/lib/utils";
-import { Mic, MicOff, X, HelpCircle } from "lucide-react";
+import { Mic, MicOff, X, HelpCircle, MessageCircle, Phone } from "lucide-react";
 
 type FabState =
   | "idle"
@@ -264,6 +264,7 @@ export function VoiceFab() {
 
   const [isSupported, setIsSupported] = useState(false);
   const [permErrorModal, setPermErrorModal] = useState<"mic" | "sr" | null>(null);
+  const [showSupportModal, setShowSupportModal] = useState(false);
   useEffect(() => {
     setIsSupported(
       "SpeechRecognition" in window || "webkitSpeechRecognition" in window
@@ -1259,17 +1260,56 @@ export function VoiceFab() {
       </div>
     )}
 
+    {/* ── Modal de Suporte ── */}
+    {showSupportModal && (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowSupportModal(false)}>
+        <div className="w-full max-w-sm bg-surface-card border border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="text-center space-y-2">
+            <div className="mx-auto w-12 h-12 rounded-full bg-primary-500/15 flex items-center justify-center">
+              <MessageCircle className="w-6 h-6 text-primary-400" />
+            </div>
+            <h3 className="text-base font-semibold text-zinc-100">Fale direto com o fundador</h3>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Tire suas dúvidas, dê sugestões ou peça ajuda — o contato é direto, sem robô e sem fila.
+            </p>
+          </div>
+
+          <a
+            href="https://wa.me/5511940887781?text=Olá!%20Preciso%20de%20ajuda%20com%20o%20Lumeon%20🙏"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Conversar no WhatsApp
+          </a>
+
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/40">
+            <Phone className="w-4 h-4 text-zinc-400 shrink-0" />
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Se for <span className="text-zinc-200 font-medium">urgente</span>, pode ligar direto pelo mesmo número. Estamos disponíveis em horário comercial.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setShowSupportModal(false)}
+            className="w-full py-2.5 rounded-xl bg-zinc-800/60 border border-zinc-700/50 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-600 transition-colors"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    )}
+
     <div className="fixed bottom-24 lg:bottom-6 right-4 z-[45] flex flex-col items-center gap-2">
-      {/* ── Botão de suporte via WhatsApp ── */}
-      <a
-        href="https://wa.me/5511940887781?text=Olá!%20Preciso%20de%20ajuda%20com%20o%20Lumeon%20🙏"
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Fale direto com o fundador no WhatsApp"
-        className="w-8 h-8 rounded-full bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-all duration-200"
+      {/* ── Botão de suporte ── */}
+      <button
+        onClick={() => setShowSupportModal(true)}
+        title="Precisa de ajuda?"
+        className="w-8 h-8 rounded-full bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-zinc-400 hover:text-primary-400 hover:border-primary-500/40 hover:bg-primary-500/10 transition-all duration-200"
       >
         <HelpCircle className="w-4 h-4" />
-      </a>
+      </button>
 
       {/* ── Container: always rendered, animated in/out ── */}
       <div className="relative">

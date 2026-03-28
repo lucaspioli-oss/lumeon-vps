@@ -30,6 +30,7 @@ import {
   MessageCircle,
   Bug,
   Mail,
+  WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -119,6 +120,8 @@ interface AdminData {
   users: AdminUser[];
   totalUsers: number;
   activeSubscribersCount: number;
+  planBreakdown: Record<string, number>;
+  canceledRenewalCount: number;
   page: number;
   perPage: number;
   monthlyTotals: { count: number; inputTokens: number; outputTokens: number; costCents: number };
@@ -129,6 +132,7 @@ interface AdminData {
   dailyCosts: { date: string; costCents: number }[];
   pluggyStats: {
     total: number;
+    totalItems: number;
     byStatus: Record<string, number>;
     lastSync: string | null;
   };
@@ -518,6 +522,7 @@ export default function AdminPage() {
   const [showAiCosts, setShowAiCosts] = useState(false);
   const [unreadEmailCount, setUnreadEmailCount] = useState(0);
   const [bugCount, setBugCount] = useState(0);
+  const [waDisconnected, setWaDisconnected] = useState<{ main: boolean; poolDown: string[] } | null>(null);
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [userActivity, setUserActivity] = useState<Record<string, UserActivityEvent[] | "loading">>({});
@@ -532,6 +537,31 @@ export default function AdminPage() {
       .then(r => r.json())
       .then(d => setBugCount(d.total || 0))
       .catch(() => {});
+    // WhatsApp connection status check
+    const checkWaStatus = () => {
+      Promise.all([
+        fetch("/api/admin/whatsapp").then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch("/api/admin/whatsapp/pool").then(r => r.ok ? r.json() : null).catch(() => null),
+      ]).then(([main, pool]) => {
+        const mainDown = main?.state !== "open";
+        const poolDown: string[] = [];
+        if (pool?.numbers) {
+          for (const n of pool.numbers) {
+            if (n.enabled && n.connectionState !== "open") {
+              poolDown.push(n.label || n.phone || n.id);
+            }
+          }
+        }
+        if (mainDown || poolDown.length > 0) {
+          setWaDisconnected({ main: mainDown, poolDown });
+        } else {
+          setWaDisconnected(null);
+        }
+      });
+    };
+    checkWaStatus();
+    const waInterval = setInterval(checkWaStatus, 30_000);
+    return () => clearInterval(waInterval);
   }, []);
 
   // Debounce search
@@ -783,6 +813,38 @@ export default function AdminPage() {
           </button>
         </div>
 
+        {/* ─── WhatsApp Disconnection Alert ─── */}
+        {waDisconnected && (
+          <Link
+            href="/admin/whatsapp"
+            className="block animate-pulse-slow"
+          >
+            <div className="relative overflow-hidden rounded-xl border-2 border-red-500/60 bg-red-950/40 p-4">
+              <div className="absolute inset-0 bg-gradient-to-r from-red-500/10 via-red-500/5 to-red-500/10" />
+              <div className="relative flex items-center gap-4">
+                <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center">
+                  <WifiOff className="w-6 h-6 text-red-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-base font-bold text-red-300">
+                    WhatsApp Desconectado
+                  </h3>
+                  <p className="text-sm text-red-400/80 mt-0.5">
+                    {waDisconnected.main && waDisconnected.poolDown.length > 0
+                      ? `Numero principal + ${waDisconnected.poolDown.length} numero(s) do pool desconectados`
+                      : waDisconnected.main
+                        ? "O numero principal de envio esta desconectado — notificacoes e bot pausados"
+                        : `${waDisconnected.poolDown.length} numero(s) do pool desconectados: ${waDisconnected.poolDown.join(", ")}`}
+                  </p>
+                </div>
+                <div className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs font-medium">
+                  Reconectar →
+                </div>
+              </div>
+            </div>
+          </Link>
+        )}
+
         {/* ═══════════════════════════════════════════════════════════
             1. OVERVIEW CARDS (with WoW badges)
         ═══════════════════════════════════════════════════════════ */}
@@ -844,6 +906,42 @@ export default function AdminPage() {
             <p className="text-[10px] text-zinc-600 mt-1">marcacoes de habito</p>
           </Card>
         </div>
+
+        {/* ═══════════════════════════════════════════════════════════
+            1b. SUBSCRIPTION BREAKDOWN
+        ═══════════════════════════════════════════════════════════ */}
+        {data.planBreakdown && (
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <DollarSign className="w-4 h-4 text-green-400" />
+              <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Status das Assinaturas</h2>
+            </div>
+            <div className="grid grid-cols-3 lg:grid-cols-6 gap-3">
+              {[
+                { key: "active", label: "Ativos", color: "text-green-400", bgColor: "bg-green-500/10", desc: "Pagando" },
+                { key: "trialing", label: "Em Trial", color: "text-blue-400", bgColor: "bg-blue-500/10", desc: "7 dias gratis" },
+                { key: "past_due", label: "Pagamento Falhou", color: "text-red-400", bgColor: "bg-red-500/10", desc: "Sem acesso" },
+                { key: "canceled", label: "Cancelados", color: "text-zinc-400", bgColor: "bg-zinc-500/10", desc: "Encerraram" },
+                { key: "none", label: "Sem Plano", color: "text-zinc-500", bgColor: "bg-zinc-500/5", desc: "Nunca assinaram" },
+                { key: "canceledRenewal", label: "Cancelam ao Vencer", color: "text-amber-400", bgColor: "bg-amber-500/10", desc: "Ativos, nao renovam" },
+              ].map((item) => {
+                const count = item.key === "canceledRenewal" ? data.canceledRenewalCount : (data.planBreakdown[item.key] || 0);
+                return (
+                  <div key={item.key} className={cn("rounded-lg p-3 text-center", item.bgColor)}>
+                    <p className={cn("text-2xl font-bold", item.color)}>{count}</p>
+                    <p className="text-xs font-medium text-zinc-300 mt-0.5">{item.label}</p>
+                    <p className="text-[10px] text-zinc-500">{item.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 pt-3 border-t border-zinc-800 flex items-center gap-4 text-xs text-zinc-500">
+              <span>Com acesso: <strong className="text-green-400">{(data.planBreakdown.active || 0) + (data.planBreakdown.trialing || 0)}</strong></span>
+              <span>Sem acesso: <strong className="text-red-400">{(data.planBreakdown.past_due || 0) + (data.planBreakdown.canceled || 0) + (data.planBreakdown.none || 0)}</strong></span>
+              <span>Total: <strong className="text-zinc-300">{data.totalUsers}</strong></span>
+            </div>
+          </Card>
+        )}
 
         {/* ═══════════════════════════════════════════════════════════
             V2: USER GROWTH CHART — 30 DAYS
@@ -1238,8 +1336,14 @@ export default function AdminPage() {
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     <div className="p-2.5 rounded-lg bg-zinc-800/40">
-                      <p className="text-[10px] text-zinc-500 mb-0.5">Conectados</p>
+                      <p className="text-[10px] text-zinc-500 mb-0.5">Usuários</p>
                       <p className="text-sm font-bold text-zinc-700 dark:text-zinc-200">{data.pluggyStats.total}</p>
+                    </div>
+                    <div className={cn("p-2.5 rounded-lg", data.pluggyStats.totalItems >= 18 ? "bg-red-900/30 border border-red-800/50" : "bg-zinc-800/40")}>
+                      <p className="text-[10px] text-zinc-500 mb-0.5">Contas (limite: 20)</p>
+                      <p className={cn("text-sm font-bold", data.pluggyStats.totalItems >= 18 ? "text-red-400" : "text-zinc-200")}>
+                        {data.pluggyStats.totalItems}/20
+                      </p>
                     </div>
                     {Object.entries(data.pluggyStats.byStatus).map(([status, count]) => (
                       <div key={status} className="p-2.5 rounded-lg bg-zinc-800/40">

@@ -5,6 +5,8 @@ import { AsyncMutex } from "@/lib/rate-limiter";
 import { incrementCounter } from "@/lib/metrics";
 import { getActiveDate } from "@/lib/server-date";
 import { expandEventsInRange } from "@/lib/events";
+import { getAuthedClient } from "@/lib/google-calendar";
+import { google } from "googleapis";
 import type { CalendarEvent } from "@/types";
 
 // Mutexes to prevent overlapping cron executions
@@ -100,6 +102,7 @@ async function _scheduleNotificationsForAllUsers() {
     where: {
       whatsappOptIn: true,
       whatsappVerified: true,
+      notifPausedReason: null, // skip users with paused notifications
       user: { planStatus: { in: ["active", "trialing"] } },
     },
     include: { user: true },
@@ -132,6 +135,77 @@ async function _scheduleNotificationsForAllUsers() {
   // Expand recurring events to get concrete occurrences for today
   const allEvents = expandEventsInRange(allEventsRaw as CalendarEvent[], today, today);
 
+  // Fetch Google Calendar events for users with integration
+  try {
+    const gcalIntegrations = await prisma.googleCalendarIntegration.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true },
+    });
+    const gcalUserIds = gcalIntegrations.map((g) => g.userId);
+    if (gcalUserIds.length > 0) {
+      const timeMin = new Date(today + "T00:00:00").toISOString();
+      const timeMax = new Date(today + "T23:59:59").toISOString();
+      const gcalResults = await Promise.allSettled(
+        gcalUserIds.map(async (uid) => {
+          const client = await getAuthedClient(uid);
+          if (!client) return [];
+          const calendar = google.calendar({ version: "v3", auth: client.oauth2Client });
+          const response = await calendar.events.list({
+            calendarId: client.calendarId,
+            timeMin,
+            timeMax,
+            singleEvents: true,
+            orderBy: "startTime",
+            maxResults: 50,
+          });
+          return (response.data.items || [])
+            .filter((e) => e.start && e.summary && e.start.dateTime) // skip all-day events
+            .map((e) => {
+              const startObj = new Date(e.start!.dateTime!);
+              return {
+                id: `gcal_${e.id}`,
+                title: e.summary!,
+                description: e.description || null,
+                startDate: today,
+                startTime: startObj.toTimeString().slice(0, 5),
+                endDate: today,
+                endTime: e.end?.dateTime ? new Date(e.end.dateTime).toTimeString().slice(0, 5) : startObj.toTimeString().slice(0, 5),
+                color: "#4285F4",
+                category: "google" as const,
+                recurrence: null,
+                recurrenceEnd: null,
+                weekdays: null,
+                exceptions: null,
+                userId: uid,
+                allDay: false,
+              };
+            });
+        })
+      );
+      // Collect local googleEventIds to deduplicate
+      const localGoogleIds = new Set(
+        allEventsRaw
+          .map((e) => (e as Record<string, unknown>).googleEventId as string | null)
+          .filter(Boolean)
+      );
+      for (const result of gcalResults) {
+        if (result.status !== "fulfilled") continue;
+        for (const gEvent of result.value) {
+          const rawGoogleId = gEvent.id.replace("gcal_", "");
+          if (localGoogleIds.has(rawGoogleId)) continue; // already exists locally
+          allEvents.push({
+            ...gEvent,
+            isRecurring: false,
+            originalEventId: gEvent.id,
+            occurrenceDate: today,
+          } as unknown as (typeof allEvents)[number]);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[notif] Google Calendar fetch error (non-blocking):", err);
+  }
+
   // Index by userId for O(1) lookup
   const habitsByUser = new Map<string, typeof allHabits>();
   for (const h of allHabits) {
@@ -155,7 +229,7 @@ async function _scheduleNotificationsForAllUsers() {
   const statsByUser = new Map(allStats.map((s) => [s.userId, s]));
 
   // Collect all upserts and batch them
-  const upserts: { userId: string; category: string; qualifier: string; scheduledFor: Date }[] = [];
+  const upserts: { userId: string; category: string; qualifier: string; scheduledFor: Date; payload?: Record<string, unknown> }[] = [];
 
   for (const settings of users) {
     const userId = settings.userId;
@@ -285,7 +359,14 @@ async function _scheduleNotificationsForAllUsers() {
           const scheduledFor = new Date();
           scheduledFor.setHours(Math.floor(reminderMins / 60), reminderMins % 60, 0, 0);
           if (scheduledFor > new Date()) {
-            upserts.push({ userId, category: "event_reminder", qualifier: `${event.id}:${offset}`, scheduledFor });
+            const isGcal = event.id.startsWith("gcal_");
+            upserts.push({
+              userId,
+              category: "event_reminder",
+              qualifier: `${event.id}:${offset}`,
+              scheduledFor,
+              ...(isGcal && { payload: { title: event.title, startTime: event.startTime, description: event.description || null } }),
+            });
           }
         }
       }
@@ -318,7 +399,7 @@ async function _scheduleNotificationsForAllUsers() {
   for (let i = 0; i < upserts.length; i += BATCH_SIZE) {
     const batch = upserts.slice(i, i + BATCH_SIZE);
     await Promise.all(
-      batch.map((u) => upsertSchedule(u.userId, u.category, u.qualifier || null, u.scheduledFor))
+      batch.map((u) => upsertSchedule(u.userId, u.category, u.qualifier || null, u.scheduledFor, u.payload))
     );
   }
 
@@ -354,7 +435,8 @@ async function upsertSchedule(
   userId: string,
   category: string,
   qualifier: string | null,
-  scheduledFor: Date
+  scheduledFor: Date,
+  payload?: Record<string, unknown>
 ) {
   try {
     await prisma.notificationSchedule.upsert({
@@ -371,6 +453,7 @@ async function upsertSchedule(
         category,
         qualifier: qualifier || "",
         scheduledFor,
+        ...(payload && { payload: payload as Record<string, string | null> }),
       },
       update: {},
     });
@@ -536,7 +619,7 @@ function pick(userId: string, variants: string[]): string {
 // ─── Message Builders ───────────────────────────────────
 
 async function buildMessage(
-  schedule: { userId: string; category: string; qualifier: string | null }
+  schedule: { userId: string; category: string; qualifier: string | null; payload?: unknown }
 ): Promise<{ title: string; body: string } | null> {
   // Dia do calendário (meia-noite) — para check-in, agenda, streak
   const calendarToday = todayStr();
@@ -782,11 +865,22 @@ async function buildMessage(
       const [eventId, offsetStr] = schedule.qualifier.split(":");
       const offset = parseInt(offsetStr) || 30;
       const timeLabel = offset >= 60 ? `${offset / 60}h` : `${offset}min`;
-      const event = await prisma.event.findUnique({ where: { id: eventId } });
-      if (!event) return null;
-      const etitle = event.title;
-      const etime = event.startTime;
-      const edesc = event.description ? ` — ${event.description}` : "";
+      let etitle: string;
+      let etime: string;
+      let edesc: string;
+      if (eventId.startsWith("gcal_") && schedule.payload) {
+        // Google Calendar event — data stored in payload
+        const p = schedule.payload as { title: string; startTime: string; description?: string | null };
+        etitle = p.title;
+        etime = p.startTime;
+        edesc = p.description ? ` — ${p.description}` : "";
+      } else {
+        const event = await prisma.event.findUnique({ where: { id: eventId } });
+        if (!event) return null;
+        etitle = event.title;
+        etime = event.startTime;
+        edesc = event.description ? ` — ${event.description}` : "";
+      }
       const ebody = pick(schedule.userId, [
         `📅 *${etitle}* começa em ${timeLabel} (às ${etime})${edesc}`,
         `⏰ Lembrete: *${etitle}* em ${timeLabel}! (${etime})${edesc}`,
@@ -1063,4 +1157,61 @@ export async function cleanupOldData() {
 
   // Cleanup old Lu conversation history
   await cleanupOldMessages();
+}
+
+// ─── Inactivity pause ──────────────────────────────────
+
+const INACTIVITY_DAYS = 7;
+
+export async function pauseInactiveUsers() {
+  try {
+    const cutoff = new Date(Date.now() - INACTIVITY_DAYS * 24 * 60 * 60 * 1000);
+
+    // Find users who: have notifications on, NOT already paused, inactive 7+ days, are paying
+    const inactiveSettings = await prisma.settings.findMany({
+      where: {
+        whatsappOptIn: true,
+        whatsappVerified: true,
+        notifPausedReason: null,
+        user: {
+          planStatus: { in: ["active", "trialing"] },
+          lastSeenAt: { lt: cutoff },
+        },
+      },
+      select: {
+        userId: true,
+        whatsappPhone: true,
+        user: { select: { name: true, email: true, lastSeenAt: true } },
+      },
+    });
+
+    if (inactiveSettings.length === 0) return;
+
+    console.log(`[inactivity] Found ${inactiveSettings.length} inactive users to pause`);
+
+    for (const s of inactiveSettings) {
+      try {
+        // Pause notifications
+        await prisma.settings.update({
+          where: { userId: s.userId },
+          data: { notifPausedReason: "inactivity" },
+        });
+
+        // Send one final WhatsApp message
+        if (s.whatsappPhone) {
+          const firstName = s.user.name?.split(" ")[0] || "Oi";
+          const msg = `${firstName}, percebi que você não apareceu no Lumeon nos últimos dias. Pausei suas notificações pra não ficar te incomodando. 😊\n\nQuando quiser voltar, é só abrir o app que reativo tudo pra você! Seus dados e progresso estão salvos. 💜\n\nhttps://lumeonapp.com/dash`;
+
+          const { sendTextMessage } = await import("@/lib/whatsapp");
+          await sendTextMessage(s.whatsappPhone, msg);
+        }
+
+        console.log(`[inactivity] Paused ${s.user.name} (${s.user.email}) — last seen ${s.user.lastSeenAt?.toISOString().slice(0, 10)}`);
+      } catch (err) {
+        console.error(`[inactivity] Error pausing ${s.user.email}:`, err);
+      }
+    }
+  } catch (err) {
+    console.error("[inactivity] Fatal error:", err);
+  }
 }

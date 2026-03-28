@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Coins, Flame, Shield } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Coins, Flame, Shield, Zap } from "lucide-react";
 import { getLevelInfo, formatXp } from "@/lib/levels";
 import { UserProfileMenu } from "@/components/profile/user-profile-menu";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -19,6 +20,18 @@ interface HeaderProps {
 
 export function Header({ stats, title, streakAtRisk = false, userName, userImage }: HeaderProps) {
   const levelInfo = stats ? getLevelInfo(stats.totalXp) : null;
+  const [showUpgrade, setShowUpgrade] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/stripe/status")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data && !data.active && data.status !== "active") {
+          setShowUpgrade(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Prepara dados para o UserProfileMenu
   const userProfileData = stats
@@ -51,6 +64,15 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
             )}
           </div>
           <div className="flex items-center gap-2">
+            {showUpgrade && (
+              <Link
+                href="/assinatura"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-primary-600 text-white text-sm font-semibold shadow-sm shadow-primary-500/30 hover:from-primary-600 hover:to-primary-700 transition-all"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Upgrade
+              </Link>
+            )}
             <MessageBell />
             <NotificationBell />
             {userProfileData && <UserProfileMenu user={userProfileData} />}
@@ -69,7 +91,18 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
               </Link>
               <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h1>
             </div>
-            {userProfileData && <UserProfileMenu user={userProfileData} />}
+            <div className="flex items-center gap-1.5">
+              {showUpgrade && (
+                <Link
+                  href="/assinatura"
+                  className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-primary-600 text-white text-xs font-semibold shadow-sm shadow-primary-500/30"
+                >
+                  <Zap className="w-3 h-3" />
+                  Upgrade
+                </Link>
+              )}
+              {userProfileData && <UserProfileMenu user={userProfileData} />}
+            </div>
           </div>
         ) : (
           <div className="space-y-2">
@@ -107,6 +140,15 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
 
               {/* Actions */}
               <div className="flex items-center gap-1.5 flex-shrink-0">
+                {showUpgrade && (
+                  <Link
+                    href="/assinatura"
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-primary-600 text-white text-xs font-semibold shadow-sm shadow-primary-500/30"
+                  >
+                    <Zap className="w-3 h-3" />
+                    Upgrade
+                  </Link>
+                )}
                 <MessageBell />
                 <NotificationBell />
                 {userProfileData && <UserProfileMenu user={userProfileData} />}

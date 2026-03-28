@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { REWARDS, getStreakMultiplier } from "@/lib/constants";
-import { auth } from "@/lib/auth";
 import { checkLevelUp, calculateLevel } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { touchLastSeen } from "@/lib/last-seen";
 import { calculateStreaks } from "@/lib/streak";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     touchLastSeen(session.user.id);
 

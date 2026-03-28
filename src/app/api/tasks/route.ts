@@ -5,6 +5,7 @@ import { REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { touchLastSeen } from "@/lib/last-seen";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function GET(request: NextRequest) {
   try {
@@ -60,10 +61,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const { title, type, priority, time, description, tag, subtasks, recurrence } = body;

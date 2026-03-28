@@ -383,6 +383,70 @@ function DesktopMockupVideo({ src, className }: { src: string; className?: strin
   );
 }
 
+function HeroDesktopMockup({ src }: { src: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [transform, setTransform] = useState("perspective(1200px) rotateY(-8deg) rotateX(2deg)");
+  const [isHovered, setIsHovered] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMounted(true), 100);
+    return () => clearTimeout(t);
+  }, []);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    const rotateY = x * 12;
+    const rotateX = -y * 8;
+    setTransform(`perspective(1200px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) scale(1.02)`);
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    setIsHovered(false);
+    setTransform("perspective(1200px) rotateY(-8deg) rotateX(2deg)");
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseMove={handleMouseMove}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        transform: mounted ? transform : "perspective(1200px) rotateY(-30deg) rotateX(8deg) scale(0.85)",
+        transition: isHovered ? "transform 0.1s ease-out" : "transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)",
+        transformStyle: "preserve-3d",
+      }}
+      className="will-change-transform"
+    >
+      <div className={cn(
+        "relative rounded-xl overflow-hidden shadow-2xl",
+        isHovered ? "shadow-primary-500/20" : "shadow-black/40",
+        "transition-shadow duration-300"
+      )}>
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-[#1a1a2e]">
+          <div className="flex gap-1.5">
+            <div className="w-3 h-3 rounded-full bg-red-500/70" />
+            <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
+            <div className="w-3 h-3 rounded-full bg-green-500/70" />
+          </div>
+          <div className="flex-1 mx-4">
+            <div className="h-6 bg-white/5 rounded-md flex items-center px-3">
+              <Lock size={10} className="text-green-400 mr-1.5" />
+              <span className="text-[11px] text-[#8A8F98]">lumeonapp.com</span>
+            </div>
+          </div>
+        </div>
+        <video src={src} autoPlay loop muted playsInline className="w-full h-auto block" />
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  MID CTA                                                             */
 /* ------------------------------------------------------------------ */
@@ -1548,6 +1612,7 @@ export function LandingClientJ() {
       @keyframes pricingGlow { 0%,100%{box-shadow:0 0 20px rgba(139,92,246,0.1)} 50%{box-shadow:0 0 30px rgba(139,92,246,0.25),0 0 60px rgba(139,92,246,0.1)} }
       @keyframes floatSlow { 0%,100%{transform:translateY(0px)} 50%{transform:translateY(-10px)} }
       @keyframes luPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,46,159,0.4)} 50%{box-shadow:0 0 0 12px rgba(255,46,159,0)} }
+      @keyframes fadeIn { from{opacity:0} to{opacity:1} }
       .scrollbar-hide::-webkit-scrollbar{display:none}
       .scrollbar-hide{-ms-overflow-style:none;scrollbar-width:none}
     `;
@@ -1587,40 +1652,38 @@ export function LandingClientJ() {
 
       {/* WhatsApp float removido na welcome-j */}
 
+      {/* ── Logo centralizado no topo ── */}
+      <div className="flex justify-center pt-8 pb-4">
+        <Image src="/logo-lumeon.png" alt="Lumeon" width={160} height={48} className="h-8 w-auto" />
+      </div>
+
       {/* ============================================================ */}
       {/*  HERO                                                          */}
       {/* ============================================================ */}
-      <section id="hero" className="relative pt-16 pb-8 px-6">
+      <section id="hero" className="relative pt-8 pb-8 px-6">
         <div className="relative z-10 max-w-6xl mx-auto">
-          <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center gap-10 lg:gap-16">
 
             {/* Left — copy */}
             <div className="w-full lg:w-[48%] text-center lg:text-left">
               <FadeIn>
                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary-500/10 border border-primary-500/30 rounded-full text-primary-400 text-sm mb-6">
                   <Sparkles size={16} />
-                  <span>Para quem já desinstalou 11 apps de hábitos</span>
+                  <span>Para quem precisa de disciplina!</span>
                 </div>
               </FadeIn>
 
               <FadeIn delay={80}>
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-5">
-                  Hábitos registrados, compromissos na agenda, finanças no controle.{" "}
-                  <AnimatedGradientText>Controle em segundos por áudio no WhatsApp.</AnimatedGradientText>
+                  5 minutos por dia. Hábitos, finanças, agenda, alimentação...{" "}
+                  <AnimatedGradientText>Tudo controlado por áudio no WhatsApp.</AnimatedGradientText>
                 </h1>
               </FadeIn>
 
               <FadeIn delay={120}>
                 <p className="text-xl sm:text-2xl text-[#C4B5FD] font-medium mb-6 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                  Sua rotina inteira em um só lugar, com uma assistente no WhatsApp que não te deixa sumir!
+                  O Lumeon junta tudo e te manda lembretes no WhatsApp na hora certa!
                 </p>
-              </FadeIn>
-
-              <FadeIn delay={160}>
-                <div className="text-base text-[#8A8F98] mb-6 max-w-xl mx-auto lg:mx-0 space-y-3 leading-relaxed">
-                  <p>Chega de alternar entre 7 apps que não se falam. O Lumeon junta tudo e te manda lembrete no WhatsApp na hora certa — remédio, compromisso, hábito esquecido. Nos dias em que você some, ele não some.</p>
-                  <p>Tirou foto do almoço? Calorias estimadas. Completou um hábito? XP sobe. Gastou no cartão? Já aparece categorizado. <span className="text-white font-medium">Tudo se conecta. E quando a motivação cai, o sistema segura.</span></p>
-                </div>
               </FadeIn>
 
               <FadeIn delay={220}>
@@ -1662,10 +1725,10 @@ export function LandingClientJ() {
               </FadeIn>
             </div>
 
-            {/* Right — product video */}
-            <FadeIn delay={300} className="w-full lg:w-[52%]">
-              <DesktopMockupVideo src="/screenshots/dashboard-desktop.mp4" />
-            </FadeIn>
+            {/* Right — product video (3D interactive) */}
+            <div className="w-full lg:w-[52%]" style={{ opacity: 0, animation: "fadeIn 0.6s ease-out 0.3s forwards" }}>
+              <HeroDesktopMockup src="/screenshots/dashboard-desktop.mp4" />
+            </div>
           </div>
 
           {/* Trust logos */}

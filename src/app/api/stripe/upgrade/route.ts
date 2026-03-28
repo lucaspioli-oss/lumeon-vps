@@ -30,7 +30,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Assinatura não elegível para upgrade" }, { status: 400 });
   }
 
-  if (isActive && user.plan === plan) {
+  if (isTrialing) {
+    // Trial → pago: redireciona para Stripe Checkout (cobra lá, webhook atualiza DB)
+    return NextResponse.json({ checkout: true });
+  }
+
+  if (user.plan === plan) {
     return NextResponse.json({ error: "Você já está neste plano" }, { status: 400 });
   }
 
@@ -43,37 +48,20 @@ export async function POST(request: NextRequest) {
 
   const newPriceId = PRICE_IDS[plan as PlanInterval];
 
-  if (isTrialing) {
-    // Trial: só troca o preço da assinatura, SEM encerrar o trial agora.
-    // O trial corre até o fim natural → Stripe cobra o novo plano → webhook atualiza o DB.
-    await stripe.subscriptions.update(user.stripeSubId, {
-      items: [{ id: currentItemId, price: newPriceId }],
-      proration_behavior: "none",
-    });
+  // Plano ativo: troca imediata com prorateamento
+  await stripe.subscriptions.update(user.stripeSubId, {
+    items: [{ id: currentItemId, price: newPriceId }],
+    proration_behavior: "create_prorations",
+  });
 
-    // Salva apenas o novo plano — planStatus continua "trialing" até o pagamento confirmar
-    await prisma.user.update({
-      where: { id: session.user.id },
-      data: { plan: plan as PlanInterval, pendingPlan: null },
-    });
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + PLAN_DAYS[plan as PlanInterval]);
 
-    console.log(`[upgrade] User ${session.user.id}: trial → plano ${plan} agendado (trial mantido até expirar)`);
-  } else {
-    // Plano ativo: troca imediata com prorateamento
-    await stripe.subscriptions.update(user.stripeSubId, {
-      items: [{ id: currentItemId, price: newPriceId }],
-      proration_behavior: "create_prorations",
-    });
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: { plan: plan as PlanInterval, planStatus: "active", planExpiresAt: expiresAt, pendingPlan: null },
+  });
 
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + PLAN_DAYS[plan as PlanInterval]);
-
-    await prisma.user.update({
-      where: { id: session.user.id },
-      data: { plan: plan as PlanInterval, planStatus: "active", planExpiresAt: expiresAt, pendingPlan: null },
-    });
-
-    console.log(`[upgrade] User ${session.user.id}: ${user.plan} → ${plan} (imediato)`);
-  }
+  console.log(`[upgrade] User ${session.user.id}: ${user.plan} → ${plan} (imediato)`);
   return NextResponse.json({ success: true, plan });
 }

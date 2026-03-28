@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth"
 import { isAdmin } from "@/lib/admin"
 import { NextResponse } from "next/server"
 
-export default auth((req) => {
+export default auth(async (req) => {
   const isLoggedIn = !!req.auth
   const { pathname } = req.nextUrl
 
@@ -46,9 +46,8 @@ export default auth((req) => {
     }
   }
 
-  // Paywall: redireciona para /assinatura se plano nao esta ativo
+  // Paywall: verifica plano direto no DB (não depende do JWT que pode ficar stale)
   if (isLoggedIn && !isPublicRoute) {
-    const planStatus = (req.auth?.user as Record<string, unknown>)?.planStatus as string | null
     const admin = isAdmin(req.auth?.user?.email)
 
     // Rotas isentas do paywall
@@ -61,12 +60,39 @@ export default auth((req) => {
       || pathname.startsWith("/api/admin")
       || pathname === "/settings"
       || pathname.startsWith("/api/settings")
+      || pathname.startsWith("/api/onboarding")
+      || pathname.startsWith("/api/health")
+      || pathname.startsWith("/api/errors")
       || hasCheckoutParam
 
-    if (!admin && !paywallExempt && planStatus !== "active" && planStatus !== "trialing") {
-      return NextResponse.redirect(new URL("/assinatura", req.url))
-    }
+    if (!admin && !paywallExempt) {
+      // Fetch DB plan status directly (works in Edge runtime, unlike Prisma)
+      const userId = (req.auth?.user as Record<string, unknown>)?.id as string | undefined
+      let planStatus = (req.auth?.user as Record<string, unknown>)?.planStatus as string | null
 
+      if (userId) {
+        try {
+          const checkUrl = new URL(`/api/internal/plan-check?uid=${userId}`, req.url)
+          const res = await fetch(checkUrl, { cache: "no-store" })
+          if (res.ok) {
+            const { status } = await res.json()
+            if (status) planStatus = status
+          }
+        } catch {
+          // Fallback to JWT planStatus if fetch fails
+        }
+      }
+
+      if (planStatus !== "active" && planStatus !== "trialing") {
+        if (pathname.startsWith("/api/")) {
+          return NextResponse.json(
+            { error: "Plano inativo", code: "PLAN_INACTIVE" },
+            { status: 403 }
+          )
+        }
+        return NextResponse.redirect(new URL("/assinatura", req.url))
+      }
+    }
   }
 
   return NextResponse.next()

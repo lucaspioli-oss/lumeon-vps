@@ -66,6 +66,18 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Sync email change to Stripe customer
+    if (newEmail && newEmail.toLowerCase().trim() !== originalEmail.toLowerCase().trim()) {
+      const stripeCustomerId = checkoutSession.customer as string;
+      if (stripeCustomerId) {
+        await stripe.customers.update(stripeCustomerId, {
+          email: finalEmail,
+        }).catch(err => {
+          console.error("[onboarding/setup] Failed to update Stripe customer email:", err);
+        });
+      }
+    }
+
     return NextResponse.json({ ok: true, userId: user.id, email: finalEmail });
   } catch (error) {
     console.error("Onboarding setup error:", error);

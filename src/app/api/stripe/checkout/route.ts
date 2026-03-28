@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
         select: { email: true, stripeCustomerId: true, planStatus: true },
       });
 
-      if (user?.planStatus === "active" || user?.planStatus === "trialing") {
+      if (user?.planStatus === "active") {
         return NextResponse.json({ error: "Você já tem um plano ativo" }, { status: 409 });
       }
 

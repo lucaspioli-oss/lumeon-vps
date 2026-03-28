@@ -60,6 +60,16 @@ export async function register() {
           setInterval(() => {
             cleanupOldData().catch(console.error);
           }, 60 * 60 * 1000); // every 1h
+
+          // Dunning: check past_due users and send payment recovery messages
+          const runDunning = () => import("@/lib/dunning").then(m => m.processDunning()).catch(console.error);
+          runDunning();
+          setInterval(runDunning, 6 * 60 * 60 * 1000); // every 6h
+
+          // Inactivity: pause notifications for users inactive 7+ days
+          const runInactivity = () => import("@/lib/notification-engine").then(m => m.pauseInactiveUsers()).catch(console.error);
+          setTimeout(runInactivity, 30 * 1000); // 30s after startup
+          setInterval(runInactivity, 24 * 60 * 60 * 1000); // every 24h
         };
 
         // Wait for connection then start cron

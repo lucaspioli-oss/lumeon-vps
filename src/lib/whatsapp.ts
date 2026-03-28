@@ -695,9 +695,3 @@ export async function downloadAudio(msg: proto.IWebMessageInfo): Promise<Buffer>
   const stream = await downloadMediaMessage(msg, "buffer", {});
   return stream as Buffer;
 }
-
-export async function downloadMedia(msg: proto.IWebMessageInfo): Promise<Buffer> {
-  if (!wa.sock) throw new Error("WhatsApp not connected");
-  const stream = await downloadMediaMessage(msg, "buffer", {});
-  return stream as Buffer;
-}

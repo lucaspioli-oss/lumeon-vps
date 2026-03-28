@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { CreditCard, Check, Sparkles, ArrowRight, LogOut, Settings, Zap, Clock } from "lucide-react";
+import { CreditCard, Check, Sparkles, ArrowRight, Zap, Clock } from "lucide-react";
 
 type PlanStatus = {
   plan: string | null;
@@ -63,7 +63,7 @@ export default function AssinaturaPage() {
           if (data?.active || data?.status === "trialing") {
             if (pollRef.current) clearInterval(pollRef.current);
             setWaitingActivation(false);
-            router.replace("/");
+            router.replace("/dash");
           }
         });
       }, 2000);
@@ -118,7 +118,7 @@ export default function AssinaturaPage() {
       if (data.success) {
         setUpgradeSuccess(true);
         await fetchStatus();
-        setTimeout(() => router.push("/"), 2000);
+        setTimeout(() => router.push("/dash"), 2000);
       } else {
         setActionError(data.error || "Erro ao fazer upgrade. Tente novamente.");
         setActionLoading(false);
@@ -206,7 +206,7 @@ export default function AssinaturaPage() {
               </p>
             )}
             <p className="text-sm text-[#8A8F98]">
-              Faça upgrade para liberar o Open Finance e continuar com acesso completo após o trial.
+              Ative seu plano agora para liberar o Open Finance e garantir acesso completo.
             </p>
           </div>
         )}
@@ -273,25 +273,29 @@ export default function AssinaturaPage() {
             </h2>
 
             <div className="flex gap-2 mb-6">
-              {(canUpgrade ? availablePlans : PLANS).map(({ key, label, price, per, badge, badgeColor }) => (
-                <button
-                  key={key}
-                  onClick={() => setBillingCycle(key)}
-                  className={cn(
-                    "flex-1 relative p-3 rounded-xl border text-center transition-all duration-200",
-                    billingCycle === key
-                      ? "border-primary-500 bg-primary-500/10 ring-1 ring-primary-500/50"
-                      : "border-slate-700/60 bg-surface-card hover:border-primary-500/40",
-                  )}
-                >
-                  {badge && (
-                    <span className={cn("absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 text-white text-[10px] font-bold rounded-full", badgeColor)}>{badge}</span>
-                  )}
-                  <p className="text-xs text-[#8A8F98] mb-1">{label}</p>
-                  <p className="text-sm font-bold">{price}</p>
-                  <p className="text-[10px] text-[#8A8F98]">{per}</p>
-                </button>
-              ))}
+              {(canUpgrade ? availablePlans : PLANS).map(({ key, label, price, per, badge, badgeColor }) => {
+                // Para trialing: remove badge "Trial grátis" do mensal, nenhum card fica desabilitado
+                const displayBadge = isTrialing && key === "monthly" ? null : badge;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setBillingCycle(key)}
+                    className={cn(
+                      "flex-1 relative p-3 rounded-xl border text-center transition-all duration-200",
+                      billingCycle === key
+                        ? "border-primary-500 bg-primary-500/10 ring-1 ring-primary-500/50"
+                        : "border-slate-700/60 bg-surface-card hover:border-primary-500/40",
+                    )}
+                  >
+                    {displayBadge && (
+                      <span className={cn("absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 text-white text-[10px] font-bold rounded-full", badgeColor)}>{displayBadge}</span>
+                    )}
+                    <p className="text-xs text-[#8A8F98] mb-1">{label}</p>
+                    <p className="text-sm font-bold">{price}</p>
+                    <p className="text-[10px] text-[#8A8F98]">{per}</p>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="space-y-2 mb-6">
@@ -319,7 +323,7 @@ export default function AssinaturaPage() {
               ) : canUpgrade ? (
                 <>
                   <Zap size={18} />
-                  {isTrialing ? "Fazer upgrade agora" : "Upgrade imediato"}
+                  {isTrialing ? "Ativar plano agora" : "Upgrade imediato"}
                   <ArrowRight size={18} />
                 </>
               ) : (
@@ -332,11 +336,17 @@ export default function AssinaturaPage() {
             </button>
 
             <p className="text-center text-xs text-[#8A8F98] mt-3">
-              {billingCycle === "quarterly"
+              {isTrialing
+                ? billingCycle === "quarterly"
+                  ? "R$74,90 cobrado agora. Trial encerrado imediatamente. Cancele quando quiser."
+                  : billingCycle === "annual"
+                  ? "R$238,80 cobrado agora. Trial encerrado imediatamente. Cancele quando quiser."
+                  : "R$29,90 cobrado agora. Trial encerrado imediatamente. Cancele quando quiser."
+                : billingCycle === "quarterly"
                 ? "R$74,90 cobrado a cada 3 meses. Cancele quando quiser."
                 : billingCycle === "annual"
                 ? "R$238,80 cobrado anualmente. Cancele quando quiser."
-                : "R$29,90/mês. " + (isTrialing ? "Trial gratuito de 7 dias incluído." : "Cancele quando quiser.")}
+                : "R$29,90/mês. Cancele quando quiser."}
             </p>
 
             {actionError && (
@@ -357,20 +367,13 @@ export default function AssinaturaPage() {
         )}
 
         {/* Footer */}
-        <div className="flex items-center justify-center gap-4 pt-4 border-t border-slate-700/30">
+        <div className="flex items-center justify-center pt-4 border-t border-slate-700/30">
           <button
-            onClick={() => router.push("/settings")}
+            onClick={() => router.push("/dash")}
             className="flex items-center gap-1.5 text-sm text-[#8A8F98] hover:text-white transition-colors"
           >
-            <Settings size={14} />
-            Configurações
-          </button>
-          <button
-            onClick={() => { window.location.href = "/api/auth/signout"; }}
-            className="flex items-center gap-1.5 text-sm text-[#8A8F98] hover:text-white transition-colors"
-          >
-            <LogOut size={14} />
-            Sair
+            <ArrowRight size={14} className="rotate-180" />
+            Voltar ao app
           </button>
         </div>
       </div>

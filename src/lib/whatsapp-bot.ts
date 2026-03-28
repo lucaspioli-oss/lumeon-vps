@@ -1,6 +1,6 @@
 import { proto } from "@whiskeysockets/baileys";
 import { prisma } from "@/lib/db";
-import { sendMessageToJid, downloadAudio, downloadMedia } from "@/lib/whatsapp";
+import { sendMessageToJid, downloadAudio } from "@/lib/whatsapp";
 import { getUserContext, getSystemPrompt, generateTextResponse, resolveWeekdayInActions, resolveRelativeDateInActions } from "@/lib/user-context";
 import { getActiveDate, getServerDate, getServerYesterday } from "@/lib/server-date";
 import { calculateLevel } from "@/lib/levels";
@@ -33,19 +33,34 @@ interface PendingDeletion {
 }
 const pendingDeletions = new Map<string, PendingDeletion>();
 
-// Pending photo meal estimate — keyed by userId
-interface PendingMealEstimate {
-  items: { name: string; estimatedPortion: string; caloriesKcal: number; macros: { proteinG: number; carbsG: number; fatG: number } }[];
-  totals: { caloriesKcal: number; macros: { proteinG: number; carbsG: number; fatG: number } };
-  suggestedQuality: string;
-  description?: string;
-  expiresAt: number;
+// Dedup: track processed message IDs to prevent reprocessing on reconnect/history sync
+const processedMessageIds = new Set<string>();
+const MAX_PROCESSED_IDS = 500;
+
+function wasAlreadyProcessed(msgId: string): boolean {
+  if (processedMessageIds.has(msgId)) return true;
+  processedMessageIds.add(msgId);
+  // Cleanup oldest entries when set gets too large
+  if (processedMessageIds.size > MAX_PROCESSED_IDS) {
+    const iter = processedMessageIds.values();
+    for (let i = 0; i < 200; i++) {
+      const val = iter.next().value;
+      if (val) processedMessageIds.delete(val);
+    }
+  }
+  return false;
 }
-const pendingMealEstimates = new Map<string, PendingMealEstimate>();
 
 export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: string) {
   const phone = jid.replace("@s.whatsapp.net", "");
   if (!phone || phone.length < 10) return;
+
+  // Dedup: skip messages already processed (prevents reprocessing on reconnect)
+  const msgId = msg.key?.id;
+  if (msgId && wasAlreadyProcessed(msgId)) {
+    console.log(`[whatsapp-bot] Skipping duplicate message ${msgId} from ${phone}`);
+    return;
+  }
 
   console.log(`[whatsapp-bot] Message received from ${phone}`);
 
@@ -68,17 +83,10 @@ export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: str
   const text = extractText(msg);
   const audioMsg = msg.message?.audioMessage;
 
-  const imageMsg = msg.message?.imageMessage;
-
   if (text && text.trim().length > 0) {
     // Text message — add immediately to queue
     queue.texts.push(text.trim());
     resetDebounce(phone);
-  } else if (imageMsg) {
-    // Image message — estimate meal from photo
-    handlePhotoEstimate(msg, phone, queue, imageMsg.caption || undefined).catch((err) => {
-      console.error("[whatsapp-bot] Photo estimate error:", err);
-    });
   } else if (audioMsg) {
     // Audio message — transcribe in background, add to queue when done
     queue.pendingTranscriptions++;
@@ -163,149 +171,6 @@ async function transcribeAndQueue(msg: proto.IWebMessageInfo, phone: string) {
   }
 }
 
-async function saveMealFromEstimate(userId: string, estimate: PendingMealEstimate): Promise<string> {
-  const date = getServerDate();
-  const now = new Date();
-  const hour = now.getHours() - 3; // BRT offset (server is UTC)
-  const adjustedHour = hour < 0 ? hour + 24 : hour;
-
-  // Auto-detect meal type based on time of day
-  let mealType: string;
-  if (adjustedHour < 10) mealType = "breakfast";
-  else if (adjustedHour < 14) mealType = "lunch";
-  else if (adjustedHour < 17) mealType = "snack";
-  else mealType = "dinner";
-
-  const t = estimate.totals;
-
-  try {
-    const meal = await prisma.meal.create({
-      data: {
-        date,
-        type: mealType,
-        quality: estimate.suggestedQuality || "ok",
-        note: estimate.description || "Estimativa por foto (WhatsApp)",
-        caloriesKcal: t.caloriesKcal,
-        proteinG: t.macros.proteinG,
-        carbsG: t.macros.carbsG,
-        fatG: t.macros.fatG,
-        estimateSource: "photo",
-        estimateJson: estimate as unknown as Record<string, unknown>,
-        userId,
-        items: {
-          create: estimate.items.map((item) => ({
-            name: item.name,
-            portion: item.estimatedPortion,
-            caloriesKcal: item.caloriesKcal,
-            proteinG: item.macros.proteinG,
-            carbsG: item.macros.carbsG,
-            fatG: item.macros.fatG,
-          })),
-        },
-      },
-    });
-
-    // XP
-    const stats = await prisma.userStats.findUnique({ where: { userId } });
-    if (stats) {
-      const newXp = stats.totalXp + REWARDS.MEAL_REGISTER.xp;
-      const { level, title } = calculateLevel(newXp);
-      await prisma.userStats.update({
-        where: { userId },
-        data: { totalXp: { increment: REWARDS.MEAL_REGISTER.xp }, level, title },
-      });
-      logAudit({ userId, action: "xp_earn", amount: REWARDS.MEAL_REGISTER.xp, field: "totalXp", before: stats.totalXp, after: newXp, source: "whatsapp", detail: `Refeição por foto: ${mealType}` }).catch(() => {});
-    }
-
-    const mealLabels: Record<string, string> = {
-      breakfast: "Café da manhã",
-      lunch: "Almoço",
-      dinner: "Jantar",
-      snack: "Lanche",
-    };
-    return `${mealLabels[mealType]} registrado! 🍽️📸 ${t.caloriesKcal} kcal +${REWARDS.MEAL_REGISTER.xp} XP`;
-  } catch (err: unknown) {
-    if (err && typeof err === "object" && "code" in err && (err as { code: string }).code === "P2002") {
-      const mealLabels: Record<string, string> = { breakfast: "café da manhã", lunch: "almoço", dinner: "jantar", snack: "lanche" };
-      return `Você já registrou ${mealLabels[mealType] || "essa refeição"} hoje! ⚠️`;
-    }
-    throw err;
-  }
-}
-
-async function handlePhotoEstimate(
-  msg: proto.IWebMessageInfo,
-  phone: string,
-  queue: UserQueue,
-  caption?: string,
-) {
-  // Resolve user
-  let userId = queue.userId;
-  if (!userId) {
-    const user = await prisma.user.findFirst({
-      where: { whatsappPhone: phone, whatsappVerified: true },
-      select: { id: true },
-    });
-    if (!user) return;
-    userId = user.id;
-    queue.userId = userId;
-  }
-
-  try {
-    await sendMessageToJid(queue.jid, "📸 Analisando sua refeição...");
-
-    const buffer = await downloadMedia(msg);
-    const imageBase64 = `data:image/jpeg;base64,${buffer.toString("base64")}`;
-
-    const { estimateFromPhoto } = await import("@/server/meals/estimateFromPhoto");
-    const { result, usage } = await estimateFromPhoto({
-      imageBase64,
-      description: caption,
-      plateSize: "medium",
-    });
-
-    // Log AI usage
-    logAiUsage({
-      userId,
-      type: "meal_estimate_photo",
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      metadata: { source: "whatsapp" },
-    }).catch(() => {});
-
-    // Format response
-    const itemLines = result.items.map(
-      (i) => `• ${i.name} (${i.estimatedPortion}) — ${i.caloriesKcal} kcal`
-    );
-    const t = result.totals;
-    const quality = result.suggestedQuality;
-    const qualityEmoji = quality === "healthy" ? "🥗" : quality === "heavy" ? "🍔" : "🍽️";
-
-    let response = `${qualityEmoji} *Estimativa da refeição:*\n\n`;
-    response += itemLines.join("\n");
-    response += `\n\n*Total: ${t.caloriesKcal} kcal*`;
-    response += `\nProteína: ${t.macros.proteinG}g | Carbs: ${t.macros.carbsG}g | Gordura: ${t.macros.fatG}g`;
-    response += `\n\n✅ Deseja registrar essa refeição? Responda *sim* ou *não*.`;
-
-    // Save pending estimate for confirmation
-    pendingMealEstimates.set(userId, {
-      items: result.items,
-      totals: t,
-      suggestedQuality: quality || "ok",
-      description: caption,
-      expiresAt: Date.now() + 5 * 60 * 1000, // 5 min
-    });
-
-    await sendMessageToJid(queue.jid, response);
-  } catch (err) {
-    console.error("[whatsapp-bot] Photo estimate error:", err);
-    await sendMessageToJid(
-      queue.jid,
-      "Não consegui analisar a foto 😕 Tente enviar outra imagem mais nítida, ou descreva a refeição por texto."
-    );
-  }
-}
-
 function resetDebounce(phone: string) {
   const queue = queues.get(phone);
   if (!queue) return;
@@ -368,6 +233,21 @@ async function processQueue(phone: string) {
     const mergedText = batchTexts.join("\n");
     console.log(`[whatsapp-bot] Processing batch of ${batchSize} message(s) for ${phone}: "${mergedText}"`);
 
+    // Block commands for past_due users (payment failed)
+    const userPlan = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { planStatus: true, name: true },
+    });
+    if (userPlan?.planStatus === "past_due") {
+      const firstName = userPlan.name?.split(" ")[0] || "Oi";
+      await sendMessageToJid(jid,
+        `${firstName}, seu acesso ao Lumeon está pausado porque não conseguimos processar o pagamento do seu plano. 😕\n\n` +
+        `Para voltar a usar, atualize seu meio de pagamento:\nhttps://lumeonapp.com/assinatura\n\n` +
+        `Precisa de ajuda? Fala com a gente: https://wa.me/5511940887781`
+      );
+      return;
+    }
+
     // Check for pending delete confirmation
     const pendingDel = pendingDeletions.get(userId);
     if (pendingDel) {
@@ -391,32 +271,6 @@ async function processQueue(phone: string) {
         }
         // Neither yes nor no → clear pending and continue
         pendingDeletions.delete(userId);
-      }
-    }
-
-    // Check for pending meal photo estimate confirmation
-    const pendingMeal = pendingMealEstimates.get(userId);
-    if (pendingMeal) {
-      if (Date.now() > pendingMeal.expiresAt) {
-        pendingMealEstimates.delete(userId);
-      } else {
-        const normalized = mergedText.toLowerCase().trim();
-        if (/^(sim|confirma|s|yes|pode|bora|isso|confirmo|ok|isso mesmo|pode ser|registra|salva|adiciona)$/i.test(normalized)) {
-          pendingMealEstimates.delete(userId);
-          const confirmResult = await saveMealFromEstimate(userId, pendingMeal);
-          await sendMessageToJid(jid, confirmResult);
-          prisma.settings.updateMany({ where: { userId }, data: { activityVersion: { increment: 1 } } }).catch(() => {});
-          saveMessages({ userId, channel: "whatsapp", userMessage: mergedText, assistantMessage: confirmResult, actions: [{ type: "meal" }] }).catch(() => {});
-          return;
-        } else if (/^(n[aã]o|nao|cancela|nope|deixa|para|negativo|n)$/i.test(normalized)) {
-          pendingMealEstimates.delete(userId);
-          const cancelResult = "Ok, refeição descartada! ✅";
-          await sendMessageToJid(jid, cancelResult);
-          saveMessages({ userId, channel: "whatsapp", userMessage: mergedText, assistantMessage: cancelResult, actions: null }).catch(() => {});
-          return;
-        }
-        // Neither yes nor no → clear pending and continue normally
-        pendingMealEstimates.delete(userId);
       }
     }
 
@@ -451,25 +305,20 @@ async function processQueue(phone: string) {
       }
     }
 
-    // Deduplicate toggle_habit actions that resolve to the same habit (especially medicines)
+    // Deduplicate toggle_habit actions that resolve to the same habit
     if (actions.filter(a => a.type === "toggle_habit").length > 1) {
       const userHabits = await prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, category: true } });
       const seenIds = new Set<string>();
-      let medicineSeen = false;
       for (let i = actions.length - 1; i >= 0; i--) {
         const a = actions[i];
         if (a.type !== "toggle_habit" || typeof a.habitName !== "string") continue;
         const match = findBestMatch(userHabits.map(h => ({ id: h.id, name: h.name })), a.habitName as string);
         if (!match) continue;
-        const hab = userHabits.find(h => h.id === match.id);
-        if (hab?.category === "medicine") {
-          if (medicineSeen) { actions.splice(i, 1); continue; }
-          medicineSeen = true;
-          a.habitName = match.name; // Use full exact name
-        } else if (seenIds.has(match.id)) {
+        if (seenIds.has(match.id)) {
           actions.splice(i, 1);
         } else {
           seenIds.add(match.id);
+          a.habitName = match.name; // Normalize to exact name
         }
       }
     }
@@ -841,12 +690,8 @@ async function execToggleHabit(userId: string, habitName: string, targetDate?: s
     }
   }
 
-  // When ANY medicine is toggled, mark ALL medicine habits at once
-  if (isMedicine) {
-    const medicines = habits.filter((h) => h.category === "medicine");
-    const checkInPrefix = autoCheckedIn ? "Check-in automático feito! ☀️\n" : "";
-    return await execToggleAllMedicines(userId, medicines, date, dateLabel, isToday, checkInPrefix);
-  }
+  // Medicine: mark only the SPECIFIC medicine identified, not all
+  // execToggleAllMedicines is only called from the generic fallback (Camada 1) above
 
   // Check existing completion
   const existing = await prisma.completion.findFirst({
@@ -2241,25 +2086,20 @@ export async function processMessageTest(
     }
   }
 
-  // Deduplicate toggle_habit actions that resolve to the same habit (especially medicines)
+  // Deduplicate toggle_habit actions that resolve to the same habit
   if (actions.filter(a => a.type === "toggle_habit").length > 1) {
     const userHabits = await prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, category: true } });
     const seenIds = new Set<string>();
-    let medicineSeen = false;
     for (let i = actions.length - 1; i >= 0; i--) {
       const a = actions[i];
       if (a.type !== "toggle_habit" || typeof a.habitName !== "string") continue;
       const match = findBestMatch(userHabits.map(h => ({ id: h.id, name: h.name })), a.habitName as string);
       if (!match) continue;
-      const hab = userHabits.find(h => h.id === match.id);
-      if (hab?.category === "medicine") {
-        if (medicineSeen) { actions.splice(i, 1); continue; }
-        medicineSeen = true;
-        a.habitName = match.name;
-      } else if (seenIds.has(match.id)) {
+      if (seenIds.has(match.id)) {
         actions.splice(i, 1);
       } else {
         seenIds.add(match.id);
+        a.habitName = match.name;
       }
     }
   }

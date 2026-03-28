@@ -198,28 +198,6 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
     );
   }
 
-  // Manutenção — Open Finance temporariamente indisponível para usuários pagos
-  if (planStatus === "active") {
-    return (
-      <Card className="p-6 border border-orange-800/30">
-        <div className="text-center space-y-4">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-orange-900/20 flex items-center justify-center">
-            <Landmark className="w-7 h-7 text-orange-400" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold text-zinc-100">Open Finance — Em manutenção</h3>
-            <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-              Desculpe pelo transtorno! Estamos com instabilidades nessa funcionalidade.
-              Em breve estará disponível novamente.
-            </p>
-          </div>
-          <p className="text-xs text-zinc-500">
-            Enquanto isso, você pode registrar suas transações manualmente.
-          </p>
-        </div>
-      </Card>
-    );
-  }
 
   // Loading
   if (enabled === null || loading) {
@@ -300,15 +278,17 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
         </Card>
       )}
 
-      {/* Connect button */}
-      <Button
-        onClick={handleConnectNew}
-        className="w-full gap-2"
-        variant={items.length > 0 ? "secondary" : "primary"}
-      >
-        <Plus className="w-4 h-4" />
-        {items.length > 0 ? "Conectar Outro Banco" : "Conectar Banco"}
-      </Button>
+      {/* Connect button — max 2 contas */}
+      {items.length < 2 && (
+        <Button
+          onClick={handleConnectNew}
+          className="w-full gap-2"
+          variant={items.length > 0 ? "secondary" : "primary"}
+        >
+          <Plus className="w-4 h-4" />
+          {items.length > 0 ? "Conectar Outro Banco" : "Conectar Banco"}
+        </Button>
+      )}
 
       {/* Connect Widget — used for both new connections and credit card reconnection */}
       <PluggyConnectModal

@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, Suspense } from "react";
-import { useSession } from "next-auth/react";
+import { useSession, SessionProvider } from "next-auth/react";
 import { captureUtms } from "@/lib/utm";
 
 declare global {
@@ -74,7 +74,16 @@ function PageViewTracker() {
   return null;
 }
 
-/** Adicionar uma vez no layout raiz */
+/** Wrapper com SessionProvider para uso no layout raiz */
+export function FacebookPixelWrapper() {
+  return (
+    <SessionProvider>
+      <FacebookPixel />
+    </SessionProvider>
+  );
+}
+
+/** Componente interno que usa useSession */
 export function FacebookPixel() {
   const sessionResult = useSession?.(); const session = sessionResult?.data ?? null;
 

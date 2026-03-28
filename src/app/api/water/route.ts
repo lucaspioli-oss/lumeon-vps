@@ -6,6 +6,7 @@ import { checkLevelUp } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // GET - Obter consumo de água de uma data
 export async function GET(request: NextRequest) {
@@ -49,10 +50,9 @@ export async function GET(request: NextRequest) {
 // POST - Adicionar água
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const { milliliters } = body;

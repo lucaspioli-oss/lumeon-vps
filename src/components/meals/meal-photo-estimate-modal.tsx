@@ -228,7 +228,6 @@ export function MealPhotoEstimateModal({ isOpen, onClose, onApply }: MealPhotoEs
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 className="hidden"
                 onChange={handleFileChange}
               />

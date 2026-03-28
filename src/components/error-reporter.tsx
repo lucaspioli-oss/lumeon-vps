@@ -5,13 +5,17 @@ import { useEffect } from "react";
 // Evita enviar o mesmo erro múltiplas vezes por sessão
 const reported = new Set<string>();
 
-function isExtensionError(message: string, stack?: string): boolean {
+function isIgnoredError(message: string, stack?: string): boolean {
   const s = `${message} ${stack || ""}`;
-  return s.includes("chrome-extension://") || s.includes("moz-extension://") || s.includes("safari-extension://");
+  // Browser extensions
+  if (s.includes("chrome-extension://") || s.includes("moz-extension://") || s.includes("safari-extension://")) return true;
+  // Instagram/TikTok/Facebook in-app browser internals
+  if (s.includes("webkit.messageHandlers") || s.includes("__firefox__") || s.includes("_TikTok")) return true;
+  return false;
 }
 
 function report(message: string, stack?: string) {
-  if (isExtensionError(message, stack)) return;
+  if (isIgnoredError(message, stack)) return;
   const key = `${message}::${(stack || "").slice(0, 100)}`;
   if (reported.has(key)) return;
   reported.add(key);

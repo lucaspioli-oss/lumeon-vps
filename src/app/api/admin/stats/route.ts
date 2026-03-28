@@ -497,6 +497,14 @@ export async function GET(request: NextRequest) {
     const totalUsersCount = await prisma.user.count();
     const activeSubscribersCount = await prisma.user.count({ where: { planStatus: "active" } });
 
+    // Subscription breakdown by planStatus
+    const planBreakdownRaw = await prisma.user.groupBy({ by: ["planStatus"], _count: true });
+    const planBreakdown: Record<string, number> = {};
+    for (const row of planBreakdownRaw) {
+      planBreakdown[row.planStatus || "none"] = row._count;
+    }
+    const canceledRenewalCount = await prisma.user.count({ where: { canceledRenewal: true, planStatus: "active" } });
+
     // ─── V2: Daily registrations (user growth) ───
     const dailyRegistrations = ((dailyRegistrationsRaw as { date: Date; count: number }[]) || []).map((row) => ({
       date: row.date instanceof Date ? row.date.toISOString().split("T")[0] : String(row.date),
@@ -614,7 +622,7 @@ export async function GET(request: NextRequest) {
         transactionCount: transactionCountMap.get(u.id) ?? 0,
         modules: modulesMap.get(u.id) || [],
       })),
-      totalUsers, activeSubscribersCount, page, perPage,
+      totalUsers, activeSubscribersCount, planBreakdown, canceledRenewalCount, page, perPage,
       monthlyTotals: {
         count: monthlyTotals._count.id,
         inputTokens: monthlyTotals._sum.inputTokens ?? 0,
@@ -628,7 +636,12 @@ export async function GET(request: NextRequest) {
         costCents: allTimeTotals._sum.costCents ?? 0,
       },
       activeToday, active7d, active30d, dailyCosts,
-      pluggyStats: { total: pluggyTotalUsers, byStatus: pluggyStatusMap, lastSync: pluggyLastSync?.lastSyncAt?.toISOString() || null },
+      pluggyStats: {
+        total: pluggyTotalUsers,
+        totalItems: Object.values(pluggyStatusMap).reduce((a, b) => a + b, 0),
+        byStatus: pluggyStatusMap,
+        lastSync: pluggyLastSync?.lastSyncAt?.toISOString() || null,
+      },
       abuseFlags, recentLogs,
       totalHabits, completionsToday,
       featureAdoption: {

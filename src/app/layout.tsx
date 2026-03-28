@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import { AppChrome } from "@/components/layout/app-chrome";
 import { DynamicBackground } from "@/components/ui/dynamic-background";
 import { ClientProviders } from "@/components/providers/client-providers";
-import { FacebookPixel } from "@/components/analytics/facebook-pixel";
+import { FacebookPixelWrapper } from "@/components/analytics/facebook-pixel";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { auth } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
@@ -69,7 +69,7 @@ export default async function RootLayout({
             alt=""
           />
         </noscript>
-        <FacebookPixel />
+        <FacebookPixelWrapper />
         <GoogleAnalytics />
         <DynamicBackground />
         <ClientProviders>

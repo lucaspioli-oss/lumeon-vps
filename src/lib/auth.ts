@@ -66,8 +66,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.planStatus = isExpired ? "expired" : (dbUser?.planStatus || null)
           token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
           token.planRefreshedAt = now
-        } catch {
-          // Keep existing token data on error
+        } catch (err) {
+          console.error("[auth] JWT plan refresh failed:", err instanceof Error ? err.message : err)
         }
       } else if (token.onboardingCompleted === false && token.id) {
         // Re-lê onboardingCompleted a cada request enquanto não completou —
