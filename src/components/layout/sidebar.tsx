@@ -55,7 +55,7 @@ export function Sidebar({ isAdmin }: SidebarProps) {
   const isDark = colorMode === "dark";
   const [hovered, setHovered] = useState(false);
 
-  const publicRoutes = ["/welcome", "/login", "/cadastro", "/bem-vindo", "/assinatura", "/manutencao", "/checkout-sucesso"];
+  const publicRoutes = ["/welcome", "/login", "/cadastro", "/bem-vindo", "/assinatura", "/checkout-sucesso"];
   if (publicRoutes.includes(pathname) || pathname.startsWith("/quiz") || pathname.startsWith("/lp")) return null;
 
   const isTabRoute = !!PATH_TO_TAB[pathname];

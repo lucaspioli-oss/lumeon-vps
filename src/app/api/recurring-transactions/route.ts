@@ -1,142 +1,138 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
+import {
+  recurringCreateSchema,
+  recurringUpdateSchema,
+} from "@/lib/validations/finance";
+import {
+  parseQuery,
+  requireAuth,
+  serverError,
+  withValidation,
+} from "@/lib/api-helpers";
+import { z } from "zod";
 
 // GET /api/recurring-transactions — Lista transações recorrentes
 export async function GET() {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const authed = await requireAuth();
+  if (!authed.ok) return authed.response;
 
+  try {
     const recurring = await prisma.recurringTransaction.findMany({
-      where: { userId: session.user.id },
+      where: { userId: authed.session.user.id },
       include: { category: true },
       orderBy: { dayOfMonth: "asc" },
     });
-
     return NextResponse.json(recurring);
   } catch (error) {
-    console.error("Error fetching recurring transactions:", error);
-    return NextResponse.json({ error: "Failed to fetch" }, { status: 500 });
+    return serverError("fetch recurring transactions", error);
   }
 }
 
 // POST /api/recurring-transactions — Cria uma transação recorrente
-export async function POST(request: NextRequest) {
+export const POST = withValidation(
+  recurringCreateSchema,
+  async (data, session) => {
+    try {
+      const userId = session.user.id;
+
+      const category = await prisma.category.findFirst({
+        where: {
+          id: data.categoryId,
+          OR: [{ userId }, { isDefault: true }],
+        },
+        select: { id: true },
+      });
+      if (!category) {
+        return NextResponse.json(
+          { error: "Categoria não encontrada" },
+          { status: 404 },
+        );
+      }
+
+      // O form já cria a transação do mês corrente. A recorrência vale a partir
+      // do próximo mês — marcamos lastGenerated com o mês atual para o cron pular.
+      const currentMonth = getServerDate().substring(0, 7);
+
+      const recurring = await prisma.recurringTransaction.create({
+        data: {
+          type: data.type,
+          amount: data.amount,
+          note: data.note ?? null,
+          dayOfMonth: data.dayOfMonth,
+          categoryId: data.categoryId,
+          userId,
+          active: data.active ?? true,
+          lastGenerated: currentMonth,
+        },
+        include: { category: true },
+      });
+
+      return NextResponse.json(recurring, { status: 201 });
+    } catch (error) {
+      return serverError("create recurring transaction", error);
+    }
+  },
+);
+
+const recurringPutSchema = recurringUpdateSchema.extend({
+  id: z.string().min(1),
+});
+
+// PUT /api/recurring-transactions — Toggle ativo/inativo ou editar
+export const PUT = withValidation(recurringPutSchema, async (data, session) => {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const existing = await prisma.recurringTransaction.findFirst({
+      where: { id: data.id, userId: session.user.id },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { type, amount, note, categoryId, dayOfMonth } = body;
-
-    if (!type || !amount || !categoryId || !dayOfMonth) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
-    const day = Math.min(Math.max(1, parseInt(dayOfMonth)), 31);
-
-    // O form já cria a transação do mês corrente. A recorrência vale a partir
-    // do próximo mês — marcamos lastGenerated com o mês atual para o cron pular.
-    const currentMonth = getServerDate().substring(0, 7);
-
-    const recurring = await prisma.recurringTransaction.create({
+    const updated = await prisma.recurringTransaction.update({
+      where: { id: data.id },
       data: {
-        type,
-        amount: parseFloat(amount),
-        note: note || null,
-        dayOfMonth: day,
-        categoryId,
-        userId: session.user.id,
-        lastGenerated: currentMonth,
+        ...(data.active !== undefined ? { active: data.active } : {}),
+        ...(data.type !== undefined ? { type: data.type } : {}),
+        ...(data.amount !== undefined ? { amount: data.amount } : {}),
+        ...(data.note !== undefined ? { note: data.note ?? null } : {}),
+        ...(data.categoryId !== undefined
+          ? { categoryId: data.categoryId }
+          : {}),
+        ...(data.dayOfMonth !== undefined
+          ? { dayOfMonth: data.dayOfMonth }
+          : {}),
       },
       include: { category: true },
     });
-
-    return NextResponse.json(recurring, { status: 201 });
-  } catch (error) {
-    console.error("Error creating recurring transaction:", error);
-    return NextResponse.json({ error: "Failed to create" }, { status: 500 });
-  }
-}
-
-// PUT /api/recurring-transactions — Toggle ativo/inativo ou editar
-export async function PUT(request: NextRequest) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await request.json();
-    const { id, active, type, amount, note, categoryId, dayOfMonth } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: "Missing id" }, { status: 400 });
-    }
-
-    const existing = await prisma.recurringTransaction.findFirst({
-      where: { id, userId: session.user.id },
-    });
-
-    if (!existing) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    const data: Record<string, unknown> = {};
-    if (typeof active === "boolean") data.active = active;
-    if (type) data.type = type;
-    if (amount) data.amount = parseFloat(amount);
-    if (note !== undefined) data.note = note || null;
-    if (categoryId) data.categoryId = categoryId;
-    if (dayOfMonth) data.dayOfMonth = Math.min(Math.max(1, parseInt(dayOfMonth)), 31);
-
-    const updated = await prisma.recurringTransaction.update({
-      where: { id },
-      data,
-      include: { category: true },
-    });
-
     return NextResponse.json(updated);
   } catch (error) {
-    console.error("Error updating recurring transaction:", error);
-    return NextResponse.json({ error: "Failed to update" }, { status: 500 });
+    return serverError("update recurring transaction", error);
   }
-}
+});
 
-// DELETE /api/recurring-transactions — Remove uma transação recorrente
+// DELETE /api/recurring-transactions?id=... — Remove
 export async function DELETE(request: NextRequest) {
+  const authed = await requireAuth();
+  if (!authed.ok) return authed.response;
+
+  const query = parseQuery(
+    request,
+    z.object({ id: z.string().min(1, "Missing id") }),
+  );
+  if (!query.ok) return query.response;
+
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json({ error: "Missing id" }, { status: 400 });
-    }
-
     const existing = await prisma.recurringTransaction.findFirst({
-      where: { id, userId: session.user.id },
+      where: { id: query.data.id, userId: authed.session.user.id },
     });
-
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-
-    await prisma.recurringTransaction.delete({ where: { id } });
-
+    await prisma.recurringTransaction.delete({ where: { id: query.data.id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Error deleting recurring transaction:", error);
-    return NextResponse.json({ error: "Failed to delete" }, { status: 500 });
+    return serverError("delete recurring transaction", error);
   }
 }

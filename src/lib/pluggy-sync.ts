@@ -1,5 +1,6 @@
 import { pluggyClient } from "./pluggy";
 import { prisma } from "./db";
+import { withSyncLock } from "./finance/sync-lock";
 import type { Item, Account, Transaction as PluggyTx, Loan } from "pluggy-sdk";
 
 /**
@@ -287,57 +288,62 @@ async function waitForItemReady(pluggyItemId: string): Promise<boolean> {
 
 /**
  * Sync completo: Item → Accounts → Transactions de todas as contas → Loans → AI Classify
+ *
+ * Serializa execuções concorrentes para o mesmo pluggyItemId via mutex —
+ * webhook + sync manual não rodam ao mesmo tempo e não geram duplicatas.
  */
 export async function fullSync(pluggyItemId: string): Promise<void> {
-  // 0. Aguardar item ficar pronto (se ainda processando)
-  await waitForItemReady(pluggyItemId);
+  return withSyncLock(pluggyItemId, async () => {
+    // 0. Aguardar item ficar pronto (se ainda processando)
+    await waitForItemReady(pluggyItemId);
 
-  // 1. Sync item status
-  await syncItem(pluggyItemId);
+    // 1. Sync item status
+    await syncItem(pluggyItemId);
 
-  // 2. Sync accounts
-  await syncAccounts(pluggyItemId);
+    // 2. Sync accounts
+    await syncAccounts(pluggyItemId);
 
-  // 3. Sync transactions de cada conta
-  const localItem = await prisma.pluggyItem.findUnique({
-    where: { pluggyItemId },
-    include: { accounts: true },
-  });
+    // 3. Sync transactions de cada conta
+    const localItem = await prisma.pluggyItem.findUnique({
+      where: { pluggyItemId },
+      include: { accounts: true },
+    });
 
-  if (!localItem) return;
+    if (!localItem) return;
 
-  for (const account of localItem.accounts) {
-    await syncTransactions(account.pluggyAccountId);
-  }
-
-  // 4. Sync loans
-  try {
-    await syncLoans(pluggyItemId);
-  } catch (err) {
-    console.error("[fullSync] Loan sync error (non-blocking):", err);
-  }
-
-  // 5. Atualiza lastSyncAt do item
-  await prisma.pluggyItem.update({
-    where: { pluggyItemId },
-    data: { lastSyncAt: new Date() },
-  });
-
-  // 6. Classificar transações via IA (async, não bloqueia)
-  try {
-    const { classifyTransactions } = await import("@/lib/ai-classify");
-    const { classified, usage } = await classifyTransactions(localItem.userId);
-    if (usage.inputTokens > 0) {
-      const { logAiUsage } = await import("@/lib/ai-usage");
-      await logAiUsage({
-        userId: localItem.userId,
-        type: "transaction_classify",
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        metadata: { classifiedCount: classified },
-      });
+    for (const account of localItem.accounts) {
+      await syncTransactions(account.pluggyAccountId);
     }
-  } catch (err) {
-    console.error("[fullSync] AI classify error (non-blocking):", err);
-  }
+
+    // 4. Sync loans
+    try {
+      await syncLoans(pluggyItemId);
+    } catch (err) {
+      console.error("[fullSync] Loan sync error (non-blocking):", err);
+    }
+
+    // 5. Atualiza lastSyncAt do item
+    await prisma.pluggyItem.update({
+      where: { pluggyItemId },
+      data: { lastSyncAt: new Date() },
+    });
+
+    // 6. Classificar transações via IA (async, não bloqueia)
+    try {
+      const { classifyTransactions } = await import("@/lib/ai-classify");
+      const { classified, usage } = await classifyTransactions(localItem.userId);
+      if (usage.inputTokens > 0) {
+        const { logAiUsage } = await import("@/lib/ai-usage");
+        await logAiUsage({
+          userId: localItem.userId,
+          type: "transaction_classify",
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          metadata: { classifiedCount: classified },
+        });
+      }
+    } catch (err) {
+      console.error("[fullSync] AI classify error (non-blocking):", err);
+    }
+  });
 }

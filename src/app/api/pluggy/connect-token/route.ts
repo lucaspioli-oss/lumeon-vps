@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { pluggyClient } from "@/lib/pluggy";
 import { prisma } from "@/lib/db";
 import { ensureWebhookRegistered } from "@/lib/pluggy-webhook-setup";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 /**
  * POST /api/pluggy/connect-token
@@ -16,7 +17,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
     }
 
-    // Verificar feature flag
+    // Open Finance temporariamente desabilitado em todo o app
+    if (!OPEN_FINANCE_ENABLED) {
+      return NextResponse.json(
+        {
+          error:
+            "A integração com Open Finance está temporariamente desativada. Em breve voltaremos!",
+        },
+        { status: 503 },
+      );
+    }
+
+    // Verificar feature flag por usuário
     const settings = await prisma.settings.findUnique({
       where: { userId: session.user.id },
     });

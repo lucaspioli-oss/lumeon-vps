@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { getEffectiveType, matchCreditCardRefunds } from "@/lib/pluggy-filter";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 export async function GET(request: NextRequest) {
   try {
@@ -107,26 +108,28 @@ export async function GET(request: NextRequest) {
       orderBy: { date: "asc" },
     });
 
-    // 2. Pluggy transactions (only unlinked to avoid double-counting)
-    const pluggyTransactions = await prisma.pluggyTransaction.findMany({
-      where: {
-        transactionId: null,
-        date: {
-          gte: startDateStr,
-          ...(endDate ? { lte: endDate } : {}),
-        },
-        pluggyAccount: {
-          pluggyItem: {
-            userId: session.user.id,
-            status: { not: "DISCONNECTED" },
+    // 2. Pluggy transactions — Open Finance está temporariamente desabilitado.
+    const pluggyTransactions = OPEN_FINANCE_ENABLED
+      ? await prisma.pluggyTransaction.findMany({
+          where: {
+            transactionId: null,
+            date: {
+              gte: startDateStr,
+              ...(endDate ? { lte: endDate } : {}),
+            },
+            pluggyAccount: {
+              pluggyItem: {
+                userId: session.user.id,
+                status: { not: "DISCONNECTED" },
+              },
+            },
           },
-        },
-      },
-      include: {
-        pluggyAccount: { select: { subtype: true } },
-      },
-      orderBy: { date: "asc" },
-    });
+          include: {
+            pluggyAccount: { select: { subtype: true } },
+          },
+          orderBy: { date: "asc" },
+        })
+      : [];
 
     // Normalize into a unified format
     interface NormalizedTx {

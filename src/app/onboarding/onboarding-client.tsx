@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 interface OnboardingClientProps {
   userName: string;
@@ -187,13 +188,15 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
                 enabled={mealPlanEnabled}
                 onToggle={() => setMealPlanEnabled(!mealPlanEnabled)}
               />
-              <FeatureToggle
-                icon={<Landmark className="w-5 h-5" />}
-                title="Open Finance"
-                description="Conecte suas contas bancárias para importar transações"
-                enabled={openFinanceEnabled}
-                onToggle={() => setOpenFinanceEnabled(!openFinanceEnabled)}
-              />
+              {OPEN_FINANCE_ENABLED && (
+                <FeatureToggle
+                  icon={<Landmark className="w-5 h-5" />}
+                  title="Open Finance"
+                  description="Conecte suas contas bancárias para importar transações"
+                  enabled={openFinanceEnabled}
+                  onToggle={() => setOpenFinanceEnabled(!openFinanceEnabled)}
+                />
+              )}
             </div>
 
             <div className="flex gap-3">

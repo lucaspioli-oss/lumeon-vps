@@ -12,6 +12,7 @@ import { BalanceLineChart } from "@/components/finance/balance-line-chart";
 import { IncomeExpenseBarChart } from "@/components/finance/income-expense-bar-chart";
 import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
 import { OpenFinanceSection } from "@/components/finance/open-finance-section";
+import { OpenFinancePausedBanner } from "@/components/finance/open-finance-paused-banner";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -77,26 +78,36 @@ interface GroupData {
   subcategories: CategoryData[];
 }
 
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
+
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "insights", title: "Insights", description: "Insights do período" },
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
   { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
-  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
-  { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
-  { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
+  ...(OPEN_FINANCE_ENABLED
+    ? ([
+        { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
+        { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
+        { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
+      ] as PageSection[])
+    : []),
 ];
 
 const FINANCE_LEFT_SECTIONS: PageSection[] = [
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
   { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
-  { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
+  ...(OPEN_FINANCE_ENABLED
+    ? ([{ id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" }] as PageSection[])
+    : []),
 ];
 
 const FINANCE_RIGHT_SECTIONS: PageSection[] = [
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
-  { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
+  ...(OPEN_FINANCE_ENABLED
+    ? ([{ id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" }] as PageSection[])
+    : []),
 ];
 
 type PeriodType = "today" | "day" | "week" | "thismonth" | "month" | "year" | "custom";
@@ -683,14 +694,16 @@ export default function FinancePage() {
             >
               <Sparkles className="w-5 h-5 text-primary-400 group-hover:text-primary-300" />
             </button>
-            <button
-              onClick={handleSyncAll}
-              disabled={syncing}
-              className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
-              title="Sincronizar dados bancários"
-            >
-              <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
-            </button>
+            {OPEN_FINANCE_ENABLED && (
+              <button
+                onClick={handleSyncAll}
+                disabled={syncing}
+                className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
+                title="Sincronizar dados bancários"
+              >
+                <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
+              </button>
+            )}
             <button
               onClick={toggleHidden}
               className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
@@ -708,6 +721,13 @@ export default function FinancePage() {
             </Button>
           </div>
         </div>
+
+        {/* Open Finance pausado — banner informativo dismissible */}
+        {!OPEN_FINANCE_ENABLED && (
+          <div className="mb-6">
+            <OpenFinancePausedBanner />
+          </div>
+        )}
 
         {/* Period selector */}
         <div className="mb-6">
@@ -732,7 +752,7 @@ export default function FinancePage() {
           </SortablePageGrid>
 
           {/* Full-width: Bank Transactions */}
-          {sectionWidgets["bank-transactions"]}
+          {OPEN_FINANCE_ENABLED && sectionWidgets["bank-transactions"]}
         </div>
 
         {/* Mobile: single-column sortable layout */}

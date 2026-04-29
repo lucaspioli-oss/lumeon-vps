@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { isInternalTransaction } from "@/lib/pluggy-filter";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 // Simple in-memory cache (per-user, 120s TTL)
 export const creditCardsCache = new Map<string, { data: unknown; expiresAt: number }>();
@@ -67,6 +68,11 @@ export async function GET() {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    }
+
+    // Open Finance temporariamente desabilitado — sem cartões para retornar.
+    if (!OPEN_FINANCE_ENABLED) {
+      return NextResponse.json({ cards: [], openFinanceDisabled: true });
     }
 
     // Check cache

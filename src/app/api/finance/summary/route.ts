@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { getEffectiveType, matchCreditCardRefunds } from "@/lib/pluggy-filter";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 // GET /api/finance/summary - Resumo financeiro (manual + Pluggy mesclados)
 // Params: period (today|day|week|month|year), month (YYYY-MM)
@@ -119,75 +120,43 @@ export async function GET(request: NextRequest) {
     }
 
     // === 2. Period income/expense (Pluggy transactions, unlinked only) ===
-    const pluggyTransactions = await prisma.pluggyTransaction.findMany({
-      where: {
-        transactionId: null,
-        date: dateFilter,
-        pluggyAccount: {
-          pluggyItem: {
-            userId: session.user.id,
-            status: { not: "DISCONNECTED" },
-          },
-        },
-      },
-      include: {
-        pluggyAccount: { select: { subtype: true } },
-      },
-    });
-
-    // Pre-compute credit card refund matching
-    const refundMap = matchCreditCardRefunds(
-      pluggyTransactions.map((pt) => ({
-        id: pt.id,
-        type: pt.type,
-        description: pt.description,
-        amount: pt.amount,
-        date: pt.date,
-        status: pt.status,
-        category: pt.category,
-        pluggyAccountId: pt.pluggyAccountId,
-        pluggyAccount: pt.pluggyAccount,
-      }))
-    );
-
+    // Open Finance está temporariamente desabilitado — não agregamos PluggyTransaction.
     let loanExpense = 0;
     let loanIncome = 0;
+    let bankBalance = 0;
 
-    for (const pt of pluggyTransactions) {
-      // Check refund matching override first
-      const matchOverride = refundMap.get(pt.id);
-      let effType: "income" | "expense" | "refund" | null;
-      if (matchOverride === "refund") {
-        effType = "refund";
-      } else if (matchOverride === "credit_adjustment") {
-        effType = null; // neutral — exclude
-      } else {
-        effType = getEffectiveType({
+    if (OPEN_FINANCE_ENABLED) {
+      const pluggyTransactions = await prisma.pluggyTransaction.findMany({
+        where: {
+          transactionId: null,
+          date: dateFilter,
+          pluggyAccount: {
+            pluggyItem: {
+              userId: session.user.id,
+              status: { not: "DISCONNECTED" },
+            },
+          },
+        },
+        include: {
+          pluggyAccount: { select: { subtype: true } },
+        },
+      });
+
+      const refundMap = matchCreditCardRefunds(
+        pluggyTransactions.map((pt) => ({
+          id: pt.id,
           type: pt.type,
-          category: pt.category,
           description: pt.description,
           amount: pt.amount,
-          accountSubtype: pt.pluggyAccount.subtype,
-        });
-      }
+          date: pt.date,
+          status: pt.status,
+          category: pt.category,
+          pluggyAccountId: pt.pluggyAccountId,
+          pluggyAccount: pt.pluggyAccount,
+        })),
+      );
 
-      const isLoan = pt.category === "Loans" || pt.category === "Loans and financing";
-      if (effType === "income") {
-        totalIncome += Math.abs(pt.amount);
-        if (isLoan) loanIncome += Math.abs(pt.amount);
-      } else if (effType === "expense") {
-        totalExpense += Math.abs(pt.amount);
-        if (isLoan) loanExpense += Math.abs(pt.amount);
-      } else if (effType === "refund") {
-        // Refunds reduce total expenses (net out the original purchase)
-        totalExpense -= Math.abs(pt.amount);
-      }
-      // effType === null → internal or credit_adjustment, skip
-    }
-
-    if (todayInRange) {
       for (const pt of pluggyTransactions) {
-        if (pt.date !== today) continue;
         const matchOverride = refundMap.get(pt.id);
         let effType: "income" | "expense" | "refund" | null;
         if (matchOverride === "refund") {
@@ -203,37 +172,67 @@ export async function GET(request: NextRequest) {
             accountSubtype: pt.pluggyAccount.subtype,
           });
         }
-        if (effType === "expense") {
-          todayExpense += Math.abs(pt.amount);
+
+        const isLoan = pt.category === "Loans" || pt.category === "Loans and financing";
+        if (effType === "income") {
+          totalIncome += Math.abs(pt.amount);
+          if (isLoan) loanIncome += Math.abs(pt.amount);
+        } else if (effType === "expense") {
+          totalExpense += Math.abs(pt.amount);
+          if (isLoan) loanExpense += Math.abs(pt.amount);
         } else if (effType === "refund") {
-          todayExpense -= Math.abs(pt.amount);
+          totalExpense -= Math.abs(pt.amount);
         }
       }
+
+      if (todayInRange) {
+        for (const pt of pluggyTransactions) {
+          if (pt.date !== today) continue;
+          const matchOverride = refundMap.get(pt.id);
+          let effType: "income" | "expense" | "refund" | null;
+          if (matchOverride === "refund") {
+            effType = "refund";
+          } else if (matchOverride === "credit_adjustment") {
+            effType = null;
+          } else {
+            effType = getEffectiveType({
+              type: pt.type,
+              category: pt.category,
+              description: pt.description,
+              amount: pt.amount,
+              accountSubtype: pt.pluggyAccount.subtype,
+            });
+          }
+          if (effType === "expense") {
+            todayExpense += Math.abs(pt.amount);
+          } else if (effType === "refund") {
+            todayExpense -= Math.abs(pt.amount);
+          }
+        }
+      }
+
+      const bankAccounts = await prisma.pluggyAccount.findMany({
+        where: {
+          type: "BANK",
+          pluggyItem: {
+            userId: session.user.id,
+            status: { not: "DISCONNECTED" },
+          },
+        },
+        select: { balance: true },
+      });
+      bankBalance = bankAccounts.reduce((sum, a) => sum + a.balance, 0);
     }
 
     // Resultado do período
     const periodBalance = totalIncome - totalExpense;
 
     // === 3. SALDO ATUAL (not period-dependent) ===
-    // Bank balance = sum of all connected BANK account balances
-    const bankAccounts = await prisma.pluggyAccount.findMany({
-      where: {
-        type: "BANK",
-        pluggyItem: {
-          userId: session.user.id,
-          status: { not: "DISCONNECTED" },
-        },
-      },
-      select: { balance: true },
-    });
-
-    const bankBalance = bankAccounts.reduce((sum, a) => sum + a.balance, 0);
-
-    // Manual-only balance = all manual transactions NOT linked to Pluggy
+    // Saldo manual = soma de todas as transações manuais
     const allManualTransactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
-        pluggyTransaction: { is: null },
+        ...(OPEN_FINANCE_ENABLED ? { pluggyTransaction: { is: null } } : {}),
       },
       select: { type: true, amount: true },
     });
@@ -242,7 +241,7 @@ export async function GET(request: NextRequest) {
       return sum + (t.type === "income" ? t.amount : -t.amount);
     }, 0);
 
-    // Total real balance = bank + manual
+    // Saldo total = bank (Pluggy) + manual
     const currentBalance = bankBalance + manualBalance;
 
     return NextResponse.json({

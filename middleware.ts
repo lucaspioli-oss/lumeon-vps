@@ -7,7 +7,7 @@ export default auth(async (req) => {
   const { pathname } = req.nextUrl
 
   // Rotas publicas que nao precisam de autenticacao
-  const publicRoutes = ["/", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/manutencao", "/privacidade", "/termos", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo"]
+  const publicRoutes = ["/", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/privacidade", "/termos", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo"]
 
   // /cadastro foi removido — redireciona para /
   if (pathname === "/cadastro") {

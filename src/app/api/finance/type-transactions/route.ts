@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { getEffectiveType } from "@/lib/pluggy-filter";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 // GET /api/finance/type-transactions?type=income|expense&period=...&month=...
 export async function GET(request: NextRequest) {
@@ -131,30 +132,31 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 2. Pluggy transactions (unlinked only)
-    // Fetch all types — getEffectiveType determines actual income/expense/refund
-    const pluggyTransactions = await prisma.pluggyTransaction.findMany({
-      where: {
-        transactionId: null,
-        date: dateFilter,
-        pluggyAccount: {
-          pluggyItem: {
-            userId: session.user.id,
-            status: { not: "DISCONNECTED" },
+    // 2. Pluggy transactions (unlinked only) — desabilitado quando Open Finance OFF
+    const pluggyTransactions = OPEN_FINANCE_ENABLED
+      ? await prisma.pluggyTransaction.findMany({
+          where: {
+            transactionId: null,
+            date: dateFilter,
+            pluggyAccount: {
+              pluggyItem: {
+                userId: session.user.id,
+                status: { not: "DISCONNECTED" },
+              },
+            },
           },
-        },
-      },
-      include: {
-        pluggyAccount: {
-          select: {
-            name: true,
-            subtype: true,
-            pluggyItem: { select: { connectorName: true } },
+          include: {
+            pluggyAccount: {
+              select: {
+                name: true,
+                subtype: true,
+                pluggyItem: { select: { connectorName: true } },
+              },
+            },
           },
-        },
-      },
-      orderBy: { date: "desc" },
-    });
+          orderBy: { date: "desc" },
+        })
+      : [];
 
     const { translatePluggyCategory } = await import("@/lib/pluggy-categories");
 

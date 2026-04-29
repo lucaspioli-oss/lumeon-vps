@@ -55,8 +55,8 @@ model User {
   roomPurchases             UserRoomPurchase[]
   activeRoom                UserRoom?
   characterPurchases        UserCharacterPurchase[]
-  inAppNotifications        InAppNotification[] @relation("InAppNotificationUser")
-  inAppNotificationsActor   InAppNotification[] @relation("InAppNotificationActor")
+  inAppNotifications        InAppNotification[]        @relation("InAppNotificationUser")
+  inAppNotificationsActor   InAppNotification[]        @relation("InAppNotificationActor")
   auditLogs                 AuditLog[]
   workoutTemplates          WorkoutTemplate[]
   workoutSessions           WorkoutSession[]
@@ -68,40 +68,47 @@ model User {
   territoryStats            TerritoryStats?
   gifts                     UserGift[]
   recurringTransactions     RecurringTransaction[]
+  bankAccounts              BankAccount[]
+  creditCards               CreditCard[]
 
   // Stripe billing
-  plan              String?    // "monthly" | "quarterly" | "annual"
-  planStatus        String?    // "active" | "trialing" | "past_due" | "canceled" | "expired" | "refunded" | "disputed"
-  planExpiresAt     DateTime?
-  trialEnd          DateTime?  // data de fim do trial (se em trialing)
-  stripeCustomerId  String?    @unique
-  stripeSubId       String?    @unique
-  pendingPlan       String?    // upgrade agendado para próxima renovação
-  canceledRenewal   Boolean    @default(false) // trial com cancel_at_period_end=true no Stripe
+  plan             String? // "monthly" | "quarterly" | "annual"
+  planStatus       String? // "active" | "trialing" | "past_due" | "canceled" | "expired" | "refunded" | "disputed"
+  planExpiresAt    DateTime?
+  trialEnd         DateTime? // data de fim do trial (se em trialing)
+  stripeCustomerId String?   @unique
+  stripeSubId      String?   @unique
+  pendingPlan      String? // upgrade agendado para próxima renovação
+  canceledRenewal  Boolean   @default(false) // trial com cancel_at_period_end=true no Stripe
 
   // Onboarding
-  onboardingCompleted Boolean   @default(false)
-  selectedFeatures    String?   // JSON: ["habitos","nutricao","treino","financas","agenda","produtividade","remedios"]
+  onboardingCompleted Boolean @default(false)
+  selectedFeatures    String? // JSON: ["habitos","nutricao","treino","financas","agenda","produtividade","remedios"]
 
   // UTM Attribution (first touch)
-  attrSource    String?
-  attrMedium    String?
-  attrCampaign  String?
-  attrContent   String?
-  attrTerm      String?
-  attrXcod      String?
-  attrLandedAt  DateTime?
+  attrSource   String?
+  attrMedium   String?
+  attrCampaign String?
+  attrContent  String?
+  attrTerm     String?
+  attrXcod     String?
+  attrLandedAt DateTime?
 
   // LP A/B Origin (set on checkout.session.completed)
-  lpOrigin      String?   // "lp_a" | "lp_b" | null
+  lpOrigin      String? // "lp_a" | "lp_b" | null
   lpUtmSource   String?
   lpUtmMedium   String?
   lpUtmCampaign String?
   lpSessionId   String?
 
   // Facebook cookies para CAPI (salvos no checkout, usados na conversão de trial)
-  fbFbp         String?
-  fbFbc         String?
+  fbFbp String?
+  fbFbc String?
+
+  // Índices para acelerar queries do painel /admin/revenue (planos, churn, trial)
+  @@index([planStatus])
+  @@index([planStatus, stripeCustomerId])
+  @@index([createdAt, trialEnd])
 }
 
 model Habit {
@@ -178,67 +185,67 @@ model UserStats {
 }
 
 model Settings {
-  id                 String  @id @default(cuid())
-  checkInTime        String  @default("06:00")
-  checkOutTime       String  @default("22:00")
-  userId             String  @unique
-  waterGoalMl        Int     @default(2500)
-  dashboardLayout    Json?
-  macrosDismissed    Boolean @default(false)
-  mealPlanDismissed  Boolean @default(false)
-  macroGoals         Json?
-  openFinanceEnabled    Boolean @default(false)
-  onboardingCompleted  Boolean @default(false)
-  pageLayouts        Json?
-  colorMode          String  @default("dark")
-  palette            String  @default("violet")
-  nightRoutine       Boolean @default(false)
-  activityVersion    Int     @default(0)
-  tutorialCompleted  Boolean @default(false)
+  id                  String  @id @default(cuid())
+  checkInTime         String  @default("06:00")
+  checkOutTime        String  @default("22:00")
+  userId              String  @unique
+  waterGoalMl         Int     @default(2500)
+  dashboardLayout     Json?
+  macrosDismissed     Boolean @default(false)
+  mealPlanDismissed   Boolean @default(false)
+  macroGoals          Json?
+  openFinanceEnabled  Boolean @default(false)
+  onboardingCompleted Boolean @default(false)
+  pageLayouts         Json?
+  colorMode           String  @default("dark")
+  palette             String  @default("violet")
+  nightRoutine        Boolean @default(false)
+  activityVersion     Int     @default(0)
+  tutorialCompleted   Boolean @default(false)
 
   // WhatsApp Notifications
-  whatsappPhone      String?
-  whatsappVerified   Boolean @default(false)
-  whatsappOptIn      Boolean @default(false)
-  whatsappVerifyCode String?
-  whatsappVerifyExp  DateTime?
-  notifCheckIn           Boolean @default(false)
-  notifCheckOut          Boolean @default(false)
-  notifHabitReminder     Boolean @default(false)
-  notifReminderDue       Boolean @default(false)
-  notifStreakRisk        Boolean @default(false)
-  notifDailySummary      Boolean @default(false)
-  notifEventReminder     Boolean @default(false)
-  notifEventReminder30   Boolean @default(true)
-  notifEventReminder60   Boolean @default(false)
-  notifEventReminder120  Boolean @default(false)
-  notifMedicineReminder    Boolean @default(false)
-  notifMedicineFollowup    Boolean @default(false)
-  notifMedicineFollowup30  Boolean @default(true)
-  notifMedicineFollowup60  Boolean @default(false)
-  notifMedicineFollowup90  Boolean @default(false)
-  notifHabitIncomplete   Boolean @default(false)
-  notifAgendaMorning     Boolean @default(false)
-  notifDailyInsight      Boolean @default(false)
-  notifQuietStart        String?
-  notifQuietEnd          String?
-  notifTerritoryStolen   Boolean @default(false)
-  notifPausedReason      String?   // "inactivity" = paused by system, null = active
+  whatsappPhone           String?
+  whatsappVerified        Boolean   @default(false)
+  whatsappOptIn           Boolean   @default(false)
+  whatsappVerifyCode      String?
+  whatsappVerifyExp       DateTime?
+  notifCheckIn            Boolean   @default(false)
+  notifCheckOut           Boolean   @default(false)
+  notifHabitReminder      Boolean   @default(false)
+  notifReminderDue        Boolean   @default(false)
+  notifStreakRisk         Boolean   @default(false)
+  notifDailySummary       Boolean   @default(false)
+  notifEventReminder      Boolean   @default(false)
+  notifEventReminder30    Boolean   @default(true)
+  notifEventReminder60    Boolean   @default(false)
+  notifEventReminder120   Boolean   @default(false)
+  notifMedicineReminder   Boolean   @default(false)
+  notifMedicineFollowup   Boolean   @default(false)
+  notifMedicineFollowup30 Boolean   @default(true)
+  notifMedicineFollowup60 Boolean   @default(false)
+  notifMedicineFollowup90 Boolean   @default(false)
+  notifHabitIncomplete    Boolean   @default(false)
+  notifAgendaMorning      Boolean   @default(false)
+  notifDailyInsight       Boolean   @default(false)
+  notifQuietStart         String?
+  notifQuietEnd           String?
+  notifTerritoryStolen    Boolean   @default(false)
+  notifPausedReason       String? // "inactivity" = paused by system, null = active
 
-  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Category {
-  id           String        @id @default(cuid())
-  name         String
-  emoji        String
-  color        String
-  isDefault    Boolean       @default(false)
-  createdAt    DateTime      @default(now())
-  userId       String?
-  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions             Transaction[]
-  recurringTransactions    RecurringTransaction[]
+  id                    String                 @id @default(cuid())
+  name                  String
+  emoji                 String
+  color                 String
+  isDefault             Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+  userId                String?
+  user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+  recurringTransactions RecurringTransaction[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -254,31 +261,135 @@ model Transaction {
   updatedAt         DateTime           @updatedAt
   userId            String
   categoryId        String
+  currency          String             @default("BRL")
+  source            String             @default("manual") // manual | whatsapp | import | recurring | pluggy_legacy
+  sourceRef         String?
+  bankAccountId     String?            // reservado — uso futuro
+  creditCardId      String?            // reservado — uso futuro
   pluggyTransaction PluggyTransaction?
   category          Category           @relation(fields: [categoryId], references: [id])
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount       BankAccount?       @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  creditCard        CreditCard?        @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([userId, date])
   @@index([userId, categoryId])
+  @@index([userId, type, date])
+  @@index([bankAccountId])
+  @@index([creditCardId])
+}
+
+// ==================== RESERVADOS PARA USO FUTURO ====================
+// Models criados antecipadamente, sem uso ativo no código por enquanto.
+// Serão habilitados quando reativarmos rastreamento manual de bancos/cartões.
+
+model BankAccount {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  type           String   @default("checking")
+  balance        Float    @default(0)
+  initialBalance Float    @default(0)
+  currency       String   @default("BRL")
+  color          String   @default("#8B5CF6")
+  emoji          String?
+  isDefault      Boolean  @default(false)
+  archived       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  adjustments  BalanceAdjustment[]
+
+  @@index([userId])
+  @@index([userId, archived])
+}
+
+model BalanceAdjustment {
+  id            String   @id @default(cuid())
+  bankAccountId String
+  oldBalance    Float
+  newBalance    Float
+  delta         Float
+  reason        String?
+  date          String
+  createdAt     DateTime @default(now())
+
+  bankAccount BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+
+  @@index([bankAccountId, date])
+}
+
+model CreditCard {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  brand       String?
+  lastDigits  String?
+  creditLimit Float    @default(0)
+  closingDay  Int      @default(20)
+  dueDay      Int      @default(28)
+  color       String   @default("#FF2E9F")
+  emoji       String?
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  invoices     CreditCardInvoice[]
+
+  @@index([userId])
+  @@index([userId, archived])
+}
+
+model CreditCardInvoice {
+  id           String   @id @default(cuid())
+  creditCardId String
+  monthYear    String
+  totalAmount  Float    @default(0)
+  paidAmount   Float    @default(0)
+  paid         Boolean  @default(false)
+  paidDate     String?
+  dueDate      String
+  closingDate  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  creditCard CreditCard @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+
+  @@unique([creditCardId, monthYear])
+  @@index([creditCardId])
 }
 
 model RecurringTransaction {
   id            String   @id @default(cuid())
-  type          String   // "income" | "expense"
+  type          String // "income" | "expense"
   amount        Float
   note          String?
-  dayOfMonth    Int      // 1-31
+  dayOfMonth    Int // 1-31 (legado — para frequency=monthly)
   categoryId    String
   userId        String
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  lastGenerated String?  // YYYY-MM da última transação gerada
-  category      Category @relation(fields: [categoryId], references: [id])
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastGenerated String? // YYYY-MM da última transação gerada
+
+  // Frequência configurável (Fase 6)
+  frequency String  @default("monthly") // daily | weekly | biweekly | monthly | quarterly | yearly
+  weekDay   Int? // 0-6 para weekly/biweekly (0=domingo)
+  monthWeek Int? // 1-5 para "Nª semana do mês", -1=última
+  startDate String? // YYYY-MM-DD — primeira ocorrência
+  endDate   String? // YYYY-MM-DD — fim da recorrência (opcional)
+
+  category Category @relation(fields: [categoryId], references: [id])
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, active])
+  @@index([userId, dayOfMonth])
 }
 
 model Meal {
@@ -548,6 +659,9 @@ model PluggyTransaction {
 
   @@index([pluggyAccountId])
   @@index([pluggyAccountId, date])
+  @@index([pluggyAccountId, aiCategory])
+  @@index([pluggyAccountId, status])
+  @@index([transactionId])
 }
 
 model MerchantCategory {
@@ -788,8 +902,8 @@ model Friendship {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  requester   User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  addressee   User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
 
   @@unique([requesterId, addresseeId])
   @@index([requesterId, status])
@@ -803,7 +917,7 @@ model RenderJob {
   userId       String?
   status       String    @default("pending") // pending, running, completed, failed
   templateFile String
-  assets       Json?     // [{slot: "SLOT_BED", file: "bed_01.blend"}]
+  assets       Json? // [{slot: "SLOT_BED", file: "bed_01.blend"}]
   gpuType      String?
   podId        String?
   durationSec  Int?
@@ -825,20 +939,20 @@ model RenderJob {
 // ==================== BUG REPORTS ====================
 
 model BugReport {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   userId      String
-  type        String    @default("bug") // "bug" | "suporte"
-  title       String    @db.VarChar(255)
-  description String    @db.Text
-  category    String    @default("geral")
-  severity    String    @default("medio")
+  type        String   @default("bug") // "bug" | "suporte"
+  title       String   @db.VarChar(255)
+  description String   @db.Text
+  category    String   @default("geral")
+  severity    String   @default("medio")
   userAgent   String?
-  status      String    @default("aberto") // "aberto" | "em_andamento" | "resolvido" | "fechado"
-  adminNotes  String?   @db.Text
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  status      String   @default("aberto") // "aberto" | "em_andamento" | "resolvido" | "fechado"
+  adminNotes  String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   replies BugReportReply[]
 
   @@index([userId, createdAt])
@@ -847,12 +961,12 @@ model BugReport {
 }
 
 model BugReportReply {
-  id        String   @id @default(cuid())
-  ticketId  String
-  fromAdmin Boolean  @default(true) // true = resposta do admin; false = resposta do cliente
+  id          String   @id @default(cuid())
+  ticketId    String
+  fromAdmin   Boolean  @default(true) // true = resposta do admin; false = resposta do cliente
   authorEmail String? // email de quem respondeu (admin ou cliente)
-  message   String   @db.Text
-  createdAt DateTime @default(now())
+  message     String   @db.Text
+  createdAt   DateTime @default(now())
 
   ticket BugReport @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
@@ -918,8 +1032,8 @@ model MessageReaction {
 model LuMessage {
   id        String   @id @default(cuid())
   userId    String
-  role      String   // "user" | "assistant"
-  channel   String   // "voice" | "whatsapp"
+  role      String // "user" | "assistant"
+  channel   String // "voice" | "whatsapp"
   content   String   @db.Text
   actions   Json?
   createdAt DateTime @default(now())
@@ -935,9 +1049,9 @@ model LuMessage {
 model ManualCost {
   id          String   @id @default(cuid())
   description String
-  category    String   // vps, domain, database, storage, service, other
+  category    String // vps, domain, database, storage, service, other
   costCents   Int
-  date        String   // YYYY-MM-DD
+  date        String // YYYY-MM-DD
   recurring   Boolean  @default(false)
   notes       String?
   createdAt   DateTime @default(now())
@@ -953,9 +1067,9 @@ model AdminTodo {
   id          String    @id @default(cuid())
   title       String
   description String?   @db.Text
-  category    String    @default("feature")  // feature, testing, infra, marketing, design, optimization
-  status      String    @default("todo")     // todo, in_progress, testing, done, idea
-  priority    String    @default("medium")   // low, medium, high, critical
+  category    String    @default("feature") // feature, testing, infra, marketing, design, optimization
+  status      String    @default("todo") // todo, in_progress, testing, done, idea
+  priority    String    @default("medium") // low, medium, high, critical
   position    Int       @default(0)
   completedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -982,21 +1096,21 @@ model PasswordResetToken {
 // ==================== SISTEMA DE QUARTOS (Season 1) ====================
 
 model RoomTemplate {
-  id           String   @id @default(cuid())
-  name         String
-  slug         String?  @unique
-  description  String?
-  rarity       String   @default("common") // common, rare, epic, legendary, exclusive
+  id            String   @id @default(cuid())
+  name          String
+  slug          String?  @unique
+  description   String?
+  rarity        String   @default("common") // common, rare, epic, legendary, exclusive
   priceCoins    Int      @default(0)
   requiredLevel Int      @default(1)
   previewUrl    String
-  thumbnailUrl String?
-  blendFile    String?
-  available    Boolean  @default(true)
-  featured     Boolean  @default(false)
-  sortOrder    Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  thumbnailUrl  String?
+  blendFile     String?
+  available     Boolean  @default(true)
+  featured      Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   purchases    UserRoomPurchase[]
   activeUsers  UserRoom[]
@@ -1084,12 +1198,12 @@ model UserCharacterPurchase {
 }
 
 model RoomCharacterRender {
-  id           String   @id @default(cuid())
-  templateId   String
-  characterId  String
-  status       String   @default("pending")
-  outputUrl    String?
-  renderJobId  String?
+  id                   String   @id @default(cuid())
+  templateId           String
+  characterId          String
+  status               String   @default("pending")
+  outputUrl            String?
+  renderJobId          String?
   errorMessage         String?
   stage                String?
   currentFrame         Int?
@@ -1246,7 +1360,7 @@ model CardioSession {
   source           String    @default("manual") // "manual" | "strava"
   stravaActivityId String?   @unique
   activityType     String    @default("run") // "run" | "walk" | "bike" | "swim" | "hike"
-  date             String    // YYYY-MM-DD
+  date             String // YYYY-MM-DD
   startedAt        DateTime
   finishedAt       DateTime?
   durationSec      Int?
@@ -1320,12 +1434,12 @@ model TerritoryStats {
 model AuditLog {
   id        String   @id @default(cuid())
   userId    String
-  action    String   // xp_earn, xp_lose, coins_earn, coins_spend, shield_buy, shield_use, badge_unlock, room_purchase, character_purchase, streak_update, level_up, admin_rollback
+  action    String // xp_earn, xp_lose, coins_earn, coins_spend, shield_buy, shield_use, badge_unlock, room_purchase, character_purchase, streak_update, level_up, admin_rollback
   amount    Int      @default(0)
-  field     String?  // totalXp, totalCoins, streakShields, etc.
+  field     String? // totalXp, totalCoins, streakShields, etc.
   before    Int?
   after     Int?
-  source    String   // habit, task, water, meal, transaction, reminder, checkout, shield_buy, shop, whatsapp, admin
+  source    String // habit, task, water, meal, transaction, reminder, checkout, shield_buy, shop, whatsapp, admin
   detail    String?
   snapshot  Json?
   createdAt DateTime @default(now())
@@ -1342,7 +1456,7 @@ model InAppNotification {
   id        String   @id @default(cuid())
   userId    String
   actorId   String?
-  type      String   // friend_request, friend_accepted, level_up, badge_unlocked, streak_milestone, perfect_day
+  type      String // friend_request, friend_accepted, level_up, badge_unlocked, streak_milestone, perfect_day
   title     String
   body      String
   icon      String   @default("bell")
@@ -1375,7 +1489,7 @@ model LpEvent {
   referrer     String?
   landingPage  String?
   device       String?
-  trafficType  String?  // "paid" | "organic" | "direct"
+  trafficType  String? // "paid" | "organic" | "direct"
   value        String?
   createdAt    DateTime @default(now())
 

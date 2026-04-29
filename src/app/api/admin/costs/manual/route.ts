@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
+import { invalidateCacheEntries } from "@/lib/admin-revenue-cache";
 
 async function checkAdmin() {
   const session = await auth();
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    if (Boolean(recurring)) await invalidateCacheEntries("period:*", "global");
     return NextResponse.json({ cost }, { status: 201 });
   } catch (error) {
     console.error("[Manual Costs POST]", error);
@@ -89,6 +91,7 @@ export async function PUT(req: NextRequest) {
       },
     });
 
+    await invalidateCacheEntries("period:*", "global");
     return NextResponse.json({ cost });
   } catch (error) {
     console.error("[Manual Costs PUT]", error);
@@ -108,6 +111,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.manualCost.delete({ where: { id } });
+    await invalidateCacheEntries("period:*", "global");
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[Manual Costs DELETE]", error);

@@ -37,7 +37,7 @@ export function BottomNav({ isAdmin }: BottomNavProps) {
   const tabCtx = useTab();
 
   // Rotas públicas onde não deve aparecer a navegação
-  const publicRoutes = ["/welcome", "/login", "/cadastro", "/bem-vindo", "/assinatura", "/manutencao", "/checkout-sucesso"];
+  const publicRoutes = ["/welcome", "/login", "/cadastro", "/bem-vindo", "/assinatura", "/checkout-sucesso"];
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/quiz") || pathname.startsWith("/lp");
 
   if (isPublicRoute) return null;

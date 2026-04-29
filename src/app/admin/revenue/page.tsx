@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useCachedFetch, mutate } from "@/hooks/use-cached-fetch";
 import {
   TrendingUp, DollarSign, Users, ChevronDown, RefreshCw,
   Trash2, Plus, Settings, BarChart3, ArrowUpRight, ArrowDownRight,
@@ -208,6 +208,16 @@ interface SubscriptionBreakdownRow {
   plan: string; monthlyEquiv: number; unitAmount: number; count: number; isLegacy: boolean;
 }
 
+interface MonthlyChurnRow {
+  month: string;          // YYYY-MM
+  refunds: number;
+  refundAmount: number;
+  disputes: number;
+  disputeAmount: number;
+  canceledRenewal: number;
+  churnedPaid: number;
+}
+
 interface Data {
   mrr: number; arr: number; arpu: number;
   totalActive: number; totalTrialing: number; totalCanceled: number; totalRefunded: number;
@@ -225,6 +235,7 @@ interface Data {
   period: { days: number; isMax?: boolean };
   cac: CacData;
   trialFunnel: TrialFunnelData;
+  monthlyChurn: MonthlyChurnRow[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -262,7 +273,7 @@ function Tooltip({ text }: { text: string }) {
   );
 }
 
-function KpiCard({ label, value, sub, icon, color = "text-primary-400", positive, tooltip }: {
+const KpiCard = memo(function KpiCard({ label, value, sub, icon, color = "text-primary-400", positive, tooltip }: {
   label: string; value: string; sub?: string; icon: React.ReactNode; color?: string; positive?: boolean; tooltip?: string;
 }) {
   return (
@@ -285,9 +296,9 @@ function KpiCard({ label, value, sub, icon, color = "text-primary-400", positive
       )}
     </div>
   );
-}
+});
 
-function SectionCard({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+const SectionCard = memo(function SectionCard({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
       <div className="flex items-center justify-between mb-4">
@@ -297,10 +308,10 @@ function SectionCard({ title, children, action }: { title: string; children: Rea
       {children}
     </div>
   );
-}
+});
 
 // Gráfico de barras CSS
-function RevenueChart({ data }: { data: DailyRow[] }) {
+const RevenueChart = memo(function RevenueChart({ data }: { data: DailyRow[] }) {
   if (!data || data.length === 0) return <p className="text-xs text-[#8A8F98] text-center py-6">Sem dados de receita no período</p>;
   const maxGross = Math.max(...data.map(d => d.gross), 1);
   const last = data.slice(-30);
@@ -339,10 +350,10 @@ function RevenueChart({ data }: { data: DailyRow[] }) {
       </div>
     </div>
   );
-}
+});
 
 // Gráfico de evolução do CAC (série all-time cumulativa — independente do filtro de período)
-function CacEvolutionChart({
+const CacEvolutionChart = memo(function CacEvolutionChart({
   history,
   cacIdeal,
 }: {
@@ -558,7 +569,7 @@ function CacEvolutionChart({
       </svg>
     </div>
   );
-}
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 type Preset = "today" | "yesterday" | "7d" | "30d" | "60d" | "90d" | "start" | "max";
@@ -612,8 +623,9 @@ export default function RevenuePage() {
 
   // SWR: cache compartilhado entre navegações; mostra dados anteriores instantaneamente
   // enquanto revalida em background. Combinado com SWR backend → quase instantâneo.
+  // `keepPreviousData` evita pisca de UI ao trocar período/filtro.
   const apiUrl = `/api/admin/revenue?${appliedParams}`;
-  const { data, refresh, isLoading } = useCachedFetch<Data>(apiUrl);
+  const { data, refresh, isLoading } = useCachedFetch<Data>(apiUrl, { keepPreviousData: true });
   const loading = isLoading;
 
   // Quando preset muda (e não está em custom), aplica novo filtro
@@ -659,62 +671,173 @@ export default function RevenuePage() {
     if (data?.taxRate != null) setTaxRate(String(data.taxRate || ""));
   }, [data?.taxRate]);
 
+  // Helper: roda mutação otimista no cache do SWR (UI atualiza no ato), faz o
+  // POST/DELETE em background e revalida quando volta. Não trava a UI.
+  const optimisticMutate = useCallback(async (
+    updater: (cur: Data) => Data,
+    request: () => Promise<Response>,
+  ) => {
+    await mutate<Data>(apiUrl, (cur) => (cur ? updater(cur) : cur), { revalidate: false });
+    try {
+      await request();
+    } finally {
+      mutate(apiUrl); // revalida em background — sem aguardar
+    }
+  }, [apiUrl]);
+
   const saveSettings = async () => {
     setSaving(true);
-    await fetch("/api/admin/revenue/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tax_rate: taxRate }),
-    });
+    const newTaxRate = parseFloat(taxRate || "0");
+    await optimisticMutate(
+      (cur) => {
+        const taxAmount = cur.netRevenue * (newTaxRate / 100);
+        const oldTaxAmount = cur.taxAmount;
+        const netProfit = cur.netProfit - (taxAmount - oldTaxAmount);
+        return {
+          ...cur,
+          taxRate: newTaxRate,
+          taxAmount: Math.round(taxAmount * 100) / 100,
+          netProfit: Math.round(netProfit * 100) / 100,
+          margin: cur.netRevenue > 0 ? Math.round((netProfit / cur.netRevenue) * 1000) / 10 : 0,
+        };
+      },
+      () => fetch("/api/admin/revenue/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tax_rate: taxRate }),
+      }),
+    );
     setSaving(false);
-    load();
   };
 
   const addAdSpend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adAmount || !adDate) return;
     setAdLoading(true);
-    await fetch("/api/admin/revenue/ad-spend", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: adDate, platform: adPlatform, amountBrl: parseFloat(adAmount), notes: adNotes }),
-    });
+    const amount = parseFloat(adAmount);
+    const platform = adPlatform;
+    const date = adDate;
+    const notesSnapshot = adNotes;
     setAdAmount(""); setAdNotes("");
+
+    await optimisticMutate(
+      (cur) => {
+        const existing = cur.adSpends.find(a => a.date === date && a.platform === platform);
+        const oldSpend = existing?.amountBrl ?? 0;
+        const newAdSpends = existing
+          ? cur.adSpends.map(a => a.id === existing.id ? { ...a, amountBrl: amount, notes: notesSnapshot || a.notes } : a)
+          : [{ id: `temp-${Date.now()}`, date, platform, amountBrl: amount, notes: notesSnapshot }, ...cur.adSpends];
+        const newAdSpendPeriod = cur.adSpendPeriod - oldSpend + amount;
+        const newMetaTax = newAdSpendPeriod * 0.13;
+        const newAdSpendWithTax = newAdSpendPeriod + newMetaTax;
+        const newNetProfit = cur.netProfit - ((newAdSpendWithTax) - cur.adSpendWithTax);
+        const newDaily = cur.daily.map(d =>
+          d.date === date ? { ...d, adSpend: Math.max(0, d.adSpend - oldSpend + amount) } : d
+        );
+        return {
+          ...cur,
+          adSpends: newAdSpends,
+          adSpendPeriod: Math.round(newAdSpendPeriod * 100) / 100,
+          metaTaxAmount: Math.round(newMetaTax * 100) / 100,
+          adSpendWithTax: Math.round(newAdSpendWithTax * 100) / 100,
+          netProfit: Math.round(newNetProfit * 100) / 100,
+          margin: cur.netRevenue > 0 ? Math.round((newNetProfit / cur.netRevenue) * 1000) / 10 : 0,
+          daily: newDaily,
+        };
+      },
+      () => fetch("/api/admin/revenue/ad-spend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, platform, amountBrl: amount, notes: notesSnapshot }),
+      }),
+    );
     setAdLoading(false);
-    load();
   };
 
   const deleteAdSpend = async (id: string) => {
-    await fetch("/api/admin/revenue/ad-spend", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    load();
+    await optimisticMutate(
+      (cur) => {
+        const target = cur.adSpends.find(a => a.id === id);
+        if (!target) return cur;
+        const newAdSpendPeriod = cur.adSpendPeriod - target.amountBrl;
+        const newMetaTax = newAdSpendPeriod * 0.13;
+        const newAdSpendWithTax = newAdSpendPeriod + newMetaTax;
+        const newNetProfit = cur.netProfit - (newAdSpendWithTax - cur.adSpendWithTax);
+        const newDaily = cur.daily.map(d =>
+          d.date === target.date ? { ...d, adSpend: Math.max(0, d.adSpend - target.amountBrl) } : d
+        );
+        return {
+          ...cur,
+          adSpends: cur.adSpends.filter(a => a.id !== id),
+          adSpendPeriod: Math.round(newAdSpendPeriod * 100) / 100,
+          metaTaxAmount: Math.round(newMetaTax * 100) / 100,
+          adSpendWithTax: Math.round(newAdSpendWithTax * 100) / 100,
+          netProfit: Math.round(newNetProfit * 100) / 100,
+          margin: cur.netRevenue > 0 ? Math.round((newNetProfit / cur.netRevenue) * 1000) / 10 : 0,
+          daily: newDaily,
+        };
+      },
+      () => fetch("/api/admin/revenue/ad-spend", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      }),
+    );
+  };
+
+  const recurringCostDelta = (cur: Data, deltaMonthly: number) => {
+    const newOtherCostsMonthly = cur.otherCostsMonthly + deltaMonthly;
+    const days = cur.period?.days ?? 30;
+    const newOtherCostsPeriod = Math.round(newOtherCostsMonthly * (days / 30) * 100) / 100;
+    const newNetProfit = cur.netProfit - (newOtherCostsPeriod - cur.otherCostsPeriod);
+    return {
+      otherCostsMonthly: newOtherCostsMonthly,
+      otherCostsPeriod: newOtherCostsPeriod,
+      netProfit: Math.round(newNetProfit * 100) / 100,
+      margin: cur.netRevenue > 0 ? Math.round((newNetProfit / cur.netRevenue) * 1000) / 10 : 0,
+    };
   };
 
   const addRecurringCost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rcDesc || !rcAmount) return;
     setRcLoading(true);
-    await fetch("/api/admin/costs/manual", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        description: rcDesc, category: rcCategory,
-        costCents: Math.round(parseFloat(rcAmount) * 100),
-        date: new Date().toISOString().slice(0, 10),
-        recurring: true, notes: rcNotes || null,
-      }),
-    });
+    const desc = rcDesc, category = rcCategory, amount = parseFloat(rcAmount), notes = rcNotes;
     setRcDesc(""); setRcAmount(""); setRcNotes("");
+
+    await optimisticMutate(
+      (cur) => ({
+        ...cur,
+        recurringCosts: [...cur.recurringCosts, { id: `temp-${Date.now()}`, description: desc, category, costCents: Math.round(amount * 100), notes: notes || null }],
+        ...recurringCostDelta(cur, amount),
+      }),
+      () => fetch("/api/admin/costs/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: desc, category,
+          costCents: Math.round(amount * 100),
+          date: new Date().toISOString().slice(0, 10),
+          recurring: true, notes: notes || null,
+        }),
+      }),
+    );
     setRcLoading(false);
-    load();
   };
 
   const deleteRecurringCost = async (id: string) => {
-    await fetch(`/api/admin/costs/manual?id=${id}`, { method: "DELETE" });
-    load();
+    await optimisticMutate(
+      (cur) => {
+        const target = cur.recurringCosts.find(c => c.id === id);
+        if (!target) return cur;
+        return {
+          ...cur,
+          recurringCosts: cur.recurringCosts.filter(c => c.id !== id),
+          ...recurringCostDelta(cur, -target.costCents / 100),
+        };
+      },
+      () => fetch(`/api/admin/costs/manual?id=${id}`, { method: "DELETE" }),
+    );
   };
 
   const startEdit = (c: RecurringCostRow) => {
@@ -725,13 +848,28 @@ export default function RevenuePage() {
   };
 
   const saveEdit = async (id: string) => {
-    await fetch("/api/admin/costs/manual", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, description: editDesc, category: editCategory, costCents: Math.round(parseFloat(editAmount) * 100) }),
-    });
+    const newAmount = parseFloat(editAmount);
+    const desc = editDesc, category = editCategory;
     setEditingId(null);
-    load();
+    await optimisticMutate(
+      (cur) => {
+        const target = cur.recurringCosts.find(c => c.id === id);
+        if (!target) return cur;
+        const oldAmount = target.costCents / 100;
+        return {
+          ...cur,
+          recurringCosts: cur.recurringCosts.map(c =>
+            c.id === id ? { ...c, description: desc, category, costCents: Math.round(newAmount * 100) } : c
+          ),
+          ...recurringCostDelta(cur, newAmount - oldAmount),
+        };
+      },
+      () => fetch("/api/admin/costs/manual", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, description: desc, category, costCents: Math.round(newAmount * 100) }),
+      }),
+    );
   };
 
   const CATEGORY_LABEL: Record<string, string> = {
@@ -746,6 +884,36 @@ export default function RevenuePage() {
     : presetLabel(preset);
 
   const totalPlanActive = data ? Object.values(data.planCounts).reduce((a, b) => a + b, 0) : 0;
+
+  // Memoiza arrays derivados pesados (evita recomputo em cada render).
+  const dailyMarketingRows = useMemo(
+    () => data
+      ? [...data.daily].reverse().filter(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0 || d.converted > 0)
+      : [],
+    [data?.daily],
+  );
+
+  const dailyTotals = useMemo(() => {
+    if (!data) return { newSubs: 0, newTrials: 0, converted: 0 };
+    return data.daily.reduce(
+      (acc, d) => ({
+        newSubs: acc.newSubs + d.newSubs,
+        newTrials: acc.newTrials + d.newTrials,
+        converted: acc.converted + d.converted,
+      }),
+      { newSubs: 0, newTrials: 0, converted: 0 },
+    );
+  }, [data?.daily]);
+
+  const subscriptionBreakdownSorted = useMemo(() => {
+    if (!data) return [];
+    return data.subscriptionBreakdown?.length > 0
+      ? [...data.subscriptionBreakdown].sort((a, b) => b.monthlyEquiv - a.monthlyEquiv)
+      : (["annual", "quarterly", "monthly"] as const).map(p => ({
+          plan: p, monthlyEquiv: { annual: 19.9, quarterly: 24.9, monthly: 29.9 }[p],
+          unitAmount: 0, count: data.planCounts[p] || 0, isLegacy: false,
+        }));
+  }, [data?.subscriptionBreakdown, data?.planCounts]);
 
   return (
     <div className="min-h-screen bg-[#0B0F1A] text-white">
@@ -841,7 +1009,7 @@ export default function RevenuePage() {
             <KpiCard label="ARR" value={R(data.arr)} sub="projeção anual" icon={<BarChart3 size={18} />} color="text-emerald-400" tooltip="ARR = MRR × 12. Projeção da receita anual se o número de assinantes permanecer estável." />
             <KpiCard
               label="Pagantes"
-              value={String(data.daily.reduce((s, d) => s + d.newSubs, 0))}
+              value={String(dailyTotals.newSubs)}
               sub={`${data.totalTrialing ?? 0} em trial · ${data.totalCanceled} cancelaram`}
               icon={<Users size={18} />}
               color="text-primary-400"
@@ -875,9 +1043,7 @@ export default function RevenuePage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-700/20">
-                    {[...data.daily]
-                      .reverse()
-                      .filter(d => d.adSpend > 0 || d.newSubs > 0 || d.newTrials > 0 || d.converted > 0)
+                    {dailyMarketingRows
                       .map((d) => {
                         const cac = d.adSpend > 0 && d.newSubs > 0 ? d.adSpend / d.newSubs : null;
                         return (
@@ -930,18 +1096,12 @@ export default function RevenuePage() {
                     <tr>
                       <td className="pt-2 pr-3 font-semibold text-white text-xs">Total</td>
                       <td className="pt-2 pr-3 text-right text-red-400 font-bold">{R(data.adSpendPeriod)}</td>
-                      <td className="pt-2 pr-3 text-right text-green-400 font-bold">{data.daily.reduce((s, d) => s + d.newSubs, 0)}</td>
-                      <td className="pt-2 pr-3 text-right text-amber-400 font-bold">
-                        {data.daily.reduce((s, d) => s + d.newTrials, 0)}
-                      </td>
-                      <td className="pt-2 pr-3 text-right text-cyan-400 font-bold">
-                        {data.daily.reduce((s, d) => s + d.converted, 0)}
-                      </td>
+                      <td className="pt-2 pr-3 text-right text-green-400 font-bold">{dailyTotals.newSubs}</td>
+                      <td className="pt-2 pr-3 text-right text-amber-400 font-bold">{dailyTotals.newTrials}</td>
+                      <td className="pt-2 pr-3 text-right text-cyan-400 font-bold">{dailyTotals.converted}</td>
                       <td className="pt-2 text-right">
                         {(() => {
-                          const totalSubs = data.daily.reduce((s, d) => s + d.newSubs, 0);
-                          const totalAds = data.adSpendPeriod;
-                          const cacTotal = totalSubs > 0 && totalAds > 0 ? totalAds / totalSubs : null;
+                          const cacTotal = dailyTotals.newSubs > 0 && data.adSpendPeriod > 0 ? data.adSpendPeriod / dailyTotals.newSubs : null;
                           return cacTotal != null ? (
                             <span className={cn("font-bold", cacTotal <= 50 ? "text-green-400" : cacTotal <= 100 ? "text-yellow-400" : "text-red-400")}>{R(cacTotal)}</span>
                           ) : <span className="text-slate-700">—</span>;
@@ -966,13 +1126,7 @@ export default function RevenuePage() {
             <SectionCard title="Assinantes por Plano">
               <div className="space-y-3">
                 {/* Breakdown real do Stripe (com legado) */}
-                {(data.subscriptionBreakdown?.length > 0
-                  ? [...data.subscriptionBreakdown].sort((a, b) => b.monthlyEquiv - a.monthlyEquiv)
-                  : (["annual", "quarterly", "monthly"] as const).map(p => ({
-                      plan: p, monthlyEquiv: { annual: 19.9, quarterly: 24.9, monthly: 29.9 }[p],
-                      unitAmount: 0, count: data.planCounts[p] || 0, isLegacy: false,
-                    }))
-                ).map((row, i) => (
+                {subscriptionBreakdownSorted.map((row, i) => (
                   <div key={i}>
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1039,6 +1193,146 @@ export default function RevenuePage() {
               ))}
             </div>
           </SectionCard>
+
+          {/* ── Saídas & Churn (histórico mensal) ── */}
+          {data.monthlyChurn && data.monthlyChurn.length > 0 && (() => {
+            // Totais all-time agregados a partir da série mensal
+            const totals = data.monthlyChurn.reduce(
+              (acc, m) => ({
+                refunds: acc.refunds + m.refunds,
+                refundAmount: acc.refundAmount + m.refundAmount,
+                disputes: acc.disputes + m.disputes,
+                disputeAmount: acc.disputeAmount + m.disputeAmount,
+                canceledRenewal: acc.canceledRenewal + m.canceledRenewal,
+                churnedPaid: acc.churnedPaid + m.churnedPaid,
+              }),
+              { refunds: 0, refundAmount: 0, disputes: 0, disputeAmount: 0, canceledRenewal: 0, churnedPaid: 0 },
+            );
+            // Para o gráfico de barras: maior count entre refunds+disputes+cancelaram em qualquer mês
+            const maxBar = Math.max(
+              1,
+              ...data.monthlyChurn.map(m => m.refunds + m.disputes + m.canceledRenewal),
+            );
+            const monthLabel = (m: string) => {
+              const [y, mm] = m.split("-");
+              const d = new Date(Number(y), Number(mm) - 1, 1);
+              return d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(".", "");
+            };
+            const sortedDesc = [...data.monthlyChurn].reverse();
+            return (
+              <div className="space-y-4">
+                <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <TrendingDown size={16} className="text-red-400" />
+                  Saídas & Churn (histórico mensal)
+                  <Tooltip text="Quem saiu da base e quanto isso custou — agregado por mês desde sempre. Inclui reembolsos, chargebacks (disputes não vencidas) e cancelamentos de renovação." />
+                </h2>
+
+                {/* KPIs agregados */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-4">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Reembolsos</p>
+                    <p className="text-xl font-bold text-red-400">{totals.refunds}</p>
+                    <p className="text-[11px] text-red-400/70 mt-1">-{R(totals.refundAmount)}</p>
+                  </div>
+                  <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-4">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Chargebacks</p>
+                    <p className="text-xl font-bold text-orange-400">{totals.disputes}</p>
+                    <p className="text-[11px] text-orange-400/70 mt-1">-{R(totals.disputeAmount)}</p>
+                  </div>
+                  <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-4">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Cancelaram renovação</p>
+                    <p className="text-xl font-bold text-yellow-400">{totals.canceledRenewal}</p>
+                    <p className="text-[11px] text-[#8A8F98] mt-1">não renovam no próximo ciclo</p>
+                  </div>
+                  <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-4">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Pagantes que saíram</p>
+                    <p className="text-xl font-bold text-rose-400">{totals.churnedPaid}</p>
+                    <p className="text-[11px] text-[#8A8F98] mt-1">refund + chargeback no DB</p>
+                  </div>
+                </div>
+
+                {/* Tabela mensal + barras visuais */}
+                <SectionCard title="Por mês">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-[#8A8F98] border-b border-slate-700/40">
+                          <th className="text-left pb-2 pr-3 font-medium">Mês</th>
+                          <th className="text-left pb-2 pr-3 font-medium">Volume</th>
+                          <th className="text-right pb-2 pr-3 font-medium">Refunds</th>
+                          <th className="text-right pb-2 pr-3 font-medium">$ refund</th>
+                          <th className="text-right pb-2 pr-3 font-medium">Chargebacks</th>
+                          <th className="text-right pb-2 pr-3 font-medium">$ chargeback</th>
+                          <th className="text-right pb-2 pr-3 font-medium">Não renova</th>
+                          <th className="text-right pb-2 font-medium">Saíram</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-700/20">
+                        {sortedDesc.map(m => {
+                          const totalCount = m.refunds + m.disputes + m.canceledRenewal;
+                          const refundsPct = (m.refunds / maxBar) * 100;
+                          const disputesPct = (m.disputes / maxBar) * 100;
+                          const cancelPct = (m.canceledRenewal / maxBar) * 100;
+                          return (
+                            <tr key={m.month} className="hover:bg-slate-700/10">
+                              <td className="py-2 pr-3 text-[#8A8F98] capitalize">{monthLabel(m.month)}</td>
+                              <td className="py-2 pr-3 w-40">
+                                {totalCount > 0 ? (
+                                  <div className="flex h-1.5 bg-slate-800/40 rounded-full overflow-hidden">
+                                    <div className="bg-red-500/70" style={{ width: `${refundsPct}%` }} title={`${m.refunds} refunds`} />
+                                    <div className="bg-orange-500/70" style={{ width: `${disputesPct}%` }} title={`${m.disputes} chargebacks`} />
+                                    <div className="bg-yellow-500/70" style={{ width: `${cancelPct}%` }} title={`${m.canceledRenewal} não renovam`} />
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-700 text-[10px]">—</span>
+                                )}
+                              </td>
+                              <td className="py-2 pr-3 text-right">
+                                {m.refunds > 0 ? <span className="text-red-400 font-semibold">{m.refunds}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                              <td className="py-2 pr-3 text-right">
+                                {m.refundAmount > 0 ? <span className="text-red-400/80">-{R(m.refundAmount)}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                              <td className="py-2 pr-3 text-right">
+                                {m.disputes > 0 ? <span className="text-orange-400 font-semibold">{m.disputes}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                              <td className="py-2 pr-3 text-right">
+                                {m.disputeAmount > 0 ? <span className="text-orange-400/80">-{R(m.disputeAmount)}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                              <td className="py-2 pr-3 text-right">
+                                {m.canceledRenewal > 0 ? <span className="text-yellow-400 font-semibold">{m.canceledRenewal}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                              <td className="py-2 text-right">
+                                {m.churnedPaid > 0 ? <span className="text-rose-400 font-semibold">{m.churnedPaid}</span> : <span className="text-slate-700">—</span>}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="border-t border-slate-700/60">
+                        <tr>
+                          <td className="pt-2 pr-3 font-semibold text-white">Total</td>
+                          <td />
+                          <td className="pt-2 pr-3 text-right text-red-400 font-bold">{totals.refunds}</td>
+                          <td className="pt-2 pr-3 text-right text-red-400 font-bold">-{R(totals.refundAmount)}</td>
+                          <td className="pt-2 pr-3 text-right text-orange-400 font-bold">{totals.disputes}</td>
+                          <td className="pt-2 pr-3 text-right text-orange-400 font-bold">-{R(totals.disputeAmount)}</td>
+                          <td className="pt-2 pr-3 text-right text-yellow-400 font-bold">{totals.canceledRenewal}</td>
+                          <td className="pt-2 text-right text-rose-400 font-bold">{totals.churnedPaid}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 mt-3 text-[10px] text-[#8A8F98]">
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2 rounded-sm bg-red-500/70 inline-block" />Refunds</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2 rounded-sm bg-orange-500/70 inline-block" />Chargebacks</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2 rounded-sm bg-yellow-500/70 inline-block" />Cancelaram renovação</span>
+                    <span className="ml-auto">Cancelaram renovação e Saíram usam <code>updatedAt</code> do usuário no DB como aproximação do mês do evento.</span>
+                  </div>
+                </SectionCard>
+              </div>
+            );
+          })()}
 
           {/* ── Reembolsos ── */}
           {(data.refunds?.length ?? 0) > 0 && (

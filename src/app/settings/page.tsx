@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useTheme, type Palette } from "@/contexts/theme-context";
 import { cn } from "@/lib/utils";
 import type { Settings, UserStats } from "@/types";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 const COUNTRY_CODES = [
   { code: "+55", flag: "🇧🇷", name: "Brasil" },
@@ -1072,42 +1073,60 @@ export default function SettingsPage() {
         </Card>
 
         {/* Open Finance */}
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-4">
-            <Landmark className="w-5 h-5 text-primary-500" />
-            <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-              Open Finance
-            </h3>
-          </div>
-          <div className="flex items-center gap-2 mb-3">
-            {openFinanceEnabled ? (
-              <Eye className="w-4 h-4 text-green-500" />
-            ) : (
-              <EyeOff className="w-4 h-4 text-zinc-500" />
-            )}
-            <span className="text-sm text-zinc-600 dark:text-zinc-400">
-              Status: <span className={openFinanceEnabled ? "text-green-500 font-medium" : "text-zinc-500"}>{openFinanceEnabled ? "Ativo" : "Desativado"}</span>
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500 mb-4">
-            {openFinanceEnabled
-              ? "Suas contas bancárias estão conectadas. Gerencie na página de Finanças."
-              : "Conecte suas contas bancárias para importar transações automaticamente via Open Finance."}
-          </p>
-          <Button
-            onClick={() => {
-              const newValue = !openFinanceEnabled;
-              fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ openFinanceEnabled: newValue }) });
-              setOpenFinanceEnabled(newValue);
-              if (newValue) router.push("/finance");
-            }}
-            variant={openFinanceEnabled ? "secondary" : "primary"}
-            className="w-full gap-2"
-          >
-            <Landmark className="w-4 h-4" />
-            {openFinanceEnabled ? "Desativar Open Finance" : "Ativar Open Finance"}
-          </Button>
-        </Card>
+        {OPEN_FINANCE_ENABLED ? (
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-4">
+              <Landmark className="w-5 h-5 text-primary-500" />
+              <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
+                Open Finance
+              </h3>
+            </div>
+            <div className="flex items-center gap-2 mb-3">
+              {openFinanceEnabled ? (
+                <Eye className="w-4 h-4 text-green-500" />
+              ) : (
+                <EyeOff className="w-4 h-4 text-zinc-500" />
+              )}
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                Status: <span className={openFinanceEnabled ? "text-green-500 font-medium" : "text-zinc-500"}>{openFinanceEnabled ? "Ativo" : "Desativado"}</span>
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 mb-4">
+              {openFinanceEnabled
+                ? "Suas contas bancárias estão conectadas. Gerencie na página de Finanças."
+                : "Conecte suas contas bancárias para importar transações automaticamente via Open Finance."}
+            </p>
+            <Button
+              onClick={() => {
+                const newValue = !openFinanceEnabled;
+                fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ openFinanceEnabled: newValue }) });
+                setOpenFinanceEnabled(newValue);
+                if (newValue) router.push("/finance");
+              }}
+              variant={openFinanceEnabled ? "secondary" : "primary"}
+              className="w-full gap-2"
+            >
+              <Landmark className="w-4 h-4" />
+              {openFinanceEnabled ? "Desativar Open Finance" : "Ativar Open Finance"}
+            </Button>
+          </Card>
+        ) : (
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Landmark className="w-5 h-5 text-primary-500" />
+              <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
+                Open Finance
+              </h3>
+              <span className="ml-auto text-[11px] uppercase tracking-wide text-violet-300/80 px-2 py-0.5 rounded-md bg-violet-500/10 border border-violet-500/30">
+                Em pausa
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500">
+              A integração com bancos via Open Finance está temporariamente desativada
+              enquanto reformulamos a experiência. Em breve voltará — melhor que antes.
+            </p>
+          </Card>
+        )}
 
         {/* Notificações WhatsApp */}
         <Card className="p-4">

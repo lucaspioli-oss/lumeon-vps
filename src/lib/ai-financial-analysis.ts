@@ -58,6 +58,14 @@ export async function aggregateFinancialData(userId: string): Promise<FinancialS
   const twelveMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
   const startDate = `${twelveMonthsAgo.getFullYear()}-${String(twelveMonthsAgo.getMonth() + 1).padStart(2, "0")}-01`;
 
+  // Open Finance temporariamente desabilitado — análise IA usa apenas dados manuais
+  // quando off. Mantemos o filtro `pluggyItem.status === "USING_FAKE"` impossível
+  // para retornar [] sem mudar a forma do tipo retornado.
+  const { OPEN_FINANCE_ENABLED } = await import("@/lib/feature-flags");
+  const pluggyStatusFilter = OPEN_FINANCE_ENABLED
+    ? { not: "DISCONNECTED" }
+    : { equals: "__OPEN_FINANCE_DISABLED__" };
+
   // Fetch all data in parallel
   const [manualTxs, pluggyTxs, creditAccounts, loans, bankAccounts] = await Promise.all([
     prisma.transaction.findMany({
@@ -69,7 +77,7 @@ export async function aggregateFinancialData(userId: string): Promise<FinancialS
         transactionId: null,
         date: { gte: startDate },
         pluggyAccount: {
-          pluggyItem: { userId, status: { not: "DISCONNECTED" } },
+          pluggyItem: { userId, status: pluggyStatusFilter },
         },
       },
       include: {
@@ -79,18 +87,18 @@ export async function aggregateFinancialData(userId: string): Promise<FinancialS
     prisma.pluggyAccount.findMany({
       where: {
         type: "CREDIT",
-        pluggyItem: { userId, status: { not: "DISCONNECTED" } },
+        pluggyItem: { userId, status: pluggyStatusFilter },
       },
       select: { creditLimit: true, availableCreditLimit: true },
     }),
     prisma.pluggyLoan.findMany({
-      where: { pluggyItem: { userId, status: { not: "DISCONNECTED" } } },
+      where: { pluggyItem: { userId, status: pluggyStatusFilter } },
       select: { outstandingBalance: true, monthlyPayment: true },
     }),
     prisma.pluggyAccount.findMany({
       where: {
         type: "BANK",
-        pluggyItem: { userId, status: { not: "DISCONNECTED" } },
+        pluggyItem: { userId, status: pluggyStatusFilter },
       },
       select: { balance: true },
     }),

@@ -11,6 +11,7 @@ import useSWR, { mutate } from "swr";
 export function useCachedFetch<T>(key: string | null, options?: {
   refreshInterval?: number;
   revalidateOnMount?: boolean;
+  keepPreviousData?: boolean;
 }) {
   const { data, error, isLoading, isValidating, mutate: boundMutate } = useSWR<T>(
     key,

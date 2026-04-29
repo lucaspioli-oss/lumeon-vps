@@ -10,18 +10,13 @@ export default async function DashPage() {
     redirect("/")
   }
 
-  let userExists = null
-  try {
-    userExists = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { id: true, onboardingCompleted: true },
-    })
-  } catch {
-    redirect("/manutencao")
-  }
+  const userExists = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, onboardingCompleted: true },
+  })
 
   if (!userExists) {
-    redirect("/manutencao")
+    redirect("/login")
   }
 
   return <AppShell />
