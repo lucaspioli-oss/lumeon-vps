@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Loader2, Plus } from "lucide-react";
 
 interface GoalContributionModalProps {
@@ -38,6 +39,7 @@ export function GoalContributionModal({
   }, [open]);
 
   if (!open || !goalId) return null;
+  if (typeof document === "undefined") return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +79,8 @@ export function GoalContributionModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
       <div className="relative w-full max-w-sm overflow-hidden rounded-t-3xl border border-zinc-800 bg-zinc-950 sm:rounded-3xl">
         <div
           aria-hidden
@@ -153,6 +155,7 @@ export function GoalContributionModal({
           </button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

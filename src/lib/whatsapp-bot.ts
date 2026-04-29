@@ -283,7 +283,10 @@ async function processQueue(phone: string) {
       }
     }
 
-    // Slash commands de finanças (curto-circuito antes da IA)
+    // Slash commands de finanças — atalho opcional (apenas com /)
+    // Sem o prefixo, a IA usa o contexto enriquecido para responder em
+    // linguagem natural via "chat". Mantemos slash apenas para usuários
+    // que preferem ser explícitos.
     if (mergedText.trim().startsWith("/")) {
       try {
         const cmd = await tryHandleFinanceCommand(mergedText, userId);
@@ -961,35 +964,60 @@ async function execTransaction(userId: string, action: Record<string, unknown>):
   }
 
   if (!category) {
-    return "Erro: categoria financeira não encontrada.";
-  }
-
-  await prisma.transaction.create({
-    data: {
-      type,
-      amount,
-      date,
-      note: (action.note as string) || null,
-      categoryId: category.id,
-      userId,
-    },
-  });
-
-  // XP
-  const stats = await prisma.userStats.findUnique({ where: { userId } });
-  if (stats) {
-    const newXp = stats.totalXp + REWARDS.TRANSACTION_REGISTER.xp;
-    const { level, title } = calculateLevel(newXp);
-    await prisma.userStats.update({
-      where: { userId },
-      data: { totalXp: { increment: REWARDS.TRANSACTION_REGISTER.xp }, level, title },
+    // Cria "Outros" automaticamente para o usuário se não houver nenhuma categoria
+    category = await prisma.category.create({
+      data: {
+        userId,
+        name: "Outros",
+        emoji: "📦",
+        color: "#64748b",
+        isDefault: false,
+      },
     });
-    logAudit({ userId, action: "xp_earn", amount: REWARDS.TRANSACTION_REGISTER.xp, field: "totalXp", before: stats.totalXp, after: newXp, source: "whatsapp", detail: `Transação: R$${amount.toFixed(2)}` }).catch(() => {});
   }
 
-  const label = type === "expense" ? "Despesa" : "Receita";
+  let createdId: string | null = null;
+  try {
+    const created = await prisma.transaction.create({
+      data: {
+        type,
+        amount,
+        date,
+        note: (action.note as string) || null,
+        categoryId: category.id,
+        userId,
+        source: "whatsapp",
+      },
+      select: { id: true },
+    });
+    createdId = created.id;
+  } catch (err) {
+    console.error("[execTransaction] failed to create:", err);
+    return `Não consegui registrar agora. Tenta de novo em alguns segundos?`;
+  }
+
+  // XP (não-bloqueante — falha aqui não invalida a transação)
+  try {
+    const stats = await prisma.userStats.findUnique({ where: { userId } });
+    if (stats) {
+      const newXp = stats.totalXp + REWARDS.TRANSACTION_REGISTER.xp;
+      const { level, title } = calculateLevel(newXp);
+      await prisma.userStats.update({
+        where: { userId },
+        data: { totalXp: { increment: REWARDS.TRANSACTION_REGISTER.xp }, level, title },
+      });
+      logAudit({ userId, action: "xp_earn", amount: REWARDS.TRANSACTION_REGISTER.xp, field: "totalXp", before: stats.totalXp, after: newXp, source: "whatsapp", detail: `Transação ${createdId}: R$${amount.toFixed(2)}` }).catch(() => {});
+    }
+  } catch (err) {
+    console.error("[execTransaction] XP update failed (transaction kept):", err);
+  }
+
   const formatted = amount.toFixed(2).replace(".", ",");
-  return `${label} de R$ ${formatted} registrada! 💰 +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
+  const noteText = (action.note as string) ? ` (${action.note as string})` : "";
+  if (type === "expense") {
+    return `📤 Despesa de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
+  }
+  return `📥 Receita de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
 }
 
 async function execCreateReminder(userId: string, action: Record<string, unknown>): Promise<string> {

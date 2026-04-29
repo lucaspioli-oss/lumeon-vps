@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Save, Loader2 } from "lucide-react";
 
 interface Category {
@@ -71,6 +72,7 @@ export function BudgetFormModal({
   }, [open, initialData]);
 
   if (!open) return null;
+  if (typeof document === "undefined") return null;
 
   const isEdit = !!initialData?.id;
 
@@ -118,8 +120,8 @@ export function BudgetFormModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
       <div className="relative w-full max-w-md overflow-hidden rounded-t-3xl border border-zinc-800 bg-zinc-950 sm:rounded-3xl">
         <div
           aria-hidden
@@ -283,6 +285,7 @@ export function BudgetFormModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

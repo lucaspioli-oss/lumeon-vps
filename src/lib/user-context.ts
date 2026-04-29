@@ -370,6 +370,18 @@ TIPOS DE AÇÃO:
 - Fale em pt-BR informal e natural, como se estivesse conversando
 - NÃO invente dados do app — use apenas o que foi fornecido nos dados abaixo
 
+15a. PERGUNTAS FINANCEIRAS — responda sempre via "chat" usando os dados financeiros reais fornecidos na seção 💰 FINANÇAS / 🔁 RECORRENTES / 🎯 ORÇAMENTOS / 🏆 METAS:
+- "qual meu saldo?" / "quanto tenho?" → use o "Saldo total acumulado" e o saldo do mês corrente
+- "quanto gastei hoje?" → use a linha "Hoje (...): R$ X em despesas"
+- "quanto gastei esse mês?" → use o total de despesas do mês corrente
+- "quanto gastei em combustível?" / "quanto gastei em [categoria]?" → procure na lista "Despesas por categoria (mês)" pela categoria mais próxima do nome citado (combustível ≈ Transporte, mercado ≈ Alimentação, restaurante ≈ Alimentação, etc.) e cite o valor + nº de lançamentos. Se não encontrar nada compatível, diga claramente que não há registros desse tipo no mês.
+- "quais são minhas despesas fixas?" / "o que eu pago todo mês?" → liste as 🔁 RECORRENTES ativas com valor e dia.
+- "como está meu orçamento?" → liste 🎯 ORÇAMENTOS com %.
+- "como está minha meta de X?" → procure em 🏆 METAS pela mais próxima.
+- "qual minha última despesa?" / "últimos lançamentos" → use a seção "Últimos lançamentos".
+- Sempre formate valores em R$ com 2 casas decimais.
+- Quando os dados não responderem a pergunta, diga honestamente "não tenho esse dado registrado" em vez de inventar.
+
 15b. SUPORTE — quando o usuário precisa de ajuda técnica, não consegue logar, quer saber o site, tem dúvida sobre plano, preço, erro no app, ou qualquer questão que NÃO é um comando de ação:
 { "type": "chat", "response": "SUA RESPOSTA + REDIRECIONAMENTO" }
 - Exemplos: "não consigo entrar", "qual o site?", "como faço login?", "tá dando erro", "quanto custa?", "como cancelo?", "quero falar com alguém", "preciso de ajuda"
@@ -682,7 +694,26 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
   const yesterdayStr = format(subDays(now, 1), "yyyy-MM-dd");
   const historyPromise = includeHistory ? getUserHistoricalData(userId, yesterdayStr) : null;
 
-  const [stats, habits, completions, meals, tasks, transactions, reminders, waterIntake, events, user, userRoom, ownedCharacters, ownedRooms] = await Promise.all([
+  const [
+    stats,
+    habits,
+    completions,
+    meals,
+    tasks,
+    transactions,
+    reminders,
+    waterIntake,
+    events,
+    user,
+    userRoom,
+    ownedCharacters,
+    ownedRooms,
+    transactionsWithCategory,
+    allTimeBalance,
+    recurring,
+    budgets,
+    goals,
+  ] = await Promise.all([
     prisma.userStats.findUnique({ where: { userId } }),
     prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, icon: true, dailyFrequency: true } }),
     prisma.completion.findMany({ where: { userId, date: activeDate } }),
@@ -696,6 +727,35 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
     prisma.userRoom.findFirst({ where: { userId }, include: { template: { select: { name: true } }, character: { select: { name: true } } } }),
     prisma.userCharacterPurchase.findMany({ where: { userId }, include: { character: { select: { id: true, name: true } } } }),
     prisma.userRoomPurchase.findMany({ where: { userId }, include: { template: { select: { id: true, name: true } } } }),
+    // Transações do mês com categoria + nota — para responder "quanto gastei em X?"
+    prisma.transaction.findMany({
+      where: { userId, date: { gte: monthStart, lte: monthEnd } },
+      include: { category: { select: { name: true, emoji: true } } },
+      orderBy: { date: "desc" },
+      take: 200,
+    }),
+    // Saldo acumulado total (todas as transações)
+    prisma.transaction.findMany({
+      where: { userId },
+      select: { type: true, amount: true },
+    }),
+    // Recorrências ativas
+    prisma.recurringTransaction.findMany({
+      where: { userId, active: true },
+      include: { category: { select: { name: true, emoji: true } } },
+      orderBy: { dayOfMonth: "asc" },
+    }),
+    // Orçamentos ativos do mês corrente
+    prisma.budget.findMany({
+      where: { userId, active: true, startMonth: { lte: activeDate.substring(0, 7) } },
+      include: { category: { select: { name: true, emoji: true } } },
+    }),
+    // Metas ativas
+    prisma.financialGoal.findMany({
+      where: { userId, status: "active" },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
   ]);
 
   const habitsProgress = habits.map((h) => {
@@ -729,6 +789,87 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
 
   const monthIncome = transactions.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const monthExpense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+
+  // Saldo acumulado real
+  const totalBalance = allTimeBalance.reduce(
+    (s, t) => s + (t.type === "income" ? t.amount : -t.amount),
+    0,
+  );
+
+  // Despesa hoje
+  const todayExpense = transactionsWithCategory
+    .filter((t) => t.date === activeDate && t.type === "expense")
+    .reduce((s, t) => s + t.amount, 0);
+
+  // Breakdown por categoria do mês (despesas)
+  const expByCat = new Map<string, { name: string; emoji: string; total: number; count: number }>();
+  for (const t of transactionsWithCategory) {
+    if (t.type !== "expense") continue;
+    const key = t.category?.name ?? "Outros";
+    const entry = expByCat.get(key) || {
+      name: key,
+      emoji: t.category?.emoji ?? "📦",
+      total: 0,
+      count: 0,
+    };
+    entry.total += t.amount;
+    entry.count += 1;
+    expByCat.set(key, entry);
+  }
+  const expByCatLines = Array.from(expByCat.values())
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 12)
+    .map(
+      (c) =>
+        `   ${c.emoji} ${c.name}: R$ ${c.total.toFixed(2)} (${c.count} lançamento${c.count === 1 ? "" : "s"})`,
+    );
+
+  // Últimos lançamentos do mês — útil para "qual foi minha última despesa?"
+  const lastTxLines = transactionsWithCategory.slice(0, 8).map(
+    (t) =>
+      `   ${t.date} ${t.category?.emoji ?? "📦"} ${t.note ?? t.category?.name ?? "—"} ${t.type === "income" ? "+" : "-"}R$${t.amount.toFixed(2)}`,
+  );
+
+  // Recorrências
+  const recurringExpenseTotal = recurring
+    .filter((r) => r.type === "expense")
+    .reduce((s, r) => s + r.amount, 0);
+  const recurringIncomeTotal = recurring
+    .filter((r) => r.type === "income")
+    .reduce((s, r) => s + r.amount, 0);
+  const recurringLines = recurring.length === 0
+    ? ["   Nenhuma recorrência cadastrada"]
+    : recurring.map(
+        (r) =>
+          `   ${r.type === "income" ? "📥" : "📤"} ${r.category?.emoji ?? ""} ${r.note ?? r.category?.name ?? "—"} R$${r.amount.toFixed(2)} (todo dia ${r.dayOfMonth})`,
+      );
+
+  // Orçamentos com progresso
+  const budgetLines: string[] = [];
+  if (budgets.length > 0) {
+    for (const b of budgets) {
+      // Calcula gasto da categoria no mês
+      const spent = b.categoryId
+        ? transactionsWithCategory
+            .filter((t) => t.type === "expense" && t.categoryId === b.categoryId)
+            .reduce((s, t) => s + t.amount, 0)
+        : monthExpense;
+      const pct = b.amount > 0 ? Math.round((spent / b.amount) * 100) : 0;
+      const label = b.name || b.category?.name || "Orçamento total";
+      const semaforo = pct >= 100 ? "🔴" : pct >= 80 ? "🟡" : "🟢";
+      budgetLines.push(
+        `   ${semaforo} ${label}: R$${spent.toFixed(2)} de R$${b.amount.toFixed(2)} (${pct}%)`,
+      );
+    }
+  }
+
+  // Metas
+  const goalLines = goals.map((g) => {
+    const pct = g.targetAmount > 0
+      ? Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100))
+      : 0;
+    return `   ${g.emoji} ${g.title}: R$${g.currentAmount.toFixed(2)}/R$${g.targetAmount.toFixed(2)} (${pct}%)${g.targetDate ? ` até ${g.targetDate}` : ""}`;
+  });
 
   const reminderLines = reminders.length > 0
     ? reminders.map((r) => `   - ${r.title}${r.dueDate ? ` (vence ${r.dueDate})` : ""}${r.amount ? ` R$${r.amount.toFixed(2)}` : ""}`)
@@ -794,9 +935,19 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
     `🔔 LEMBRETES PENDENTES:`,
     ...reminderLines,
     ``,
-    `💰 FINANÇAS (mês):`,
-    `   Receitas: R$ ${monthIncome.toFixed(2)} | Despesas: R$ ${monthExpense.toFixed(2)} | Saldo: R$ ${(monthIncome - monthExpense).toFixed(2)}`,
+    `💰 FINANÇAS:`,
+    `   Saldo total acumulado: R$ ${totalBalance.toFixed(2)}`,
+    `   Mês corrente: receitas R$ ${monthIncome.toFixed(2)} | despesas R$ ${monthExpense.toFixed(2)} | saldo do mês R$ ${(monthIncome - monthExpense).toFixed(2)}`,
+    `   Hoje (${activeDate}): R$ ${todayExpense.toFixed(2)} em despesas`,
+    ...(expByCatLines.length > 0 ? [`   Despesas por categoria (mês):`, ...expByCatLines] : []),
+    ...(lastTxLines.length > 0 ? [`   Últimos lançamentos:`, ...lastTxLines] : []),
     ``,
+    `🔁 RECORRENTES (ativas):`,
+    `   Saída fixa mensal: R$ ${recurringExpenseTotal.toFixed(2)} | Entrada fixa: R$ ${recurringIncomeTotal.toFixed(2)}`,
+    ...recurringLines,
+    ``,
+    ...(budgetLines.length > 0 ? [`🎯 ORÇAMENTOS (mês):`, ...budgetLines, ``] : []),
+    ...(goalLines.length > 0 ? [`🏆 METAS ATIVAS:`, ...goalLines, ``] : []),
     `🏠 QUARTO:`,
     `   Quarto atual: ${userRoom?.template?.name ?? "Nenhum"}`,
     `   Personagem atual: ${userRoom?.character?.name ?? "Nenhum"}`,

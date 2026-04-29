@@ -16,9 +16,11 @@ import { OpenFinancePausedBanner } from "@/components/finance/open-finance-pause
 import { BudgetsSection } from "@/components/finance/budgets-section";
 import { GoalsSection } from "@/components/finance/goals-section";
 import { AlertsFeed } from "@/components/finance/alerts-feed";
-import { ProjectedBalanceCard } from "@/components/finance/projected-balance-card";
 import { MonthOverMonthCard } from "@/components/finance/month-over-month-card";
 import { ExportButton } from "@/components/finance/export-button";
+import { RecurringSection } from "@/components/finance/recurring-section";
+import { AdjustBalanceModal } from "@/components/finance/adjust-balance-modal";
+import { CategoryManagerModal } from "@/components/finance/category-manager-modal";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -33,6 +35,7 @@ import {
   TrendingDown,
   DollarSign,
   Settings2,
+  Tags,
   ArrowUpRight,
   ArrowDownRight,
   PieChart,
@@ -90,7 +93,7 @@ const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "alerts", title: "Alertas", description: "Pontos de atenção identificados" },
   { id: "month-over-month", title: "Comparativo mensal", description: "Mês atual vs mês anterior" },
-  { id: "projected-balance", title: "Saldo previsto", description: "Projeção fim do mês + próximos meses" },
+  { id: "recurring", title: "Recorrentes", description: "Despesas e receitas que repetem todo mês" },
   { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
   { id: "goals", title: "Metas", description: "Objetivos financeiros com aporte" },
   { id: "insights", title: "Insights", description: "Insights do período" },
@@ -200,6 +203,8 @@ export default function FinancePage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isAiAnalysisOpen, setIsAiAnalysisOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isAdjustOpen, setIsAdjustOpen] = useState(false);
+  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [valuesHidden, setValuesHidden] = useState(true);
@@ -462,7 +467,7 @@ export default function FinancePage() {
   const summaryCards = (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Card
-        className={`p-4 border-l-4 ${
+        className={`group relative p-4 border-l-4 ${
           cBal >= 0 ? "border-l-green-500" : "border-l-red-500"
         }`}
       >
@@ -481,6 +486,13 @@ export default function FinancePage() {
         >
           {formatCurrency(animCBal)}
         </p>
+        <button
+          type="button"
+          onClick={() => setIsAdjustOpen(true)}
+          className="mt-2 text-[11px] text-violet-300 hover:text-violet-200 underline-offset-2 hover:underline"
+        >
+          Ajustar saldo →
+        </button>
       </Card>
 
       <Card className="p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
@@ -639,16 +651,18 @@ export default function FinancePage() {
 
   const alertsFeedSection = <AlertsFeed limit={5} />;
 
-  const projectedBalanceSection = <ProjectedBalanceCard hideValues={valuesHidden} />;
-
   const monthOverMonthSection = <MonthOverMonthCard hideValues={valuesHidden} />;
+
+  const recurringSection = (
+    <RecurringSection hideValues={valuesHidden} limit={4} variant="preview" />
+  );
 
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
     "alerts": alertsFeedSection,
     "month-over-month": monthOverMonthSection,
-    "projected-balance": projectedBalanceSection,
+    "recurring": recurringSection,
     "budgets": budgetsSection,
     "goals": goalsSection,
     "credit-cards": creditCards,
@@ -676,6 +690,17 @@ export default function FinancePage() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         onSuccess={() => loadData()}
+      />
+      <AdjustBalanceModal
+        open={isAdjustOpen}
+        currentBalance={cBal}
+        onClose={() => setIsAdjustOpen(false)}
+        onSaved={() => loadData()}
+      />
+      <CategoryManagerModal
+        open={isCategoryManagerOpen}
+        onClose={() => setIsCategoryManagerOpen(false)}
+        onChanged={() => loadData()}
       />
       {drillDownCategory && (
         <CategoryTransactionsModal
@@ -754,6 +779,15 @@ export default function FinancePage() {
                 <Eye className="w-5 h-5 text-zinc-400" />
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => setIsCategoryManagerOpen(true)}
+              className="hidden sm:flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-violet-500/40 hover:text-violet-300"
+              title="Gerenciar categorias"
+            >
+              <Tags className="w-3.5 h-3.5" />
+              Categorias
+            </button>
             <Button onClick={() => setIsFormOpen(true)} className="gap-2">
               <Settings2 className="w-4 h-4" />
               Gerenciar
@@ -784,8 +818,8 @@ export default function FinancePage() {
           {/* Full-width: Month-over-Month */}
           {sectionWidgets["month-over-month"]}
 
-          {/* Full-width: Projected Balance */}
-          {sectionWidgets["projected-balance"]}
+          {/* Full-width: Recurring transactions */}
+          {sectionWidgets["recurring"]}
 
           {/* Full-width: Budgets preview */}
           {sectionWidgets["budgets"]}
