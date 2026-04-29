@@ -15,6 +15,8 @@ import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { OpenFinancePausedBanner } from "@/components/finance/open-finance-paused-banner";
 import { BudgetsSection } from "@/components/finance/budgets-section";
 import { GoalsSection } from "@/components/finance/goals-section";
+import { AlertsFeed } from "@/components/finance/alerts-feed";
+import { ProjectedBalanceCard } from "@/components/finance/projected-balance-card";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -84,6 +86,8 @@ import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
+  { id: "alerts", title: "Alertas", description: "Pontos de atenção identificados" },
+  { id: "projected-balance", title: "Saldo previsto", description: "Projeção fim do mês + próximos meses" },
   { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
   { id: "goals", title: "Metas", description: "Objetivos financeiros com aporte" },
   { id: "insights", title: "Insights", description: "Insights do período" },
@@ -630,9 +634,15 @@ export default function FinancePage() {
     <GoalsSection hideValues={valuesHidden} limit={3} variant="preview" />
   );
 
+  const alertsFeedSection = <AlertsFeed limit={5} />;
+
+  const projectedBalanceSection = <ProjectedBalanceCard hideValues={valuesHidden} />;
+
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
+    "alerts": alertsFeedSection,
+    "projected-balance": projectedBalanceSection,
     "budgets": budgetsSection,
     "goals": goalsSection,
     "credit-cards": creditCards,
@@ -757,6 +767,12 @@ export default function FinancePage() {
         <div className="hidden lg:block space-y-4">
           {/* Full-width: Summary Cards */}
           {sectionWidgets["summary-cards"]}
+
+          {/* Full-width: Alerts (auto-hide if empty) */}
+          {sectionWidgets["alerts"]}
+
+          {/* Full-width: Projected Balance */}
+          {sectionWidgets["projected-balance"]}
 
           {/* Full-width: Budgets preview */}
           {sectionWidgets["budgets"]}

@@ -72,6 +72,8 @@ model User {
   creditCards               CreditCard[]
   budgets                   Budget[]
   financialGoals            FinancialGoal[]
+  financialAlerts           FinancialAlert[]
+  alertRules                AlertRule[]
 
   // Stripe billing
   plan             String? // "monthly" | "quarterly" | "annual"
@@ -281,6 +283,43 @@ model Transaction {
   @@index([userId, type, date])
   @@index([bankAccountId])
   @@index([creditCardId])
+}
+
+// ==================== ALERTAS FINANCEIROS ====================
+
+model FinancialAlert {
+  id             String    @id @default(cuid())
+  userId         String
+  type           String    // budget_overrun | unusual_spend | bill_due | low_balance | income_spike | card_high | goal_milestone
+  severity       String    @default("info") // info | warning | critical
+  title          String
+  message        String
+  metadata       Json?     // ids relacionados, valores
+  acknowledged   Boolean   @default(false)
+  acknowledgedAt DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, acknowledged])
+  @@index([userId, type, createdAt])
+}
+
+model AlertRule {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // mesmos tipos de FinancialAlert
+  threshold Float?   // % ou R$, depende do tipo
+  enabled   Boolean  @default(true)
+  channel   String   @default("whatsapp") // whatsapp | in_app | email
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
 }
 
 // ==================== METAS FINANCEIRAS ====================

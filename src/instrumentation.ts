@@ -70,6 +70,20 @@ export async function register() {
           const runInactivity = () => import("@/lib/notification-engine").then(m => m.pauseInactiveUsers()).catch(console.error);
           setTimeout(runInactivity, 30 * 1000); // 30s after startup
           setInterval(runInactivity, 24 * 60 * 60 * 1000); // every 24h
+
+          // Finance alerts: avalia orçamentos e gastos incomuns para todos
+          // os usuários ativos. 5 min após boot e depois a cada 1h.
+          const runFinanceAlerts = () =>
+            import("@/lib/finance/alerts")
+              .then((m) => m.evaluateAlertsForAllUsers())
+              .then((res) =>
+                console.log(
+                  `[finance-alerts] avaliados ${res.users} usuários, ${res.alerts} alertas novos`,
+                ),
+              )
+              .catch(console.error);
+          setTimeout(runFinanceAlerts, 5 * 60 * 1000);
+          setInterval(runFinanceAlerts, 60 * 60 * 1000);
         };
 
         // Wait for connection then start cron
