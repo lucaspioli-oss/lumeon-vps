@@ -11,6 +11,7 @@ import { isAdmin } from "@/lib/admin";
 import { logAudit } from "@/lib/audit";
 import { toFile } from "openai";
 import { openai } from "@/lib/openai";
+import { tryHandleFinanceCommand } from "@/lib/whatsapp-finance-commands";
 
 // Per-user message queue with debounce for multi-message support
 interface UserQueue {
@@ -279,6 +280,26 @@ async function processQueue(phone: string) {
         }
         // Neither yes nor no → clear pending and continue
         pendingDeletions.delete(userId);
+      }
+    }
+
+    // Slash commands de finanças (curto-circuito antes da IA)
+    if (mergedText.trim().startsWith("/")) {
+      try {
+        const cmd = await tryHandleFinanceCommand(mergedText, userId);
+        if (cmd) {
+          await sendMessageToJid(jid, cmd.reply);
+          saveMessages({
+            userId,
+            channel: "whatsapp",
+            userMessage: mergedText,
+            assistantMessage: cmd.reply,
+            actions: null,
+          }).catch(() => {});
+          return;
+        }
+      } catch (err) {
+        console.error("[whatsapp-bot] finance command error:", err);
       }
     }
 

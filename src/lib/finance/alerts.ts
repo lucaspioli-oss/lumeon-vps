@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { listBudgetsWithProgress, ensureBudgetAlert } from "@/lib/finance/budgets";
 import { getServerDate } from "@/lib/server-date";
+import { sendTextMessage } from "@/lib/whatsapp";
 
 const fmtBRL = (v: number) =>
   new Intl.NumberFormat("pt-BR", {
@@ -176,6 +177,112 @@ export async function evaluateUnusualSpend(userId: string): Promise<number> {
 }
 
 /**
+ * Despacha alertas críticos/warning recém-criados via WhatsApp,
+ * respeitando opt-in, settings de cada tipo e rate limit (max 3/dia).
+ */
+async function dispatchPendingWhatsAppAlerts(userId: string): Promise<void> {
+  const settings = await prisma.settings.findUnique({
+    where: { userId },
+    select: {
+      whatsappPhone: true,
+      whatsappVerified: true,
+      whatsappOptIn: true,
+      notifPausedReason: true,
+      notifBudgetAlert: true,
+      notifUnusualSpend: true,
+    },
+  });
+  if (!settings || !settings.whatsappPhone || !settings.whatsappVerified) return;
+  if (!settings.whatsappOptIn) return;
+  if (settings.notifPausedReason) return;
+
+  const since = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  // Pega alertas das últimas 25h ainda não enviados (metadata.whatsappSent != true)
+  const candidates = await prisma.financialAlert.findMany({
+    where: {
+      userId,
+      createdAt: { gte: since },
+      acknowledged: false,
+      severity: { in: ["warning", "critical"] },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+  });
+
+  // Rate limit: máximo 3 mensagens financeiras/dia
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const sentToday = await prisma.notificationLog.count({
+    where: {
+      userId,
+      category: "finance_alert",
+      sentAt: { gte: todayStart },
+    },
+  });
+  if (sentToday >= 3) return;
+
+  for (const alert of candidates) {
+    // Filtro por tipo e setting
+    if (alert.type === "budget_overrun" && !settings.notifBudgetAlert) continue;
+    if (alert.type === "unusual_spend" && !settings.notifUnusualSpend) continue;
+
+    // Idempotência via metadata
+    const meta = (alert.metadata ?? {}) as Record<string, unknown>;
+    if (meta.whatsappSent === true) continue;
+
+    const dedupeKey = `${userId}:finance_alert:${alert.id}`;
+    const exists = await prisma.notificationLog.findUnique({
+      where: { dedupeKey },
+      select: { id: true },
+    });
+    if (exists) continue;
+
+    const log = await prisma.notificationLog.create({
+      data: {
+        userId,
+        category: "finance_alert",
+        title: alert.title,
+        body: alert.message,
+        dedupeKey,
+        status: "pending",
+      },
+    });
+
+    try {
+      const emoji =
+        alert.severity === "critical"
+          ? "🔴"
+          : alert.severity === "warning"
+          ? "🟡"
+          : "🔵";
+      const body = `${emoji} *${alert.title}*\n\n${alert.message}\n\n_Você pode silenciar esses avisos em Configurações → Notificações._`;
+      await sendTextMessage(settings.whatsappPhone, body);
+      await prisma.notificationLog.update({
+        where: { id: log.id },
+        data: { status: "sent", sentAt: new Date() },
+      });
+      await prisma.financialAlert.update({
+        where: { id: alert.id },
+        data: {
+          metadata: { ...meta, whatsappSent: true, whatsappSentAt: new Date().toISOString() },
+        },
+      });
+    } catch (err) {
+      await prisma.notificationLog
+        .update({
+          where: { id: log.id },
+          data: {
+            status: "failed",
+            errorMessage:
+              err instanceof Error ? err.message.slice(0, 500) : "unknown",
+          },
+        })
+        .catch(() => {});
+    }
+  }
+}
+
+/**
  * Avalia todos os tipos de alerta para um usuário.
  * Retorna contagem de alertas novos criados.
  */
@@ -190,6 +297,14 @@ export async function evaluateAlertsForUser(userId: string): Promise<number> {
     total += await evaluateUnusualSpend(userId);
   } catch (err) {
     console.error("[evaluateUnusualSpend]", userId, err);
+  }
+  // Despacho de WhatsApp para alertas pendentes
+  if (total > 0) {
+    try {
+      await dispatchPendingWhatsAppAlerts(userId);
+    } catch (err) {
+      console.error("[dispatchPendingWhatsAppAlerts]", userId, err);
+    }
   }
   return total;
 }

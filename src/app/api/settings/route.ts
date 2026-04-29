@@ -93,6 +93,10 @@ export async function PUT(request: NextRequest) {
     if (body.notifQuietStart !== undefined) updateData.notifQuietStart = body.notifQuietStart || null;
     if (body.notifQuietEnd !== undefined) updateData.notifQuietEnd = body.notifQuietEnd || null;
     if (body.nightRoutine !== undefined) updateData.nightRoutine = body.nightRoutine;
+    // Finance notifications
+    if (body.notifBudgetAlert !== undefined) updateData.notifBudgetAlert = body.notifBudgetAlert;
+    if (body.notifUnusualSpend !== undefined) updateData.notifUnusualSpend = body.notifUnusualSpend;
+    if (body.notifFinanceWeekly !== undefined) updateData.notifFinanceWeekly = body.notifFinanceWeekly;
 
     // Auto-detect night routine from check-in/check-out times
     if (body.checkInTime !== undefined || body.checkOutTime !== undefined) {

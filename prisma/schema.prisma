@@ -236,6 +236,11 @@ model Settings {
   notifTerritoryStolen    Boolean   @default(false)
   notifPausedReason       String? // "inactivity" = paused by system, null = active
 
+  // Notificações financeiras
+  notifBudgetAlert        Boolean   @default(true)
+  notifUnusualSpend       Boolean   @default(true)
+  notifFinanceWeekly      Boolean   @default(false)
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
