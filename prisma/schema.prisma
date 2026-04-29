@@ -74,6 +74,7 @@ model User {
   financialGoals            FinancialGoal[]
   financialAlerts           FinancialAlert[]
   alertRules                AlertRule[]
+  financeTags               FinanceTag[]
 
   // Stripe billing
   plan             String? // "monthly" | "quarterly" | "annual"
@@ -281,6 +282,7 @@ model Transaction {
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   bankAccount       BankAccount?       @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
   creditCard        CreditCard?        @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
+  tags              TransactionTag[]
 
   @@index([userId])
   @@index([userId, date])
@@ -288,6 +290,36 @@ model Transaction {
   @@index([userId, type, date])
   @@index([bankAccountId])
   @@index([creditCardId])
+}
+
+// ==================== TAGS DE TRANSAÇÕES ====================
+
+model FinanceTag {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("#8B5CF6")
+  emoji     String?
+  createdAt DateTime @default(now())
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model TransactionTag {
+  id            String @id @default(cuid())
+  transactionId String
+  tagId         String
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         FinanceTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([transactionId, tagId])
+  @@index([tagId])
+  @@index([transactionId])
 }
 
 // ==================== ALERTAS FINANCEIROS ====================
