@@ -17,6 +17,8 @@ import { BudgetsSection } from "@/components/finance/budgets-section";
 import { GoalsSection } from "@/components/finance/goals-section";
 import { AlertsFeed } from "@/components/finance/alerts-feed";
 import { ProjectedBalanceCard } from "@/components/finance/projected-balance-card";
+import { MonthOverMonthCard } from "@/components/finance/month-over-month-card";
+import { ExportButton } from "@/components/finance/export-button";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -87,6 +89,7 @@ import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "alerts", title: "Alertas", description: "Pontos de atenção identificados" },
+  { id: "month-over-month", title: "Comparativo mensal", description: "Mês atual vs mês anterior" },
   { id: "projected-balance", title: "Saldo previsto", description: "Projeção fim do mês + próximos meses" },
   { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
   { id: "goals", title: "Metas", description: "Objetivos financeiros com aporte" },
@@ -638,10 +641,13 @@ export default function FinancePage() {
 
   const projectedBalanceSection = <ProjectedBalanceCard hideValues={valuesHidden} />;
 
+  const monthOverMonthSection = <MonthOverMonthCard hideValues={valuesHidden} />;
+
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
     "alerts": alertsFeedSection,
+    "month-over-month": monthOverMonthSection,
     "projected-balance": projectedBalanceSection,
     "budgets": budgetsSection,
     "goals": goalsSection,
@@ -733,6 +739,10 @@ export default function FinancePage() {
                 <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
               </button>
             )}
+            <ExportButton
+              monthYear={period === "thismonth" ? selectedMonth : undefined}
+              className="hidden sm:flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-60"
+            />
             <button
               onClick={toggleHidden}
               className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
@@ -770,6 +780,9 @@ export default function FinancePage() {
 
           {/* Full-width: Alerts (auto-hide if empty) */}
           {sectionWidgets["alerts"]}
+
+          {/* Full-width: Month-over-Month */}
+          {sectionWidgets["month-over-month"]}
 
           {/* Full-width: Projected Balance */}
           {sectionWidgets["projected-balance"]}
