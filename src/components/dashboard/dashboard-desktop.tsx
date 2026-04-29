@@ -108,27 +108,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                 </div>
               )}
 
-              {/* WhatsApp Banner - Desktop */}
-              {d.showWppBanner && (
-                <div className="p-3 bg-primary-500/10 border border-primary-500/30 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <MessageSquare className="w-4 h-4 text-primary-400 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-primary-300">Receba lembretes pelo WhatsApp</p>
-                      <p className="text-xs text-zinc-500">Check-in, hábitos, streak e mais</p>
-                    </div>
-                    <button
-                      onClick={() => d.router.push("/settings")}
-                      className="px-3 py-1 text-xs font-medium bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors flex-shrink-0"
-                    >
-                      Configurar
-                    </button>
-                    <button onClick={d.dismissWppBanner} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 p-1 flex-shrink-0">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
+              {/* WhatsApp banner removed — now in today-client.tsx */}
             </div>
           ),
           "habits-list": (
@@ -234,6 +214,33 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                         {d.tasksToday.filter(t => t.completed).length}/{d.tasksToday.length}
                       </span>
                     )}
+                    {/* Filtro de data */}
+                    <div className="flex items-center gap-0.5 ml-1">
+                      {[
+                        { label: "Ontem", offset: -1 },
+                        { label: "Hoje", offset: 0 },
+                        { label: "Amanhã", offset: 1 },
+                        { label: "+2d", offset: 2 },
+                      ].map(({ label, offset }) => {
+                        const target = new Date();
+                        target.setDate(target.getDate() + offset);
+                        const targetStr = target.toISOString().split("T")[0];
+                        const isActive = offset === 0 ? !d.taskDateFilter : d.taskDateFilter === targetStr;
+                        return (
+                          <button
+                            key={label}
+                            onClick={() => d.setTaskDateFilter(offset === 0 ? null : targetStr)}
+                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium transition-colors ${
+                              isActive
+                                ? "bg-primary-500/20 text-primary-400"
+                                : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="flex items-center gap-0.5">
                     {d.tasksToday.length > 0 && (

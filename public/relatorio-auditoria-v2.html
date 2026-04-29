@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumeon — Relatório de Auditoria V2 (19/03/2026)</title>
+<style>
+  :root {
+    --bg: #0B0F1A;
+    --card: #0F172A;
+    --elevated: #111827;
+    --border: #1E293B;
+    --text: #EDEDED;
+    --muted: #8A8F98;
+    --violet: #8B5CF6;
+    --violet-light: #A78BFA;
+    --neon-blue: #00E5FF;
+    --neon-pink: #FF4FD8;
+    --green: #22C55E;
+    --yellow: #EAB308;
+    --red: #EF4444;
+    --orange: #F97316;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.7;
+    font-size: 15px;
+  }
+  a { color: var(--violet-light); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* HEADER */
+  .site-header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .site-header .logo {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--violet-light);
+    letter-spacing: -0.5px;
+  }
+  .site-header .meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .badge-v2 {
+    background: linear-gradient(135deg, var(--violet), #6366F1);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* LAYOUT */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  /* SIDEBAR / TOC */
+  .sidebar {
+    position: sticky;
+    top: 80px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    font-size: 13px;
+  }
+  .sidebar h3 {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .sidebar ol {
+    list-style: none;
+    counter-reset: toc;
+  }
+  .sidebar ol li {
+    counter-increment: toc;
+    margin-bottom: 6px;
+  }
+  .sidebar ol li a {
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    transition: color 0.2s;
+  }
+  .sidebar ol li a:hover { color: var(--violet-light); text-decoration: none; }
+  .sidebar ol li a::before {
+    content: counter(toc);
+    color: var(--border);
+    font-size: 11px;
+    min-width: 14px;
+    padding-top: 2px;
+  }
+
+  /* MAIN CONTENT */
+  .main h1 {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #fff 0%, var(--violet-light) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+  .report-meta span {
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .report-meta span strong { color: var(--text); }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 56px;
+    scroll-margin-top: 80px;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    background: var(--violet);
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .section-header h2 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  h3 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--violet-light);
+    margin: 24px 0 12px;
+  }
+  h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 16px 0 8px;
+  }
+  p { margin-bottom: 12px; color: var(--text); }
+  strong { color: #fff; }
+  em { color: var(--violet-light); font-style: normal; }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    background: var(--elevated);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:hover td { background: rgba(139, 92, 246, 0.04); }
+  tr:last-child td { border-bottom: none; }
+
+  /* CARDS */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card.critical { border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); }
+  .card.grave { border-color: rgba(249,115,22,0.4); background: rgba(249,115,22,0.05); }
+  .card.moderate { border-color: rgba(234,179,8,0.3); background: rgba(234,179,8,0.04); }
+  .card.good { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.04); }
+  .card.info { border-color: rgba(139,92,246,0.3); background: rgba(139,92,246,0.04); }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card p { margin-bottom: 8px; font-size: 13px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  /* PRIORITY BADGES */
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .badge-critical { background: rgba(239,68,68,0.2); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.3); }
+  .badge-grave { background: rgba(249,115,22,0.2); color: #FDBA74; border: 1px solid rgba(249,115,22,0.3); }
+  .badge-moderate { background: rgba(234,179,8,0.2); color: #FDE047; border: 1px solid rgba(234,179,8,0.3); }
+  .badge-low { background: rgba(139,92,246,0.2); color: #C4B5FD; border: 1px solid rgba(139,92,246,0.3); }
+  .badge-ok { background: rgba(34,197,94,0.2); color: #86EFAC; border: 1px solid rgba(34,197,94,0.3); }
+
+  /* SCORE BOX */
+  .scores-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .score-card {
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .score-card .label { font-size: 11px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .score-card .value { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+  .score-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .score-high { color: var(--green); }
+  .score-mid { color: var(--yellow); }
+  .score-low { color: var(--red); }
+  .score-friction { color: var(--red); }
+
+  /* CONSENSUS / DIVERGENCE */
+  .consensus-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .consensus-item .quotes {
+    margin: 10px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .quote {
+    background: var(--elevated);
+    border-left: 3px solid var(--violet);
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .quote .model { color: var(--violet-light); font-weight: 600; font-size: 11px; display: block; margin-bottom: 2px; }
+  .action-box {
+    background: rgba(139,92,246,0.1);
+    border: 1px solid rgba(139,92,246,0.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .action-box strong { color: var(--violet-light); }
+
+  /* REWRITE BLOCKS */
+  .rewrite-block {
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 16px 0;
+    overflow: hidden;
+  }
+  .rewrite-header {
+    background: var(--card);
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rewrite-body {
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    font-family: 'Courier New', monospace;
+    color: var(--text);
+  }
+  .rewrite-body.bad { color: #FCA5A5; }
+  .rewrite-body.good { color: #86EFAC; }
+
+  /* PRIORITY MATRIX */
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 20px 0;
+  }
+  @media (max-width: 640px) {
+    .matrix-grid { grid-template-columns: 1fr; }
+  }
+  .matrix-quad {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .matrix-quad .quad-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .q1 .quad-title { color: var(--green); }
+  .q2 .quad-title { color: var(--yellow); }
+  .q3 .quad-title { color: var(--muted); }
+  .q4 .quad-title { color: var(--muted); }
+  .matrix-item {
+    font-size: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .matrix-item:last-child { border-bottom: none; }
+  .matrix-item .effort { color: var(--muted); font-size: 11px; white-space: nowrap; }
+
+  /* SPRINT BOXES */
+  .sprint {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .sprint-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .sprint-num {
+    background: var(--violet);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .sprint-title { font-size: 15px; font-weight: 700; }
+  .sprint-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .sprint ol { padding-left: 18px; }
+  .sprint ol li { font-size: 13px; margin-bottom: 6px; }
+  .sprint ol li .time { color: var(--muted); font-size: 11px; }
+
+  /* STRUCTURE VISUAL */
+  .lp-structure {
+    background: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+  }
+  .lp-section-item {
+    display: flex;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    align-items: flex-start;
+  }
+  .lp-section-item:last-child { border-bottom: none; }
+  .lp-num {
+    width: 28px;
+    height: 28px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .lp-num.new { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3); color: var(--green); }
+  .lp-num.moved { background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: var(--violet-light); }
+  .lp-content .lp-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .lp-content .lp-note { font-size: 12px; color: var(--muted); }
+  .lp-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+  }
+  .lp-tag.keep { background: rgba(34,197,94,0.15); color: #86EFAC; }
+  .lp-tag.add { background: rgba(0,229,255,0.1); color: #00E5FF; }
+  .lp-tag.moved { background: rgba(139,92,246,0.15); color: #C4B5FD; }
+  .lp-tag.new { background: rgba(34,197,94,0.15); color: #86EFAC; }
+
+  /* APENDICE */
+  .apendice {
+    background: linear-gradient(135deg, rgba(139,92,246,0.1), rgba(99,102,241,0.05));
+    border: 1px solid rgba(139,92,246,0.3);
+    border-radius: 12px;
+    padding: 24px;
+    margin-top: 40px;
+  }
+  .apendice h3 { color: var(--violet-light); margin-top: 0; }
+  .apendice p { font-size: 14px; }
+
+  /* DIVIDER */
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  /* BLOCKQUOTE */
+  blockquote {
+    border-left: 3px solid var(--violet);
+    padding: 10px 16px;
+    margin: 12px 0;
+    background: var(--elevated);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  blockquote strong { color: var(--text); }
+
+  ul, ol { padding-left: 20px; margin: 8px 0; }
+  li { margin-bottom: 6px; font-size: 14px; }
+
+  /* IMPROVEMENT TABLE */
+  .improvement-row td:first-child { color: var(--muted); font-size: 12px; }
+  .implemented { color: var(--green); }
+  .partial { color: var(--yellow); }
+  .missing { color: var(--red); }
+
+  .footer {
+    text-align: center;
+    padding: 40px 24px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="site-header">
+  <div class="logo">Lumeon</div>
+  <span class="badge-v2">AUDITORIA V2</span>
+  <div class="meta">19/03/2026 · Claude Sonnet 4.6 + GPT-5.4 + Gemini 2.5 Flash · Welcome-C</div>
+</div>
+
+<div class="container">
+  <div class="layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <h3>Índice</h3>
+      <ol>
+        <li><a href="#s1">Resumo Executivo</a></li>
+        <li><a href="#s2">Comparação com Relatório Anterior</a></li>
+        <li><a href="#s3">O que Melhorou</a></li>
+        <li><a href="#s4">O que Ainda Falta</a></li>
+        <li><a href="#s5">Recomendações — Claude</a></li>
+        <li><a href="#s6">Recomendações — GPT-5.4</a></li>
+        <li><a href="#s7">Recomendações — Gemini</a></li>
+        <li><a href="#s8">Consensos (3 IAs)</a></li>
+        <li><a href="#s9">Divergências</a></li>
+        <li><a href="#s10">Gargalos por Impacto</a></li>
+        <li><a href="#s11">Melhorias por Categoria</a></li>
+        <li><a href="#s12">Matriz de Priorização</a></li>
+        <li><a href="#s13">Testes A/B</a></li>
+        <li><a href="#s14">Rewrites Concretos</a></li>
+        <li><a href="#s15">Plano de Ação</a></li>
+        <li><a href="#s16">Proposta de LP Ideal</a></li>
+      </ol>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+
+      <h1>Relatório Final de Auditoria Consolidada</h1>
+      <div class="report-meta">
+        <span><strong>Data:</strong> 19/03/2026</span>
+        <span><strong>Página:</strong> lumeonapp.com/welcome-c</span>
+        <span><strong>Modelos:</strong> Claude Sonnet 4.6 · GPT-5.4 · Gemini 2.5 Flash</span>
+        <span><strong>Metodologia:</strong> Pipeline independente — sem contaminação cruzada</span>
+      </div>
+
+      <!-- SEÇÃO 1 -->
+      <section class="section" id="s1">
+        <div class="section-header">
+          <div class="section-num">1</div>
+          <h2>Resumo Executivo</h2>
+        </div>
+
+        <h3>Scores Comparativos</h3>
+        <blockquote>Relatório anterior (17/03) usava escala 0-10. Claude e GPT-5.4 agora em 0-100. Gemini manteve 0-10. Escala convertida para comparação direta. Para <strong>Fricção: quanto maior = pior</strong>.</blockquote>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimensão</th>
+                <th>Anterior (17/03)</th>
+                <th>Claude v2</th>
+                <th>GPT-5.4</th>
+                <th>Gemini 2.5F</th>
+                <th>Média v2</th>
+                <th>Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Overall</td><td>50-52</td><td><strong class="score-mid">70</strong></td><td><strong class="score-mid">72</strong></td><td><strong class="score-low">50</strong></td><td><strong>64</strong></td><td class="score-mid">+28%</td></tr>
+              <tr><td>Conversão</td><td>64-65</td><td><strong class="score-mid">72</strong></td><td><strong class="score-mid">76</strong></td><td><strong class="score-low">40</strong></td><td><strong>63</strong></td><td class="score-low">-5%*</td></tr>
+              <tr><td>Copy</td><td>58-61</td><td><strong class="score-mid">70</strong></td><td><strong class="score-high">78</strong></td><td><strong class="score-mid">60</strong></td><td><strong>69</strong></td><td class="score-mid">+15%</td></tr>
+              <tr><td>Clareza da oferta</td><td>52-54</td><td><strong class="score-low">58</strong></td><td><strong class="score-mid">67</strong></td><td><strong class="score-low">50</strong></td><td><strong>58</strong></td><td class="score-low">+9%</td></tr>
+              <tr><td>Layout</td><td>55-57</td><td><strong class="score-mid">73</strong></td><td><strong class="score-mid">74</strong></td><td><strong class="score-mid">60</strong></td><td><strong>69</strong></td><td class="score-mid">+25%</td></tr>
+              <tr><td>Trust</td><td>35-39</td><td><strong class="score-mid">65</strong></td><td><strong class="score-mid">64</strong></td><td><strong class="score-low">50</strong></td><td><strong>60</strong></td><td class="score-high">+56%</td></tr>
+              <tr><td>Fricção (↑=pior)</td><td>68-70</td><td><strong class="score-friction">78</strong></td><td><strong class="score-friction">81</strong></td><td><strong class="score-friction">80</strong></td><td><strong class="score-friction">80</strong></td><td class="score-friction">PIOROU</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <blockquote>*Gemini foi mais severo em conversão. <strong>A fricção piorou</strong> porque o trial agora exige cartão (antes não exigia segundo o relatório anterior).</blockquote>
+
+        <div class="card info" style="margin-top:20px;">
+          <div class="card-title">Diagnóstico Central — 3 IAs, versão consolidada</div>
+          <p>A página Welcome-C é <strong>a melhor versão que já existiu</strong> — com melhorias estruturais enormes desde 17/03. O hero com vídeo real resolve o maior problema da auditoria anterior. A founder story com foto real, os vídeos de depoimento e a Lu demo interativa são saltos qualitativos inequívocos.</p>
+          <p><strong>O problema central mudou.</strong> Antes era: hero sem produto + promessas falsas + trust inexistente. Agora é: a combinação de <strong>trial com cartão + prova social fraca + ausência de bloco explicativo do teste</strong> cria uma expectativa-realidade gap no momento de maior intenção.</p>
+          <p>O produto é genuinamente diferenciado. A página comunica bem o que é. O que sabota conversão hoje é a <strong>falta de segurança psicológica no momento de decidir</strong> — e isso é mais corrigível do que o que estava errado antes.</p>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px;">
+          <div class="card good">
+            <div class="card-title">Correções críticas (2-5 dias)</div>
+            <p>Impacto estimado: <strong>+20-35%</strong> na taxa de conversão</p>
+          </div>
+          <div class="card info">
+            <div class="card-title">Reestruturação completa (2-4 semanas)</div>
+            <p>Impacto estimado: <strong>+40-70%</strong> na taxa de conversão</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 2 -->
+      <section class="section" id="s2">
+        <div class="section-header">
+          <div class="section-num">2</div>
+          <h2>Comparação com Relatório Anterior (17/03/2026)</h2>
+        </div>
+
+        <h3>✅ Implementado</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Impacto</th></tr></thead>
+            <tbody>
+              <tr><td><span class="implemented">✅</span> Hero com vídeo real do produto</td><td>Enorme — era o maior bloqueador</td></tr>
+              <tr><td><span class="implemented">✅</span> Recompensas físicas removidas</td><td>Crítico — eliminada bomba de credibilidade</td></tr>
+              <tr><td><span class="implemented">✅</span> Founder story com foto real</td><td>Grande — humanizou a marca</td></tr>
+              <tr><td><span class="implemented">✅</span> Vídeos reais de depoimento</td><td>Grande — superou depoimentos com iniciais</td></tr>
+              <tr><td><span class="implemented">✅</span> MidCTAs implementados</td><td>Moderado — captura intenção nas features</td></tr>
+              <tr><td><span class="implemented">✅</span> Lu demo interativa ao vivo</td><td>Grande — tangibilizou diferencial de voz</td></tr>
+              <tr><td><span class="implemented">✅</span> "50 níveis" corrigido</td><td>Baixo mas importante — remove inconsistência factual</td></tr>
+              <tr><td><span class="implemented">✅</span> "Como funciona em 3 passos"</td><td>Grande — trata objeção de complexidade</td></tr>
+              <tr><td><span class="implemented">✅</span> Trust logos (Pluggy/Google/WA/Stripe)</td><td>Moderado</td></tr>
+              <tr><td><span class="implemented">✅</span> Garantia diferenciada por plano</td><td>Moderado — eliminou duplicação com trial</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>⚠️ Parcialmente implementado</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Problema residual</th></tr></thead>
+            <tbody>
+              <tr><td><span class="partial">⚠️</span> Trial com cartão comunicado</td><td>Presente em microcopy discreta, não como bloco proativo</td></tr>
+              <tr><td><span class="partial">⚠️</span> Prova social verificável</td><td>Vídeos reais, mas sem sobrenomes, contexto ou métricas</td></tr>
+              <tr><td><span class="partial">⚠️</span> Founder Story humanizada</td><td>Foto real implementada, mas posição e comprimento ainda problemáticos</td></tr>
+              <tr><td><span class="partial">⚠️</span> Lu com demo real</td><td>Demo interativa ao vivo, mas fallback gracioso ausente</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>❌ Não implementado</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Prioridade original</th><th>Impacto não-realizado</th></tr></thead>
+            <tbody>
+              <tr><td><span class="missing">❌</span> Bloco visual "Como funciona o teste de 7 dias"</td><td><span class="badge badge-critical">CRÍTICO</span></td><td>Maior bloqueador não-resolvido</td></tr>
+              <tr><td><span class="missing">❌</span> Métricas agregadas de uso</td><td><span class="badge badge-grave">GRAVE</span></td><td>Zero proof of traction</td></tr>
+              <tr><td><span class="missing">❌</span> 3 pricing cards side-by-side</td><td><span class="badge badge-moderate">MODERADO</span></td><td>Fricção cognitiva na comparação</td></tr>
+              <tr><td><span class="missing">❌</span> Social proof antes do pricing</td><td><span class="badge badge-moderate">MODERADO</span></td><td>Prova chega tarde demais</td></tr>
+              <tr><td><span class="missing">❌</span> FAQ sobre cartão + cancelamento</td><td><span class="badge badge-moderate">MODERADO</span></td><td>Objeções não tratadas diretamente</td></tr>
+              <tr><td><span class="missing">❌</span> Cancelamento detalhado</td><td><span class="badge badge-moderate">MODERADO</span></td><td>Medo de cobrança surpresa não resolvido</td></tr>
+              <tr><td><span class="missing">❌</span> Tabela comparativa em mobile</td><td><span class="badge badge-low">BAIXO</span></td><td>Invisível para metade do tráfego</td></tr>
+              <tr><td><span class="missing">❌</span> Badge "LANÇAMENTO" removido</td><td><span class="badge badge-low">BAIXO</span></td><td>Sinaliza imaturidade</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 3 -->
+      <section class="section" id="s3">
+        <div class="section-header">
+          <div class="section-num">3</div>
+          <h2>O que Melhorou (vs. 17/03/2026)</h2>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #1 — Hero com produto real <span class="badge badge-ok">CRÍTICA</span></div>
+          <p><strong>Antes:</strong> Background de estrelas interativas, zero produto visível no primeiro scroll.</p>
+          <p><strong>Agora:</strong> Vídeo autoplay do dashboard à direita. Usuário forma imagem mental imediata do produto.</p>
+          <p><strong>Impacto estimado:</strong> +15-25% no CTR do CTA. É a melhoria mais impactante implementada.</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #2 — Confiança triplicada (Trust 3.7 → 60/100) <span class="badge badge-ok">CRÍTICA</span></div>
+          <p><strong>Antes:</strong> Sem fundador identificado, sem empresa, sem prova social verificável, com promessas físicas falsas.</p>
+          <p><strong>Agora:</strong> Foto real + nome do fundador (Tales Pioli), vídeos reais de usuário, recompensas físicas removidas, trust logos de parceiros.</p>
+          <p><strong>Impacto:</strong> Trust passou de estado crítico para estado funcional. Ainda precisa crescer, mas não destrói mais ativamente.</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #3 — Demo real da Lu <span class="badge badge-ok">GRANDE</span></div>
+          <p><strong>Antes:</strong> Card animado estático simulando IA de voz.</p>
+          <p><strong>Agora:</strong> Demo ao vivo com wake word, 5 abas de módulo, TTS real.</p>
+          <p><strong>Impacto:</strong> Tangibiliza o principal diferencial do produto de forma que nenhum texto consegue.</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #4 — Estrutura da oferta melhorada <span class="badge badge-ok">MODERADA</span></div>
+          <p><strong>Antes:</strong> Garantia de 7 dias duplicando o trial de 7 dias (inútil para plano mensal).</p>
+          <p><strong>Agora:</strong> Garantia diferenciada por plano (trial no mensal, 14 dias para trimestral/anual). Lógica mais honesta.</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #5 — Objeção de complexidade tratada <span class="badge badge-ok">MODERADA</span></div>
+          <p><strong>Antes:</strong> Sem seção explicando o setup. Parecia um produto enorme e trabalhoso.</p>
+          <p><strong>Agora:</strong> "Como funciona em 3 passos" com badge "Setup em menos de 10 minutos".</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #6 — MidCTAs presentes <span class="badge badge-ok">MODERADA</span></div>
+          <p>CTAs intermediários após Finanças e Nutrição capturam intenção no pico de desejo. O componente existia mas nunca era usado.</p>
+        </div>
+
+        <div class="card good">
+          <div class="card-title">Melhoria #7 — Copy da Pain Agitation <span class="badge badge-ok">PEQUENA</span></div>
+          <p>Conclusão mais específica e conectada ao produto: <em>"O problema nunca foi você. Foi sua rotina espalhada em ferramentas que não conversam entre si."</em></p>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 4 -->
+      <section class="section" id="s4">
+        <div class="section-header">
+          <div class="section-num">4</div>
+          <h2>O que Ainda Falta (gaps críticos não resolvidos)</h2>
+        </div>
+
+        <div class="card critical">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO</span> Gap #1 — Bloco visual "Como funciona seu teste de 7 dias"</div>
+          <p>As 3 IAs concordam em unanimidade: a informação sobre o trial existe dispersa em 4-5 microcopies, mas nunca consolida num bloco visual que elimine a objeção de uma vez.</p>
+          <p>O usuário precisa montar mentalmente: CTA diz "grátis" → microcopy diz "cartão necessário" → outra microcopy diz "sem cobrança nos primeiros 7 dias" → FAQ diz "cancele quando quiser" → Garantia diz "risco praticamente zero". São 5 pontos diferentes para responder uma pergunta que deveria ter resposta em 4 linhas.</p>
+          <div class="action-box"><strong>O que falta:</strong> ① Hoje: ativa com cartão &nbsp;→&nbsp; ② Dias 1-7: acesso completo, cobrança zero &nbsp;→&nbsp; ③ Cancelou antes do 7º dia? R$0 &nbsp;→&nbsp; ④ Não cancelou? R$29,90/mês</div>
+        </div>
+
+        <div class="card critical">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO</span> Gap #2 — Prova social insuficiente para o nível de risco</div>
+          <p>O produto pede: cartão de crédito + dados bancários (Open Finance) + rotina diária + WhatsApp + informações de saúde e nutrição.</p>
+          <p>A prova entregue: 2 vídeos com primeiro nome, sem sobrenome, sem cargo, sem cidade. Zero métricas agregadas.</p>
+          <p><strong>Para o nível de dados sensíveis exigido, o limiar mínimo de credibilidade não foi atingido.</strong></p>
+        </div>
+
+        <div class="card grave">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> Gap #3 — FAQ não trata a objeção primária diretamente</div>
+          <p>Não existe no FAQ a pergunta: <strong>"Por que precisam do meu cartão para um trial gratuito?"</strong></p>
+          <p>As 3 IAs identificaram sua ausência. A objeção existe implicitamente no FAQ mas nunca é tratada diretamente e com linguagem transformadora.</p>
+        </div>
+
+        <div class="card grave">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> Gap #4 — Cancelamento não é suficientemente concreto</div>
+          <p>"Cancele quando quiser" existe. O processo de cancelamento, não. Usuário não sabe: onde cancela, quantos cliques, se precisa falar com suporte. Para produto com cobrança automática no dia 8, isso é objeção real.</p>
+        </div>
+
+        <div class="card moderate">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Gap #5 — Badge "LANÇAMENTO" antes de confiança suficiente</div>
+          <p>As 3 IAs identificaram o badge como sinal de imaturidade e risco operacional. No contexto de produto novo que pede dados sensíveis, levanta dúvidas sobre estabilidade antes de qualquer prova de valor.</p>
+        </div>
+
+        <div class="card moderate">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Gap #6 — Founder Story posicionada na seção 14/17</div>
+          <p>O maior ativo de trust e humanização da página chega depois que a maioria dos visitantes desistiu de ler. Condensação + reposicionamento = alto impacto.</p>
+        </div>
+
+        <div class="card moderate">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Gap #7 — Compound Effect sem CTA</div>
+          <p>Timeline de alto momentum (Dia 1 → 7 → 30 → 90) termina sem capturar intenção. Uma das seções com maior potencial de conversão emocional da página — sem botão.</p>
+        </div>
+
+        <div class="card moderate">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Gap #8 — Pricing com card único + selector</div>
+          <p>Para comparar 3 planos, o usuário precisa clicar 3 vezes e lembrar o que viu. Fricção cognitiva de comparação aumenta paralisia de decisão.</p>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 5 -->
+      <section class="section" id="s5">
+        <div class="section-header">
+          <div class="section-num">5</div>
+          <h2>Recomendações — Claude Sonnet 4.6</h2>
+        </div>
+        <div class="card info">
+          <div class="card-title">Diagnóstico único de Claude (70/100 overall)</div>
+          <p>O problema central não é mais de produto ou de copy — é de <strong>expectativa vs. realidade no momento de checkout</strong>. A palavra "grátis" no CTA cria um estado mental de "entrada sem fricção". Quando o Stripe aparece com campo de cartão, ocorre dissonância cognitiva que gera abandono.</p>
+          <p>A solução não é remover "grátis" — é preparar o usuário para o cartão <em>antes</em> do CTA, não depois.</p>
+        </div>
+        <h3>Top 8 Recomendações</h3>
+        <ol>
+          <li><span class="badge badge-critical">CRÍTICO</span> Criar bloco visual standalone "Como funciona seu teste" posicionado dentro do hero ou logo abaixo do CTA principal — não como microcopy, como seção visual.</li>
+          <li><span class="badge badge-critical">CRÍTICO</span> Reframing do CTA: trocar "Começar 7 dias grátis" por <strong>"Ativar meu teste de 7 dias"</strong> — elimina expectativa implícita de "sem cartão".</li>
+          <li><span class="badge badge-grave">GRAVE</span> Mover Social Proof para antes do Pricing — a prova precisa anteceder a decisão.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Condensar Founder Story para 3 parágrafos e mover para antes da Social Proof.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Adicionar ao FAQ: "Por que precisam do cartão?" com resposta transformadora. Mover trial/cartão/cancelamento para posições 1-3.</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Remover badge "LANÇAMENTO" ou substituir por número real de usuários.</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Adicionar CTA ao final do Compound Effect: "Comece o Dia 1 hoje".</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Adicionar processo de cancelamento concreto na Garantia: passos reais, sem suporte.</li>
+        </ol>
+        <h3>Insights únicos de Claude</h3>
+        <ul>
+          <li>"A partir de R$19,90/mês" no hero conflita com o plano mensal a R$29,90 — âncora de preço confusa que pode gerar percepção de bait-and-switch.</li>
+          <li>O Compound Effect termina sem CTA no momento de maior aspiração emocional da página — oportunidade desperdiçada.</li>
+          <li>A Garantia mistura garantia comercial com segurança técnica — são objeções diferentes que se diluem juntas.</li>
+        </ul>
+      </section>
+
+      <!-- SEÇÃO 6 -->
+      <section class="section" id="s6">
+        <div class="section-header">
+          <div class="section-num">6</div>
+          <h2>Recomendações — GPT-5.4</h2>
+        </div>
+        <div class="card info">
+          <div class="card-title">Diagnóstico único de GPT-5.4 (72/100 overall)</div>
+          <p>O problema de conversão não é mais de credibilidade geral (que melhorou muito) — é de <strong>clareza de oferta + percepção de risco no momento do trial</strong>. O produto parece poderoso mas também parece trabalhoso. A página não vende o "primeiro valor em 10 minutos" de forma concreta o suficiente.</p>
+        </div>
+        <h3>Top 8 Recomendações</h3>
+        <ol>
+          <li><span class="badge badge-critical">CRÍTICO</span> Criar bloco explicativo visual do trial: "Hoje cadastra cartão → 7 dias sem cobrança → cancele antes do dia 7 = R$0 → não cancelou? R$29,90/mês." Deve estar no hero E no pricing.</li>
+          <li><span class="badge badge-critical">CRÍTICO</span> Reescrever o microcopy do cartão: atualmente pequeno demais para o peso que tem. Deve ter destaque visual equivalente ao tamanho da objeção.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Refazer pricing para 3 cards side-by-side: comparação visual simultânea é fundamental para decisão sem fricção.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Produzir mais 3-5 depoimentos com contexto identificável (nome completo, cidade, ocupação).</li>
+          <li><span class="badge badge-grave">GRAVE</span> Adicionar métricas de adoção reais — qualquer número que prove que o produto existe além da LP.</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Remover "A partir de R$19,90/mês" do hero ou alinhar ao plano que o CTA principal ativa.</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Adicionar framing explícito: "Para testar: Mensal. Para economizar: Trimestral. Máximo custo-benefício: Anual."</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Depoimento específico sobre streak mantido — gamificação precisa de prova, não só de claim.</li>
+        </ol>
+        <h3>Insights únicos de GPT-5.4</h3>
+        <ul>
+          <li>Subheadline lista 7 elementos sem hierarquia persuasiva — lê como catálogo de features, não como promessa de transformação. Máximo 3 ideias com hierarquia clara.</li>
+          <li>A copy sobre Open Finance explica como funciona mas não trata o medo central: "meu banco vai ficar inseguro?" — a explicação técnica (read-only, Pluggy, BCB) precisa ser traduzida para linguagem leiga.</li>
+          <li>Os CTAs intermediários "Começar agora" interrompem o fluxo mais do que acceleram — genéricos demais para o momento.</li>
+        </ul>
+      </section>
+
+      <!-- SEÇÃO 7 -->
+      <section class="section" id="s7">
+        <div class="section-header">
+          <div class="section-num">7</div>
+          <h2>Recomendações — Gemini 2.5 Flash</h2>
+        </div>
+        <div class="card info">
+          <div class="card-title">Diagnóstico único de Gemini (5/10 overall — mais severo)</div>
+          <p>O trial com cartão não é só um problema de comunicação — é o <strong>maior bloqueador estrutural da página</strong>. Gemini foi o mais categórico: "A necessidade de cadastrar o cartão para um trial de 7 dias é a maior barreira, aumentando drasticamente a fricção e a percepção de risco."</p>
+          <p>Gemini também identificou um problema que os outros dois não enfatizaram: <strong>ausência de urgência/escassez</strong> — o badge "LANÇAMENTO" existe mas não cria razão para agir agora.</p>
+        </div>
+        <h3>Top 8 Recomendações</h3>
+        <ol>
+          <li><span class="badge badge-critical">CRÍTICO</span> Tratar a objeção do cartão de forma proativa e transformadora: "O cartão ativa acesso real e completo — não uma versão demo limitada."</li>
+          <li><span class="badge badge-critical">CRÍTICO</span> Adicionar FAQ "Por que precisam do cartão para o trial?" — a pergunta #1 de qualquer trial com cartão está completamente ausente.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Adicionar métricas agregadas de usuários: "X mil usuários já organizaram Y hábitos."</li>
+          <li><span class="badge badge-grave">GRAVE</span> Criar urgência contextual para o "LANÇAMENTO": contador de vagas, desconto por tempo limitado, ou benefício exclusivo para fundadores.</li>
+          <li><span class="badge badge-grave">GRAVE</span> Depoimentos com sobrenomes, cargos ou empresas — sem isso a credibilidade permanece abaixo do limiar.</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Posicionar Founder Story mais cedo + condensar: "está muito abaixo na página e é muito longa, quebrando o fluxo."</li>
+          <li><span class="badge badge-moderate">MODERADO</span> Mais espaço em branco e ícones nas seções mais densas (Features, Pricing).</li>
+          <li><span class="badge badge-low">BAIXO</span> Resposta mais aprofundada à objeção "é só mais um app que vou abandonar".</li>
+        </ol>
+        <h3>Insights únicos de Gemini</h3>
+        <ul>
+          <li>A copy é mais descritiva do que persuasiva em vários pontos — foca em "o que é" em vez de "o que isso faz por mim".</li>
+          <li>A distinção entre trial de 7 dias (mensal) e garantia de 14 dias (trimestral/anual) pode gerar confusão rápida se o usuário não ler com atenção.</li>
+          <li>Boa estrutura lógica geral (problema → solução → como funciona → features → prova → preço), mas a execução dentro de cada seção poderia ser mais emocional.</li>
+        </ul>
+      </section>
+
+      <!-- SEÇÃO 8 -->
+      <section class="section" id="s8">
+        <div class="section-header">
+          <div class="section-num">8</div>
+          <h2>Consensos — 3 IAs em Acordo Unânime</h2>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO</span> Consenso #1 — Bloco explicativo do trial com cartão</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Não há uma explicação clara e visual do fluxo do trial."</div>
+            <div class="quote"><span class="model">Gemini</span>"A comunicação do trial é reativa e não proativa na superação da objeção do cartão."</div>
+            <div class="quote"><span class="model">Claude</span>"BLOQUEADOR PRIMÁRIO: CTA 'grátis' + cartão em microcopy cinza minúsculo cria dissonância cognitiva."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Criar bloco visual standalone "Como funciona seu teste de 7 dias" com timeline de 4 passos. Posicionar no hero E no pricing.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO</span> Consenso #2 — Prova social insuficiente</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Dois depoimentos com primeiro nome são insuficientes para produto que pede cartão e dados sensíveis."</div>
+            <div class="quote"><span class="model">Gemini</span>"Falta prova social robusta (números de usuários, sobrenomes/cargos/empresas)."</div>
+            <div class="quote"><span class="model">Claude</span>"2 vídeos com primeiro nome não passam do limiar de credibilidade para produto em lançamento com trial com cartão."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Produzir 3-5 depoimentos adicionais com contexto identificável + pelo menos uma métrica agregada real.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> Consenso #3 — FAQ não trata a objeção primária do cartão</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Não há tratamento emocional forte para a objeção 'não quero colocar cartão em trial'."</div>
+            <div class="quote"><span class="model">Gemini</span>"'Por que preciso do cartão?' — esta é a objeção #1 e não é abordada diretamente."</div>
+            <div class="quote"><span class="model">Claude</span>"Sem pergunta explícita 'Por que precisam do meu cartão para um teste gratuito?'"</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Adicionar pergunta "Por que precisam do cartão?" nas primeiras posições do FAQ com resposta transformadora.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> Consenso #4 — Badge "LANÇAMENTO" sinaliza risco</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Badge 'LANÇAMENTO' sinaliza instabilidade, pouca prova e risco operacional."</div>
+            <div class="quote"><span class="model">Gemini</span>"Pode levantar dúvidas sobre estabilidade, maturidade e suporte do produto."</div>
+            <div class="quote"><span class="model">Claude</span>"Maior sinal de imaturidade na página — produto novo sem prova de adoção e pedindo cartão."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Remover ou substituir por número real de usuários.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> Consenso #5 — Founder Story: longa e tarde demais</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Longa demais para LP de resposta direta. Entra tarde demais para cumprir função de confiança."</div>
+            <div class="quote"><span class="model">Gemini</span>"Excessivamente longa e mal posicionada, perdendo impacto."</div>
+            <div class="quote"><span class="model">Claude</span>"7 parágrafos — posição 14/17 chega depois que a maioria dos visitantes perdeu atenção."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Condensar para 3 parágrafos. Mover para antes da Social Proof ou após "Como Funciona".</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Consenso #6 — Cancelamento não suficientemente concreto</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Reforço de cancelamento: onde cancela, em quantos cliques, sem precisar falar com suporte."</div>
+            <div class="quote"><span class="model">Claude</span>"'Cancele quando quiser' sem explicar onde, como, em quantos cliques — para produto com cobrança no dia 8, isso é objeção real."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Adicionar passos concretos de cancelamento na Garantia e/ou FAQ.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Consenso #7 — Zero métricas de adoção</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">Gemini</span>"Métricas agregadas de usuários (ex: 'X mil usuários já organizaram Y hábitos')."</div>
+            <div class="quote"><span class="model">GPT-5.4</span>"Não há sinais suficientes de base instalada ou estabilidade do produto."</div>
+            <div class="quote"><span class="model">Claude</span>"Nenhum número de usuários, hábitos completados, ou sinal de que o produto existe além da LP."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> Publicar qualquer métrica real — mesmo números modestos são incomparavelmente melhores do que zero.</div>
+        </div>
+
+        <div class="consensus-item">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> Consenso #8 — Pricing precisa de comparação mais fácil</div>
+          <div class="quotes">
+            <div class="quote"><span class="model">GPT-5.4</span>"Esconde comparação simultânea entre planos — exige interação desnecessária."</div>
+            <div class="quote"><span class="model">Claude</span>"Card único com selector requer 3 cliques para comparar — fricção cognitiva desnecessária."</div>
+          </div>
+          <div class="action-box"><strong>→ Ação:</strong> 3 cards side-by-side em vez de selector + card único.</div>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 9 -->
+      <section class="section" id="s9">
+        <div class="section-header">
+          <div class="section-num">9</div>
+          <h2>Divergências — O que Cada IA Viu Diferente</h2>
+        </div>
+
+        <h3>Divergência #1 — Severidade do trial com cartão</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IA</th><th>Posição</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Gemini</strong></td><td>Maior bloqueador estrutural. Considerou trial sem cartão como única solução real. Score de conversão: 4/10.</td></tr>
+              <tr><td><strong>Claude</strong></td><td>Corrigível via reframing de comunicação — não necessariamente muda o modelo de negócio.</td></tr>
+              <tr><td><strong>GPT-5.4</strong></td><td>Problema de clareza e hierarquia visual, não de modelo. Solução: mais transparência e proeminência.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="action-box"><strong>Recomendação:</strong> Gemini tem razão na severidade. Claude e GPT-5.4 têm razão na solução pragmática. Tratar primeiro com reframing + bloco explicativo. Avaliar trial sem cartão como experimento de longo prazo.</div>
+
+        <h3>Divergência #2 — Urgência e escassez</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IA</th><th>Posição</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Gemini</strong></td><td>A ausência de urgência é um problema — "LANÇAMENTO" deveria criar escassez real.</td></tr>
+              <tr><td><strong>Claude</strong></td><td>Urgência artificial numa LP onde o problema principal é trust pode piorar conversão — trust primeiro.</td></tr>
+              <tr><td><strong>GPT-5.4</strong></td><td>Não abordou urgência/escassez como prioridade.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="action-box"><strong>Recomendação:</strong> Urgência só funciona depois que o medo for resolvido. Sequência: trust primeiro → urgência depois. Implementar desconto de lançamento com prazo real, não urgência fictícia.</div>
+
+        <h3>Divergência #3 — Reestruturação da ordem das seções</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IA</th><th>Posição</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Claude</strong></td><td>Propôs reordenação específica: Social Proof antes de Pricing, Founder Story antes de Social Proof.</td></tr>
+              <tr><td><strong>GPT-5.4</strong></td><td>Mencionou que a página é densa mas não propôs reordenação explícita.</td></tr>
+              <tr><td><strong>Gemini</strong></td><td>Focou em condensação e densidade visual, não em reordenação.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="action-box"><strong>Recomendação:</strong> Análise de Claude é a mais detalhada e fundamentada. Social Proof antes de Pricing é a mudança de maior impacto estrutural.</div>
+
+        <h3>Divergência #4 — Ordem dos pilares de features</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>IA</th><th>Posição</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Claude</strong></td><td>Reordenar por potencial de conversão: Hábitos → Finanças → Nutrição → Dashboard.</td></tr>
+              <tr><td><strong>GPT-5.4 / Gemini</strong></td><td>Não propuseram reordenação específica dos pilares.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="action-box"><strong>Recomendação:</strong> Hipótese de Claude faz sentido — Hábitos e Nutrição têm apelo emocional mais imediato. Bom candidato para A/B teste.</div>
+      </section>
+
+      <!-- SEÇÃO 10 -->
+      <section class="section" id="s10">
+        <div class="section-header">
+          <div class="section-num">10</div>
+          <h2>Gargalos por Impacto em Conversão</h2>
+        </div>
+
+        <h3 style="color: #FCA5A5;">CRÍTICO — Ação imediata (mata conversão ativamente)</h3>
+        <div class="card critical">
+          <div class="card-title">G1 — Ausência do bloco "Como funciona o teste de 7 dias"</div>
+          <p>Todas as 3 IAs identificaram. Carga cognitiva de montar o entendimento do trial a partir de 5 pontos dispersos gera abandono no momento de maior intenção.</p>
+          <p><strong>Solução:</strong> 1-2 horas de implementação, impacto imediato e mensurável.</p>
+        </div>
+        <div class="card critical">
+          <div class="card-title">G2 — CTA "Começar 7 dias grátis" + microcopy de cartão invisível</div>
+          <p>A palavra "grátis" cria expectativa de entrada sem fricção. O cartão em microcopy cinza discreta é percebido como "letra pequena".</p>
+          <p><strong>Solução:</strong> Reframing do CTA + dar destaque visual equivalente ao peso da objeção.</p>
+        </div>
+        <div class="card critical">
+          <div class="card-title">G3 — FAQ sem resposta para "Por que precisam do cartão?"</div>
+          <p>Ausência da pergunta implica que o produto não quer responder — amplifica desconfiança.</p>
+          <p><strong>Solução:</strong> 30 minutos de implementação.</p>
+        </div>
+
+        <h3 style="color: #FDBA74;">GRAVE — Alta prioridade</h3>
+        <div class="card grave">
+          <div class="card-title">G4 — Prova social insuficiente para o nível de dados pedido</div>
+          <p>2 vídeos com primeiro nome não constroem confiança para cartão + banco + saúde + WhatsApp. Requer produção de conteúdo.</p>
+        </div>
+        <div class="card grave">
+          <div class="card-title">G5 — Processo de cancelamento não detalhado</div>
+          <p>"Cancele quando quiser" sem passos concretos amplifica medo de cobrança surpresa. <strong>Solução: 30 minutos.</strong></p>
+        </div>
+        <div class="card grave">
+          <div class="card-title">G6 — Badge "LANÇAMENTO" sem dados que o sustentem</div>
+          <p>Sinaliza imaturidade antes de valor ser estabelecido. <strong>Solução: remover ou substituir por número real.</strong></p>
+        </div>
+        <div class="card grave">
+          <div class="card-title">G7 — Founder Story posicionada na seção 14/17</div>
+          <p>Principal ativo de trust chegando depois que a maioria desistiu. <strong>Condensar + mover: 2-4 horas, alto impacto.</strong></p>
+        </div>
+
+        <h3 style="color: #FDE047;">MODERADO — Segunda prioridade</h3>
+        <div class="card moderate">
+          <div class="card-title">G8 — Pricing com selector + card único</div>
+          <p>Comparação de 3 planos exige 3 interações vs. visão simultânea.</p>
+        </div>
+        <div class="card moderate">
+          <div class="card-title">G9 — Social Proof após Compound Effect</div>
+          <p>A prova chega depois de 3 seções de produto que podem ter saturado o visitante. <strong>Mover: 30 minutos.</strong></p>
+        </div>
+        <div class="card moderate">
+          <div class="card-title">G10 — Compound Effect sem CTA</div>
+          <p>Seção de alto momentum sem conversão. <strong>Adicionar CTA: 15 minutos.</strong></p>
+        </div>
+        <div class="card moderate">
+          <div class="card-title">G11 — Zero métricas de adoção</div>
+          <p>Nenhum número que prove que o produto existe além da LP. Requer geração de dado real.</p>
+        </div>
+        <div class="card moderate">
+          <div class="card-title">G12 — Tabela comparativa desktop-only</div>
+          <p>Invisível para tráfego mobile. Requer versão mobile ou alternativa.</p>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 11 -->
+      <section class="section" id="s11">
+        <div class="section-header">
+          <div class="section-num">11</div>
+          <h2>Melhorias por Categoria</h2>
+        </div>
+
+        <h3>Copy</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Seção</th><th>Problema</th><th>Solução</th></tr></thead>
+            <tbody>
+              <tr><td>Hero H1</td><td>"junta tudo" é genérico</td><td>Promessa de continuidade + mecanismo único</td></tr>
+              <tr><td>Hero Subheadline</td><td>7 elementos sem hierarquia</td><td>Reduzir para 3 com hierarquia clara</td></tr>
+              <tr><td>Hero CTA</td><td>"grátis" cria expectativa falsa</td><td>"Ativar meu teste de 7 dias"</td></tr>
+              <tr><td>Hero microcopy</td><td>Cinza discreta, peso mínimo</td><td>Peso e cor normais, não rodapé</td></tr>
+              <tr><td>Guarantee título</td><td>"Risco praticamente zero" é hipérbole</td><td>"Teste com clareza — pague só se quiser continuar"</td></tr>
+              <tr><td>Final CTA H2</td><td>Repete o hero sem argumento novo</td><td>"Você viu o produto, viu quem usa, viu como funciona."</td></tr>
+              <tr><td>FAQ posição</td><td>Trial/cartão/cancelamento enterrados</td><td>Colocar nas posições 1-3</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Estrutura / Layout</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mudança</th><th>Tipo</th><th>Esforço</th></tr></thead>
+            <tbody>
+              <tr><td>Adicionar bloco "Como funciona o teste" no hero e no pricing</td><td>Novo elemento</td><td>Baixo</td></tr>
+              <tr><td>Mover Social Proof para antes do Pricing</td><td>Reordenação</td><td>Baixo</td></tr>
+              <tr><td>Mover Founder Story condensada para antes de Social Proof</td><td>Reordenação + edição</td><td>Médio</td></tr>
+              <tr><td>Adicionar CTA no final do Compound Effect</td><td>Novo elemento</td><td>Muito baixo</td></tr>
+              <tr><td>3 cards side-by-side no pricing</td><td>Refatoração</td><td>Alto</td></tr>
+              <tr><td>Versão mobile da tabela comparativa</td><td>Novo elemento</td><td>Médio</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Trust</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mudança</th><th>Tipo</th><th>Impacto</th></tr></thead>
+            <tbody>
+              <tr><td>Mais depoimentos com contexto identificável</td><td>Produção de conteúdo</td><td class="score-high">Alto</td></tr>
+              <tr><td>Métricas agregadas de adoção</td><td>Dado real + implementação</td><td class="score-high">Alto</td></tr>
+              <tr><td>Substituir "LANÇAMENTO" por número de usuários</td><td>Copy/design</td><td class="score-mid">Médio</td></tr>
+              <tr><td>Processo de cancelamento concreto</td><td>Copy</td><td class="score-mid">Médio</td></tr>
+              <tr><td>FAQ sobre motivo do cartão</td><td>Copy</td><td class="score-mid">Médio</td></tr>
+              <tr><td>Canal de suporte visível</td><td>Copy/dev</td><td class="score-mid">Médio</td></tr>
+              <tr><td>CNPJ/dados institucionais no rodapé</td><td>Institucional</td><td class="score-low">Baixo</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Objeções não tratadas</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Objeção</th><th>Status atual</th><th>Solução</th></tr></thead>
+            <tbody>
+              <tr><td>"Por que precisam do cartão?"</td><td class="missing">Ausente</td><td>FAQ nova + bloco explicativo</td></tr>
+              <tr><td>"Como cancelo exatamente?"</td><td class="partial">Genérico</td><td>Passos concretos</td></tr>
+              <tr><td>"Browser mobile não é app nativo"</td><td class="missing">Ausente</td><td>Seção Mobile + FAQ</td></tr>
+              <tr><td>"Vou abandonar de novo"</td><td class="partial">Parcial</td><td>Depoimento específico de streak</td></tr>
+              <tr><td>"Meus dados financeiros estão seguros?"</td><td class="partial">Superficial</td><td>Expandir FAQ + considerar seção dedicada</td></tr>
+              <tr><td>"Vale R$29,90 se usar só 2 módulos?"</td><td class="implemented">Existe no FAQ</td><td>Fortalecer resposta</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 12 -->
+      <section class="section" id="s12">
+        <div class="section-header">
+          <div class="section-num">12</div>
+          <h2>Matriz de Priorização</h2>
+        </div>
+
+        <div class="matrix-grid">
+          <div class="matrix-quad q1">
+            <div class="quad-title">Q1: Alto impacto × Baixo esforço<br><small style="font-weight:400;text-transform:none;">IMPLEMENTAR AGORA</small></div>
+            <div class="matrix-item"><span>Bloco "Como funciona o teste" no hero</span><span class="effort">2-4h</span></div>
+            <div class="matrix-item"><span>FAQ "Por que precisam do cartão?"</span><span class="effort">30min</span></div>
+            <div class="matrix-item"><span>Cancelamento concreto na Garantia</span><span class="effort">30min</span></div>
+            <div class="matrix-item"><span>CTA ao final do Compound Effect</span><span class="effort">15min</span></div>
+            <div class="matrix-item"><span>Mover Social Proof para antes do Pricing</span><span class="effort">30min</span></div>
+            <div class="matrix-item"><span>Condensar Founder Story + mover</span><span class="effort">2-3h</span></div>
+            <div class="matrix-item"><span>CTA "Ativar meu teste de 7 dias"</span><span class="effort">5min</span></div>
+            <div class="matrix-item"><span>Destaque visual ao microcopy do cartão</span><span class="effort">30min</span></div>
+            <div class="matrix-item"><span>Reorganizar FAQ (trial/cartão/cancelamento #1-3)</span><span class="effort">30min</span></div>
+            <div class="matrix-item"><span>Remover "A partir de R$19,90" do hero</span><span class="effort">10min</span></div>
+          </div>
+
+          <div class="matrix-quad q2">
+            <div class="quad-title">Q2: Alto impacto × Alto esforço<br><small style="font-weight:400;text-transform:none;">PLANEJAR E EXECUTAR</small></div>
+            <div class="matrix-item"><span>3-5 depoimentos com contexto identificável</span><span class="effort">1-2 sem.</span></div>
+            <div class="matrix-item"><span>Métricas de adoção reais publicadas</span><span class="effort">3-7 dias</span></div>
+            <div class="matrix-item"><span>Pricing: 3 cards side-by-side</span><span class="effort">4-8h dev</span></div>
+            <div class="matrix-item"><span>Tabela comparativa em mobile</span><span class="effort">4-6h dev</span></div>
+            <div class="matrix-item"><span>Canal de suporte visível</span><span class="effort">2-4 dias</span></div>
+          </div>
+
+          <div class="matrix-quad q3">
+            <div class="quad-title" style="color:var(--muted);">Q3: Baixo impacto × Baixo esforço<br><small style="font-weight:400;text-transform:none;">FAZER SE TIVER TEMPO</small></div>
+            <div class="matrix-item"><span>Badge "LANÇAMENTO" → "NOVO" ou usuários</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>CTA ao final da seção Mobile</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>CNPJ/dados institucionais no rodapé</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>Passo 3 do "Como Funciona" mais concreto</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>Fallback gracioso na demo da Lu</span><span class="effort">—</span></div>
+          </div>
+
+          <div class="matrix-quad q4">
+            <div class="quad-title" style="color:var(--muted);">Q4: Baixo impacto × Alto esforço<br><small style="font-weight:400;text-transform:none;">AVALIAR NO FUTURO</small></div>
+            <div class="matrix-item"><span>Trial sem cartão (decisão de produto)</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>Seção dedicada de segurança e privacidade</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>Demo visual de integração entre módulos</span><span class="effort">—</span></div>
+            <div class="matrix-item"><span>Passo a passo de instalação PWA</span><span class="effort">—</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 13 -->
+      <section class="section" id="s13">
+        <div class="section-header">
+          <div class="section-num">13</div>
+          <h2>Testes A/B Recomendados</h2>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO — PRIMEIRO</span> &nbsp;Teste A/B #1 — CTA Principal</div>
+          <ul>
+            <li><strong>Controle:</strong> "Começar 7 dias grátis"</li>
+            <li><strong>Variante A:</strong> "Ativar meu teste de 7 dias"</li>
+            <li><strong>Variante B:</strong> "Testar o Lumeon por 7 dias"</li>
+            <li><strong>Variante C:</strong> "Quero testar — 7 dias completos"</li>
+            <li><strong>Métrica:</strong> Taxa de início de trial (clique → cadastro completo)</li>
+            <li><strong>Hipótese:</strong> Variantes sem "grátis" devem reduzir abandono no checkout alinhando expectativa com realidade do cartão.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-critical">CRÍTICO</span> &nbsp;Teste A/B #2 — Bloco explicativo do trial</div>
+          <ul>
+            <li><strong>Controle:</strong> Microcopy atual dispersa em 4-5 pontos</li>
+            <li><strong>Variante:</strong> Bloco visual standalone "Como funciona seu teste" próximo ao CTA</li>
+            <li><strong>Métrica:</strong> Taxa de conclusão de cadastro (não apenas clique)</li>
+            <li><strong>Hipótese:</strong> +15-25% na conclusão de cadastro.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> &nbsp;Teste A/B #3 — Posição da Social Proof</div>
+          <ul>
+            <li><strong>Controle:</strong> Social Proof após Compound Effect (atual)</li>
+            <li><strong>Variante:</strong> Social Proof imediatamente antes do Pricing</li>
+            <li><strong>Métrica:</strong> Taxa de clique no CTA do pricing após Social Proof</li>
+            <li><strong>Hipótese:</strong> Prova antes da decisão = +10-20% em conversão no pricing.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-grave">GRAVE</span> &nbsp;Teste A/B #4 — Badge no hero</div>
+          <ul>
+            <li><strong>Controle:</strong> Badge "LANÇAMENTO"</li>
+            <li><strong>Variante A:</strong> Sem badge</li>
+            <li><strong>Variante B:</strong> "[X] usuários já usando" (número real)</li>
+            <li><strong>Variante C:</strong> Badge "NOVO · Versão 1.0"</li>
+            <li><strong>Hipótese:</strong> Qualquer número real supera "LANÇAMENTO" em trust.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> &nbsp;Teste A/B #5 — Pricing layout</div>
+          <ul>
+            <li><strong>Controle:</strong> Selector + card único</li>
+            <li><strong>Variante:</strong> 3 cards side-by-side</li>
+            <li><strong>Hipótese:</strong> Comparação simultânea reduz paralisia de decisão.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-moderate">MODERADO</span> &nbsp;Teste A/B #6 — Founder Story posição</div>
+          <ul>
+            <li><strong>Controle:</strong> Posição 14/17</li>
+            <li><strong>Variante A:</strong> Condensada (3 parágrafos) após "Como Funciona"</li>
+            <li><strong>Variante B:</strong> Condensada antes de Social Proof</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="badge badge-low">BAIXO</span> &nbsp;Teste A/B #7 — Ordem dos pilares de features</div>
+          <ul>
+            <li><strong>Controle:</strong> Dashboard → Finanças → Hábitos → Nutrição</li>
+            <li><strong>Variante:</strong> Hábitos → Finanças → Nutrição → Dashboard</li>
+            <li><strong>Hipótese:</strong> Hábitos e Nutrição têm apelo emocional mais imediato para o público B2C.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 14 -->
+      <section class="section" id="s14">
+        <div class="section-header">
+          <div class="section-num">14</div>
+          <h2>Rewrites Concretos</h2>
+        </div>
+
+        <h3>14.1 — Hero CTA + Microcopy</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">❌ Atual</div>
+          <div class="rewrite-body bad">[Botão] Começar 7 dias grátis
+[Microcopy cinza discreta] Cartão necessário · Sem cobrança nos primeiros 7 dias</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Proposta</div>
+          <div class="rewrite-body good">[Botão] Ativar meu teste de 7 dias
+
+[Microcopy em peso e cor normais — não cinza]
+Cartão necessário para ativar o acesso completo.
+Você não paga nada nos primeiros 7 dias.
+Cancele antes do 7º dia: R$0.
+
+[Bloco visual abaixo — 4 passos]
+① Hoje: ativa com cartão
+② Dias 1-7: acesso 100% completo, cobrança zero
+③ Antes do 7º dia: cancele = paga R$0
+④ Não cancelou? R$29,90/mês começa</div>
+        </div>
+
+        <h3>14.2 — Hero H1 + Subheadline</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">❌ Atual</div>
+          <div class="rewrite-body bad">H1: Pare de tentar se organizar em 5 apps diferentes. Use um sistema que junta tudo.
+Sub: [lista de 7 módulos + WhatsApp/IA/gamificação em sequência]</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Opção A — foco em continuidade</div>
+          <div class="rewrite-body good">H1: Pare de recomeçar toda segunda-feira.
+    Sua rotina inteira num sistema só — que não te deixa cair fora.
+
+Sub: Hábitos, finanças, nutrição e agenda no mesmo lugar —
+     com WhatsApp que te lembra e IA que responde por voz.
+     Você começa com o que importa. Adiciona o resto no seu ritmo.</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Opção B — foco em sistema</div>
+          <div class="rewrite-body good">H1: Sua vida não precisa de mais força de vontade.
+    Precisa de um sistema onde tudo conversa.
+
+Sub: 12 módulos integrados, Open Finance real, assistente de voz e
+     notificações no WhatsApp. Tudo num só lugar, que faz sua rotina
+     funcionar quando você esquece de abrir o app.</div>
+        </div>
+
+        <h3>14.3 — Guarantee (reescrita completa)</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">❌ Atual — "Risco praticamente zero" (mistura garantia + segurança técnica)</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Proposta</div>
+          <div class="rewrite-body good">Título: Teste com clareza — pague só se quiser continuar.
+
+BLOCO 1 — Plano Mensal:
+O cartão ativa seu acesso completo. Durante 7 dias, zero cobrança.
+Cancele em qualquer momento antes do 7º dia e não paga nada.
+Para cancelar: Perfil → Assinatura → Cancelar.
+Feito em 2 cliques, sem precisar falar com suporte.
+
+BLOCO 2 — Trimestral e Anual:
+14 dias completos após a compra. Pediu reembolso até o 14º dia:
+devolvemos em 48h. Sem formulário, sem justificativa, sem burocracia.
+
+BLOCO 3 — Segurança (separado):
+Dados criptografados. Conexão bancária via Pluggy (read-only —
+você sempre pode ver, nunca movemos dinheiro). SSL/HTTPS em tudo.</div>
+        </div>
+
+        <h3>14.4 — FAQ: Perguntas novas (primeiras posições)</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Pergunta 1 — NOVA — posição 1</div>
+          <div class="rewrite-body good">P: Por que precisam do meu cartão para um trial gratuito?
+
+R: O cartão ativa seu acesso 100% completo ao Lumeon Pro —
+   todas as features, sem nenhuma limitação.
+   Não cobramos nada nos primeiros 7 dias.
+
+   A razão de exigir o cartão: queremos que você teste o produto
+   real, não uma versão demo recortada. O comprometimento mínimo
+   do cartão garante que você vai de fato usar o sistema e ver
+   o valor — e filtra quem quer só dar uma espiada.
+
+   Se cancelar antes do 7º dia: você paga R$0.
+   Se não cancelar: R$29,90/mês começa no 8º dia.</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Pergunta 2 — NOVA — posição 2</div>
+          <div class="rewrite-body good">P: Como cancelo exatamente? Preciso falar com alguém?
+
+R: Não precisa falar com ninguém.
+   No app: Perfil → Configurações → Assinatura → Cancelar plano.
+   Feito em 2 cliques.
+
+   Após cancelar, seu acesso continua até o fim do período pago.
+   Se cancelou no trial (antes do 7º dia): acesso encerra
+   e você não paga nada.</div>
+        </div>
+
+        <h3>14.5 — Final CTA (H2)</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">❌ Atual — "Em 10 minutos você sai com sua rotina em um sistema só." (repete o hero)</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Opção A — capitaliza acúmulo de prova</div>
+          <div class="rewrite-body good">Você viu o produto. Viu quem usa. Viu como funciona.
+O próximo passo são 10 minutos.</div>
+        </div>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Opção B — reduz barreira de entrada</div>
+          <div class="rewrite-body good">Comece pelos 2 módulos que mais pesam na sua rotina hoje.
+O resto você adiciona depois, quando fizer sentido.</div>
+        </div>
+
+        <h3>14.6 — Compound Effect: CTA ao final</h3>
+        <div class="rewrite-block">
+          <div class="rewrite-header">✅ Adicionar após a timeline Dia 1 → 7 → 30 → 90</div>
+          <div class="rewrite-body good">[Botão secundário] Comece o Dia 1 hoje
+[Microcopy] 7 dias completos. Cartão necessário para ativar.</div>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 15 -->
+      <section class="section" id="s15">
+        <div class="section-header">
+          <div class="section-num">15</div>
+          <h2>Plano de Ação</h2>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-header">
+            <span class="sprint-num">SPRINT 1</span>
+            <div>
+              <div class="sprint-title">Implementar HOJE — 0-4 horas total</div>
+              <div class="sprint-subtitle">Impacto esperado: +15-25% de conversão. Maior retorno por hora de trabalho.</div>
+            </div>
+          </div>
+          <ol>
+            <li>Criar bloco "Como funciona seu teste de 7 dias" no hero <span class="effort">(1h)</span></li>
+            <li>Trocar CTA "Começar 7 dias grátis" → "Ativar meu teste de 7 dias" <span class="effort">(5min)</span></li>
+            <li>Dar destaque visual ao microcopy do cartão <span class="effort">(30min)</span></li>
+            <li>Adicionar FAQ: "Por que precisam do cartão?" + "Como cancelo?" <span class="effort">(30min)</span></li>
+            <li>Reorganizar FAQ (trial/cartão/cancelamento nas posições 1-3) <span class="effort">(15min)</span></li>
+            <li>Adicionar processo de cancelamento concreto na Garantia <span class="effort">(30min)</span></li>
+            <li>Trocar título da Garantia: "Risco praticamente zero" → "Teste com clareza" <span class="effort">(5min)</span></li>
+            <li>Adicionar CTA ao final do Compound Effect <span class="effort">(15min)</span></li>
+            <li>Remover "A partir de R$19,90" do hero ou alinhar ao plano correto <span class="effort">(10min)</span></li>
+          </ol>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-header">
+            <span class="sprint-num">SPRINT 2</span>
+            <div>
+              <div class="sprint-title">Implementar esta semana — 4-12 horas total</div>
+              <div class="sprint-subtitle">Impacto esperado: +5-10% adicional. Melhorias estruturais de copy e layout.</div>
+            </div>
+          </div>
+          <ol>
+            <li>Condensar Founder Story para 3 parágrafos <span class="effort">(1-2h)</span></li>
+            <li>Mover Founder Story para antes de Social Proof <span class="effort">(30min)</span></li>
+            <li>Mover Social Proof para antes do Pricing <span class="effort">(30min)</span></li>
+            <li>Reescrever H1 + subheadline do hero <span class="effort">(2-3h)</span></li>
+            <li>Reescrever Final CTA <span class="effort">(1h)</span></li>
+            <li>Adicionar bloco "Como funciona o teste" também no Pricing <span class="effort">(30min)</span></li>
+            <li>Adicionar framing "qual plano é certo para você" no pricing <span class="effort">(30min)</span></li>
+            <li>Substituir badge "LANÇAMENTO" <span class="effort">(30min)</span></li>
+          </ol>
+        </div>
+
+        <div class="sprint">
+          <div class="sprint-header">
+            <span class="sprint-num">SPRINT 3</span>
+            <div>
+              <div class="sprint-title">Planejar e executar — 2-4 semanas</div>
+              <div class="sprint-subtitle">Trabalho de maior esforço e impacto de longo prazo.</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Ação</th><th>Responsável</th><th>Dependência</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Produzir 3-5 depoimentos com contexto identificável</td><td>Fundador</td><td>Acesso a usuários</td></tr>
+                <tr><td>2</td><td>Gerar e publicar métricas de adoção reais</td><td>Dev</td><td>Dado existente no DB</td></tr>
+                <tr><td>3</td><td>Refazer pricing: 3 cards side-by-side</td><td>Dev</td><td>Design</td></tr>
+                <tr><td>4</td><td>Versão mobile da tabela comparativa</td><td>Dev</td><td>Design</td></tr>
+                <tr><td>5</td><td>Canal de suporte visível + FAQ "Como falo com vocês?"</td><td>Fundador</td><td>—</td></tr>
+                <tr><td>6</td><td>CNPJ e dados institucionais</td><td>Fundador</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card info" style="margin-top:16px;">
+          <div class="card-title">Medição de Resultados</div>
+          <p><strong>Métricas a monitorar:</strong> CTR do CTA principal, taxa de conclusão de cadastro, conversão trial→pago no dia 8, tempo na página, scroll depth, taxa de abandono no checkout.</p>
+          <p><strong>Frequência:</strong> Após Sprint 1, aguardar 7 dias de dados antes de avaliar. Sprint 2 só após ter dados do Sprint 1.</p>
+        </div>
+      </section>
+
+      <!-- SEÇÃO 16 -->
+      <section class="section" id="s16">
+        <div class="section-header">
+          <div class="section-num">16</div>
+          <h2>Proposta de LP Ideal — Estrutura de Seções</h2>
+        </div>
+
+        <p>Estrutura ideal da Welcome-C considerando inputs das 3 IAs e limitações práticas do produto atual.</p>
+
+        <div class="lp-structure">
+          <div class="lp-section-item">
+            <div class="lp-num">—</div>
+            <div class="lp-content">
+              <div class="lp-title">Header <span class="lp-tag keep">MANTER</span></div>
+              <div class="lp-note">Sticky, logo + CTA "Testar 7 dias"</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">1</div>
+            <div class="lp-content">
+              <div class="lp-title">HERO <span class="lp-tag add">+ BLOCO TRIAL</span> <span class="lp-tag add">+ PROVA ACIMA DA DOBRA</span></div>
+              <div class="lp-note">H1 com diferenciador específico · Subheadline 3 ideias · CTA "Ativar meu teste" · Bloco "Como funciona o teste" · Vídeo autoplay · Trust logos</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">2</div>
+            <div class="lp-content">
+              <div class="lp-title">PAIN AGITATION <span class="lp-tag keep">MANTER</span> <span class="lp-tag add">+ FRASE DE PONTE</span></div>
+              <div class="lp-note">Timeline é excelente. Adicionar frase de ponte para a solução.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">3</div>
+            <div class="lp-content">
+              <div class="lp-title">COMO FUNCIONA EM 3 PASSOS <span class="lp-tag keep">MANTER</span></div>
+              <div class="lp-note">Só tornar o Passo 3 mais concreto.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num moved">4</div>
+            <div class="lp-content">
+              <div class="lp-title">FOUNDER STORY <span class="lp-tag moved">MOVIDA</span> <span class="lp-tag add">CONDENSADA</span></div>
+              <div class="lp-note">Foto real + 3 parágrafos máximo. Era seção 14/17 — movida para cá para construir trust antes da decisão.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">5</div>
+            <div class="lp-content">
+              <div class="lp-title">FEATURES — 4 Pilares <span class="lp-tag add">REORDENADOS</span></div>
+              <div class="lp-note">Hábitos → Finanças → Nutrição → Dashboard · MidCTAs contextualizados · Grid de 8 com label "módulos opcionais"</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">6</div>
+            <div class="lp-content">
+              <div class="lp-title">LU DEMO INTERATIVA <span class="lp-tag keep">MANTER</span> <span class="lp-tag add">+ FALLBACK</span></div>
+              <div class="lp-note">Adicionar fallback gracioso se mic falhar. Enquadrar Lu como "atalho diário".</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">7</div>
+            <div class="lp-content">
+              <div class="lp-title">MOBILE (PWA) <span class="lp-tag add">+ CTA + INSTRUÇÕES PWA</span></div>
+              <div class="lp-note">"Adicione à tela inicial em 2 toques — sem App Store" · CTA ao final.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">8</div>
+            <div class="lp-content">
+              <div class="lp-title">COMPARAÇÃO <span class="lp-tag add">+ MOBILE TABLE</span></div>
+              <div class="lp-note">Fortalecer argumento de custo cognitivo vs. só monetário. Versão mobile da tabela.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">9</div>
+            <div class="lp-content">
+              <div class="lp-title">GAMIFICAÇÃO <span class="lp-tag add">+ "CAMADA OPCIONAL" + DEPOIMENTO</span></div>
+              <div class="lp-note">Adicionar label "camada opcional" + 1 depoimento específico de streak mantido.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">10</div>
+            <div class="lp-content">
+              <div class="lp-title">COMPOUND EFFECT <span class="lp-tag add">+ CTA AO FINAL</span></div>
+              <div class="lp-note">Timeline Dia 1→7→30→90 é boa. Adicionar CTA "Comece o Dia 1 hoje".</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num moved">11</div>
+            <div class="lp-content">
+              <div class="lp-title">SOCIAL PROOF <span class="lp-tag moved">MOVIDA PARA ANTES DO PRICING</span> <span class="lp-tag add">+ MÉTRICAS</span></div>
+              <div class="lp-note">2 vídeos + 3-5 depoimentos com contexto + métricas agregadas reais. Era após Compound Effect — movida para antes do Pricing.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">12</div>
+            <div class="lp-content">
+              <div class="lp-title">PRICING <span class="lp-tag add">3 CARDS SIDE-BY-SIDE</span> <span class="lp-tag add">+ BLOCO TRIAL</span></div>
+              <div class="lp-note">3 cards comparativos · Framing por perfil · Bloco "Como funciona o teste" inline · FAQ inline sobre cartão e cancelamento.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">13</div>
+            <div class="lp-content">
+              <div class="lp-title">GUARANTEE <span class="lp-tag add">REESTRUTURADA</span></div>
+              <div class="lp-note">Título novo · Bloco 1: garantia comercial + passos de cancelamento · Bloco 2: segurança técnica (separado)</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">14</div>
+            <div class="lp-content">
+              <div class="lp-title">FAQ <span class="lp-tag add">REORDENADO + NOVAS PERGUNTAS</span></div>
+              <div class="lp-note">Posições 1-3: trial, cartão, cancelamento. Novas: "Por que o cartão?" + "Como cancelo?" + "Como falo com vocês?"</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">15</div>
+            <div class="lp-content">
+              <div class="lp-title">FINAL CTA <span class="lp-tag add">NOVO H2 + 3 BULLETS</span></div>
+              <div class="lp-note">"Você viu o produto, viu quem usa, viu como funciona. O próximo passo são 10 minutos." · 3 bullets de reassurance · CTA.</div>
+            </div>
+          </div>
+          <div class="lp-section-item">
+            <div class="lp-num">—</div>
+            <div class="lp-content">
+              <div class="lp-title">FOOTER <span class="lp-tag new">NOVO</span></div>
+              <div class="lp-note">CNPJ, termos, privacidade, canal de suporte.</div>
+            </div>
+          </div>
+        </div>
+
+        <h3>Score esperado após implementação</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Dimensão</th><th>Atual</th><th>Após Sprint 1</th><th>Após Sprint 2</th><th>LP Ideal</th></tr></thead>
+            <tbody>
+              <tr><td>Overall</td><td>64</td><td class="score-mid">~72</td><td class="score-mid">~78</td><td class="score-high">~85</td></tr>
+              <tr><td>Conversão</td><td>63</td><td class="score-mid">~72</td><td class="score-mid">~78</td><td class="score-high">~82</td></tr>
+              <tr><td>Copy</td><td>69</td><td class="score-mid">~74</td><td class="score-high">~82</td><td class="score-high">~88</td></tr>
+              <tr><td>Clareza da oferta</td><td>58</td><td class="score-mid">~72</td><td class="score-mid">~78</td><td class="score-high">~84</td></tr>
+              <tr><td>Trust</td><td>60</td><td class="score-mid">~65</td><td class="score-mid">~74</td><td class="score-high">~82</td></tr>
+              <tr><td>Fricção ↑=pior</td><td class="score-friction">80</td><td class="score-mid">~68</td><td class="score-mid">~58</td><td class="score-high">~45</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>O que NÃO mudar</h3>
+        <ul>
+          <li><strong>Pain Agitation</strong> — A timeline e a conclusão são as melhores seções da página. Apenas adicionar a frase de ponte.</li>
+          <li><strong>Como Funciona em 3 Passos</strong> — Excelente. Só tornar o Passo 3 mais concreto.</li>
+          <li><strong>Vídeo do hero</strong> — Manter autoplay. É a maior melhoria desde o relatório anterior.</li>
+          <li><strong>Demo da Lu</strong> — Manter a demo interativa. Adicionar apenas fallback gracioso.</li>
+          <li><strong>Trust logos</strong> — Pluggy/Google/WhatsApp/Stripe são âncoras de credibilidade reais.</li>
+          <li><strong>MidCTAs nas features</strong> — Manter. Só contextualizar por módulo.</li>
+          <li><strong>Pricing benefits list</strong> — "Benefício → consequência concreta" é copy de resposta direta de alta qualidade.</li>
+        </ul>
+      </section>
+
+      <!-- APÊNDICE -->
+      <div class="apendice">
+        <h3>Resumo em 5 Linhas</h3>
+        <p>A Lumeon Welcome-C é uma landing page muito melhor do que era. O hero com vídeo real, a Lu demo ao vivo, a founder story com foto real e os depoimentos em vídeo resolveram os bloqueadores críticos da versão anterior.</p>
+        <p>O novo problema central é mais corrigível: a combinação de <strong>trial com cartão + prova social ainda insuficiente + ausência de bloco explicativo do teste</strong> cria insegurança psicológica no momento de decisão.</p>
+        <p>As correções de maior impacto são as mais simples: bloco visual "Como funciona seu teste de 7 dias", reframing do CTA, FAQ sobre o cartão, passos de cancelamento concretos, e mover Social Proof para antes do Pricing. <strong>Implementação: 4 horas. Impacto estimado: +20-35% de conversão.</strong></p>
+        <p>O trabalho de maior esforço e impacto de longo prazo é produzir mais prova social. Sem isso, o limiar de credibilidade para um produto que pede cartão + dados sensíveis nunca será atingido por copy sozinha.</p>
+        <p><strong>Sequência recomendada:</strong> Sprint 1 (hoje) → medir 7 dias → Sprint 2 (esta semana) → produção de prova social (2-4 semanas) → A/B tests estruturados.</p>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="footer">
+  Gerado em 19/03/2026 · Pipeline multi-IA: Claude Sonnet 4.6 + GPT-5.4 + Gemini 2.5 Flash · Metodologia: análises independentes sem contaminação cruzada
+</div>
+
+</body>
+</html>

@@ -150,9 +150,9 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      // 6. Tarefas de hoje (usa effectiveDate)
+      // 6. Tarefas de hoje (usa effectiveDate) — exclui templates recorrentes (só mostra instâncias)
       prisma.task.findMany({
-        where: { userId, date: effectiveDate },
+        where: { userId, date: effectiveDate, NOT: { recurrence: { not: null }, parentTaskId: null } },
         include: { subtasks: { orderBy: { position: "asc" } } },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       }),

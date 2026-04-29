@@ -59,7 +59,9 @@ export function MissionCard({
                 isPending && "text-zinc-400"
               )} />
               <h2 className="text-2xl lg:text-xl font-bold text-zinc-900 dark:text-zinc-100">
-                Missão do Dia
+                {isPending && "Bora pra mais um dia?"}
+                {isActive && "Seu dia esta ativo"}
+                {isCompleted && "Dia concluido!"}
               </h2>
             </div>
             <p className="text-base lg:text-sm text-zinc-500 ml-10 lg:ml-0">{todayDisplay}</p>
@@ -134,7 +136,7 @@ export function MissionCard({
           {isPending && (
             <Button onClick={onCheckIn} size="lg" className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0">
               <Play className="w-6 h-6 lg:w-5 lg:h-5" />
-              Iniciar Missão do Dia
+              Iniciar o dia
             </Button>
           )}
 
@@ -147,7 +149,7 @@ export function MissionCard({
                 className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0"
               >
                 <Square className="w-6 h-6 lg:w-5 lg:h-5" />
-                Finalizar Missão
+                Finalizar o dia
               </Button>
               {onCancelCheckIn && (
                 <Button

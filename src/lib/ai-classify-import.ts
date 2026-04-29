@@ -124,17 +124,27 @@ export async function classifyImportedTransactions(
     }
   }
 
-  // 5. Get user categories to map macroGroup → categoryId
+  // 5. Get user categories and map macroGroup → categoryId pelo NOME.
+  // O modelo Category não tem campo `macroGroup` no schema; o mapeamento usa o nome
+  // da categoria (que coincide com MACRO_CATEGORIES.name em pt-BR para defaults).
   const userCategories = await prisma.category.findMany({
     where: { userId },
-    select: { id: true, name: true, emoji: true, macroGroup: true },
+    select: { id: true, name: true, emoji: true },
   });
 
+  const macroNameToId = new Map(MACRO_CATEGORIES.map((m) => [m.id, m.name.toLowerCase()]));
   const categoryByGroup = new Map<string, typeof userCategories[0]>();
-  for (const cat of userCategories) {
-    if (cat.macroGroup && !categoryByGroup.has(cat.macroGroup)) {
-      categoryByGroup.set(cat.macroGroup, cat);
-    }
+  for (const macro of MACRO_CATEGORIES) {
+    const target = macro.name.toLowerCase();
+    const cat = userCategories.find((c) => c.name.toLowerCase() === target);
+    if (cat) categoryByGroup.set(macro.id, cat);
+  }
+  // Fallback: aceita match parcial (ex.: "alimentação" em "Alimentação fora").
+  for (const macro of MACRO_CATEGORIES) {
+    if (categoryByGroup.has(macro.id)) continue;
+    const target = macroNameToId.get(macro.id) ?? macro.id;
+    const cat = userCategories.find((c) => c.name.toLowerCase().includes(target));
+    if (cat) categoryByGroup.set(macro.id, cat);
   }
 
   // 6. Detect duplicates — fetch existing transactions in the date range

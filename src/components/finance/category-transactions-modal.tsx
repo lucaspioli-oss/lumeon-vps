@@ -111,27 +111,45 @@ export function CategoryTransactionsModal({
     transaction: CategoryTransaction,
     newCategoryId: string
   ) => {
-    if (!transaction.transactionId) return;
     setSavingId(transaction.id);
+    const targetCat = categories.find((c) => c.id === newCategoryId);
 
     try {
-      const res = await fetch(`/api/transactions/${transaction.transactionId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: transaction.type,
-          amount: transaction.amount,
-          date: transaction.date,
-          note: transaction.description !== transaction.categoryName ? transaction.description : undefined,
-          categoryId: newCategoryId,
-        }),
-      });
-
-      if (res.ok) {
-        // Remove from list since it's now in a different category
-        setTransactions((prev) => prev.filter((t) => t.id !== transaction.id));
-        setChangingId(null);
-        onRefresh();
+      if (transaction.source === "pluggy") {
+        // Reclassifica via API de Pluggy
+        const res = await fetch("/api/pluggy/reclassify", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pluggyTransactionId: transaction.id,
+            categoryName: targetCat?.name || "Outros",
+            categoryEmoji: targetCat?.emoji || "📦",
+            macroGroup: null,
+          }),
+        });
+        if (res.ok) {
+          setTransactions((prev) => prev.filter((t) => t.id !== transaction.id));
+          setChangingId(null);
+          onRefresh();
+        }
+      } else {
+        if (!transaction.transactionId) return;
+        const res = await fetch(`/api/transactions/${transaction.transactionId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: transaction.type,
+            amount: transaction.amount,
+            date: transaction.date,
+            note: transaction.description !== transaction.categoryName ? transaction.description : undefined,
+            categoryId: newCategoryId,
+          }),
+        });
+        if (res.ok) {
+          setTransactions((prev) => prev.filter((t) => t.id !== transaction.id));
+          setChangingId(null);
+          onRefresh();
+        }
       }
     } catch {
       // silent
@@ -263,25 +281,23 @@ export function CategoryTransactionsModal({
                     </div>
 
                     {/* Actions */}
-                    {t.source === "manual" && (
-                      <button
-                        onClick={() => setChangingId(changingId === t.id ? null : t.id)}
-                        className={cn(
-                          "p-2.5 rounded-lg transition-all flex-shrink-0",
-                          changingId === t.id
-                            ? "bg-primary-600/20 text-primary-400"
-                            : "lg:opacity-0 lg:group-hover:opacity-100 opacity-60 hover:bg-zinc-700 text-zinc-500"
-                        )}
-                        title="Alterar categoria"
-                        style={{ opacity: changingId === t.id ? 1 : undefined }}
-                      >
-                        <ArrowRightLeft className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      onClick={() => setChangingId(changingId === t.id ? null : t.id)}
+                      className={cn(
+                        "p-2.5 rounded-lg transition-all flex-shrink-0",
+                        changingId === t.id
+                          ? "bg-primary-600/20 text-primary-400"
+                          : "lg:opacity-0 lg:group-hover:opacity-100 opacity-60 hover:bg-zinc-700 text-zinc-500"
+                      )}
+                      title="Alterar categoria"
+                      style={{ opacity: changingId === t.id ? 1 : undefined }}
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   {/* Category selector (inline, below the row) */}
-                  {changingId === t.id && t.source === "manual" && (
+                  {changingId === t.id && (
                     <div className="ml-11 mr-3 mb-2 p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-700/50">
                       <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-2">
                         Mover para:

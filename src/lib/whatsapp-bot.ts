@@ -55,13 +55,6 @@ export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: str
   const phone = jid.replace("@s.whatsapp.net", "");
   if (!phone || phone.length < 10) return;
 
-  // Dedup: skip messages already processed (prevents reprocessing on reconnect)
-  const msgId = msg.key?.id;
-  if (msgId && wasAlreadyProcessed(msgId)) {
-    console.log(`[whatsapp-bot] Skipping duplicate message ${msgId} from ${phone}`);
-    return;
-  }
-
   console.log(`[whatsapp-bot] Message received from ${phone}`);
 
   // Initialize queue for this user if needed
@@ -82,11 +75,26 @@ export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: str
   // Extract text or start audio transcription
   const text = extractText(msg);
   const audioMsg = msg.message?.audioMessage;
+  const imageMsg = msg.message?.imageMessage;
+
+  // Dedup: only check AFTER confirming message has content (text/audio/image)
+  // This prevents blocking retries of messages that failed to decrypt on first attempt
+  const msgId = msg.key?.id;
+  const hasContent = (text && text.trim().length > 0) || audioMsg || imageMsg;
+  if (hasContent && msgId && wasAlreadyProcessed(msgId)) {
+    console.log(`[whatsapp-bot] Skipping duplicate message ${msgId} from ${phone}`);
+    return;
+  }
 
   if (text && text.trim().length > 0) {
     // Text message — add immediately to queue
     queue.texts.push(text.trim());
     resetDebounce(phone);
+  } else if (imageMsg) {
+    // Image message — estimate meal from photo
+    handlePhotoEstimate(msg, phone, queue, imageMsg.caption || undefined).catch((err) => {
+      console.error("[whatsapp-bot] Photo estimate error:", err);
+    });
   } else if (audioMsg) {
     // Audio message — transcribe in background, add to queue when done
     queue.pendingTranscriptions++;

@@ -1,0 +1,6 @@
+data;descricao;valor;categoria;tipo
+15/01/2026;Supermercado Extra;-189.50;Alimentacao;expense
+16/01/2026;Salario;5000.00;Salario;income
+17/01/2026;Uber;-23.90;Transporte;expense
+18/01/2026;Netflix;-39.90;Entretenimento;expense
+19/01/2026;Farmacia;-67.80;Saude;expense

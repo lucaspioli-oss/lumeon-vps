@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { formatXp, getLevelInfo } from "@/lib/levels";
 import { Sparkles } from "lucide-react";
@@ -57,13 +58,8 @@ function PodiumPosition({
     position === 2 ? "from-zinc-500/40 to-zinc-400/10" :
     "from-amber-700/40 to-amber-600/10";
 
-  return (
-    <div className={cn(
-      "flex flex-col items-center",
-      position === 1 && "order-2",
-      position === 2 && "order-1",
-      position === 3 && "order-3"
-    )}>
+  const content = (
+    <>
       {/* Medal */}
       <span className="text-2xl mb-1">{medal}</span>
 
@@ -116,8 +112,25 @@ function PodiumPosition({
         barHeight,
         barGradient
       )} />
-    </div>
+    </>
   );
+
+  const wrapperClass = cn(
+    "flex flex-col items-center",
+    position === 1 && "order-2",
+    position === 2 && "order-1",
+    position === 3 && "order-3"
+  );
+
+  if (entry.username) {
+    return (
+      <Link href={`/u/${entry.username}`} className={wrapperClass}>
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className={wrapperClass}>{content}</div>;
 }
 
 export function Podium({ first, second, third, currentUserId }: PodiumProps) {

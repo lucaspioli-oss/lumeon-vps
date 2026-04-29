@@ -167,6 +167,19 @@ export async function POST(request: NextRequest) {
         ? false
         : currentCount >= freq;
 
+    // Guard: don't allow incrementing beyond daily frequency
+    if (action === "increment" && currentCount >= freq) {
+      return NextResponse.json({
+        completed: true,
+        count: currentCount,
+        dailyFrequency: freq,
+        xp: 0,
+        coins: 0,
+        leveledUp: false,
+        multiplier: 1,
+      });
+    }
+
     if (shouldUndo) {
       if (currentCount <= 1) {
         await prisma.completion.delete({ where: { id: existing!.id } });

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html><head><title>Daredevil — Idle Animations</title>
+<style>
+body{background:#111;color:#fff;font-family:sans-serif;padding:20px}
+h1{text-align:center;margin-bottom:5px}
+p.sub{text-align:center;color:#888;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1600px;margin:0 auto}
+.card{background:#222;border-radius:8px;overflow:hidden;transition:transform .2s}
+.card:hover{transform:scale(1.02)}
+.card video{width:100%;display:block;background:#1a1a1a}
+.card .info{padding:12px}
+.card b{color:#E53E3E;font-size:16px}
+.card p{margin:4px 0 0;font-size:13px;color:#aaa}
+.row2{grid-template-columns:repeat(2,1fr);max-width:1100px}
+@media(max-width:900px){.grid,.row2{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Daredevil — Idle Animations</h1>
+<p class="sub">5 variações de idle · Postura ajustada manualmente · EEVEE 512x512 · 120f @24fps</p>
+
+<div class="grid">
+
+<div class="card">
+<video src="A_breathe.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>A — Breathe</b>
+<p>Respiração sutil no peito, leve movimento de cabeça e coluna</p>
+</div></div>
+
+<div class="card">
+<video src="B_sway.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>B — Sway</b>
+<p>Balanço lateral no quadril, peito contra-balança, cabeça vira devagar</p>
+</div></div>
+
+<div class="card">
+<video src="C_look.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>C — Look Around</b>
+<p>Cabeça dominante olhando ao redor (Z+X+Y), pescoço acompanha, respiração leve</p>
+</div></div>
+
+</div>
+
+<div class="grid row2" style="margin-top:16px">
+
+<div class="card">
+<video src="D_balanced.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>D — Balanced</b>
+<p>Mix equilibrado: quadril balança, peito respira+contra, cabeça olha+acena+inclina</p>
+</div></div>
+
+<div class="card">
+<video src="E_alert.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>E — Alert</b>
+<p>Frequências mais rápidas, cabeça escaneando, coluna respirando, quadril moderado</p>
+</div></div>
+
+</div>
+</body></html>

@@ -1,0 +1,4 @@
+{
+  "error": "Unterminated string starting at: line 295 column 9 (char 26833)",
+  "model": "gemini-2.5-flash"
+}

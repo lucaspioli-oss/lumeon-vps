@@ -126,11 +126,11 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[85vh] overflow-y-auto"
+        className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[92vh] sm:max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">

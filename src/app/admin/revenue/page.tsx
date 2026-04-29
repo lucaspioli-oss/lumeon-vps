@@ -1,14 +1,147 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import {
   TrendingUp, DollarSign, Users, ChevronDown, RefreshCw,
   Trash2, Plus, Settings, BarChart3, ArrowUpRight, ArrowDownRight,
   CreditCard, Percent, ShoppingBag, Target, Clock, TrendingDown, AlertCircle,
-  Info, FlaskConical, ArrowRight, Zap, Link2,
+  Info, FlaskConical, ArrowRight, Zap, Link2, Calendar as CalendarIcon, X as XIcon,
 } from "lucide-react";
+import { DayPicker, type DateRange } from "react-day-picker";
+import { ptBR } from "date-fns/locale";
+import "react-day-picker/style.css";
 import { cn } from "@/lib/utils";
+
+const fmtISO = (d: Date | undefined) =>
+  d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : "";
+const fmtBR = (iso: string) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y.slice(2)}`;
+};
+const parseISO = (iso: string): Date | undefined => {
+  if (!iso) return undefined;
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+function DateRangePopover({
+  since,
+  until,
+  onApply,
+}: {
+  since: string;
+  until: string;
+  onApply: (since: string, until: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const range: DateRange | undefined = since
+    ? { from: parseISO(since), to: until ? parseISO(until) : undefined }
+    : undefined;
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  const label = since
+    ? until
+      ? `${fmtBR(since)} → ${fmtBR(until)}`
+      : `desde ${fmtBR(since)}`
+    : "Selecionar período";
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-1.5 bg-[#0F172A] border border-slate-700/60 hover:border-primary-500/60 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+      >
+        <CalendarIcon size={12} className="text-primary-400" />
+        {label}
+        {since && (
+          <XIcon
+            size={12}
+            className="text-[#8A8F98] hover:text-white ml-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              onApply("", "");
+              setOpen(false);
+            }}
+          />
+        )}
+      </button>
+      {open && (
+        <div className="absolute top-full mt-2 right-0 z-[60] bg-[#0F172A] border border-slate-700/60 rounded-xl p-4 shadow-2xl rdp-dark">
+          <DayPicker
+            mode="range"
+            selected={range}
+            onSelect={(r) => {
+              const newSince = fmtISO(r?.from);
+              const newUntil = fmtISO(r?.to);
+              onApply(newSince, newUntil);
+              if (r?.from && r?.to) setOpen(false);
+            }}
+            locale={ptBR}
+            numberOfMonths={2}
+            disabled={{ after: new Date() }}
+            weekStartsOn={0}
+          />
+          <style jsx global>{`
+            .rdp-dark {
+              --rdp-accent-color: #8B5CF6;
+              --rdp-accent-background-color: rgba(139, 92, 246, 0.2);
+              --rdp-day_button-border-radius: 8px;
+              --rdp-selected-border: 2px solid #8B5CF6;
+              --rdp-day-height: 36px;
+              --rdp-day-width: 36px;
+            }
+            .rdp-dark .rdp-root {
+              color: #E5E7EB;
+              --rdp-background-color: #0F172A;
+            }
+            .rdp-dark .rdp-day_button:hover:not([disabled]) {
+              background: rgba(139, 92, 246, 0.15);
+            }
+            .rdp-dark .rdp-chevron {
+              fill: #8A8F98;
+            }
+            .rdp-dark .rdp-day:has(.rdp-day_button:hover) {
+              color: white;
+            }
+            .rdp-dark .rdp-disabled {
+              opacity: 0.3;
+            }
+            .rdp-dark .rdp-weekday {
+              color: #8A8F98;
+              font-size: 11px;
+              text-transform: uppercase;
+            }
+            .rdp-dark .rdp-caption_label {
+              color: #E5E7EB;
+              font-weight: 600;
+              text-transform: capitalize;
+            }
+            .rdp-dark .rdp-today:not(.rdp-selected) {
+              color: #00E5FF;
+              font-weight: 700;
+            }
+            .rdp-dark .rdp-range_middle {
+              background: rgba(139, 92, 246, 0.15);
+            }
+          `}</style>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 interface DailyRow { date: string; gross: number; net: number; fees: number; count: number; adSpend: number; newSubs: number; newTrials: number; converted: number; }
@@ -19,6 +152,16 @@ interface LtvScenario {
   ltv: number | null; avgMonths: number; ltvCac: number | null;
   cacIdeal: number | null; paybackIdeal: number | null;
 }
+interface RealChurnData {
+  totalPaid: number;
+  churned: number;
+  refunded: number;
+  canceledRenewal: number;
+  disputes: number;
+  rate: number;
+  avgLifetimeMonths: number | null;
+}
+interface CacHistoryPoint { date: string; cumAds: number; cumSubs: number; cac: number | null; }
 interface CacData {
   newSubsInPeriod: number;
   allTimePaid: number;
@@ -28,11 +171,14 @@ interface CacData {
   paybackPeriod: number | null;
   paybackAllTime: number | null;
   churnRate: number;
+  realChurn: RealChurnData;
   ltv: number | null;
+  ltvChurnUsed: number;
   ltvCacRatio: number | null;
   cacIdeal: number | null;
   paybackIdeal: number | null;
   ltvScenarios: LtvScenario[];
+  history: CacHistoryPoint[];
 }
 
 interface TrialByLpOrigin {
@@ -195,8 +341,230 @@ function RevenueChart({ data }: { data: DailyRow[] }) {
   );
 }
 
+// Gráfico de evolução do CAC (série all-time cumulativa — independente do filtro de período)
+function CacEvolutionChart({
+  history,
+  cacIdeal,
+}: {
+  history: CacHistoryPoint[];
+  cacIdeal: number | null;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const points = history.filter(p => p.cac != null) as { date: string; cumAds: number; cumSubs: number; cac: number }[];
+
+  if (points.length < 2) {
+    return (
+      <p className="text-xs text-[#8A8F98] text-center py-8">
+        Dados insuficientes — é preciso ao menos 2 dias com ads e pagantes acumulados para plotar a evolução histórica.
+      </p>
+    );
+  }
+
+  const W = 720, H = 220, PL = 58, PR = 18, PT = 20, PB = 32;
+  const cW = W - PL - PR;
+  const cH = H - PT - PB;
+
+  // CAC móvel dos últimos 14 dias por ponto: (Δ ad spend) ÷ (Δ pagantes) na janela de 14 dias.
+  // Usa as séries cumulativas: pega o ponto atual e o de 14 dias atrás, faz a diferença.
+  const WINDOW_DAYS = 14;
+  const rolling: (number | null)[] = points.map((p, i) => {
+    if (i < WINDOW_DAYS) return null;
+    const prev = points[i - WINDOW_DAYS];
+    const adsDiff = p.cumAds - prev.cumAds;
+    const subsDiff = p.cumSubs - prev.cumSubs;
+    return subsDiff > 0 ? adsDiff / subsDiff : null;
+  });
+
+  const cac14d = rolling[rolling.length - 1];
+  // Janela anterior (15-28 dias atrás) para calcular tendência: rolling no ponto que está 14 dias antes do final.
+  const prevIdx = points.length - 1 - WINDOW_DAYS;
+  const cacPrev14d = prevIdx >= 0 ? rolling[prevIdx] : null;
+  const trendPct = cac14d != null && cacPrev14d != null && cacPrev14d > 0
+    ? ((cac14d - cacPrev14d) / cacPrev14d) * 100
+    : null;
+
+  const rollingValues = rolling.filter((v): v is number => v != null);
+  const maxCac = Math.max(...points.map(p => p.cac), ...rollingValues, cacIdeal ?? 0) * 1.18;
+  const toX = (i: number) => PL + (i / Math.max(points.length - 1, 1)) * cW;
+  const toY = (v: number) => PT + cH - (v / maxCac) * cH;
+
+  const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(i)} ${toY(p.cac)}`).join(" ");
+  const areaD = `${pathD} L ${toX(points.length - 1)} ${PT + cH} L ${toX(0)} ${PT + cH} Z`;
+
+  // Path da linha móvel 14d, com quebras quando há valores nulos
+  const rollingSegments: string[] = [];
+  let segStarted = false;
+  rolling.forEach((v, i) => {
+    if (v == null) { segStarted = false; return; }
+    rollingSegments.push(`${segStarted ? "L" : "M"} ${toX(i)} ${toY(v)}`);
+    segStarted = true;
+  });
+  const rollingPathD = rollingSegments.join(" ");
+
+  const yTicks = [0, maxCac * 0.25, maxCac * 0.5, maxCac * 0.75, maxCac];
+  const xStep = Math.max(1, Math.ceil(points.length / 6));
+  const xLabels = points.map((_, i) => i).filter(i => i % xStep === 0 || i === points.length - 1);
+
+  const currentCac = points[points.length - 1].cac;
+  const isAboveIdeal = cacIdeal != null && currentCac > cacIdeal;
+  const lineColor = isAboveIdeal ? "#F87171" : "#8B5CF6";
+  const rollingColor = "#22D3EE";
+
+  const formatDate = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  const Rcompact = (v: number) => `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+
+  const hover = hoverIdx != null ? points[hoverIdx] : null;
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = ((e.clientX - rect.left) / rect.width) * W;
+    let closest = 0, closestDist = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const dist = Math.abs(toX(i) - mouseX);
+      if (dist < closestDist) { closestDist = dist; closest = i; }
+    }
+    setHoverIdx(closest);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-4 text-[11px]">
+        <span className="flex items-center gap-1.5 text-[#8A8F98]">
+          <span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: lineColor }} />
+          CAC acumulado
+        </span>
+        <span className="flex items-center gap-1.5 text-[#8A8F98]">
+          <span className="w-3 border-t-2 border-dashed inline-block" style={{ borderColor: rollingColor }} />
+          CAC móvel 14d
+        </span>
+        {cacIdeal != null && (
+          <span className="flex items-center gap-1.5 text-[#8A8F98]">
+            <span className="w-3 border-t border-dashed border-emerald-400 inline-block" />
+            Meta: {R(cacIdeal)}
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-3 text-[#8A8F98]">
+          <span>Acumulado: <strong className="text-white">{R(currentCac)}</strong></span>
+          {cac14d != null && (
+            <span>14d: <strong style={{ color: rollingColor }}>{R(cac14d)}</strong></span>
+          )}
+          {trendPct != null && (
+            <span
+              className={cn(
+                "flex items-center gap-0.5 font-semibold px-1.5 py-0.5 rounded-md",
+                trendPct < 0 ? "text-green-400 bg-green-500/10" : trendPct > 0 ? "text-red-400 bg-red-500/10" : "text-slate-400 bg-slate-500/10"
+              )}
+              title="Variação do CAC dos últimos 14 dias vs janela anterior (15–28 dias atrás)"
+            >
+              {trendPct < 0 ? <ArrowDownRight size={12} /> : trendPct > 0 ? <ArrowUpRight size={12} /> : null}
+              {trendPct >= 0 ? "+" : ""}{trendPct.toFixed(1)}%
+            </span>
+          )}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto cursor-crosshair"
+        preserveAspectRatio="xMidYMid meet"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        <defs>
+          <linearGradient id="cac-area-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={lineColor} stopOpacity="0.35" />
+            <stop offset="100%" stopColor={lineColor} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {yTicks.map((v, i) => {
+          const y = toY(v);
+          return (
+            <g key={`yg-${i}`}>
+              <line x1={PL} y1={y} x2={W - PR} y2={y} stroke="#1F2937" strokeWidth="0.8" />
+              <text x={PL - 8} y={y + 4} fill="#4B5563" fontSize="10" fontFamily="system-ui" textAnchor="end">
+                {Rcompact(v)}
+              </text>
+            </g>
+          );
+        })}
+
+        {cacIdeal != null && cacIdeal <= maxCac && (
+          <g>
+            <line
+              x1={PL} y1={toY(cacIdeal)} x2={W - PR} y2={toY(cacIdeal)}
+              stroke="#10B981" strokeWidth="1.2" strokeDasharray="4 4" opacity="0.85"
+            />
+            <text x={W - PR - 4} y={toY(cacIdeal) - 4} fill="#10B981" fontSize="10" fontFamily="system-ui" textAnchor="end" fontWeight="600">
+              Meta {Rcompact(cacIdeal)}
+            </text>
+          </g>
+        )}
+
+        {xLabels.map(idx => (
+          <text key={`xl-${idx}`} x={toX(idx)} y={H - 8} fill="#4B5563" fontSize="9" fontFamily="system-ui" textAnchor="middle">
+            {formatDate(points[idx].date)}
+          </text>
+        ))}
+
+        <path d={areaD} fill="url(#cac-area-grad)" />
+        <path d={pathD} fill="none" stroke={lineColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+
+        {rollingPathD && (
+          <path
+            d={rollingPathD}
+            fill="none"
+            stroke={rollingColor}
+            strokeWidth="1.8"
+            strokeDasharray="5 4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            opacity="0.95"
+          />
+        )}
+
+        <circle cx={toX(points.length - 1)} cy={toY(currentCac)} r="4" fill={lineColor} stroke="#0F172A" strokeWidth="2" />
+        {cac14d != null && (
+          <circle cx={toX(points.length - 1)} cy={toY(cac14d)} r="3.5" fill={rollingColor} stroke="#0F172A" strokeWidth="2" />
+        )}
+
+        {hover && hoverIdx != null && (() => {
+          const x = toX(hoverIdx);
+          const y = toY(hover.cac);
+          const hoverRolling = rolling[hoverIdx];
+          const tooltipW = 184;
+          const tooltipH = hoverRolling != null ? 74 : 58;
+          const tx = Math.min(Math.max(x - tooltipW / 2, PL), W - PR - tooltipW);
+          const ty = Math.max(PT, y - tooltipH - 12);
+          return (
+            <g>
+              <line x1={x} y1={PT} x2={x} y2={PT + cH} stroke="#64748B" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+              <circle cx={x} cy={y} r="4" fill={lineColor} stroke="#0F172A" strokeWidth="2" />
+              {hoverRolling != null && (
+                <circle cx={x} cy={toY(hoverRolling)} r="3.5" fill={rollingColor} stroke="#0F172A" strokeWidth="2" />
+              )}
+              <rect x={tx} y={ty} width={tooltipW} height={tooltipH} rx={6} fill="#111827" stroke="#334155" strokeWidth="1" />
+              <text x={tx + 10} y={ty + 16} fill="#94A3B8" fontSize="9" fontFamily="system-ui">{formatDate(hover.date)}</text>
+              <text x={tx + 10} y={ty + 33} fill={lineColor} fontSize="12" fontFamily="system-ui" fontWeight="700">Acum. {R(hover.cac)}</text>
+              {hoverRolling != null && (
+                <text x={tx + 10} y={ty + 48} fill={rollingColor} fontSize="11" fontFamily="system-ui" fontWeight="600">14d {R(hoverRolling)}</text>
+              )}
+              <text x={tx + 10} y={ty + tooltipH - 10} fill="#64748B" fontSize="9" fontFamily="system-ui">
+                {hover.cumSubs} pag. · {Rcompact(hover.cumAds)} ads
+              </text>
+            </g>
+          );
+        })()}
+      </svg>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-type Preset = "today" | "yesterday" | "7d" | "30d" | "60d" | "90d" | "max";
+type Preset = "today" | "yesterday" | "7d" | "30d" | "60d" | "90d" | "start" | "max";
+
+// Início oficial do período de operação (primeiro dia do tracking de receita)
+const PERIOD_START_DATE = "2026-03-13";
 
 const PRESETS: { key: Preset; label: string }[] = [
   { key: "today", label: "Hoje" },
@@ -205,11 +573,13 @@ const PRESETS: { key: Preset; label: string }[] = [
   { key: "30d", label: "30 dias" },
   { key: "60d", label: "60 dias" },
   { key: "90d", label: "90 dias" },
+  { key: "start", label: "Desde início" },
   { key: "max", label: "Máx" },
 ];
 
 function presetToParams(preset: Preset): string {
   if (preset === "max") return "max=true";
+  if (preset === "start") return `since=${PERIOD_START_DATE}`;
   const today = new Date();
   const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -233,13 +603,23 @@ function presetLabel(preset: Preset): string {
 
 export default function RevenuePage() {
   const router = useRouter();
-  const [data, setData] = useState<Data | null>(null);
-  const [loading, setLoading] = useState(true);
   const [preset, setPreset] = useState<Preset>("30d");
   const [saving, setSaving] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [customSince, setCustomSince] = useState("");
   const [customUntil, setCustomUntil] = useState("");
+  const [appliedParams, setAppliedParams] = useState<string>(() => presetToParams("30d"));
+
+  // SWR: cache compartilhado entre navegações; mostra dados anteriores instantaneamente
+  // enquanto revalida em background. Combinado com SWR backend → quase instantâneo.
+  const apiUrl = `/api/admin/revenue?${appliedParams}`;
+  const { data, refresh, isLoading } = useCachedFetch<Data>(apiUrl);
+  const loading = isLoading;
+
+  // Quando preset muda (e não está em custom), aplica novo filtro
+  useEffect(() => {
+    if (!showCustom) setAppliedParams(presetToParams(preset));
+  }, [preset, showCustom]);
 
   const days = data?.period?.days ?? 1;
 
@@ -264,28 +644,20 @@ export default function RevenuePage() {
   const [adNotes, setAdNotes] = useState("");
   const [adLoading, setAdLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      let params: string;
-      if (showCustom && customSince) {
-        params = `since=${customSince}`;
-        if (customUntil) params += `&until=${customUntil}`;
-      } else {
-        params = presetToParams(preset);
-      }
-      const res = await fetch(`/api/admin/revenue?${params}`);
-      if (res.status === 401) { router.push("/admin"); return; }
-      const json = await res.json();
-      setData(json);
-      setTaxRate(String(json.taxRate || ""));
-    } catch {
-    } finally {
-      setLoading(false);
+  const load = useCallback(() => {
+    if (showCustom && customSince) {
+      let p = `since=${customSince}`;
+      if (customUntil) p += `&until=${customUntil}`;
+      setAppliedParams(p);
+    } else {
+      setAppliedParams(presetToParams(preset));
     }
-  }, [preset, showCustom, customSince, customUntil, router]);
+    refresh();
+  }, [preset, showCustom, customSince, customUntil, refresh]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (data?.taxRate != null) setTaxRate(String(data.taxRate || ""));
+  }, [data?.taxRate]);
 
   const saveSettings = async () => {
     setSaving(true);
@@ -418,18 +790,13 @@ export default function RevenuePage() {
             {/* Custom date range */}
             {showCustom && (
               <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  value={customSince}
-                  onChange={e => setCustomSince(e.target.value)}
-                  className="bg-[#0F172A] border border-slate-700/60 text-xs text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-primary-500/60"
-                />
-                <span className="text-[#8A8F98] text-xs">até</span>
-                <input
-                  type="date"
-                  value={customUntil}
-                  onChange={e => setCustomUntil(e.target.value)}
-                  className="bg-[#0F172A] border border-slate-700/60 text-xs text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-primary-500/60"
+                <DateRangePopover
+                  since={customSince}
+                  until={customUntil}
+                  onApply={(s, u) => {
+                    setCustomSince(s);
+                    setCustomUntil(u);
+                  }}
                 />
                 <button
                   onClick={load}
@@ -474,7 +841,7 @@ export default function RevenuePage() {
             <KpiCard label="ARR" value={R(data.arr)} sub="projeção anual" icon={<BarChart3 size={18} />} color="text-emerald-400" tooltip="ARR = MRR × 12. Projeção da receita anual se o número de assinantes permanecer estável." />
             <KpiCard
               label="Pagantes"
-              value={String(data.totalActive)}
+              value={String(data.daily.reduce((s, d) => s + d.newSubs, 0))}
               sub={`${data.totalTrialing ?? 0} em trial · ${data.totalCanceled} cancelaram`}
               icon={<Users size={18} />}
               color="text-primary-400"
@@ -563,7 +930,7 @@ export default function RevenuePage() {
                     <tr>
                       <td className="pt-2 pr-3 font-semibold text-white text-xs">Total</td>
                       <td className="pt-2 pr-3 text-right text-red-400 font-bold">{R(data.adSpendPeriod)}</td>
-                      <td className="pt-2 pr-3 text-right text-green-400 font-bold">{data.cac.newSubsInPeriod}</td>
+                      <td className="pt-2 pr-3 text-right text-green-400 font-bold">{data.daily.reduce((s, d) => s + d.newSubs, 0)}</td>
                       <td className="pt-2 pr-3 text-right text-amber-400 font-bold">
                         {data.daily.reduce((s, d) => s + d.newTrials, 0)}
                       </td>
@@ -571,9 +938,14 @@ export default function RevenuePage() {
                         {data.daily.reduce((s, d) => s + d.converted, 0)}
                       </td>
                       <td className="pt-2 text-right">
-                        {data.cac.cacPeriod != null ? (
-                          <span className="font-bold text-primary-400">{R(data.cac.cacPeriod)}</span>
-                        ) : <span className="text-slate-700">—</span>}
+                        {(() => {
+                          const totalSubs = data.daily.reduce((s, d) => s + d.newSubs, 0);
+                          const totalAds = data.adSpendPeriod;
+                          const cacTotal = totalSubs > 0 && totalAds > 0 ? totalAds / totalSubs : null;
+                          return cacTotal != null ? (
+                            <span className={cn("font-bold", cacTotal <= 50 ? "text-green-400" : cacTotal <= 100 ? "text-yellow-400" : "text-red-400")}>{R(cacTotal)}</span>
+                          ) : <span className="text-slate-700">—</span>;
+                        })()}
                       </td>
                     </tr>
                   </tfoot>
@@ -978,7 +1350,7 @@ export default function RevenuePage() {
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-1.5">
                       <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide">LTV estimado</p>
-                      <Tooltip text="ARPU ÷ churn mensal = receita média por cliente durante toda a vida dele. Fixado em 20% de churn/mês (cenário Realista) — não usa dados históricos insuficientes." />
+                      <Tooltip text={`ARPU ÷ churn real = receita média por cliente durante toda a vida dele. Usando churn real de ${data.cac.ltvChurnUsed}%/mês baseado em pagantes que saíram (refund + chargeback + cancelaram renovação).`} />
                     </div>
                     <TrendingUp size={16} className="text-green-400 opacity-70" />
                   </div>
@@ -986,7 +1358,7 @@ export default function RevenuePage() {
                     {data.cac.ltv != null ? R(data.cac.ltv) : "—"}
                   </p>
                   <p className="text-[11px] text-[#8A8F98] mt-1">
-                    ARPU {R(data.arpu)} · churn 20%/mês · ~5 meses
+                    ARPU {R(data.arpu)} · churn {data.cac.ltvChurnUsed}%/mês{data.cac.realChurn.avgLifetimeMonths != null ? ` · ~${data.cac.realChurn.avgLifetimeMonths} meses` : ""}
                   </p>
                 </div>
 
@@ -1001,7 +1373,7 @@ export default function RevenuePage() {
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-1.5">
                       <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide">LTV : CAC</p>
-                      <Tooltip text="LTV (20% churn) ÷ CAC histórico. Meta saudável para B2C: ≥ 3x. Abaixo de 1x = você gasta mais pra adquirir do que vai receber." />
+                      <Tooltip text={`LTV (${data.cac.ltvChurnUsed}% churn real) ÷ CAC histórico. Meta saudável para B2C: ≥ 3x. Abaixo de 1x = você gasta mais pra adquirir do que vai receber.`} />
                     </div>
                     <TrendingDown size={16} className={cn("opacity-70",
                       data.cac.ltvCacRatio == null ? "text-slate-400"
@@ -1034,7 +1406,7 @@ export default function RevenuePage() {
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-1.5">
                         <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide">CAC ideal (meta)</p>
-                        <Tooltip text="O CAC máximo para que LTV:CAC ≥ 3x. Calculado como LTV (20% churn) ÷ 3. Se seu CAC estiver acima disso, a aquisição está cara." />
+                        <Tooltip text={`O CAC máximo para que LTV:CAC ≥ 3x. Calculado como LTV (${data.cac.ltvChurnUsed}% churn real) ÷ 3. Se seu CAC estiver acima disso, a aquisição está cara.`} />
                       </div>
                       <Target size={16} className="text-emerald-400 opacity-70" />
                     </div>
@@ -1047,7 +1419,7 @@ export default function RevenuePage() {
                           ? <span className="text-emerald-400">CAC atual dentro da meta ✓</span>
                           : <span className="text-red-400">CAC atual {R(data.cac.cacAllTime)} — {R(data.cac.cacAllTime - data.cac.cacIdeal)} acima da meta</span>
                       ) : (
-                        <span className="text-[#8A8F98]">LTV(20%) ÷ 3</span>
+                        <span className="text-[#8A8F98]">LTV({data.cac.ltvChurnUsed}%) ÷ 3</span>
                       )}
                     </p>
                   </div>
@@ -1070,6 +1442,58 @@ export default function RevenuePage() {
                 </div>
               )}
 
+              {/* ── Evolução do CAC ── */}
+              <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <h3 className="text-sm font-semibold text-white">Evolução do CAC histórico</h3>
+                  <Tooltip text="CAC acumulado desde o primeiro investimento até hoje: ads (com imposto Meta) acumulados ÷ pagantes acumulados. Não depende do filtro de período. A linha tracejada verde é a meta (CAC ideal para LTV:CAC ≥ 3x). Linha roxa = dentro da meta, vermelha = acima." />
+                </div>
+                <p className="text-[10px] text-[#8A8F98] mb-4">
+                  Curva all-time — como o custo médio de aquisição evoluiu desde o primeiro ad até hoje. O último ponto bate com o card "CAC histórico".
+                </p>
+                <CacEvolutionChart history={data.cac.history} cacIdeal={data.cac.cacIdeal} />
+              </div>
+
+              {/* ── Churn Real ── */}
+              {data.cac.realChurn && (
+                <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
+                  <div className="flex items-center gap-2 mb-4">
+                    <h3 className="text-sm font-semibold text-white">Churn Real (Pagantes)</h3>
+                    <Tooltip text="Churn calculado apenas com quem realmente pagou (teve charge succeeded no Stripe). Exclui quem só fez trial e saiu. Inclui refunds, chargebacks/disputes e quem cancelou renovação." />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                    <div>
+                      <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Total pagantes</p>
+                      <p className="text-xl font-bold text-white">{data.cac.realChurn.totalPaid}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Churn total</p>
+                      <p className={cn("text-xl font-bold", data.cac.realChurn.rate <= 10 ? "text-green-400" : data.cac.realChurn.rate <= 20 ? "text-yellow-400" : "text-red-400")}>
+                        {data.cac.realChurn.churned} <span className="text-sm font-normal">({data.cac.realChurn.rate}%)</span>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Vida média</p>
+                      <p className="text-xl font-bold text-cyan-400">
+                        {data.cac.realChurn.avgLifetimeMonths != null ? `${data.cac.realChurn.avgLifetimeMonths} m` : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Churn usado no LTV</p>
+                      <p className="text-xl font-bold text-primary-400">{data.cac.ltvChurnUsed}%</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-6 text-[11px] text-[#8A8F98] border-t border-slate-700/30 pt-3">
+                    <span>Refunded: <strong className="text-red-400">{data.cac.realChurn.refunded}</strong></span>
+                    <span>Chargebacks: <strong className="text-red-400">{data.cac.realChurn.disputes}</strong></span>
+                    <span>Cancelaram renovação: <strong className="text-yellow-400">{data.cac.realChurn.canceledRenewal}</strong></span>
+                  </div>
+                  <p className="text-[10px] text-[#8A8F98] mt-2">
+                    Fórmula: vida média = 1 ÷ churn = 1 ÷ {data.cac.ltvChurnUsed}% = ~{data.cac.realChurn.avgLifetimeMonths} meses · LTV = ARPU × vida média
+                  </p>
+                </div>
+              )}
+
               {/* ── Cenários de LTV ── */}
               {data.cac.ltvScenarios && data.cac.ltvScenarios.length > 0 && (
                 <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
@@ -1077,7 +1501,7 @@ export default function RevenuePage() {
                     <h3 className="text-sm font-semibold text-white">Cenários de LTV</h3>
                     <Tooltip text="LTV projetado por cenário de churn mensal. Conservadores para B2C — se a realidade for melhor, ótimo! Use isso para planejar sem surpresas." />
                   </div>
-                  <p className="text-[10px] text-[#8A8F98] mb-4">Baseados em churn mensal fixo — independente de dados históricos (ainda insuficientes)</p>
+                  <p className="text-[10px] text-[#8A8F98] mb-4">Cenários hipotéticos de churn mensal. Seu churn real atual é <strong className="text-primary-400">{data.cac.ltvChurnUsed}%</strong></p>
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead>
@@ -1173,8 +1597,9 @@ export default function RevenuePage() {
                         const count = data.planCounts[plan] || 0;
                         const invoice = { monthly: 29.9, quarterly: 74.9, annual: 238.8 }[plan];
                         const monthly = { monthly: 29.9, quarterly: 24.9, annual: 19.9 }[plan];
-                        // LTV por plano: 20% churn fixo (realista B2C)
-                        const planLtv = Math.round(monthly / 0.20 * 100) / 100;
+                        // LTV por plano: usa churn real
+                        const churnForLtv = (data.cac.ltvChurnUsed || 20) / 100;
+                        const planLtv = Math.round(monthly / churnForLtv * 100) / 100;
                         const cac = data.cac.cacAllTime;
                         const paybackMonths = cac != null && cac > 0
                           ? Math.round((cac / monthly) * 10) / 10
@@ -1219,7 +1644,7 @@ export default function RevenuePage() {
                   <p><strong className="text-white">Pagante real</strong> = usuário com planStatus=&quot;active&quot; que já realizou pagamento (trial expirado ou inexistente). Usuários em trial gratuito são excluídos de todas as métricas desta seção.</p>
                   <p><strong className="text-white">CAC histórico</strong> = total gasto em ads ÷ total de clientes pagantes (desde sempre). <strong className="text-white">CAC do período</strong> = ads no intervalo selecionado ÷ novos clientes no mesmo intervalo. Diferem quando há ad spend ou conversões fora do período.</p>
                   <p><strong className="text-white">Payback</strong> = CAC ÷ ARPU. Quantos meses de receita cobrem o custo de aquisição. Meta saudável B2C: abaixo de 6 meses.</p>
-                  <p><strong className="text-white">LTV estimado</strong> = ARPU ÷ 20% (churn mensal realista). Fixado em 20% — não usa dados históricos insuficientes que geram LTV irreal.</p>
+                  <p><strong className="text-white">LTV estimado</strong> = ARPU ÷ churn real ({data.cac.ltvChurnUsed}%). Calculado com base em pagantes que realmente saíram (refund + chargeback + cancelaram renovação).</p>
                   <p><strong className="text-white">CAC ideal</strong> = LTV ÷ 3. O CAC máximo para que LTV:CAC ≥ 3x. <strong className="text-white">LTV:CAC ≥ 3x</strong> é o benchmark saudável para B2C. Abaixo de 1x = prejuízo por cliente.</p>
                   {data.cac.newSubsInPeriod > 0 && (
                     <p><strong className="text-white">{data.cac.newSubsInPeriod} novos pagantes reais</strong> foram criados neste período.</p>
@@ -1515,7 +1940,7 @@ export default function RevenuePage() {
                       const newConverts = Math.round(data.trialFunnel.inTrialNow * pct);
                       const totalClients = data.cac.allTimePaid + newConverts;
                       const adjustedCac = totalClients > 0 ? Math.round(data.cac.allTimeAdSpendBrl / totalClients * 100) / 100 : null;
-                      const ltv = data.cac.ltv; // LTV@20% fixo
+                      const ltv = data.cac.ltv; // LTV com churn real
                       const ltvCac = ltv != null && adjustedCac != null && adjustedCac > 0
                         ? Math.round(ltv / adjustedCac * 10) / 10 : null;
                       const payback = adjustedCac != null && data.arpu > 0
@@ -1555,7 +1980,7 @@ export default function RevenuePage() {
                     })}
                   </tbody>
                 </table>
-                <p className="text-[10px] text-[#8A8F98] mt-3">LTV fixado em 20% churn (realista B2C). CAC ajustado = mesmo gasto em ads ÷ mais clientes no denominador. Verde = dentro da meta (LTV:CAC ≥ 3x ou payback ≤ 6m).</p>
+                <p className="text-[10px] text-[#8A8F98] mt-3">LTV com churn real ({data.cac.ltvChurnUsed}%). CAC ajustado = mesmo gasto em ads ÷ mais clientes no denominador. Verde = dentro da meta (LTV:CAC ≥ 3x ou payback ≤ 6m).</p>
               </div>
             </div>
           )}

@@ -10,9 +10,7 @@ import { DashboardDesktopSkeleton, DashboardMobileSkeleton } from "@/components/
 import { DashboardDesktop } from "@/components/dashboard/dashboard-desktop";
 import { DashboardMobile } from "@/components/dashboard/dashboard-mobile";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { AlertTriangle, X } from "lucide-react";
-
-const MAINTENANCE_NOTICE_KEY = "lumeon_maintenance_notice_mar17_v1";
+import { AlertTriangle } from "lucide-react";
 
 // Lazy-load modais raramente usados (só baixam JS no primeiro click)
 const HabitManagementModal = dynamic(() => import("@/components/habits/habit-management-modal").then(m => ({ default: m.HabitManagementModal })), { ssr: false });
@@ -27,16 +25,9 @@ const GiftModal = dynamic(() => import("@/components/gift/gift-modal").then(m =>
 
 export default function TodayPage() {
   const d = useDashboard();
-  const [showMaintenanceNotice, setShowMaintenanceNotice] = useState(false);
   const [pendingGift, setPendingGift] = useState<null | { id: string; coins: number; message: string | null; roomChoices: number; charChoices: number }>(null);
   const [giftRooms, setGiftRooms] = useState<any[]>([]);
   const [giftChars, setGiftChars] = useState<any[]>([]);
-
-  useEffect(() => {
-    if (!localStorage.getItem(MAINTENANCE_NOTICE_KEY)) {
-      setShowMaintenanceNotice(true);
-    }
-  }, []);
 
   useEffect(() => {
     fetch("/api/gifts/pending")
@@ -67,11 +58,6 @@ export default function TodayPage() {
     }
   }, [pendingGift, d.stats]);
 
-  const dismissMaintenanceNotice = () => {
-    localStorage.setItem(MAINTENANCE_NOTICE_KEY, "1");
-    setShowMaintenanceNotice(false);
-  };
-
   if (d.loading) {
     return (
       <>
@@ -89,31 +75,28 @@ export default function TodayPage() {
       <Header stats={d.stats} streakAtRisk={d.streakAtRisk} userName={d.userName} userImage={d.userImage} />
       <ToastContainer toasts={d.toasts} onClose={d.removeToast} />
 
-      {/* Aviso de manutenção — aparece 1x por usuário */}
-      {showMaintenanceNotice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#0F172A] border border-orange-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+      {/* WhatsApp Reconnect Banner — GLOBAL, above everything */}
+      {d.showWppBanner && (
+        <div className="max-w-md lg:max-w-7xl mx-auto px-5 lg:px-4 pt-6">
+          <div className="p-5 bg-emerald-500/15 border-2 border-emerald-500/40 rounded-2xl">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-orange-500/20 rounded-xl flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} className="text-orange-400" />
+              <div className="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                <AlertTriangle size={24} className="text-emerald-400" />
               </div>
               <div className="flex-1">
-                <h2 className="text-base font-bold text-white mb-2">Aviso importante</h2>
-                <p className="text-sm text-[#8A8F98] leading-relaxed mb-3">
-                  Devido a uma alteração técnica no sistema, os dados cadastrados no dia{" "}
-                  <strong className="text-white">16 de março de 2026</strong> foram perdidos.
+                <p className="text-base font-bold text-emerald-300">WhatsApp disponível novamente!</p>
+                <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
+                  A funcionalidade do WhatsApp está de volta ao ar com melhorias de estabilidade e entrega.
+                  Reconecte seu número para voltar a receber lembretes, check-ins e notificações personalizadas.
                 </p>
-                <p className="text-sm text-[#8A8F98] leading-relaxed">
-                  Pedimos sinceras desculpas pelo inconveniente. Seus dados anteriores a essa data estão intactos e o sistema está funcionando normalmente.
-                </p>
+                <button
+                  onClick={() => d.router.push("/settings")}
+                  className="mt-3 px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition-colors"
+                >
+                  Reconectar WhatsApp
+                </button>
               </div>
             </div>
-            <button
-              onClick={dismissMaintenanceNotice}
-              className="mt-5 w-full py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-xl transition-colors"
-            >
-              Entendi
-            </button>
           </div>
         </div>
       )}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head><title>Wolverine Idle Animations</title>
+<style>
+body{background:#111;color:#fff;font-family:sans-serif;padding:20px}
+h1{text-align:center}
+p.sub{text-align:center;color:#888;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;max-width:1400px;margin:0 auto}
+.card{background:#222;border-radius:8px;overflow:hidden}
+.card video{width:100%;display:block}
+.card .info{padding:12px}
+.card b{color:#8B5CF6;font-size:16px}
+.card p{margin:4px 0 0;font-size:13px;color:#aaa}
+.card .detail{font-size:12px;color:#666;margin-top:6px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Wolverine — Idle Animations (120f @ 24fps, loop perfeito)</h1>
+<p class="sub">Base: punhos + braços + iluminação B (warm dramático) aprovados. Cada animação usa sine waves pra loop perfeito.</p>
+<div class="grid">
+
+<div class="card">
+<video src="idle1_breathe.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>1 — Respiração</b>
+<p>Quase parado — só peito sobe/desce e micro movimento da cabeça</p>
+<p class="detail">Chest X ±1.5° · Head X ±0.8° · Head Y ±0.5°</p>
+</div></div>
+
+<div class="card">
+<video src="idle2_sway.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>2 — Balanço Lateral</b>
+<p>Corpo oscila suavemente de lado a lado com respiração</p>
+<p class="detail">Hip Z ±1.5° · Chest Z ±1° · Head Y compensando · Chest X breathing 2x</p>
+</div></div>
+
+<div class="card">
+<video src="idle3_look.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>3 — Olhando ao Redor</b>
+<p>Cabeça vira devagar como se estivesse observando, corpo respira</p>
+<p class="detail">Head Z ±3.5° (turn) · Head X ±1.2° · Chest X ±1.2° breathing</p>
+</div></div>
+
+<div class="card">
+<video src="idle4_weight.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>4 — Peso Alternando</b>
+<p>Mais dinâmico — quadril balança, peito compensa, cabeça olha ao redor</p>
+<p class="detail">Hip Z ±2° · Chest Z ±1.2° · Head Y ±1.5° · Head Z ±2° · breathing 2x</p>
+</div></div>
+
+</div>
+</body></html>

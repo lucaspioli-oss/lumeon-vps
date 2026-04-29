@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head><title>Wolverine Idle v2</title>
+<style>
+body{background:#111;color:#fff;font-family:sans-serif;padding:20px}
+h1{text-align:center}
+p.sub{text-align:center;color:#888;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;max-width:1400px;margin:0 auto}
+.card{background:#222;border-radius:8px;overflow:hidden}
+.card video{width:100%;display:block}
+.card .info{padding:12px}
+.card b{color:#8B5CF6;font-size:16px}
+.card p{margin:4px 0 0;font-size:13px;color:#aaa}
+.card .detail{font-size:12px;color:#666;margin-top:6px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Wolverine — Idle v2 (Amplitudes 4-5x maiores)</h1>
+<p class="sub">120f @ 24fps = 5s loop. Movimentos bem mais visíveis agora.</p>
+<div class="grid">
+
+<div class="card">
+<video src="idle_v2_A_breathe.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>A — Respiração Forte</b>
+<p>Peito sobe/desce bem visível + cabeça acompanha + leve torção</p>
+<p class="detail">Chest X ±5° · Chest Z ±2° · Head X ±3° · Head Y ±2° · Hip Z ±1.5°</p>
+</div></div>
+
+<div class="card">
+<video src="idle_v2_B_sway.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>B — Balanço Lateral</b>
+<p>Quadril oscila forte, peito compensa, cabeça balança</p>
+<p class="detail">Hip Z ±5° · Chest Z ±3° · Chest X ±4° · Head Y ±4°</p>
+</div></div>
+
+<div class="card">
+<video src="idle_v2_C_look.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>C — Olhando ao Redor</b>
+<p>Cabeça gira bastante, como se observasse o ambiente</p>
+<p class="detail">Head Z ±10° · Head X ±4° · Head Y ±3° · Chest X ±4° · Hip Z ±2°</p>
+</div></div>
+
+<div class="card">
+<video src="idle_v2_D_alive.mp4" autoplay loop muted playsinline></video>
+<div class="info">
+<b>D — Bem Vivo</b>
+<p>Tudo se move: quadril, peito, cabeça, spine — mais dinâmico</p>
+<p class="detail">Hip Z ±4° · Chest Z ±3° · Head Y ±4° · Head Z ±6° · Spine Z ±2°</p>
+</div></div>
+
+</div>
+</body></html>

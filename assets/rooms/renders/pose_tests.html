@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html><head><title>Wolverine Pose/Lighting Tests</title>
+<style>
+body{background:#111;color:#fff;font-family:sans-serif;padding:20px}
+h1{text-align:center}
+p.sub{text-align:center;color:#888;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(450px,1fr));gap:20px;max-width:1900px;margin:0 auto}
+.card{background:#222;border-radius:8px;overflow:hidden}
+.card img{width:100%;display:block;cursor:zoom-in}
+.card .info{padding:12px}
+.card b{color:#8B5CF6;font-size:16px}
+.card p{margin:4px 0 0;font-size:13px;color:#aaa}
+.card .detail{font-size:12px;color:#666;margin-top:6px}
+</style></head><body>
+<h1>Wolverine — Backdrop + Iluminação + Pose Sutil</h1>
+<p class="sub">Base: punhos aprovados + braços aprovados (UpperArm Y±55° + Forearm Y∓40°). Variando: backdrop, luzes, inclinação cabeça/peito.</p>
+<div class="grid">
+
+<div class="card">
+<img src="poseA_gold_standard.png" onclick="window.open(this.src)">
+<div class="info">
+<b>A — Gold Padrão</b>
+<p>Backdrop dourado (0.10, 0.07, 0.02) + 3-point clássico</p>
+<p class="detail">Key 500W warm · Rim 350W azul frio · Fill 120W · Head -5° Y, -3° X · Chest 2°</p>
+</div></div>
+
+<div class="card">
+<img src="poseB_warm_dramatic.png" onclick="window.open(this.src)">
+<div class="info">
+<b>B — Warm Dramático</b>
+<p>Backdrop dourado quente + rim dourado forte</p>
+<p class="detail">Key 600W quente · Rim 450W dourado · Fill 100W · Head -7° Y, -2° X · Chest 3°</p>
+</div></div>
+
+<div class="card">
+<img src="poseC_cool_contrast.png" onclick="window.open(this.src)">
+<div class="info">
+<b>C — Cool Contraste</b>
+<p>Backdrop amber escuro + rim azul forte = contraste frio/quente</p>
+<p class="detail">Key 550W neutro · Rim 500W azul · Fill 80W · Head -4° Y, -5° X · Chest 2°</p>
+</div></div>
+
+<div class="card">
+<img src="poseD_subtle_lean.png" onclick="window.open(this.src)">
+<div class="info">
+<b>D — Lean Sutil</b>
+<p>Gold padrão + iluminação balanceada + mais inclinação no peito</p>
+<p class="detail">Key 500W warm · Rim 350W azul · Fill 150W · Head -6° Y · Chest 4° · Hip tilt 2°</p>
+</div></div>
+
+</div>
+</body></html>

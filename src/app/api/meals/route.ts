@@ -120,14 +120,8 @@ export async function POST(request: NextRequest) {
       coins: REWARDS.MEAL_REGISTER.coins,
       newBadges: newBadges.map(u => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
-  } catch (error: unknown) {
+  } catch (error) {
     console.error("Error creating meal:", error);
-    if (error && typeof error === "object" && "code" in error && (error as { code: string }).code === "P2002") {
-      return NextResponse.json(
-        { error: "Refeição deste tipo já registrada hoje." },
-        { status: 409 }
-      );
-    }
     return NextResponse.json({ error: "Failed to create meal" }, { status: 500 });
   }
 }

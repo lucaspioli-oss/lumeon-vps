@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { Check, Clock, Undo2, Trash2, Pencil, Repeat, ChevronDown, ChevronUp } from "lucide-react";
 import { PREDEFINED_TAGS } from "@/lib/constants";
+import { TaskDetailModal } from "@/components/tasks/task-detail-modal";
 import type { Task } from "@/types";
 import type { DragHandleProps } from "@/components/ui/sortable-list";
 
@@ -22,6 +23,7 @@ interface TaskCardProps {
 export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, disabled, dragHandleProps }: TaskCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showSubtasks, setShowSubtasks] = useState(false);
+  const [showDetail, setShowDetail] = useState(false);
 
   const priorityEmoji = {
     low: "🟢",
@@ -68,10 +70,10 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
             )}>
               {priorityEmoji}
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1" onClick={() => setShowDetail(true)} role="button" tabIndex={0}>
               <h3
                 className={cn(
-                  "font-semibold truncate transition-colors text-base",
+                  "font-semibold line-clamp-2 transition-colors text-base",
                   task.completed
                     ? "text-primary-700 dark:text-primary-300 line-through"
                     : "text-zinc-900 dark:text-zinc-100"
@@ -123,7 +125,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
                 )}
               </div>
               {task.description && !task.completed && (
-                <p className="text-[11px] text-zinc-400 mt-1 truncate">
+                <p className="text-[11px] text-zinc-400 mt-1 line-clamp-1">
                   {task.description}
                 </p>
               )}
@@ -242,6 +244,17 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
           Desfazer
         </button>
       )}
+
+      {/* Detail modal */}
+      <TaskDetailModal
+        task={task}
+        isOpen={showDetail}
+        onClose={() => setShowDetail(false)}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onToggle={onToggle}
+        onSubtaskToggle={onSubtaskToggle}
+      />
     </Card>
   );
 }

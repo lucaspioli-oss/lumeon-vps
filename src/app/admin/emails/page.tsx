@@ -176,7 +176,7 @@ export default function AdminEmailsPage() {
                   key={email.id}
                   onClick={() => openEmail(email)}
                   className={cn(
-                    "w-full text-left rounded-xl border px-3 py-2.5 transition-all",
+                    "group w-full text-left rounded-xl border px-3 py-2.5 transition-all",
                     selected?.id === email.id
                       ? "border-primary-500/40 bg-primary-500/10"
                       : email.read
@@ -199,9 +199,18 @@ export default function AdminEmailsPage() {
                         )}>
                           {email.fromName || email.from}
                         </span>
-                        <span className="text-[10px] text-zinc-600 shrink-0">
-                          {formatDistanceToNow(new Date(email.receivedAt), { locale: ptBR, addSuffix: true })}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] text-zinc-600">
+                            {formatDistanceToNow(new Date(email.receivedAt), { locale: ptBR, addSuffix: true })}
+                          </span>
+                          <div
+                            role="button"
+                            onClick={(e) => { e.stopPropagation(); deleteEmail(email.id); }}
+                            className="p-0.5 rounded hover:bg-red-500/10 text-zinc-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </div>
+                        </div>
                       </div>
                       <p className={cn(
                         "text-xs truncate mt-0.5",

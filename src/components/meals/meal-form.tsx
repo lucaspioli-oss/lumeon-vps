@@ -60,6 +60,8 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   const [pendingTextItems, setPendingTextItems] = useState<MealPhotoEstimateItem[]>([]);
   const [pendingTextQuality, setPendingTextQuality] = useState<string>("ok");
   const [isEditingTextEstimate, setIsEditingTextEstimate] = useState(false);
+  // Original AI values per item — used as base for proportional recalculation (avoids rounding drift)
+  const originalEstimateRef = useRef<Map<number, { grams: number; cal: number; proteinG: number; carbsG: number; fatG: number }>>(new Map());
 
   const pendingTextTotals = useMemo(() => {
     if (pendingTextItems.length === 0) return null;
@@ -125,6 +127,18 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   }, [editMeal, isOpen, defaultDate]);
 
   const handleShowTextEstimate = (result: MealPhotoEstimateResult) => {
+    const origMap = new Map<number, { grams: number; cal: number; proteinG: number; carbsG: number; fatG: number }>();
+    result.items.forEach((item, i) => {
+      const grams = parseGrams(item.estimatedPortion || "");
+      origMap.set(i, {
+        grams: grams || 0,
+        cal: item.caloriesKcal || 0,
+        proteinG: item.macros?.proteinG || 0,
+        carbsG: item.macros?.carbsG || 0,
+        fatG: item.macros?.fatG || 0,
+      });
+    });
+    originalEstimateRef.current = origMap;
     setPendingTextItems(result.items.map(item => ({
       ...item,
       macros: item.macros ? { ...item.macros } : undefined,
@@ -148,29 +162,40 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
       if (field === "name") {
         item.name = value as string;
       } else if (field === "estimatedPortion") {
-        const oldGrams = parseGrams(item.estimatedPortion || "");
         const newGrams = parseGrams(value as string);
         item.estimatedPortion = value as string;
 
-        if (oldGrams && newGrams && oldGrams > 0 && newGrams !== oldGrams) {
-          const ratio = newGrams / oldGrams;
-          item.caloriesKcal = Math.round((item.caloriesKcal || 0) * ratio);
-          if (item.macros) {
-            item.macros = {
-              proteinG: Math.round((item.macros.proteinG || 0) * ratio * 10) / 10,
-              carbsG: Math.round((item.macros.carbsG || 0) * ratio * 10) / 10,
-              fatG: Math.round((item.macros.fatG || 0) * ratio * 10) / 10,
-            };
-          }
+        // Always recalculate from ORIGINAL AI values to avoid rounding drift
+        const orig = originalEstimateRef.current.get(index);
+        if (orig && orig.grams > 0 && newGrams && newGrams > 0) {
+          const ratio = newGrams / orig.grams;
+          item.caloriesKcal = Math.round(orig.cal * ratio);
+          item.macros = {
+            proteinG: Math.round(orig.proteinG * ratio * 10) / 10,
+            carbsG: Math.round(orig.carbsG * ratio * 10) / 10,
+            fatG: Math.round(orig.fatG * ratio * 10) / 10,
+          };
         }
       } else if (field === "caloriesKcal") {
         item.caloriesKcal = Number(value) || 0;
+        // Update originals so gram ratio still works after manual calorie edit
+        const orig = originalEstimateRef.current.get(index);
+        if (orig) orig.cal = item.caloriesKcal;
       } else if (field === "proteinG") {
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: Number(value) || 0 };
+        const v = Number(value) || 0;
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: v };
+        const orig = originalEstimateRef.current.get(index);
+        if (orig) orig.proteinG = v;
       } else if (field === "carbsG") {
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: Number(value) || 0 };
+        const v = Number(value) || 0;
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: v };
+        const orig = originalEstimateRef.current.get(index);
+        if (orig) orig.carbsG = v;
       } else if (field === "fatG") {
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: Number(value) || 0 };
+        const v = Number(value) || 0;
+        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: v };
+        const orig = originalEstimateRef.current.get(index);
+        if (orig) orig.fatG = v;
       }
 
       updated[index] = item;
@@ -305,11 +330,11 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
         onClick={handleClose}
       >
         <div
-          className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+          className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92vh] sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between px-5 pt-5 pb-2 flex-shrink-0">
@@ -467,12 +492,12 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Porção</label>
+                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Porção (g)</label>
                           <input
-                            type="text"
-                            value={item.estimatedPortion || ""}
-                            onChange={(e) => handleUpdateTextItem(i, "estimatedPortion", e.target.value)}
-                            placeholder="Ex: 150g"
+                            type="number"
+                            value={parseGrams(item.estimatedPortion || "") || ""}
+                            onChange={(e) => handleUpdateTextItem(i, "estimatedPortion", e.target.value ? `${e.target.value}g` : "")}
+                            placeholder="150"
                             className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                           />
                         </div>

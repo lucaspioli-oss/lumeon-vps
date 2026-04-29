@@ -42,3 +42,45 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
   }
 }
+
+// POST /api/categories - Cria uma categoria customizada
+export async function POST(request: Request) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "📌";
+    const color = typeof body.color === "string" ? body.color.trim() : "#6366f1";
+
+    if (!name || name.length > 40) {
+      return NextResponse.json({ error: "Nome inválido" }, { status: 400 });
+    }
+
+    // Verifica duplicata
+    const existing = await prisma.category.findFirst({
+      where: { userId: session.user.id, name: { equals: name, mode: "insensitive" } },
+    });
+    if (existing) {
+      return NextResponse.json({ error: "Categoria já existe", category: existing }, { status: 409 });
+    }
+
+    const category = await prisma.category.create({
+      data: {
+        name,
+        emoji,
+        color,
+        isDefault: false,
+        userId: session.user.id,
+      },
+    });
+
+    return NextResponse.json(category, { status: 201 });
+  } catch (error) {
+    console.error("Error creating category:", error);
+    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
+  }
+}

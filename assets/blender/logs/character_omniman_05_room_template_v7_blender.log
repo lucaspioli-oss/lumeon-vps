@@ -1,0 +1,251 @@
+00:02.075  blend            | Read blend: "/workspace/templates/room_template_v7.blend"
+00:02.842  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+Blender 5.0.1 (hash a3db93c5b259 built 2025-12-16 01:30:59)
+00:19.975  render           | Saved: '/workspace/render_output/frame_0001.png'
+============================================================
+RENDER CHARACTER IN ROOM — Cycles GPU Pipeline
+============================================================
+  Character:  /workspace/library/character_omniman_055.blend
+  Output:     /workspace/render_output
+  Animation:  120 frames @ 24fps (5.0s)
+  Target FPS: 12
+  SpawnZ:     0.35, SpawnRotZ: 0.0
+  Hint:       Omni Man Animated
+  Resolution: 1024x1024
+  Samples:    64
+
+  character_spawn at: <Vector (-0.6381, 0.1085, 0.4335)>, rot: <Euler (x=0.0000, y=-0.0000, z=0.6982), order='XYZ'>
+
+  Importing character from: /workspace/library/character_omniman_055.blend
+  Available collections: ['WGTS_rig', 'Omni Man Animated_hidden', 'Omni Man Animated']
+  Importing collection: 'Omni Man Animated'
+  Imported 335 new objects
+  New collections after import: ['Omni Man Animated', 'Omni Man Animated_hidden', 'WGTS_rig']
+  Using collection: 'Omni Man Animated' (14 objects)
+  Root objects: ['Omni Man Animated']
+
+  char_root positioned at: <Vector (-0.6381, 0.1085, 0.7835)>
+  char_root rotation: <Euler (x=0.0000, y=-0.0000, z=0.6982), order='XYZ'>
+  Parented 1 root objects to char_root (at spawn point)
+  GPU device: NVIDIA GeForce RTX 4090 (OPTIX)
+  GPU device: NVIDIA GeForce RTX 4090 (OPTIX)
+
+  Time-remap: 24fps → 12fps
+  Original animation: 120 frames
+  Rendering 60 frames (covers full 120-frame animation)
+
+  Render engine: CYCLES (GPU)
+  Samples: 64 (adaptive threshold: 0.009999999776482582)
+  Denoiser: OPTIX
+  Resolution: 1024x1024
+  Frames to render: 1-60
+
+  Animations found:
+    rig: 'FloatingIdle_V4' frames 1-120
+    rig: NLA 'Omni-Man_Idle_Right(1-30)' frames 1-31
+    rig: NLA 'Omni-Man_Run(1-22)' frames 1-23
+    rig: NLA 'Omni-Man_Idle_Left(1-30)' frames 1-31
+    rig: NLA 'Omni-Man_walk(1-32)' frames 1-33
+    rig: NLA 'Omni-Man_Idle(1-30)' frames 1-31
+    rig: NLA 'Omni-Man_A_pose' frames 1-2
+    rig: NLA 'Omni-Man_T_pose' frames 1-2
+    rig: NLA 'Omni-Man_Idle_pose' frames 1-59
+
+============================================================
+  RENDERING 60 FRAMES (Cycles GPU)...
+============================================================
+
+PROGRESS:1/60
+  Frame   1/60  —  17.08s
+00:33.568  render           | Saved: '/workspace/render_output/frame_0002.png'
+PROGRESS:2/60
+  Frame   2/60  —  13.59s
+00:46.893  render           | Saved: '/workspace/render_output/frame_0003.png'
+PROGRESS:3/60
+  Frame   3/60  —  13.32s
+01:00.314  render           | Saved: '/workspace/render_output/frame_0004.png'
+PROGRESS:4/60
+  Frame   4/60  —  13.42s
+01:13.271  render           | Saved: '/workspace/render_output/frame_0005.png'
+PROGRESS:5/60
+  Frame   5/60  —  12.95s
+01:25.928  render           | Saved: '/workspace/render_output/frame_0006.png'
+PROGRESS:6/60
+  Frame   6/60  —  12.65s
+01:38.662  render           | Saved: '/workspace/render_output/frame_0007.png'
+PROGRESS:7/60
+  Frame   7/60  —  12.73s
+01:51.487  render           | Saved: '/workspace/render_output/frame_0008.png'
+PROGRESS:8/60
+  Frame   8/60  —  12.82s
+02:04.263  render           | Saved: '/workspace/render_output/frame_0009.png'
+PROGRESS:9/60
+  Frame   9/60  —  12.77s
+02:16.891  render           | Saved: '/workspace/render_output/frame_0010.png'
+PROGRESS:10/60
+  Frame  10/60  —  12.62s
+02:29.501  render           | Saved: '/workspace/render_output/frame_0011.png'
+PROGRESS:11/60
+  Frame  11/60  —  12.61s
+02:42.164  render           | Saved: '/workspace/render_output/frame_0012.png'
+PROGRESS:12/60
+  Frame  12/60  —  12.66s
+02:54.855  render           | Saved: '/workspace/render_output/frame_0013.png'
+PROGRESS:13/60
+  Frame  13/60  —  12.69s
+03:07.442  render           | Saved: '/workspace/render_output/frame_0014.png'
+PROGRESS:14/60
+  Frame  14/60  —  12.58s
+03:20.039  render           | Saved: '/workspace/render_output/frame_0015.png'
+PROGRESS:15/60
+  Frame  15/60  —  12.59s
+03:32.677  render           | Saved: '/workspace/render_output/frame_0016.png'
+PROGRESS:16/60
+  Frame  16/60  —  12.64s
+03:45.367  render           | Saved: '/workspace/render_output/frame_0017.png'
+PROGRESS:17/60
+  Frame  17/60  —  12.69s
+03:58.172  render           | Saved: '/workspace/render_output/frame_0018.png'
+PROGRESS:18/60
+  Frame  18/60  —  12.80s
+04:11.032  render           | Saved: '/workspace/render_output/frame_0019.png'
+PROGRESS:19/60
+  Frame  19/60  —  12.86s
+04:23.662  render           | Saved: '/workspace/render_output/frame_0020.png'
+PROGRESS:20/60
+  Frame  20/60  —  12.63s
+04:36.402  render           | Saved: '/workspace/render_output/frame_0021.png'
+PROGRESS:21/60
+  Frame  21/60  —  12.74s
+04:49.001  render           | Saved: '/workspace/render_output/frame_0022.png'
+PROGRESS:22/60
+  Frame  22/60  —  12.60s
+05:01.568  render           | Saved: '/workspace/render_output/frame_0023.png'
+PROGRESS:23/60
+  Frame  23/60  —  12.56s
+05:14.187  render           | Saved: '/workspace/render_output/frame_0024.png'
+PROGRESS:24/60
+  Frame  24/60  —  12.61s
+05:26.748  render           | Saved: '/workspace/render_output/frame_0025.png'
+PROGRESS:25/60
+  Frame  25/60  —  12.56s
+05:39.277  render           | Saved: '/workspace/render_output/frame_0026.png'
+PROGRESS:26/60
+  Frame  26/60  —  12.53s
+05:51.947  render           | Saved: '/workspace/render_output/frame_0027.png'
+PROGRESS:27/60
+  Frame  27/60  —  12.67s
+06:04.616  render           | Saved: '/workspace/render_output/frame_0028.png'
+PROGRESS:28/60
+  Frame  28/60  —  12.67s
+06:17.365  render           | Saved: '/workspace/render_output/frame_0029.png'
+PROGRESS:29/60
+  Frame  29/60  —  12.74s
+06:30.021  render           | Saved: '/workspace/render_output/frame_0030.png'
+PROGRESS:30/60
+  Frame  30/60  —  12.65s
+06:42.774  render           | Saved: '/workspace/render_output/frame_0031.png'
+PROGRESS:31/60
+  Frame  31/60  —  12.75s
+06:55.512  render           | Saved: '/workspace/render_output/frame_0032.png'
+PROGRESS:32/60
+  Frame  32/60  —  12.73s
+07:08.295  render           | Saved: '/workspace/render_output/frame_0033.png'
+PROGRESS:33/60
+  Frame  33/60  —  12.78s
+07:20.968  render           | Saved: '/workspace/render_output/frame_0034.png'
+PROGRESS:34/60
+  Frame  34/60  —  12.67s
+07:33.808  render           | Saved: '/workspace/render_output/frame_0035.png'
+PROGRESS:35/60
+  Frame  35/60  —  12.84s
+07:46.544  render           | Saved: '/workspace/render_output/frame_0036.png'
+PROGRESS:36/60
+  Frame  36/60  —  12.73s
+07:59.208  render           | Saved: '/workspace/render_output/frame_0037.png'
+PROGRESS:37/60
+  Frame  37/60  —  12.66s
+08:11.973  render           | Saved: '/workspace/render_output/frame_0038.png'
+PROGRESS:38/60
+  Frame  38/60  —  12.76s
+08:24.701  render           | Saved: '/workspace/render_output/frame_0039.png'
+PROGRESS:39/60
+  Frame  39/60  —  12.72s
+08:37.344  render           | Saved: '/workspace/render_output/frame_0040.png'
+PROGRESS:40/60
+  Frame  40/60  —  12.64s
+08:49.987  render           | Saved: '/workspace/render_output/frame_0041.png'
+PROGRESS:41/60
+  Frame  41/60  —  12.64s
+09:02.699  render           | Saved: '/workspace/render_output/frame_0042.png'
+PROGRESS:42/60
+  Frame  42/60  —  12.71s
+09:15.185  render           | Saved: '/workspace/render_output/frame_0043.png'
+PROGRESS:43/60
+  Frame  43/60  —  12.48s
+09:27.999  render           | Saved: '/workspace/render_output/frame_0044.png'
+PROGRESS:44/60
+  Frame  44/60  —  12.81s
+09:40.687  render           | Saved: '/workspace/render_output/frame_0045.png'
+PROGRESS:45/60
+  Frame  45/60  —  12.68s
+09:53.361  render           | Saved: '/workspace/render_output/frame_0046.png'
+PROGRESS:46/60
+  Frame  46/60  —  12.67s
+10:06.148  render           | Saved: '/workspace/render_output/frame_0047.png'
+PROGRESS:47/60
+  Frame  47/60  —  12.78s
+10:18.829  render           | Saved: '/workspace/render_output/frame_0048.png'
+PROGRESS:48/60
+  Frame  48/60  —  12.68s
+10:31.516  render           | Saved: '/workspace/render_output/frame_0049.png'
+PROGRESS:49/60
+  Frame  49/60  —  12.68s
+10:44.156  render           | Saved: '/workspace/render_output/frame_0050.png'
+PROGRESS:50/60
+  Frame  50/60  —  12.64s
+10:57.041  render           | Saved: '/workspace/render_output/frame_0051.png'
+PROGRESS:51/60
+  Frame  51/60  —  12.88s
+11:09.833  render           | Saved: '/workspace/render_output/frame_0052.png'
+PROGRESS:52/60
+  Frame  52/60  —  12.79s
+11:22.616  render           | Saved: '/workspace/render_output/frame_0053.png'
+PROGRESS:53/60
+  Frame  53/60  —  12.78s
+11:35.358  render           | Saved: '/workspace/render_output/frame_0054.png'
+PROGRESS:54/60
+  Frame  54/60  —  12.74s
+11:48.197  render           | Saved: '/workspace/render_output/frame_0055.png'
+PROGRESS:55/60
+  Frame  55/60  —  12.84s
+12:00.911  render           | Saved: '/workspace/render_output/frame_0056.png'
+PROGRESS:56/60
+  Frame  56/60  —  12.71s
+12:13.608  render           | Saved: '/workspace/render_output/frame_0057.png'
+PROGRESS:57/60
+  Frame  57/60  —  12.69s
+12:26.275  render           | Saved: '/workspace/render_output/frame_0058.png'
+PROGRESS:58/60
+  Frame  58/60  —  12.67s
+12:38.987  render           | Saved: '/workspace/render_output/frame_0059.png'
+PROGRESS:59/60
+  Frame  59/60  —  12.71s
+12:51.600  render           | Saved: '/workspace/render_output/frame_0060.png'
+PROGRESS:60/60
+  Frame  60/60  —  12.61s
+
+============================================================
+  CYCLES RENDER COMPLETE
+============================================================
+  Rendered frames: 60 (animation: 120 @ 24fps → 12fps)
+  Total time:      768.7s (12.8min)
+  Avg per frame:   12.81s
+  Min frame:       12.48s
+  Max frame:       17.08s
+  Median frame:    12.69s
+
+  Frames saved to: /workspace/render_output/
+============================================================
+
+Blender quit

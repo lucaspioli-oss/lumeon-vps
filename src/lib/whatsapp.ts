@@ -31,9 +31,10 @@ const RECONNECT_WINDOW_MS = 60_000; // 1 minute
 let reconnectAttempts = 0;
 let reconnectWindowStart = Date.now();
 
-// User devices cache — SHORT TTL (10s) to keep device lists fresh
-// Default Baileys cache is 5 minutes which can serve stale device lists
-const userDevicesCache = new NodeCache({ stdTTL: 10, useClones: false });
+// User devices cache — moderate TTL to balance freshness vs rate-limiting
+// Too short (10s) causes excessive device list refetches → WhatsApp may rate-limit
+// Too long (300s default) can serve stale device lists
+const userDevicesCache = new NodeCache({ stdTTL: 120, useClones: false });
 
 const SESSION_PATH = path.join(process.cwd(), "whatsapp-session");
 const LID_MAP_PATH = path.join(SESSION_PATH, "lid-map.json");
@@ -194,9 +195,8 @@ export async function connectWhatsApp(force = false): Promise<WASocket> {
     },
     logger: baileysLogger,
     printQRInTerminal: false,
-    markOnlineOnConnect: true,
-    syncFullHistory: true,
-    shouldSyncHistoryMessage: () => true,
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
     fireInitQueries: true,
     generateHighQualityLinkPreview: false,
     // Track retry counts — essential for re-encryption on retry requests
@@ -375,6 +375,11 @@ export async function connectWhatsApp(force = false): Promise<WASocket> {
         console.log("[whatsapp] Pre-key upload skipped:", (err as Error).message);
       }
 
+      // Pre-warm sessions for all verified users (prevents "aguardando mensagem")
+      warmupVerifiedUsers(wa.sock).catch((err) => {
+        console.log("[whatsapp] Pre-warm failed:", (err as Error).message);
+      });
+
       // Auto-register bot handler if not already set
       if (!wa.messageHandler) {
         try {
@@ -393,6 +398,43 @@ export async function connectWhatsApp(force = false): Promise<WASocket> {
   });
 
   return wa.sock;
+}
+
+/**
+ * Pre-warm encryption sessions for all verified WhatsApp users.
+ * Sends presenceSubscribe to each user, staggered to avoid rate-limiting.
+ * This prevents "aguardando mensagem" on first notification after server restart.
+ */
+async function warmupVerifiedUsers(sock: WASocket): Promise<void> {
+  try {
+    const { prisma } = await import("@/lib/db");
+    const users = await prisma.settings.findMany({
+      where: { whatsappVerified: true, whatsappOptIn: true },
+      select: { whatsappPhone: true },
+    });
+
+    if (users.length === 0) return;
+    console.log(`[whatsapp] Pre-warming ${users.length} verified users...`);
+
+    let warmed = 0;
+    for (const user of users) {
+      if (!user.whatsappPhone) continue;
+      try {
+        const jid = user.whatsappPhone.replace("+", "") + "@s.whatsapp.net";
+        await sock.presenceSubscribe(jid);
+        warmed++;
+        // Stagger: 200ms between each to avoid rate-limiting
+        if (warmed % 10 === 0) {
+          await new Promise((r) => setTimeout(r, 2000));
+        } else {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      } catch {}
+    }
+    console.log(`[whatsapp] Pre-warmed ${warmed}/${users.length} users`);
+  } catch (err) {
+    console.error("[whatsapp] Warmup error:", err);
+  }
 }
 
 export function isValidE164(phone: string): boolean {
@@ -620,9 +662,9 @@ export async function resolveBrazilianPhone(
     const altExists = !!altResults?.[0]?.exists;
 
     if (primaryExists && altExists) {
-      // Ambos existem — envia para os dois, salva o digitado
-      console.log(`[whatsapp] Both ${phone} and ${altPhone} exist on WhatsApp — sending OTP to both`);
-      return { phoneToSave: phone, phonesToSend: [phone, altPhone] };
+      // Ambos existem — salva o SEM 9 (é o que realmente entrega) e envia para os dois
+      console.log(`[whatsapp] Both ${phone} and ${altPhone} exist on WhatsApp — saving without-9, sending to both`);
+      return { phoneToSave: altPhone, phonesToSend: [altPhone, phone] };
     } else if (altExists) {
       // Só o sem-9 existe — usa ele
       console.log(`[whatsapp] Resolved ${phone} → ${altPhone} (only alt exists on WhatsApp)`);

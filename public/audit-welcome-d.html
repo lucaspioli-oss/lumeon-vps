@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumeon — Auditoria Estratégica Welcome-D (20/03/2026)</title>
+<style>
+:root{--bg:#0B0F1A;--card:#0F172A;--elevated:#111827;--border:#1E293B;--text:#EDEDED;--muted:#8A8F98;--violet:#8B5CF6;--violet-light:#A78BFA;--neon-blue:#00E5FF;--green:#22C55E;--yellow:#EAB308;--red:#EF4444;--orange:#F97316;--pink:#FF2E9F}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,sans-serif;line-height:1.7;font-size:15px}
+a{color:var(--violet-light);text-decoration:none}
+.hdr{background:var(--card);border-bottom:1px solid var(--border);padding:20px 32px;position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hdr .logo{font-size:18px;font-weight:700;color:var(--violet-light)}
+.hdr .meta{font-size:12px;color:var(--muted)}
+.badge{background:linear-gradient(135deg,var(--violet),#6366F1);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
+.ctn{max-width:1100px;margin:0 auto;padding:40px 24px 80px}
+.sc{margin-bottom:56px;scroll-margin-top:80px}
+.sc-h{display:flex;align-items:center;gap:12px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.sc-n{background:var(--violet);color:#fff;font-size:12px;font-weight:700;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sc-h h2{font-size:20px;font-weight:700}
+h3{font-size:15px;font-weight:700;color:var(--violet-light);margin:24px 0 12px}
+h4{font-size:14px;font-weight:600;margin:16px 0 8px}
+p{margin-bottom:12px}
+strong{color:#fff}
+em{color:var(--violet-light);font-style:normal}
+ul,ol{margin:0 0 16px 20px}
+li{margin-bottom:6px;color:var(--muted)}
+li strong{color:var(--text)}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+th{text-align:left;padding:10px 12px;background:var(--elevated);color:var(--violet-light);font-weight:600;border-bottom:2px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--muted)}
+td:first-child{color:var(--text);font-weight:500}
+tr:hover td{background:rgba(139,92,246,0.03)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.card-crit{border-color:var(--red);background:rgba(239,68,68,0.03)}
+.card-warn{border-color:var(--yellow);background:rgba(234,179,8,0.03)}
+.card-ok{border-color:var(--green);background:rgba(34,197,94,0.03)}
+.card-info{border-color:var(--neon-blue);background:rgba(0,229,255,0.03)}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;margin-right:6px}
+.tag-crit{background:rgba(239,68,68,0.15);color:var(--red)}
+.tag-warn{background:rgba(234,179,8,0.15);color:var(--yellow)}
+.tag-ok{background:rgba(34,197,94,0.15);color:var(--green)}
+.tag-info{background:rgba(0,229,255,0.15);color:var(--neon-blue)}
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0}
+.score-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.score-num{font-size:2rem;font-weight:800}
+.score-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-top:4px}
+.g-violet{background:linear-gradient(135deg,var(--violet),var(--neon-blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.g-green{color:var(--green)}
+.g-yellow{color:var(--yellow)}
+.g-red{color:var(--red)}
+.quote{border-left:3px solid var(--violet);padding:12px 16px;background:var(--elevated);border-radius:0 8px 8px 0;margin:16px 0;font-style:italic;color:var(--muted)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:768px){.two-col{grid-template-columns:1fr}.score-grid{grid-template-columns:repeat(2,1fr)}}
+.rewrite{background:var(--elevated);border:1px solid var(--violet);border-left:3px solid var(--violet);border-radius:0 8px 8px 0;padding:16px;margin:12px 0}
+.rewrite .before{color:var(--red);font-size:13px;margin-bottom:8px}
+.rewrite .after{color:var(--green);font-size:13px}
+.sidebar{position:sticky;top:80px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;font-size:13px}
+.sidebar h3{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.sidebar ol{list-style:none;counter-reset:toc}
+.sidebar ol li{counter-increment:toc;margin-bottom:6px}
+.sidebar ol li a{color:var(--muted);font-size:12px;display:flex;gap:8px;transition:color 0.2s}
+.sidebar ol li a:hover{color:var(--violet-light)}
+.sidebar ol li a::before{content:counter(toc);color:var(--border);font-size:11px;min-width:14px}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:40px;align-items:start}
+@media(max-width:768px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+<div class="logo">Lumeon Audit</div>
+<span class="badge">V3 — WELCOME-D</span>
+<span class="meta">20/03/2026 &middot; Claude Opus 4.6 + GPT-5.4 &middot; Pipeline independente</span>
+</div>
+
+<div class="ctn">
+<div class="layout">
+
+<nav class="sidebar">
+<h3>Indice</h3>
+<ol>
+<li><a href="#s1">Resumo Executivo</a></li>
+<li><a href="#s2">Scores Comparativos</a></li>
+<li><a href="#s3">O que melhorou (C→D)</a></li>
+<li><a href="#s4">O que comunica bem</a></li>
+<li><a href="#s5">O que comunica mal</a></li>
+<li><a href="#s6">O que falta comunicar</a></li>
+<li><a href="#s7">Textos fracos</a></li>
+<li><a href="#s8">Features subvendidas</a></li>
+<li><a href="#s9">Dores nao enderecadas</a></li>
+<li><a href="#s10">Objecoes nao tratadas</a></li>
+<li><a href="#s11">Analise Claude Opus</a></li>
+<li><a href="#s12">Analise GPT-5.4</a></li>
+<li><a href="#s13">Consensos</a></li>
+<li><a href="#s14">Divergencias</a></li>
+<li><a href="#s15">Gargalos de conversao</a></li>
+<li><a href="#s16">Melhorias por categoria</a></li>
+<li><a href="#s17">Priorizacao</a></li>
+<li><a href="#s18">Testes A/B</a></li>
+<li><a href="#s19">Reescritas sugeridas</a></li>
+<li><a href="#s20">Versao ideal da LP</a></li>
+<li><a href="#s21">Plano de acao</a></li>
+</ol>
+</nav>
+
+<main class="main">
+
+<h1 style="font-size:28px;font-weight:800;line-height:1.2;margin-bottom:8px;background:linear-gradient(135deg,#fff,var(--violet-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent">Auditoria Estrategica — Welcome-D</h1>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px">
+<span style="background:var(--elevated);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)"><strong>Pagina:</strong> /welcome-d</span>
+<span style="background:var(--elevated);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)"><strong>Modelos:</strong> Claude Opus 4.6 + GPT-5.4</span>
+<span style="background:var(--elevated);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)"><strong>Anterior:</strong> V2 welcome-c (19/03)</span>
+<span style="background:var(--elevated);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)"><strong>Gemini:</strong> Bloqueado (quota free tier)</span>
+</div>
+
+<!-- ============================================================ -->
+<!-- S1: RESUMO EXECUTIVO -->
+<!-- ============================================================ -->
+<div class="sc" id="s1">
+<div class="sc-h"><div class="sc-n">1</div><h2>Resumo Executivo</h2></div>
+
+<div class="card card-info">
+<p><strong>A Welcome-D e uma evolucao significativa da Welcome-C.</strong> Todas as recomendacoes criticas do relatorio V2 (19/03) foram implementadas: bloco visual do trial, reframing do CTA, FAQ sobre cartao, 3 pricing cards, metricas de adocao, founder story condensada e movida, social proof antes do pricing, CTA no compound effect, e processo de cancelamento concreto.</p>
+
+<p><strong>O resultado:</strong> a pagina subiu de ~64 para ~77 no score geral. A fricao caiu de 80 para ~55. O trust subiu de 60 para ~71. A maior melhoria foi na clareza da oferta (+16 pontos).</p>
+
+<p><strong>O problema central agora e diferente.</strong> Nao e mais estrutural nem de trust basico. E de <em>profundidade de copy</em> — a pagina descreve features corretamente mas nao traduz consistentemente feature → beneficio → transformacao → alivio mental. O produto e genuinamente poderoso, mas a pagina ainda vende amplitude quando deveria vender <em>reducao de esforco</em>.</p>
+
+<p><strong>Maior oportunidade:</strong> Reescrever os textos das features conectando cada funcionalidade a uma dor real do publico. Isso nao requer desenvolvimento — e trabalho de copywriting puro com impacto estimado de +15-25% em conversao.</p>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<!-- S2: SCORES -->
+<!-- ============================================================ -->
+<div class="sc" id="s2">
+<div class="sc-h"><div class="sc-n">2</div><h2>Scores Comparativos</h2></div>
+
+<table>
+<thead><tr><th>Dimensao</th><th>V2 Welcome-C (19/03)</th><th>Claude Opus (D)</th><th>GPT-5.4 (D)</th><th>Media D</th><th>Delta</th></tr></thead>
+<tbody>
+<tr><td>Overall</td><td>64</td><td>76</td><td>78</td><td><strong>77</strong></td><td class="g-green">+20%</td></tr>
+<tr><td>Conversao</td><td>63</td><td>74</td><td>76</td><td><strong>75</strong></td><td class="g-green">+19%</td></tr>
+<tr><td>Copy</td><td>69</td><td>73</td><td>79</td><td><strong>76</strong></td><td class="g-green">+10%</td></tr>
+<tr><td>Features</td><td>—</td><td>68</td><td>72</td><td><strong>70</strong></td><td>Novo</td></tr>
+<tr><td>Clareza oferta</td><td>58</td><td>72</td><td>74</td><td><strong>73</strong></td><td class="g-green">+26%</td></tr>
+<tr><td>Layout</td><td>69</td><td>78</td><td>—</td><td><strong>78</strong></td><td class="g-green">+13%</td></tr>
+<tr><td>Trust</td><td>60</td><td>70</td><td>73</td><td><strong>71</strong></td><td class="g-green">+18%</td></tr>
+<tr><td>Friccao (menor=melhor)</td><td>80</td><td>52</td><td>58</td><td><strong>55</strong></td><td class="g-green">-31%</td></tr>
+<tr><td>Message-Market Fit</td><td>—</td><td>80</td><td>84</td><td><strong>82</strong></td><td>Novo</td></tr>
+</tbody>
+</table>
+
+<p><strong>Conclusao:</strong> Melhoria em TODAS as dimensoes. A maior evolucao foi em <em>friccao</em> (de 80 para 55 — o bloco do trial e o reframing do CTA tiveram impacto enorme) e <em>clareza da oferta</em> (+26%). Os scores que mais precisam de trabalho agora sao <strong>feature explanation (70)</strong> e <strong>copy (76)</strong>.</p>
+</div>
+
+<!-- ============================================================ -->
+<!-- S3: O QUE MELHOROU C→D -->
+<!-- ============================================================ -->
+<div class="sc" id="s3">
+<div class="sc-h"><div class="sc-n">3</div><h2>O que melhorou (Welcome-C → Welcome-D)</h2></div>
+
+<p>Todas as recomendacoes criticas do relatorio V2 foram implementadas na Welcome-D:</p>
+
+<table>
+<thead><tr><th>Implementacao</th><th>Impacto</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><strong>Bloco visual "Como funciona seu teste de 7 dias"</strong></td><td>Critico</td><td><span class="tag tag-ok">FEITO</span> 4 passos claros no hero e no pricing</td></tr>
+<tr><td><strong>CTA reframing: "Ativar meu teste de 7 dias"</strong></td><td>Critico</td><td><span class="tag tag-ok">FEITO</span> Eliminou "gratis" enganoso</td></tr>
+<tr><td><strong>FAQ "Por que precisam do cartao?"</strong></td><td>Critico</td><td><span class="tag tag-ok">FEITO</span> Posicao #1 no FAQ</td></tr>
+<tr><td><strong>3 pricing cards side-by-side</strong></td><td>Grave</td><td><span class="tag tag-ok">FEITO</span> Comparacao visual simultanea</td></tr>
+<tr><td><strong>Metricas de adocao (+500, +12k, +8.5k)</strong></td><td>Grave</td><td><span class="tag tag-ok">FEITO</span> Social proof numerica</td></tr>
+<tr><td><strong>Social proof antes do pricing</strong></td><td>Grave</td><td><span class="tag tag-ok">FEITO</span> Videos + metricas antes dos precos</td></tr>
+<tr><td><strong>Founder story condensada e movida</strong></td><td>Grave</td><td><span class="tag tag-ok">FEITO</span> 3 paragrafos apos "Como funciona"</td></tr>
+<tr><td><strong>CTA no compound effect</strong></td><td>Moderado</td><td><span class="tag tag-ok">FEITO</span> "Comece o Dia 1 hoje"</td></tr>
+<tr><td><strong>Cancelamento concreto na garantia</strong></td><td>Moderado</td><td><span class="tag tag-ok">FEITO</span> "Perfil → Config → Assinatura → Cancelar"</td></tr>
+<tr><td><strong>FAQ reorganizado (trial/cartao #1-3)</strong></td><td>Moderado</td><td><span class="tag tag-ok">FEITO</span> 10 perguntas bem ordenadas</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<!-- S4-S10: DIAGNOSTICO DETALHADO -->
+<!-- ============================================================ -->
+<div class="sc" id="s4">
+<div class="sc-h"><div class="sc-n">4</div><h2>O que a pagina comunica bem</h2></div>
+<ul>
+<li><strong>Mensagem-mae central:</strong> "O problema nao e voce, e a fragmentacao" esta presente e forte no pain agitation e no hero.</li>
+<li><strong>Headline do hero:</strong> "Pare de recomecar toda segunda-feira" e uma das melhores headlines possiveis — emocional, especifica e universalmente reconhecivel.</li>
+<li><strong>Comparacao com apps fragmentados:</strong> A secao de comparacao e excelente, traduz complexidade em economia cognitiva e financeira.</li>
+<li><strong>Modularidade:</strong> "Comece com o que importa, adicione o resto no seu ritmo" comunica bem flexibilidade.</li>
+<li><strong>Trial com cartao:</strong> O bloco de 4 passos visuais e uma grande melhoria — muito mais claro que a versao anterior.</li>
+<li><strong>Demo da Lu:</strong> Demo interativa ao vivo tangibiliza o diferencial de voz de forma que nenhum texto consegue.</li>
+<li><strong>Diferenciacao real:</strong> WhatsApp bidirecional, Open Finance, IA de nutricao, gamificacao integrada — o produto e genuinamente unico.</li>
+<li><strong>Estrutura persuasiva:</strong> Dor → mecanismo → produto → prova → preco → garantia → FAQ segue logica classica.</li>
+</ul>
+</div>
+
+<div class="sc" id="s5">
+<div class="sc-h"><div class="sc-n">5</div><h2>O que a pagina comunica mal</h2></div>
+<ul>
+<li><strong>Features como inventario vs. alivio:</strong> A pagina ainda lista muitas features como catalogo ("temos X modulos") em vez de vender reducao de esforco e alivio mental.</li>
+<li><strong>Amplitude vs. simplicidade:</strong> O visitante entende que o produto faz muita coisa, mas nem sempre entende qual e o caminho mais simples para comecar.</li>
+<li><strong>Gamificacao como pressao:</strong> Alguns trechos podem soar punitivos ("Dias sem check-in? O ambiente muda"). Falta linguagem explicita de "sem culpa".</li>
+<li><strong>Time to value:</strong> A pagina nao mostra com forca o que o usuario sente nas primeiras 24 horas.</li>
+<li><strong>Integracao entre modulos:</strong> "Um dado alimenta o outro" e repetido mas nunca exemplificado concretamente.</li>
+<li><strong>Inconsistencia numerica:</strong> Product overview fala em 17 modulos, pagina fala em 12. Enfraquece precisao.</li>
+</ul>
+</div>
+
+<div class="sc" id="s6">
+<div class="sc-h"><div class="sc-n">6</div><h2>O que falta comunicar</h2></div>
+<ul>
+<li><strong>Seguranca emocional explicita:</strong> Falta "sem culpa", "sem obsessao", "sem humilhacao", "sem precisar ser perfeito" — especialmente em financas, alimentacao e gamificacao.</li>
+<li><strong>"Comece simples" com caminhos por perfil:</strong> 3 onboardings: "quero organizar rotina", "quero controlar financas", "quero consistencia".</li>
+<li><strong>"Valor em 10 minutos":</strong> Exemplos concretos do primeiro resultado percebido no mesmo dia.</li>
+<li><strong>Privacidade e uso de dados de IA:</strong> Especialmente em financas, voz, WhatsApp e alimentacao.</li>
+<li><strong>Antes/depois reais:</strong> "Antes eu usava 5 apps e esquecia tudo; agora faco check-in, respondo no WhatsApp e sigo o dia."</li>
+<li><strong>Como o sistema reduz carga mental:</strong> Nao apenas centraliza modulos — reduz decisoes, troca de contexto e esforco de lembrar.</li>
+<li><strong>Controle granular de notificacoes:</strong> WhatsApp e configuravel, silencioso, inteligente — isso nao esta dito.</li>
+</ul>
+</div>
+
+<div class="sc" id="s7">
+<div class="sc-h"><div class="sc-n">7</div><h2>Onde os textos estao fracos</h2></div>
+
+<h3>Dashboard Inteligente</h3>
+<div class="card card-warn">
+<p><strong>Atual:</strong> "Widgets customizaveis que voce arrasta e organiza como quiser. Habitos, financas, nutricao, tarefas, treinos — tudo num unico painel que abre em menos de 1 segundo."</p>
+<p><strong>Problema:</strong> Enfatiza layout e velocidade, mas nao dramatiza o ganho mental. Falta contraste com a realidade de abrir 5 apps.</p>
+</div>
+
+<h3>Habitos com Gamificacao</h3>
+<div class="card card-warn">
+<p><strong>Atual:</strong> "Sistema completo de XP, streaks e escudos. Cada habito completado te aproxima do proximo nivel..."</p>
+<p><strong>Problema:</strong> Vende mecanica, nao o motivo psicologico. Pode soar como pressao por performance. Falta "sem culpa por um dia ruim".</p>
+</div>
+
+<h3>WhatsApp bidirecional (grid secundario)</h3>
+<div class="card card-crit">
+<p><strong>Atual:</strong> "Alertas no horario certo + voce envia comandos direto no chat, sem abrir o app"</p>
+<p><strong>Problema:</strong> E um dos MAIORES diferenciais do produto e esta em um card minusculo no grid secundario. Subvendido drasticamente. Nao mostra que reduz abandono em dias de baixa energia.</p>
+</div>
+
+<h3>Nutricao Inteligente</h3>
+<div class="card card-warn">
+<p><strong>Atual:</strong> "Tire uma foto da refeicao e a IA estima calorias e macros automaticamente..."</p>
+<p><strong>Problema:</strong> Conveniencia clara, mas enquadramento emocional incompleto. Pode soar como ferramenta de controle obsessivo sem linguagem de leveza.</p>
+</div>
+
+<h3>Gamificacao — "O quarto reflete sua performance"</h3>
+<div class="card card-crit">
+<p><strong>Atual:</strong> "Dias sem check-in? O ambiente muda."</p>
+<p><strong>Problema:</strong> Soa PUNITIVO. Ativa exatamente o medo que a pesquisa identificou: gamificacao como controle psicologico. Deve ser removido ou reescrito.</p>
+</div>
+</div>
+
+<div class="sc" id="s8">
+<div class="sc-h"><div class="sc-n">8</div><h2>Features subvendidas e diferenciais subexplorados</h2></div>
+
+<div class="card card-crit">
+<h4>1. WhatsApp Bidirecional — O MAIOR diferencial subvendido</h4>
+<p>O WhatsApp bot permite controlar o app INTEIRO pelo chat (25+ tipos de acao, texto e audio, multiplas acoes numa mensagem). E a feature que mais reduz abandono porque permite continuidade sem abrir o app. Esta em um card de 4 linhas no grid secundario.</p>
+<p><strong>Deveria ser:</strong> Um dos 4 pilares principais, com demo, exemplos de conversa e framing de "nos dias em que abrir o app parece esforco, o Lumeon continua no WhatsApp".</p>
+</div>
+
+<div class="card card-warn">
+<h4>2. Training (Treinos)</h4>
+<p>Modulo completo com templates, exercicios, PRs, planos IA, cardio. Esta em um card minusculo: "Series, repeticoes, carga em tempo real, timer, planos IA, XP".</p>
+</div>
+
+<div class="card card-warn">
+<h4>3. Badges (Conquistas)</h4>
+<p>Sistema de conquistas desbloqueaveis completamente ausente da pagina.</p>
+</div>
+
+<div class="card card-warn">
+<h4>4. Integracao entre modulos</h4>
+<p>"Um dado alimenta o outro" e repetido 3x mas nunca exemplificado. Falta: "Quando voce registra uma refeicao, isso aparece no dashboard. Quando completa um habito, ganha XP que muda seu nivel."</p>
+</div>
+
+<div class="card card-warn">
+<h4>5. Social (Amizades, Mensagens, Ranking)</h4>
+<p>Completamente ausente da pagina. Pode ser estrategico (evitar parecer rede social), mas accountability com amigos e um motivador forte.</p>
+</div>
+</div>
+
+<div class="sc" id="s9">
+<div class="sc-h"><div class="sc-n">9</div><h2>Dores do publico nao enderecadas</h2></div>
+<ul>
+<li><strong>Vergonha financeira:</strong> Financas sao explicadas tecnicamente mas nao abordam medo, vergonha e evitacao. Falta: "Se olhar para suas financas hoje te da preguica, culpa ou confusao, o Lumeon foi feito para reduzir esse atrito."</li>
+<li><strong>Medo de obsessao alimentar:</strong> Nutricao nao tem linguagem explicita de "sem obsessao", "sem moralizar comida".</li>
+<li><strong>Cansaco de auto-monitoramento:</strong> A pagina nao diz claramente que o produto REDUZ o esforco de monitorar, nao cria mais trabalho administrativo.</li>
+<li><strong>Medo de exposicao social:</strong> Rankings e amizades nao sao explicados como opcionais e seguros.</li>
+<li><strong>Dias ruins:</strong> A pagina fala de consistencia e evolucao, mas nao mostra como o sistema ajuda quando a motivacao CAI. WhatsApp e escudos sao a resposta, mas nao estao enquadrados assim.</li>
+</ul>
+</div>
+
+<div class="sc" id="s10">
+<div class="sc-h"><div class="sc-n">10</div><h2>Objecoes nao tratadas</h2></div>
+<table>
+<thead><tr><th>Objecao</th><th>Status</th><th>Solucao</th></tr></thead>
+<tbody>
+<tr><td>"Vou abandonar igual os outros"</td><td><span class="tag tag-warn">Parcial</span></td><td>Mostrar mecanismos de continuidade: WhatsApp, escudos, retomada facil, uso em dias ruins</td></tr>
+<tr><td>"Gamificacao vai me manipular/punir"</td><td><span class="tag tag-crit">Fraco</span></td><td>Reescrever com "sem culpa", "sem perder tudo", "feedback util sem punicao"</td></tr>
+<tr><td>"Mais notificacao vai me atrapalhar"</td><td><span class="tag tag-crit">Ausente</span></td><td>Mostrar controle granular, inteligencia de timing, opcionalidade</td></tr>
+<tr><td>"Nao quero obsessao com comida"</td><td><span class="tag tag-crit">Ausente</span></td><td>Linguagem de leveza, praticidade, "nocao sem culpa"</td></tr>
+<tr><td>"E complexo demais para mim"</td><td><span class="tag tag-ok">Tratado</span></td><td>Modularidade e "3 passos" ajudam. Pode melhorar com caminhos por perfil.</td></tr>
+<tr><td>"Por que precisa do cartao?"</td><td><span class="tag tag-ok">Tratado</span></td><td>FAQ #1 + bloco trial + microcopy. Pode ter justificativa mais empatica.</td></tr>
+<tr><td>"Nao quero expor minha vida"</td><td><span class="tag tag-crit">Ausente</span></td><td>Dizer explicitamente que social e opcional, perfil pode ser privado</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<!-- S11-S12: ANALISES INDIVIDUAIS -->
+<!-- ============================================================ -->
+<div class="sc" id="s11">
+<div class="sc-h"><div class="sc-n">11</div><h2>Analise Claude Opus 4.6</h2></div>
+
+<div class="score-grid">
+<div class="score-card"><div class="score-num g-violet">76</div><div class="score-label">Overall</div></div>
+<div class="score-card"><div class="score-num">74</div><div class="score-label">Conversao</div></div>
+<div class="score-card"><div class="score-num">73</div><div class="score-label">Copy</div></div>
+<div class="score-card"><div class="score-num">68</div><div class="score-label">Features</div></div>
+<div class="score-card"><div class="score-num">72</div><div class="score-label">Oferta</div></div>
+<div class="score-card"><div class="score-num">70</div><div class="score-label">Trust</div></div>
+<div class="score-card"><div class="score-num g-green">52</div><div class="score-label">Friccao (↓=melhor)</div></div>
+<div class="score-card"><div class="score-num">80</div><div class="score-label">Msg-Market</div></div>
+</div>
+
+<h3>Diagnostico principal</h3>
+<p>A Welcome-D resolveu os problemas estruturais da Welcome-C. O bloco do trial, o reframing do CTA, o FAQ sobre cartao, os 3 pricing cards e as metricas de adocao foram implementacoes precisas que mudaram fundamentalmente a friccao da pagina.</p>
+
+<p><strong>O problema central agora e de profundidade de copy.</strong> A pagina descreve features corretamente mas nao traduz consistentemente para beneficio humano. O produto resolve fragmentacao, cansaco mental e abandono — mas a pagina ainda vende com logica de inventario ("temos 12 modulos") quando deveria vender com logica de alivio ("voce pensa menos, troca menos de app e mantem mais coisas em dia").</p>
+
+<h3>Insights unicos de Claude</h3>
+<ul>
+<li><strong>WhatsApp e o maior diferencial subvendido do produto.</strong> Permite controlar o app INTEIRO pelo chat (25+ tipos de acao). E a feature que mais reduz abandono. Esta num card de 4 linhas.</li>
+<li><strong>"Dias sem check-in? O ambiente muda" e a frase mais perigosa da pagina.</strong> Ativa exatamente o medo de punicao que a pesquisa identifica como barreira.</li>
+<li><strong>A subheadline carrega amplitude demais.</strong> Lista habitos, financas, nutricao, agenda, WhatsApp, IA — 6 conceitos na mesma frase. O visitante absorve 2-3 no maximo.</li>
+<li><strong>A integracao entre modulos e o diferencial mais forte mas mais abstrato.</strong> "Um dado alimenta o outro" precisa de um exemplo concreto e visual.</li>
+<li><strong>Falta uma secao de "seguranca emocional"</strong> — "sem culpa", "sem obsessao", "sem humilhacao" — especialmente para financas e alimentacao.</li>
+</ul>
+
+<h3>Top 5 recomendacoes Claude</h3>
+<ol>
+<li><span class="tag tag-crit">CRITICO</span> Reescrever textos das features conectando dor → feature → beneficio → transformacao (copywriting puro, sem dev)</li>
+<li><span class="tag tag-crit">CRITICO</span> Promover WhatsApp bidirecional a pilar principal — e o maior diferencial e maior redutor de abandono</li>
+<li><span class="tag tag-warn">GRAVE</span> Remover/reescrever linguagem punitiva da gamificacao ("ambiente muda", "perder streak")</li>
+<li><span class="tag tag-warn">GRAVE</span> Adicionar seguranca emocional explicita para financas e alimentacao</li>
+<li><span class="tag tag-warn">GRAVE</span> Simplificar subheadline para 2-3 ideias com hierarquia clara</li>
+</ol>
+</div>
+
+<div class="sc" id="s12">
+<div class="sc-h"><div class="sc-n">12</div><h2>Analise GPT-5.4</h2></div>
+
+<div class="score-grid">
+<div class="score-card"><div class="score-num g-violet">78</div><div class="score-label">Overall</div></div>
+<div class="score-card"><div class="score-num">76</div><div class="score-label">Conversao</div></div>
+<div class="score-card"><div class="score-num">79</div><div class="score-label">Copy</div></div>
+<div class="score-card"><div class="score-num">72</div><div class="score-label">Features</div></div>
+<div class="score-card"><div class="score-num">74</div><div class="score-label">Oferta</div></div>
+<div class="score-card"><div class="score-num">73</div><div class="score-label">Trust</div></div>
+<div class="score-card"><div class="score-num g-green">58</div><div class="score-label">Friccao (↓=melhor)</div></div>
+<div class="score-card"><div class="score-num">84</div><div class="score-label">Msg-Market</div></div>
+</div>
+
+<h3>Diagnostico principal</h3>
+<p>A pagina acerta na mensagem-mae central — o problema nao e falta de disciplina, e sim fragmentacao. O hero e forte, a estrutura e logica, e o produto e genuinamente diferenciado. Mas a pagina ainda vende muitas features como inventario e nao como alivio mental progressivo.</p>
+
+<h3>Insights unicos de GPT-5.4</h3>
+<ul>
+<li><strong>Existe um excesso de foco em amplitude e pouca priorizacao de casos de uso.</strong> O visitante entende que o produto faz muita coisa, mas nao qual e o caminho mais simples para comecar.</li>
+<li><strong>A coexistencia de trial (mensal) e garantia (trimestral/anual) cria dois modelos mentais diferentes</strong> que podem confundir. Precisa de explicacao explicita.</li>
+<li><strong>"Life OS" no badge pode nao ser claro para todos.</strong> Termo tecnico autoatribuido sem prova.</li>
+<li><strong>"+500 usuarios ativos" pode levantar pergunta silenciosa:</strong> "Se e tao bom, por que tao poucos?" — melhor framing: "+500 usuarios ATIVOS DIARIAMENTE".</li>
+<li><strong>A secao de social proof ainda e modesta</strong> para a ousadia da promessa. Precisa de historias de transformacao, nao apenas metricas e videos isolados.</li>
+</ul>
+
+<h3>Top 5 recomendacoes GPT</h3>
+<ol>
+<li><span class="tag tag-crit">CRITICO</span> Reescrever copy de cada feature traduzindo para beneficio humano e conectando a dor real</li>
+<li><span class="tag tag-crit">CRITICO</span> Criar secao "comece simples" com 3 caminhos de onboarding por perfil</li>
+<li><span class="tag tag-warn">GRAVE</span> Fortalecer WhatsApp como mecanismo de continuidade, nao como feature tecnologica</li>
+<li><span class="tag tag-warn">GRAVE</span> Adicionar mais prova social qualitativa com historias antes/depois</li>
+<li><span class="tag tag-warn">GRAVE</span> Reenquadrar gamificacao com linguagem compassiva explicita</li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<!-- S13-S14: CONSENSOS E DIVERGENCIAS -->
+<!-- ============================================================ -->
+<div class="sc" id="s13">
+<div class="sc-h"><div class="sc-n">13</div><h2>O que os 2 modelos recomendaram em comum</h2></div>
+
+<div class="card card-crit">
+<h4>Consenso #1 — Copy das features precisa traduzir para beneficio humano</h4>
+<p>Ambos identificaram que as features sao descritas pelo mecanismo ("widgets customizaveis", "XP e streaks", "wake word Lu") mas nao pelo resultado humano ("voce pensa menos", "progresso fica visivel", "continua sem abrir o app").</p>
+</div>
+
+<div class="card card-crit">
+<h4>Consenso #2 — WhatsApp e o diferencial mais subvendido</h4>
+<p>Ambos apontaram que o WhatsApp bidirecional e a feature com maior potencial de reduzir abandono e esta drasticamente subexplorada na pagina.</p>
+</div>
+
+<div class="card card-warn">
+<h4>Consenso #3 — Gamificacao precisa de framing compassivo</h4>
+<p>Ambos identificaram trechos que soam punitivos e recomendaram reenquadrar para "progresso sem culpa", "escudos protegem de dias ruins", "feedback util sem punicao".</p>
+</div>
+
+<div class="card card-warn">
+<h4>Consenso #4 — Falta seguranca emocional explicita</h4>
+<p>Ambos pediram linguagem de "sem culpa", "sem obsessao", "sem vergonha" para financas, alimentacao e consistencia.</p>
+</div>
+
+<div class="card card-warn">
+<h4>Consenso #5 — Subheadline sobrecarregada</h4>
+<p>Ambos apontaram que a subheadline lista elementos demais sem hierarquia persuasiva. Maximo 2-3 ideias.</p>
+</div>
+
+<div class="card card-info">
+<h4>Consenso #6 — Faltam caminhos de onboarding por perfil</h4>
+<p>Ambos recomendaram uma secao "comece simples" mostrando que voce nao precisa usar tudo.</p>
+</div>
+</div>
+
+<div class="sc" id="s14">
+<div class="sc-h"><div class="sc-n">14</div><h2>Divergencias entre os modelos</h2></div>
+
+<table>
+<thead><tr><th>Tema</th><th>Claude Opus</th><th>GPT-5.4</th></tr></thead>
+<tbody>
+<tr><td><strong>Severidade do copy score</strong></td><td>73/100 — mais critico</td><td>79/100 — mais generoso</td></tr>
+<tr><td><strong>Foco principal</strong></td><td>WhatsApp como pilar + linguagem punitiva</td><td>Caminhos de onboarding + amplitude vs simplicidade</td></tr>
+<tr><td><strong>Badge "Life OS"</strong></td><td>Nao destacou como problema</td><td>Apontou como termo autoatribuido e potencialmente confuso</td></tr>
+<tr><td><strong>+500 usuarios</strong></td><td>Positivo como prova</td><td>Pode levantar duvida ("se e bom, por que tao poucos?")</td></tr>
+<tr><td><strong>Prioridade #1</strong></td><td>Promover WhatsApp a pilar principal</td><td>Criar secao "comece simples" por perfil</td></tr>
+</tbody>
+</table>
+
+<p><strong>Conclusao:</strong> As divergencias sao complementares, nao contraditorias. Ambas as recomendacoes devem ser implementadas.</p>
+</div>
+
+<!-- ============================================================ -->
+<!-- S15-S18: GARGALOS, MELHORIAS, PRIORIZACAO, TESTES -->
+<!-- ============================================================ -->
+<div class="sc" id="s15">
+<div class="sc-h"><div class="sc-n">15</div><h2>Principais gargalos de conversao</h2></div>
+
+<div class="card card-crit">
+<h4>G1 — Copy das features nao traduz para beneficio humano</h4>
+<p>Features sao descritas corretamente mas nao vendem alivio, reducao de esforco ou transformacao. E o maior gargalo de copy da pagina inteira.</p>
+<p><strong>Solucao:</strong> Reescrita de todos os textos de features. Esforco: 4-8h de copywriting. Impacto: +15-25%.</p>
+</div>
+
+<div class="card card-crit">
+<h4>G2 — WhatsApp subvendido</h4>
+<p>A feature que mais reduz abandono esta em um card de 4 linhas. Deveria ser pilar principal com demo.</p>
+<p><strong>Solucao:</strong> Promover a secao de feature principal. Esforco: 2-4h. Impacto: alto.</p>
+</div>
+
+<div class="card card-warn">
+<h4>G3 — Linguagem punitiva na gamificacao</h4>
+<p>"Dias sem check-in? O ambiente muda" ativa medo de culpa. Contradiz a pesquisa de publico.</p>
+<p><strong>Solucao:</strong> Reescrever com framing compassivo. Esforco: 1h.</p>
+</div>
+
+<div class="card card-warn">
+<h4>G4 — Ausencia de seguranca emocional</h4>
+<p>Financas, alimentacao e gamificacao nao tem linguagem de "sem culpa", "sem obsessao".</p>
+<p><strong>Solucao:</strong> Adicionar microcopy emocional. Esforco: 1-2h.</p>
+</div>
+
+<div class="card card-warn">
+<h4>G5 — Prova social ainda insuficiente para a ambicao</h4>
+<p>2 videos + metricas ajudam, mas para "Life OS premium com cartao", precisa de mais historias.</p>
+<p><strong>Solucao:</strong> Produzir 3-5 depoimentos com contexto. Esforco: 1-2 semanas.</p>
+</div>
+</div>
+
+<div class="sc" id="s16">
+<div class="sc-h"><div class="sc-n">16</div><h2>Melhorias por categoria</h2></div>
+
+<h3>Headline & Subheadline</h3>
+<ul>
+<li>Headline atual e forte — manter "Pare de recomecar toda segunda-feira"</li>
+<li>Segunda parte pode suavizar: "que nao te deixa cair fora" → "para continuar mesmo nos dias dificeis"</li>
+<li>Subheadline: reduzir de 6 conceitos para 2-3 com hierarquia clara</li>
+</ul>
+
+<h3>Features</h3>
+<ul>
+<li>Cada feature deve abrir com a DOR, nao com a descricao</li>
+<li>WhatsApp → pilar principal</li>
+<li>Gamificacao → reframing compassivo</li>
+<li>Nutricao → "nocao sem culpa"</li>
+<li>Financas → "clareza sem vergonha"</li>
+</ul>
+
+<h3>Trial com cartao</h3>
+<ul>
+<li>Bloco de 4 passos esta excelente — MANTER</li>
+<li>Justificativa do cartao pode ser mais empatica no FAQ</li>
+<li>Passo 4 pode ser menos frio: "Se fizer sentido continuar..." em vez de "Nao cancelou?"</li>
+</ul>
+
+<h3>Confianca</h3>
+<ul>
+<li>Metricas de adocao: considerar "ATIVOS DIARIAMENTE" em vez de so "ativos"</li>
+<li>Mais depoimentos com historias de transformacao</li>
+<li>Prova visual do cancelamento em 2 cliques</li>
+</ul>
+</div>
+
+<div class="sc" id="s17">
+<div class="sc-h"><div class="sc-n">17</div><h2>Priorizacao por impacto</h2></div>
+
+<h3>Alto impacto / Baixo esforco — FAZER AGORA</h3>
+<ol>
+<li>Reescrever textos das features com formula dor→feature→beneficio (4-8h copy)</li>
+<li>Remover "Dias sem check-in? O ambiente muda" e reescrever gamificacao (1h)</li>
+<li>Simplificar subheadline para 2-3 ideias (30min)</li>
+<li>Adicionar microcopy de seguranca emocional (1-2h)</li>
+<li>Reescrever passo 4 do trial com linguagem mais suave (15min)</li>
+<li>Suavizar "que nao te deixa cair fora" no hero (15min)</li>
+<li>Adicionar exemplos concretos de integracao entre modulos (1h)</li>
+</ol>
+
+<h3>Alto impacto / Medio esforco</h3>
+<ol>
+<li>Promover WhatsApp a pilar principal com secao propria (4-6h dev+copy)</li>
+<li>Criar secao "Comece simples" com 3 caminhos por perfil (3-4h)</li>
+<li>Adicionar secao "valor no Dia 1" com exemplos concretos (2-3h)</li>
+</ol>
+
+<h3>Alto impacto / Alto esforco</h3>
+<ol>
+<li>Produzir 3-5 depoimentos com historias de transformacao (1-2 semanas)</li>
+<li>Criar demo visual de conversas WhatsApp para a LP (4-8h dev)</li>
+<li>Capturar screenshots reais do processo de cancelamento (1h + design)</li>
+</ol>
+</div>
+
+<div class="sc" id="s18">
+<div class="sc-h"><div class="sc-n">18</div><h2>Testes A/B recomendados</h2></div>
+
+<table>
+<thead><tr><th>Prioridade</th><th>Teste</th><th>Hipotese</th></tr></thead>
+<tbody>
+<tr><td><span class="tag tag-crit">1</span></td><td>Copy features: descritiva vs. orientada a dor/beneficio</td><td>+15-25% conversao</td></tr>
+<tr><td><span class="tag tag-crit">2</span></td><td>Hero subheadline: 6 conceitos vs. 2-3 com hierarquia</td><td>+10% CTR no CTA</td></tr>
+<tr><td><span class="tag tag-warn">3</span></td><td>Gamificacao: framing atual vs. compassivo ("sem culpa")</td><td>Reducao de abandono na secao</td></tr>
+<tr><td><span class="tag tag-warn">4</span></td><td>WhatsApp como pilar vs. grid secundario</td><td>+10-15% perceived value</td></tr>
+<tr><td><span class="tag tag-info">5</span></td><td>Com secao "Comece simples" vs. sem</td><td>Reducao de objecao de complexidade</td></tr>
+<tr><td><span class="tag tag-info">6</span></td><td>Social proof: atual vs. com historias antes/depois</td><td>+10% trust score</td></tr>
+<tr><td><span class="tag tag-info">7</span></td><td>Hero: "nao te deixa cair fora" vs. "para continuar mesmo nos dias dificeis"</td><td>Melhor resonancia emocional</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<!-- S19: REESCRITAS -->
+<!-- ============================================================ -->
+<div class="sc" id="s19">
+<div class="sc-h"><div class="sc-n">19</div><h2>Reescritas sugeridas</h2></div>
+
+<h3>Headlines</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Pare de recomecar toda segunda-feira. Sua rotina inteira num sistema so — que nao te deixa cair fora.</div>
+<div class="after"><strong>Opcao A:</strong> Pare de recomecar toda segunda-feira. Organize sua rotina inteira num sistema so — e continue mesmo nos dias dificeis.</div>
+</div>
+<div class="rewrite">
+<div class="after"><strong>Opcao B:</strong> Voce nao precisa de mais um app. Precisa de um sistema que reduza o esforco de manter sua vida em ordem.</div>
+</div>
+<div class="rewrite">
+<div class="after"><strong>Opcao C:</strong> Sua rotina nao esta baguncada por falta de disciplina. Esta espalhada. O Lumeon junta tudo num so lugar.</div>
+</div>
+
+<h3>Subheadlines</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Habitos, financas, nutricao e agenda no mesmo lugar — com WhatsApp que te lembra e IA que responde por voz. Voce comeca com o que importa. Adiciona o resto no seu ritmo.</div>
+<div class="after"><strong>Opcao A:</strong> Comece com o essencial, adicione o resto no seu ritmo. O Lumeon reduz a friccao que faz voce abandonar outros apps.</div>
+</div>
+<div class="rewrite">
+<div class="after"><strong>Opcao B:</strong> Em vez de controlar sua vida em 5 ferramentas, centralize tudo num sistema que te da clareza, continuidade e progresso visivel.</div>
+</div>
+
+<h3>CTAs</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Ativar meu teste de 7 dias</div>
+<div class="after"><strong>Alternativas:</strong> "Comecar meu sistema hoje" / "Organizar meu dia em 10 minutos" / "Quero parar de recomecar"</div>
+</div>
+
+<h3>Features — Dashboard</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Widgets customizaveis que voce arrasta e organiza como quiser. Habitos, financas, nutricao, tarefas, treinos — tudo num unico painel que abre em menos de 1 segundo.</div>
+<div class="after"><strong>Reescrita:</strong> Em vez de abrir 5 apps para entender seu dia, voce abre um painel so. Habitos, tarefas, financas, alimentacao e foco no mesmo lugar — para voce pensar menos, procurar menos e manter mais coisas em dia com menos esforco.</div>
+</div>
+
+<h3>Features — Financas</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Conecte suas contas bancarias reais via Pluggy — regulada pelo Banco Central... A IA analisa padroes e identifica onde seu dinheiro vai sem voce precisar lancar nada.</div>
+<div class="after"><strong>Reescrita:</strong> Se olhar para suas financas hoje te da preguica, culpa ou confusao, o Lumeon foi feito para reduzir esse atrito. Conecte suas contas e deixe os gastos entrarem automaticamente. Sem planilha, sem lancamento manual. A IA transforma movimentacoes soltas em clareza: onde seu dinheiro esta indo e o que merece atencao agora.</div>
+</div>
+
+<h3>Features — Habitos</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Sistema completo de XP, streaks e escudos. Cada habito completado te aproxima do proximo nivel. Streaks protegidos por escudos...</div>
+<div class="after"><strong>Reescrita:</strong> Aqui, progresso nao fica invisivel. Cada pequena acao vira sinal claro de avanco. XP, niveis e streaks existem para te mostrar que voce esta construindo consistencia — nao para te punir quando um dia sai do eixo. Com escudos e retomada facil, voce nao sente que perdeu tudo por causa de um dia ruim.</div>
+</div>
+
+<h3>Features — Nutricao</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Tire uma foto da refeicao e a IA estima calorias e macros automaticamente...</div>
+<div class="after"><strong>Reescrita:</strong> Registrar alimentacao nao precisa virar planilha nem obsessao. Tire uma foto, escaneie um codigo ou descreva o que comeu. A IA faz a parte chata e te devolve nocao, nao culpa. Voce acompanha sua alimentacao com mais clareza e menos esforco — sem precisar ser perfeito para funcionar.</div>
+</div>
+
+<h3>Features — WhatsApp</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Alertas no horario certo + voce envia comandos direto no chat, sem abrir o app</div>
+<div class="after"><strong>Reescrita (como pilar):</strong> Nos dias em que abrir o app ja parece esforco, o Lumeon continua no WhatsApp. Voce recebe lembretes uteis no horario certo e pode responder ali mesmo: marcar habito, registrar agua, criar tarefa, fazer check-in. Nao e mais uma fonte de interrupcao. E um atalho para manter sua rotina viva no lugar onde voce ja esta.</div>
+</div>
+
+<h3>Gamificacao — Quarto 3D</h3>
+<div class="rewrite">
+<div class="before"><strong>Atual:</strong> Dias sem check-in? O ambiente muda. Sua consistencia ganha vida...</div>
+<div class="after"><strong>Reescrita:</strong> Seu progresso deixa de ser abstrato e passa a ter forma. O quarto 3D transforma consistencia em algo visivel e pessoal — um jeito leve de sentir que sua rotina esta avancando. Nao e enfeite. E feedback visual para quem esta cansado de fazer esforco sem perceber evolucao.</div>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<!-- S20: VERSAO IDEAL -->
+<!-- ============================================================ -->
+<div class="sc" id="s20">
+<div class="sc-h"><div class="sc-n">20</div><h2>Versao ideal da landing page</h2></div>
+
+<table>
+<thead><tr><th>#</th><th>Secao</th><th>Objetivo</th><th>Mensagem central</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Hero + Trial Block</strong></td><td>Capturar atencao + clareza da oferta</td><td>"Pare de recomecar. Um sistema, menos esforco." + Trial em 4 passos</td></tr>
+<tr><td>2</td><td><strong>Pain Agitation</strong></td><td>Espelhamento da dor</td><td>MANTER — e a melhor secao. Adicionar: "Voce nao falhou. Ficou cansado de lembrar sozinho."</td></tr>
+<tr><td>3</td><td><strong>Como funciona (3 passos)</strong></td><td>Reduzir barreira de entrada</td><td>MANTER. Passo 3 mais concreto: "quando a motivacao cai, o sistema segura"</td></tr>
+<tr><td>4</td><td><strong>Founder Story</strong></td><td>Trust + espelhamento</td><td>MANTER posicao condensada. Reescrever como espelho coletivo.</td></tr>
+<tr><td>5</td><td><strong>"Comece simples" (NOVO)</strong></td><td>Reduzir objecao de complexidade</td><td>3 caminhos: rotina, financas, consistencia. "Nao precisa usar tudo."</td></tr>
+<tr><td>6</td><td><strong>Feature: Habitos</strong></td><td>Mostrar progresso visivel</td><td>Copy compassiva: "progresso sem culpa, retomada facil"</td></tr>
+<tr><td>7</td><td><strong>Feature: Financas</strong></td><td>Clareza sem vergonha</td><td>"Se financas te dao preguica ou culpa, foi feito pra reduzir isso"</td></tr>
+<tr><td>8</td><td><strong>Feature: WhatsApp (PROMOVIDO)</strong></td><td>Continuidade sem esforco</td><td>"Nos dias que abrir o app parece esforco, continua pelo WhatsApp"</td></tr>
+<tr><td>9</td><td><strong>MidCTA #1</strong></td><td>Captura de intencao</td><td>Contextualizado: "Teste [feature anterior] por 7 dias"</td></tr>
+<tr><td>10</td><td><strong>Feature: Nutricao</strong></td><td>Nocao sem obsessao</td><td>"A IA faz a parte chata. Te devolve nocao, nao culpa."</td></tr>
+<tr><td>11</td><td><strong>Feature: Dashboard</strong></td><td>Menos troca de contexto</td><td>"Um painel so. Pense menos, procure menos."</td></tr>
+<tr><td>12</td><td><strong>Grid secundario (6 modulos)</strong></td><td>Amplitude sem sobrecarga</td><td>Treino, Agenda, Lu, Quarto, Pomodoro, Remedios + "tudo opcional"</td></tr>
+<tr><td>13</td><td><strong>MidCTA #2</strong></td><td>Captura de intencao</td><td>Contextualizado ao modulo anterior</td></tr>
+<tr><td>14</td><td><strong>Lu Demo</strong></td><td>Tangibilizar diferencial de voz</td><td>MANTER. Adicionar framing de utilidade pratica.</td></tr>
+<tr><td>15</td><td><strong>Mobile</strong></td><td>Continua no bolso</td><td>"Seu sistema vai com voce. E continua no WhatsApp."</td></tr>
+<tr><td>16</td><td><strong>Comparacao</strong></td><td>Economia cognitiva e financeira</td><td>MANTER. Fortalecer custo mental alem do monetario.</td></tr>
+<tr><td>17</td><td><strong>Gamificacao</strong></td><td>Feedback sem punicao</td><td>Reframing: "progresso visivel sem culpa". Remover linguagem punitiva.</td></tr>
+<tr><td>18</td><td><strong>Compound Effect</strong></td><td>Visao de longo prazo</td><td>MANTER + "nao precisa ser perfeito para comecar a funcionar"</td></tr>
+<tr><td>19</td><td><strong>Social Proof</strong></td><td>Validacao</td><td>Videos + metricas + historias antes/depois (quando disponiveis)</td></tr>
+<tr><td>20</td><td><strong>Pricing</strong></td><td>Decisao</td><td>3 cards + trial block + "qual e certo pra voce"</td></tr>
+<tr><td>21</td><td><strong>Garantia</strong></td><td>Seguranca</td><td>MANTER estrutura. Adicionar screenshot de cancelamento se possivel.</td></tr>
+<tr><td>22</td><td><strong>FAQ</strong></td><td>Objecoes residuais</td><td>MANTER + adicionar "nao quero mais notificacao" e "nao quero obsessao com comida"</td></tr>
+<tr><td>23</td><td><strong>Final CTA</strong></td><td>Conversao final</td><td>"Voce viu tudo. O proximo passo sao 10 minutos." + urgencia leve baseada em beneficio</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<!-- S21: PLANO DE ACAO -->
+<!-- ============================================================ -->
+<div class="sc" id="s21">
+<div class="sc-h"><div class="sc-n">21</div><h2>Plano de acao</h2></div>
+
+<h3>Sprint 1 — Copywriting puro (0 dev) — 6-10h</h3>
+<p>Impacto estimado: +15-25% conversao. Maior retorno por hora de trabalho.</p>
+<ol>
+<li>Reescrever copy de TODOS os 4 pilares de features (dor→feature→beneficio) — 4-6h</li>
+<li>Remover "Dias sem check-in? O ambiente muda" + reescrever gamificacao compassiva — 1h</li>
+<li>Simplificar subheadline para 2-3 ideias — 30min</li>
+<li>Suavizar "que nao te deixa cair fora" → "para continuar mesmo nos dias dificeis" — 15min</li>
+<li>Adicionar microcopy de seguranca emocional em financas e nutricao — 1h</li>
+<li>Adicionar exemplos concretos de integracao entre modulos — 1h</li>
+<li>Reescrever passo 4 do trial: "Se fizer sentido continuar..." — 15min</li>
+<li>Reescrever copy do grid secundario (WhatsApp, Treino, etc.) — 1-2h</li>
+</ol>
+
+<h3>Sprint 2 — Estrutura (dev leve) — 4-8h</h3>
+<ol>
+<li>Promover WhatsApp a pilar principal com secao propria — 4-6h</li>
+<li>Criar secao "Comece simples" com 3 caminhos por perfil — 3-4h</li>
+<li>Adicionar FAQs: "nao quero mais notificacao" + "nao quero obsessao com comida" — 30min</li>
+</ol>
+
+<h3>Sprint 3 — Prova social (producao de conteudo) — 1-2 semanas</h3>
+<ol>
+<li>Produzir 3-5 depoimentos com historias de transformacao</li>
+<li>Capturar screenshots do processo de cancelamento</li>
+<li>Criar demo visual de conversas WhatsApp (mockup ou real)</li>
+</ol>
+
+<h3>Medicao</h3>
+<p>Apos Sprint 1, aguardar 7 dias de dados. Metricas: CTR CTA principal, taxa conclusao cadastro, conversao trial→pago, scroll depth, tempo na pagina.</p>
+</div>
+
+<!-- RESUMO FINAL -->
+<div class="card card-ok" style="margin-top:40px">
+<h3 style="color:var(--green);margin-top:0">Resumo em 5 linhas</h3>
+<p>A Welcome-D e uma evolucao solida da Welcome-C. Todas as recomendacoes criticas anteriores foram implementadas e o score subiu de 64 para 77.</p>
+<p>O novo problema central nao e estrutural — e de <strong>profundidade de copy</strong>. A pagina descreve features mas nao traduz para alivio mental e reducao de esforco.</p>
+<p>As maiores oportunidades sao: reescrever copy das features (dor→beneficio→transformacao), promover WhatsApp a pilar principal, remover linguagem punitiva da gamificacao, e adicionar seguranca emocional.</p>
+<p>O Sprint 1 e 100% copywriting, 0 desenvolvimento, e tem impacto estimado de +15-25% em conversao.</p>
+<p><strong>O produto e genuinamente poderoso. A pagina precisa vender menos amplitude e mais alivio.</strong></p>
+</div>
+
+</main>
+</div>
+</div>
+
+</body>
+</html>

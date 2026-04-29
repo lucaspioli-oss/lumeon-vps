@@ -153,16 +153,16 @@ export async function GET(request: NextRequest) {
     .slice(0, 200);
 
   // ── Daily trend ──────────────────────────────────────────────────
-  const dailyMap = new Map<string, { sessions: Set<string>; conversions: number }>();
+  const dailyMap = new Map<string, { sessions: Set<string>; convertedSessions: Set<string> }>();
   for (const e of allEvents) {
     const day = e.createdAt.toISOString().slice(0, 10);
-    if (!dailyMap.has(day)) dailyMap.set(day, { sessions: new Set(), conversions: 0 });
+    if (!dailyMap.has(day)) dailyMap.set(day, { sessions: new Set(), convertedSessions: new Set() });
     dailyMap.get(day)!.sessions.add(e.sessionId);
-    if (e.event === "checkout_complete") dailyMap.get(day)!.conversions++;
+    if (e.event === "checkout_complete") dailyMap.get(day)!.convertedSessions.add(e.sessionId);
   }
   const daily = [...dailyMap.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([date, v]) => ({ date, sessions: v.sessions.size, conversions: v.conversions }));
+    .map(([date, v]) => ({ date, sessions: v.sessions.size, conversions: v.convertedSessions.size }));
 
   // ── Time to purchase ─────────────────────────────────────────────
   const timesToPurchase: number[] = [];

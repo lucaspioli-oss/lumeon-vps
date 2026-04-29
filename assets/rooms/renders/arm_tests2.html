@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><title>Wolverine Arm Fix Tests</title>
+<style>
+body{background:#111;color:#fff;font-family:sans-serif;padding:20px}
+h1{text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(450px,1fr));gap:20px;max-width:1900px;margin:0 auto}
+.card{background:#222;border-radius:8px;overflow:hidden}
+.card img{width:100%;display:block;cursor:zoom-in}
+.card p{padding:10px;margin:0;font-size:14px;color:#ccc}
+.card b{color:#8B5CF6}
+</style></head><body>
+<h1>Wolverine — Correção do Twist nos Braços</h1>
+<p style="text-align:center;color:#888">Base: A (Y=55°) foi o melhor pra trazer braços pra baixo, mas torceu as mãos. Tentativas de correção:</p>
+<div class="grid">
+<div class="card"><img src="step2_fists_positive.png" onclick="window.open(this.src)"><p><b>Baseline</b> — Só punhos, T-pose (referência)</p></div>
+<div class="card"><img src="armA_only_Y55.png" onclick="window.open(this.src)"><p><b>A</b> — Y=±55° (braços perto mas mãos torcidas)</p></div>
+<div class="card"><img src="armE_Y55_forearmY-40.png" onclick="window.open(this.src)"><p><b>E</b> — A + Forearm Y=±40° (contra-torção no forearm)</p></div>
+<div class="card"><img src="armF_Y55_forearmZ30.png" onclick="window.open(this.src)"><p><b>F</b> — A + Forearm Z=±30° (contra-torção Z no forearm)</p></div>
+<div class="card"><img src="armG_Y40.png" onclick="window.open(this.src)"><p><b>G</b> — Y=±40° (menos rotação = menos twist)</p></div>
+<div class="card"><img src="armH_Y55_Z-30.png" onclick="window.open(this.src)"><p><b>H</b> — Y=±55° + Z=±30° no upper arm (contra-torção Z)</p></div>
+</div>
+</body></html>

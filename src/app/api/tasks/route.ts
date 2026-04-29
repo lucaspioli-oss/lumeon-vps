@@ -18,10 +18,20 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const week = searchParams.get("week");
-    // Usa dia lógico (active day)
-    const date = await getActiveDate(session.user.id);
+    const queryDate = searchParams.get("date"); // filtro de data específica (YYYY-MM-DD)
+    // Usa dia lógico (active day) como fallback
+    const activeDate = await getActiveDate(session.user.id);
+    const effectiveDate = queryDate || activeDate;
 
-    let whereClause: any = { userId: session.user.id };
+    // Gera instâncias de tarefas recorrentes para a data solicitada
+    const { generateRecurringTasks } = await import("@/lib/recurring-tasks");
+    await generateRecurringTasks(session.user.id, effectiveDate).catch(() => {});
+
+    let whereClause: any = {
+      userId: session.user.id,
+      // Exclui templates recorrentes — só mostra instâncias e tarefas normais
+      NOT: { recurrence: { not: null }, parentTaskId: null },
+    };
 
     if (week) {
       const [year, weekNum] = week.split("-W");
@@ -34,8 +44,13 @@ export async function GET(request: NextRequest) {
         gte: startDate.toISOString().split("T")[0],
         lte: endDate.toISOString().split("T")[0],
       };
+
+      // Gera instâncias para todos os dias da semana
+      for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+        await generateRecurringTasks(session.user.id, d.toISOString().split("T")[0]).catch(() => {});
+      }
     } else {
-      whereClause.date = date;
+      whereClause.date = effectiveDate;
     }
 
     const tasks = await prisma.task.findMany({

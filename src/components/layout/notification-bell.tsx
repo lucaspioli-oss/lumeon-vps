@@ -53,13 +53,20 @@ export function NotificationBell() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const shownBadgeIds = useRef<Set<string>>(new Set());
 
-  // Poll unread count every 5s + auto-show badge modals
+  // Poll unread count every 60s + auto-show badge modals + share with MessageBell
   const fetchUnreadCount = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications/unread-count");
       if (res.ok) {
         const data = await res.json();
         setUnreadCount(data.notifications ?? 0);
+
+        // Broadcast to MessageBell so it doesn't need its own polling
+        window.dispatchEvent(
+          new CustomEvent("unread-counts-updated", {
+            detail: { notifications: data.notifications ?? 0, messages: data.messages ?? 0 },
+          })
+        );
 
         // Auto-show badge modals for new unread badge notifications
         const unreadBadges = data.unreadBadges as Array<{ id: string; badgeId: string | null }> | undefined;
@@ -87,8 +94,18 @@ export function NotificationBell() {
 
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchUnreadCount, 60_000);
+
+    // Pause polling when tab is hidden, resume when visible
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") fetchUnreadCount();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [fetchUnreadCount]);
 
   // Fetch full list when dropdown opens

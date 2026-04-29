@@ -47,6 +47,7 @@ import {
   Clock,
   TrendingUp,
   Settings,
+  Droplets,
 } from "lucide-react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -333,6 +334,139 @@ function StarryBackground() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  PREMIUM EFFECTS                                                     */
+/* ------------------------------------------------------------------ */
+
+// Cursor glow removido
+
+// 2. Text reveal word by word
+function WordReveal({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
+  const [visible, setVisible] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } }, { threshold: 0.3 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const words = text.split(" ");
+  return (
+    <span ref={ref} className={cn("inline", className)}>
+      {words.map((word, i) => (
+        <span key={i} className="inline-block overflow-hidden">
+          <span
+            className="inline-block transition-all"
+            style={{
+              transform: visible ? "translateY(0)" : "translateY(100%)",
+              opacity: visible ? 1 : 0,
+              transitionDelay: `${delay + i * 60}ms`,
+              transitionDuration: "500ms",
+              transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
+          >
+            {word}
+          </span>
+          {i < words.length - 1 && "\u00A0"}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// 3. Card with glowing border that follows cursor
+function GlowCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--glow-x", `${e.clientX - rect.left}px`);
+    el.style.setProperty("--glow-y", `${e.clientY - rect.top}px`);
+  }, []);
+  return (
+    <div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      className={cn("relative rounded-2xl overflow-hidden group", className)}
+      style={{ background: "#0F172A" }}
+    >
+      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" style={{ background: "radial-gradient(400px circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(139,92,246,0.15), transparent 60%)" }} />
+      <div className="absolute inset-[1px] rounded-2xl bg-surface-card z-0" />
+      <div className="relative z-10">{children}</div>
+    </div>
+  );
+}
+
+// 4. Background orbs (floating blurred color blobs)
+function BackgroundOrbs() {
+  return (
+    <div className="fixed inset-0 -z-20 pointer-events-none overflow-hidden">
+      <div className="absolute top-[10%] left-[15%] w-[500px] h-[500px] rounded-full opacity-[0.04]" style={{ background: "radial-gradient(circle, #8B5CF6 0%, transparent 70%)", animation: "floatOrb1 20s ease-in-out infinite" }} />
+      <div className="absolute top-[60%] right-[10%] w-[400px] h-[400px] rounded-full opacity-[0.03]" style={{ background: "radial-gradient(circle, #00E5FF 0%, transparent 70%)", animation: "floatOrb2 25s ease-in-out infinite" }} />
+      <div className="absolute bottom-[20%] left-[40%] w-[350px] h-[350px] rounded-full opacity-[0.03]" style={{ background: "radial-gradient(circle, #FF2E9F 0%, transparent 70%)", animation: "floatOrb3 22s ease-in-out infinite" }} />
+    </div>
+  );
+}
+
+// 5. Animated counter
+function AnimatedCounter({ target, prefix = "", suffix = "" }: { target: number; prefix?: string; suffix?: string }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !started.current) {
+        started.current = true;
+        const duration = 1500;
+        const start = Date.now();
+        const tick = () => {
+          const progress = Math.min((Date.now() - start) / duration, 1);
+          const ease = 1 - Math.pow(1 - progress, 3);
+          setCount(Math.round(target * ease));
+          if (progress < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        obs.disconnect();
+      }
+    }, { threshold: 0.5 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [target]);
+  return <span ref={ref}>{prefix}{count}{suffix}</span>;
+}
+
+// 6. Magnetic button — pulls toward cursor
+function MagneticButton({ children, onClick, className }: { children: React.ReactNode; onClick?: (e?: React.MouseEvent) => void; className?: string }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const el = btnRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left - rect.width / 2;
+    const y = e.clientY - rect.top - rect.height / 2;
+    el.style.transform = `translate(${x * 0.2}px, ${y * 0.2}px)`;
+  }, []);
+  const handleMouseLeave = useCallback(() => {
+    const el = btnRef.current;
+    if (el) el.style.transform = "translate(0, 0)";
+  }, []);
+  return (
+    <button
+      ref={btnRef}
+      onClick={onClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={cn("transition-transform duration-200 ease-out", className)}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  MOCKUPS                                                             */
 /* ------------------------------------------------------------------ */
 function PhoneMockup({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -385,13 +519,95 @@ function DesktopMockupVideo({ src, className }: { src: string; className?: strin
 
 function HeroDesktopMockup({ src }: { src: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [transform, setTransform] = useState("perspective(1200px) rotateY(-8deg) rotateX(2deg)");
-  const [isHovered, setIsHovered] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const rafRef = useRef<number>(0);
+  const targetRef = useRef({ rotateX: 2, rotateY: -8, scale: 1 });
+  const currentRef = useRef({ rotateX: 8, rotateY: -25, scale: 0.88, opacity: 0 });
+  const hoveredRef = useRef(false);
+  const [, forceRender] = useState(0);
 
   useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 100);
-    return () => clearTimeout(t);
+    const el = containerRef.current;
+    if (!el) return;
+
+    let started = false;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !started) {
+        started = true;
+        obs.disconnect();
+
+        const start = Date.now();
+        const duration = 2800;
+        const fromY = -720, fromX = 20, fromScale = 0.5;
+        const toY = -6, toX = 2, toScale = 1;
+
+        function animate() {
+          const elapsed = Date.now() - start;
+          const progress = Math.min(elapsed / duration, 1);
+          const ease = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+
+          if (!hoveredRef.current) {
+            currentRef.current.rotateY = fromY + (toY - fromY) * ease;
+            currentRef.current.rotateX = fromX + (toX - fromX) * ease;
+            currentRef.current.scale = fromScale + (toScale - fromScale) * ease;
+          }
+          currentRef.current.opacity = Math.min(ease * 1.5, 1);
+
+          if (containerRef.current) {
+            const c = currentRef.current;
+            containerRef.current.style.transform = `perspective(1200px) rotateY(${c.rotateY}deg) rotateX(${c.rotateX}deg) scale(${c.scale})`;
+            containerRef.current.style.opacity = String(c.opacity);
+          }
+
+          if (progress < 1) {
+            rafRef.current = requestAnimationFrame(animate);
+          }
+          // Após o giro, o lerp loop unificado assume a flutuação idle
+        }
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    }, { threshold: 0.1 });
+    obs.observe(el);
+
+    return () => { obs.disconnect(); cancelAnimationFrame(rafRef.current); };
+  }, []);
+
+  const mouseTargetRef = useRef({ rotateX: 2, rotateY: -6, scale: 1 });
+  const hoverRafRef = useRef<number>(0);
+
+  // Unified lerp loop — runs always, handles both hover and idle
+  const idleTimeRef = useRef(Date.now());
+  useEffect(() => {
+    function lerpLoop() {
+      const el = containerRef.current;
+      if (!el) { hoverRafRef.current = requestAnimationFrame(lerpLoop); return; }
+
+      if (hoveredRef.current) {
+        // Hover: lerp toward mouse target
+        const lerp = 0.08;
+        currentRef.current.rotateY += (mouseTargetRef.current.rotateY - currentRef.current.rotateY) * lerp;
+        currentRef.current.rotateX += (mouseTargetRef.current.rotateX - currentRef.current.rotateX) * lerp;
+        currentRef.current.scale += (mouseTargetRef.current.scale - currentRef.current.scale) * lerp;
+        idleTimeRef.current = Date.now(); // reset idle clock
+      } else {
+        // Idle: oscillate around the position where mouse left
+        const t = (Date.now() - idleTimeRef.current) / 1000;
+        const baseY = mouseTargetRef.current.rotateY;
+        const baseX = mouseTargetRef.current.rotateX;
+        const targetY = baseY + Math.sin(t * 0.6) * 6 + Math.sin(t * 0.25) * 3;
+        const targetX = baseX + Math.cos(t * 0.45) * 4 + Math.cos(t * 0.2) * 2;
+        const targetScale = 1 + Math.sin(t * 0.5) * 0.015;
+        // Smooth lerp to idle target (no snap)
+        const lerp = 0.04;
+        currentRef.current.rotateY += (targetY - currentRef.current.rotateY) * lerp;
+        currentRef.current.rotateX += (targetX - currentRef.current.rotateX) * lerp;
+        currentRef.current.scale += (targetScale - currentRef.current.scale) * lerp;
+      }
+
+      el.style.transform = `perspective(1200px) rotateY(${currentRef.current.rotateY}deg) rotateX(${currentRef.current.rotateX}deg) scale(${currentRef.current.scale})`;
+      hoverRafRef.current = requestAnimationFrame(lerpLoop);
+    }
+    hoverRafRef.current = requestAnimationFrame(lerpLoop);
+    return () => cancelAnimationFrame(hoverRafRef.current);
   }, []);
 
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -400,33 +616,38 @@ function HeroDesktopMockup({ src }: { src: string }) {
     const rect = el.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
-    const rotateY = x * 12;
-    const rotateX = -y * 8;
-    setTransform(`perspective(1200px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) scale(1.02)`);
+    mouseTargetRef.current.rotateY = x * 22;
+    mouseTargetRef.current.rotateX = -y * 15;
+    mouseTargetRef.current.scale = 1.05;
+  }, []);
+
+  const handleMouseEnter = useCallback(() => {
+    hoveredRef.current = true;
+    forceRender(n => n + 1);
   }, []);
 
   const handleMouseLeave = useCallback(() => {
-    setIsHovered(false);
-    setTransform("perspective(1200px) rotateY(-8deg) rotateX(2deg)");
+    hoveredRef.current = false;
+    // Manter a posição onde o mouse saiu — a idle animation vai oscilar a partir daqui
+    mouseTargetRef.current = {
+      rotateX: currentRef.current.rotateX,
+      rotateY: currentRef.current.rotateY,
+      scale: 1
+    };
+    forceRender(n => n + 1);
   }, []);
 
   return (
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
+      onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      style={{
-        transform: mounted ? transform : "perspective(1200px) rotateY(-30deg) rotateX(8deg) scale(0.85)",
-        transition: isHovered ? "transform 0.1s ease-out" : "transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)",
-        transformStyle: "preserve-3d",
-      }}
-      className="will-change-transform"
+      style={{ opacity: 0, transformStyle: "preserve-3d", willChange: "transform, opacity" }}
     >
       <div className={cn(
-        "relative rounded-xl overflow-hidden shadow-2xl",
-        isHovered ? "shadow-primary-500/20" : "shadow-black/40",
-        "transition-shadow duration-300"
+        "relative rounded-xl overflow-hidden shadow-2xl transition-shadow duration-300",
+        hoveredRef.current ? "shadow-primary-500/25 shadow-[0_20px_60px_-10px_rgba(139,92,246,0.3)]" : "shadow-black/50"
       )}>
         <div className="flex items-center gap-2 px-4 py-2.5 bg-[#1a1a2e]">
           <div className="flex gap-1.5">
@@ -1511,40 +1732,7 @@ function TrialStepsBlock({ className }: { className?: string }) {
 /* ------------------------------------------------------------------ */
 /*  ADOPTION METRICS                                                    */
 /* ------------------------------------------------------------------ */
-function AnimatedCounter({ target, prefix = "+", suffix = "", duration = 1800 }: { target: number; prefix?: string; suffix?: string; duration?: number }) {
-  const [count, setCount] = useState(0);
-  const [started, setStarted] = useState(false);
-  const counterRef = useRef<HTMLSpanElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const el = counterRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setIsVisible(true); obs.disconnect(); }
-    }, { threshold: 0.3 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (isVisible && !started) {
-      setStarted(true);
-      const start = Date.now();
-      const step = () => {
-        const elapsed = Date.now() - start;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        setCount(Math.round(eased * target));
-        if (progress < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }
-  }, [isVisible, started, target, duration]);
-
-  const formatted = count.toLocaleString("pt-BR");
-  return <span ref={counterRef}>{prefix}{formatted}{suffix}</span>;
-}
+// AnimatedCounter já definido acima nos PREMIUM EFFECTS
 
 function AdoptionMetrics() {
   const metrics = [
@@ -1613,6 +1801,9 @@ export function LandingClientJ() {
       @keyframes floatSlow { 0%,100%{transform:translateY(0px)} 50%{transform:translateY(-10px)} }
       @keyframes luPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,46,159,0.4)} 50%{box-shadow:0 0 0 12px rgba(255,46,159,0)} }
       @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+      @keyframes floatOrb1 { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(60px,-40px) scale(1.1)} 66%{transform:translate(-30px,50px) scale(0.95)} }
+      @keyframes floatOrb2 { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(-50px,30px) scale(1.05)} 66%{transform:translate(40px,-60px) scale(0.9)} }
+      @keyframes floatOrb3 { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(30px,50px) scale(1.1)} 66%{transform:translate(-60px,-20px) scale(0.95)} }
       .scrollbar-hide::-webkit-scrollbar{display:none}
       .scrollbar-hide{-ms-overflow-style:none;scrollbar-width:none}
     `;
@@ -1639,9 +1830,9 @@ export function LandingClientJ() {
 
   return (
     <div className="min-h-screen text-[#EDEDED] overflow-x-hidden relative" style={{ scrollBehavior: "smooth" }}>
-      <LpTracker page="lp-i" />
+      <LpTracker page="lp-j" />
       <StarryBackground />
-
+      <BackgroundOrbs />
 
       {/* Nav — login link (Jacob's Law: familiar pattern) */}
       <div className="hidden lg:flex fixed top-4 right-6 z-50 items-center gap-3">
@@ -1662,7 +1853,7 @@ export function LandingClientJ() {
       {/* ============================================================ */}
       <section id="hero" className="relative pt-8 pb-8 px-6">
         <div className="relative z-10 max-w-6xl mx-auto">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center gap-10 lg:gap-16">
+          <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
 
             {/* Left — copy */}
             <div className="w-full lg:w-[48%] text-center lg:text-left">
@@ -1674,8 +1865,8 @@ export function LandingClientJ() {
               </FadeIn>
 
               <FadeIn delay={80}>
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-5">
-                  5 minutos por dia. Hábitos, finanças, agenda, alimentação...{" "}
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight mb-5">
+                  5 minutos por dia. Hábitos, finanças, agenda, alimentação e treinos...{" "}
                   <AnimatedGradientText>Tudo controlado por áudio no WhatsApp.</AnimatedGradientText>
                 </h1>
               </FadeIn>
@@ -1686,72 +1877,21 @@ export function LandingClientJ() {
                 </p>
               </FadeIn>
 
-              <FadeIn delay={220}>
-                <button
-                  onClick={() => handleCheckout("hero_cta")}
-                  className={cn(
-                    "inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                    "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 active:scale-[0.98]",
-                    "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25",
-                    "px-8 py-4 text-lg mb-4"
-                  )}
-                >
-                  <Gift size={20} className="mr-2" />
-                  Organizar minha vida agora
-                </button>
-                <p className="text-sm text-[#EDEDED] mt-2 leading-relaxed max-w-md mx-auto lg:mx-0">
-                  Seu cartão reserva o acesso — a cobrança só acontece no 8º dia.<br />
-                  Cancele antes e não paga nada. Simples assim.
+              {/* Social proof */}
+              <FadeIn delay={200}>
+                <p className="text-sm text-[#8A8F98] mt-6 max-w-md mx-auto lg:mx-0">
+                  Resultado: Sua vida organizada com muita facilidade e sem esquecer mais de seus compromissos.
                 </p>
-              </FadeIn>
-
-              {/* Trust microcopy */}
-              <FadeIn delay={280}>
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 mt-4 text-xs text-[#8A8F98]">
-                  <span className="flex items-center gap-1.5"><Check size={13} className="text-primary-400" /> 7 dias grátis — risco zero</span>
-                  <span className="flex items-center gap-1.5"><Check size={13} className="text-primary-400" /> Cancela em 2 cliques, sem interrogatório</span>
-                  <span className="flex items-center gap-1.5"><Check size={13} className="text-primary-400" /> 14 dias de garantia total</span>
-                </div>
-              </FadeIn>
-
-              {/* Social proof strip */}
-              <FadeIn delay={340}>
-                <div className="flex items-center gap-3 mt-6 justify-center lg:justify-start">
-                  <div className="flex -space-x-2">
-                    {["L","A","P","M","R"].map(a => <div key={a} className="w-7 h-7 rounded-full bg-primary-500/20 border-2 border-[#0B0F1A] flex items-center justify-center text-xs font-semibold text-primary-400">{a}</div>)}
-                  </div>
-                  <span className="text-sm text-[#8A8F98]">+130 pessoas já organizaram a vida com o Lumeon</span>
-                </div>
               </FadeIn>
             </div>
 
             {/* Right — product video (3D interactive) */}
-            <div className="w-full lg:w-[52%]" style={{ opacity: 0, animation: "fadeIn 0.6s ease-out 0.3s forwards" }}>
+            <div className="w-full lg:w-[52%]">
               <HeroDesktopMockup src="/screenshots/dashboard-desktop.mp4" />
             </div>
           </div>
 
-          {/* Trust logos */}
-          <FadeIn delay={400}>
-            <div className="mt-8 pt-8 border-t border-slate-700/40">
-              <p className="text-xs text-[#8A8F98] text-center mb-5">Integrado com as ferramentas que você já usa</p>
-              <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5">
-                {[
-                  { src: "/logos/pluggy.png", name: "Pluggy", sub: "Open Finance — Banco Central", h: 35, rounded: false },
-                  { src: "/logos/google-calendar.png", name: "Google Calendar", sub: "Agenda bidirecional", h: 32, rounded: false },
-                  { src: "/logos/whatsapp.png", name: "WhatsApp", sub: "Notificações nativas", h: 32, rounded: false },
-                  { src: "/logos/stripe.png", name: "Stripe", sub: "Pagamento seguro", h: 29, rounded: true },
-                ].map(({ src, name, sub, h, rounded }) => (
-                  <div key={name} className="flex flex-col items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-                    <div className="h-[35px] flex items-center">
-                      <Image src={src} alt={name} width={h * 3} height={h} className={`object-contain${rounded ? " rounded-md" : ""}`} style={{ height: h, width: "auto" }} unoptimized />
-                    </div>
-                    <span className="text-[10px] text-[#8A8F98]">{sub}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </FadeIn>
+          {/* Trust logos removido */}
         </div>
       </section>
 
@@ -1940,10 +2080,10 @@ export function LandingClientJ() {
                 Configure em menos de 5 minutos
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
-                De &ldquo;mais um app&rdquo; pra &ldquo;meu sistema&rdquo; em uma tarde
+                De desorganizado pra disciplinado{" "}
+                <AnimatedGradientText>em poucos minutos</AnimatedGradientText>
               </h2>
               <p className="text-[#8A8F98] text-lg max-w-xl mx-auto">
-                Começa com 2 módulos. Adiciona o resto quando quiser. Nada é obrigatório.
               </p>
             </div>
           </FadeIn>
@@ -1958,8 +2098,8 @@ export function LandingClientJ() {
                 color: "text-primary-400",
                 bg: "bg-primary-500/10",
                 border: "border-primary-500/30",
-                title: "Escolhe o que faz sentido pra você",
-                desc: "Quer só rastrear hábitos e tarefas? Começa por aí. Quer finanças e nutrição também? É só adicionar quando quiser. Nada é obrigatório.",
+                title: "Escolha por onde quer começar",
+                desc: "Quer só acompanhar hábitos? Começa por aí. Quer finanças e alimentação também? Sem problema! Tudo está liberado desde o início, mas você usa apenas o que quiser!",
               },
               {
                 step: "02",
@@ -1967,8 +2107,8 @@ export function LandingClientJ() {
                 color: "text-cyan-400",
                 bg: "bg-cyan-500/10",
                 border: "border-cyan-500/30",
-                title: "Vive seu dia — o Lumeon acompanha",
-                desc: "Tirou foto do almoço? Calorias estimadas. Marcou um hábito? XP sobe e o streak cresce. Gastou no cartão? Já aparece categorizado. Tudo se conecta sozinho.",
+                title: "Registre durante o seu dia",
+                desc: "Tirou foto do almoço? Ele estima as calorias. Gastou no cartão ou mandou um pix? Já aparece automaticamente na aba de finanças. Tudo se conecta sozinho.",
               },
               {
                 step: "03",
@@ -1976,19 +2116,21 @@ export function LandingClientJ() {
                 color: "text-yellow-400",
                 bg: "bg-yellow-500/10",
                 border: "border-yellow-500/30",
-                title: "Quando você some, o Lumeon não some",
-                desc: "Esqueceu o remédio? WhatsApp te cobra. Parou de marcar hábitos? A Lu pergunta se tá tudo bem. Perdeu um dia? Escudo ativado, streak protegido. O sistema funciona justamente nos dias em que você não funciona.",
+                title: "Quando você esquece o Lumeon te ajuda!",
+                desc: "Esqueceu o remédio? No WhatsApp ele te lembra. Marcou um compromisso? Te avisa no WhatsApp algumas horas antes! Deixou de marcar um hábito? Te lembra de que o horário passou e você não cumpriu!",
               },
             ].map(({ step, icon: Icon, color, bg, border, title, desc }, i) => (
               <FadeIn key={i} delay={i * 100}>
-                <div className="relative p-6 rounded-2xl bg-surface-card border border-slate-700/60 hover:border-primary-500/30 transition-colors">
-                  <div className="absolute top-4 right-4 text-4xl font-bold text-white/5 select-none">{step}</div>
-                  <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center border mb-4", bg, border)}>
-                    <Icon size={22} className={color} />
+                <GlowCard className="border border-slate-700/60">
+                  <div className="relative p-6">
+                    <div className="absolute top-4 right-4 text-4xl font-bold text-white/5 select-none">{step}</div>
+                    <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center border mb-4", bg, border)}>
+                      <Icon size={22} className={color} />
+                    </div>
+                    <h3 className="font-bold text-base mb-2">{title}</h3>
+                    <p className="text-sm text-[#8A8F98] leading-relaxed">{desc}</p>
                   </div>
-                  <h3 className="font-bold text-base mb-2">{title}</h3>
-                  <p className="text-sm text-[#8A8F98] leading-relaxed">{desc}</p>
-                </div>
+                </GlowCard>
               </FadeIn>
             ))}
           </div>
@@ -2005,10 +2147,8 @@ export function LandingClientJ() {
           <FadeIn>
             <div className="text-center mb-12 sm:mb-16">
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
-                11 módulos. Um sistema.<br />
-                <AnimatedGradientText>Você escolhe por onde começar.</AnimatedGradientText>
+                <AnimatedGradientText>Tudo que você precisa num único lugar.</AnimatedGradientText>
               </h2>
-              <p className="text-[#8A8F98] text-lg max-w-xl mx-auto">Nenhum é obrigatório. Todos se conectam. A maioria começa com 2 e vai adicionando.</p>
             </div>
           </FadeIn>
 
@@ -2021,13 +2161,18 @@ export function LandingClientJ() {
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-primary-500/10">
                     <Target size={24} className="text-primary-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Mantenha qualquer habito — usuarios com streak medio de 47 dias</h3>
+                  <h3 className="text-2xl font-bold mb-3">Finalmente você vai ter consistência no dia a dia</h3>
                   <p className="text-[#8A8F98] leading-relaxed">
-                    Cada hábito marcado te dá XP. Complete todos do dia e ganha bônus. Falhou um dia? O escudo protege seu streak — você não perde semanas de progresso por causa de uma quarta-feira ruim. No final do mês, você vê com dados reais quais hábitos está mantendo e quais estão caindo. Sem achismo, sem culpa.
+                    Veja durante o mês de forma visual e intuitiva quais hábitos você está conseguindo cumprir e quais você está errando, e tenha finalmente uma forma visual de se manter constante!
                   </p>
                 </div>
-                <div className="w-full lg:w-[55%]">
-                  <DesktopMockupVideo src="/screenshots/month-desktop.mp4" />
+                <div className="w-full lg:w-[55%] flex items-end gap-4">
+                  <div className="flex-1">
+                    <DesktopMockupVideo src="/screenshots/month-desktop.mp4" />
+                  </div>
+                  <div className="w-[160px] shrink-0 hidden sm:block">
+                    <PhoneMockupVideo src="/screenshots/habits-mobile.mp4" />
+                  </div>
                 </div>
               </div>
             </FadeIn>
@@ -2039,12 +2184,12 @@ export function LandingClientJ() {
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-green-500/10">
                     <DollarSign size={24} className="text-green-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Saiba pra onde seu dinheiro vai — em 10 segundos, sem planilha</h3>
+                  <h3 className="text-2xl font-bold mb-3">Organize sua vida financeira em 10 segundos</h3>
                   <p className="text-[#8A8F98] leading-relaxed mb-4">
-                    Conecte seus bancos e o Lumeon puxa tudo automaticamente. A IA categoriza cada gasto — delivery, transporte, assinatura — sem você digitar nada. Em 10 segundos você sabe onde gastou esse mês, em vez de 40 minutos brigando com planilha. Não quer conectar o banco? Funciona com lançamento manual também.
+                    Conecte seus bancos com o Open Finance e o Lumeon categoriza cada gasto que você teve: supermercado, gasolina, compras online. Ele atualiza em tempo real, tudo no automático sem preencher nada. Em 10 segundos você sabe com o que mais gastou esse mês. Não quer conectar o banco? Funciona com lançamento manual também.
                   </p>
                   <div className="p-3 rounded-xl bg-green-500/5 border border-green-500/20 text-sm text-[#8A8F98]">
-                    🔒 Read-only · Banco Central · Dados nunca compartilhados
+                    🔒 Dados criptografados · Conformidade com a LGPD
                   </div>
                 </div>
                 <div className="w-full lg:w-[55%]">
@@ -2060,12 +2205,12 @@ export function LandingClientJ() {
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-green-500/10">
                     <MessageCircle size={24} className="text-green-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Controle tudo pelo WhatsApp — 3 segundos pra registrar qualquer coisa</h3>
+                  <h3 className="text-2xl font-bold mb-3">Mantenha sua rotina em dia sem perder tempo, Controle tudo pelo WhatsApp!</h3>
                   <p className="text-[#8A8F98] leading-relaxed mb-4">
-                    Manda &ldquo;Lu, marca meditação&rdquo; e pronto — registrado em 3 segundos. Quer criar um compromisso? Manda um áudio. Quer saber como foi seu dia? Pergunta. A Lu responde no mesmo chat onde você já conversa com todo mundo. Nos dias preguiçosos, você não precisa abrir nada — só o WhatsApp que já tá aberto.
+                    Manda um áudio ou texto no WhatsApp e em 3 segundos você marca aquele hábito, coloca um compromisso na agenda, cria um lembrete, registra uma refeição. Fácil e Rápido!
                   </p>
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {["✅ Marcar hábito", "💧 Registrar água", "📝 Criar tarefa", "📊 Ver resumo", "🎯 Check-in"].map((tag) => (
+                    {["✅ Marcar hábito", "🍽️ Registrar refeição", "📅 Marcar na Agenda", "💰 Registrar gasto", "🔔 Criar um lembrete"].map((tag) => (
                       <span key={tag} className="px-3 py-1.5 bg-green-500/10 border border-green-500/20 rounded-full text-green-400">{tag}</span>
                     ))}
                   </div>
@@ -2076,23 +2221,6 @@ export function LandingClientJ() {
               </div>
             </FadeIn>
 
-            {/* MidCTA #1 */}
-            <FadeIn>
-              <div className="py-4 px-6 rounded-2xl bg-gradient-to-r from-primary-500/10 to-green-500/10 border border-primary-500/20">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div>
-                    <p className="font-semibold">Sua rotina nunca sobreviveu à segunda semana. O Lumeon sobrevive.</p>
-                    <p className="text-sm text-[#8A8F98]">130 pessoas já estão no sistema. Preço de fundador por tempo limitado.</p>
-                  </div>
-                  <button
-                    onClick={() => { lpTrack("mid_cta_1", "click"); handleCheckout("mid_cta_1"); }}
-                    className="shrink-0 px-6 py-3 bg-primary-600 text-white font-semibold rounded-xl hover:bg-primary-700 transition-colors flex items-center gap-2"
-                  >
-                    Experimentar por 7 dias <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </FadeIn>
 
             {/* 4. Nutrição */}
             <FadeIn>
@@ -2101,12 +2229,12 @@ export function LandingClientJ() {
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-orange-500/10">
                     <Utensils size={24} className="text-orange-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Saiba o que esta comendo — foto do prato e macros em 5 segundos</h3>
+                  <h3 className="text-2xl font-bold mb-3">Cansou de contar caloria? Tira a foto e o Lumeon conta em 5 segundos.</h3>
                   <p className="text-[#8A8F98] leading-relaxed mb-4">
-                    Tira uma foto do prato e a IA estima calorias e macros antes de você terminar de mastigar. Comprou algo no mercado? Escaneia o código de barras. Nada de pesar comida, nada de tabela nutricional. E se hoje você não quiser registrar nada — tudo bem. O módulo existe pra dar noção sobre o que você come, não pra criar obsessão.
+                    Tira uma foto do prato e a IA estima calorias e macros antes de você terminar de mastigar. Não sabe o que comer? Ela também gera um plano alimentar personalizado para o seu objetivo que já vem com lista de compras, estimativa de preço da lista, quantidades e variações de refeições.
                   </p>
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {["📸 Foto do prato", "🔍 Código de barras", "🏷️ Rótulo", "✍️ Texto", "🤖 Plano IA"].map((tag) => (
+                    {["📸 Foto do prato", "✍️ Estima por texto", "🤖 Cria plano alimentar", "🛒 Lista de compras"].map((tag) => (
                       <span key={tag} className="px-3 py-1.5 bg-orange-500/10 border border-orange-500/20 rounded-full text-orange-400">{tag}</span>
                     ))}
                   </div>
@@ -2120,57 +2248,42 @@ export function LandingClientJ() {
             {/* 5. Dashboard */}
             <FadeIn>
               <div className="flex flex-col lg:flex-row-reverse items-start gap-10">
+                {/* Feature: Quarto 3D */}
                 <div className="w-full lg:w-[45%] lg:pt-6">
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-primary-500/10">
-                    <LayoutDashboard size={24} className="text-primary-400" />
+                    <Castle size={24} className="text-primary-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Veja seu dia inteiro em 10 segundos</h3>
+                  <h3 className="text-2xl font-bold mb-3">Seu progresso vira algo que você pode ver</h3>
                   <p className="text-[#8A8F98] leading-relaxed mb-4">
-                    Abre o Lumeon e sabe na hora: quantos hábitos fez, quanto gastou, quantas calorias comeu, quanto de água bebeu. Registrou uma refeição? Já aparece aqui. Completou um hábito? XP sobe em tempo real. É um raio-x do seu dia — atualizado ao vivo, sem precisar checar 5 apps diferentes.
+                    Toda ação realizada te dá XP e coins que você pode usar para comprar quartos novos e personagens novos. Suba de nível, colecione medalhas e decore seu ambiente 3D! Não é só decoração... é a prova visual de que você está evoluindo.
                   </p>
-                  <div className="flex items-center gap-2 text-sm text-primary-400">
-                    <Zap size={14} />
-                    <span className="font-medium">Cada módulo alimenta o dashboard automaticamente.</span>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {["⚡ XP & 30 Níveis", "🔥 Streaks protegidos", "🏰 Quarto 3D", "🪙 Coins & Loja", "🏅 Medalhas"].map((tag) => (
+                      <span key={tag} className="px-3 py-1.5 bg-primary-500/10 border border-primary-500/20 rounded-full text-primary-400">{tag}</span>
+                    ))}
                   </div>
                 </div>
                 <div className="w-full lg:w-[55%]">
-                  <DesktopMockupVideo src="/screenshots/dashboard-desktop.mp4" />
+                  <DesktopMockupVideo src="/screenshots/room-desktop.mp4" />
                 </div>
               </div>
             </FadeIn>
 
-            {/* MidCTA #2 */}
-            <FadeIn>
-              <div className="py-4 px-6 rounded-2xl bg-gradient-to-r from-orange-500/10 to-primary-500/10 border border-orange-500/20">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div>
-                    <p className="font-semibold">Enquanto você lê isso, alguém acabou de tirar foto do almoço e já sabe exatamente o que comeu.</p>
-                    <p className="text-sm text-[#8A8F98]">IA de nutrição + 11 módulos integrados. Tudo por menos de R$1/dia.</p>
-                  </div>
-                  <button
-                    onClick={() => { lpTrack("mid_cta_2", "click"); handleCheckout("mid_cta_2"); }}
-                    className="shrink-0 px-6 py-3 bg-primary-600 text-white font-semibold rounded-xl hover:bg-primary-700 transition-colors flex items-center gap-2"
-                  >
-                    Ver isso funcionando na pratica <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </FadeIn>
 
           </div>
 
           {/* Secondary features grid */}
           <FadeIn>
             <div className="mt-16 pt-12 border-t border-slate-700/40">
-              <p className="text-center text-[#8A8F98] text-sm mb-8">E mais 6 módulos integrados, tudo opcional:</p>
+              <p className="text-center text-[#8A8F98] text-sm mb-8">E muito mais!</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {[
                   { icon: Calendar, color: "text-purple-400", bg: "bg-purple-500/10", title: "Nunca perca um compromisso", desc: "Sincroniza com Google Calendar. Crie eventos mandando áudio no WhatsApp." },
                   { icon: Dumbbell, color: "text-red-400", bg: "bg-red-500/10", title: "Treine com plano da IA", desc: "Planos personalizados, timer de descanso, e XP por treino completado." },
-                  { icon: Castle, color: "text-primary-400", bg: "bg-primary-500/10", title: "Veja seu progresso ganhar forma", desc: "Quarto 3D que evolui com você. Personagens, itens e decorações desbloqueados por consistência." },
-                  { icon: Timer, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Descubra pra onde seu tempo vai", desc: "Timer de trabalho vs descanso. No final do dia, saiba exatamente quanto produziu." },
-                  { icon: CheckSquare, color: "text-blue-400", bg: "bg-blue-500/10", title: "Organize o que precisa fazer", desc: "Tarefas com prioridade, recorrência e drag-drop. Integradas ao timer e ao dia." },
-                  { icon: Pill, color: "text-pink-400", bg: "bg-pink-500/10", title: "Nunca esqueça um remédio", desc: "Configure horários e a Lu te cobra no WhatsApp até você tomar." },
+                  { icon: Droplets, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Controle sua hidratação", desc: "Registre copos de água pelo app ou WhatsApp. Acompanhe quanto falta pra bater a meta do dia." },
+                  { icon: Timer, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Pomodoro integrado para trabalho e estudos", desc: "Timer Pomodoro com ciclos personalizáveis. Ideal pra manter o foco nos estudos ou no trabalho. Acompanhe quanto tempo produziu no dia." },
+                  { icon: Trophy, color: "text-blue-400", bg: "bg-blue-500/10", title: "Compete com amigos no ranking", desc: "Adicione amigos, acompanhe o progresso de cada um e dispute quem mantém a rotina mais consistente no ranking global." },
+                  { icon: Pill, color: "text-pink-400", bg: "bg-pink-500/10", title: "Nunca esqueça um remédio", desc: "Configure horários e o Lumeon te avisa no WhatsApp quando você não tomou." },
                 ].map(({ icon: Icon, color, bg, title, desc }) => (
                   <div key={title} className={cn("p-4 rounded-xl border border-slate-700/60 hover:border-primary-500/20 transition-colors", bg.replace("/10", "/5"))}>
                     <div className={cn("w-9 h-9 rounded-lg flex items-center justify-center mb-3", bg)}>
@@ -2198,10 +2311,10 @@ export function LandingClientJ() {
                 Demonstração real
               </div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
-                Experimente a Lu — ao vivo.
+                Comando de voz no app
               </h2>
               <p className="text-[#8A8F98] text-lg max-w-xl mx-auto">
-                Ative o microfone, diga <span className="text-white font-medium">"Lu, faça alguma coisa"</span> e ouça a resposta em voz. No app, ela acessa seus dados de verdade.
+                Ative o comando de voz no app e peça qualquer coisa, basta falar <span className="text-white font-medium">&ldquo;Lu&rdquo;</span> no começo da frase e o que você deseja que ela faça.
               </p>
             </div>
           </FadeIn>
@@ -2230,7 +2343,7 @@ export function LandingClientJ() {
       {/* ============================================================ */}
       {/*  COMPARISON (merged consolidation + table)                    */}
       {/* ============================================================ */}
-      <section id="compare" className="py-12 sm:py-20 px-6">
+      <section id="compare" className="hidden">
         <div className="max-w-6xl mx-auto">
           <FadeIn>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center mb-4">
@@ -2275,7 +2388,7 @@ export function LandingClientJ() {
                   <Image src="/logo-lumeon.png" alt="Lumeon" width={120} height={30} className="h-5 w-auto" />
                   <span className="text-primary-400 font-semibold">— A partir de R$19,90/mês</span>
                 </div>
-                <p className="text-xs text-[#8A8F98]">12 módulos integrados. Um dado alimenta o outro. Tudo num sistema só.</p>
+                <p className="text-xs text-[#8A8F98]">Diversas funcionalidades todas integradas em um lugar só!</p>
               </div>
             </div>
           </FadeIn>
@@ -2317,88 +2430,7 @@ export function LandingClientJ() {
       {/* ============================================================ */}
       {/*  GAMIFICAÇÃO + COMPOUND EFFECT (merged)                        */}
       {/* ============================================================ */}
-      <section id="rewards" className="py-12 sm:py-20 px-6 relative overflow-hidden">
-        <div className="relative z-10 max-w-5xl mx-auto">
-          <FadeIn>
-            <div className="text-center mb-10 sm:mb-16">
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-500/10 border border-yellow-500/30 rounded-full text-yellow-400 text-sm mb-6">
-                <Trophy size={16} />
-                Diferencial exclusivo
-              </div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
-                Seu progresso vira algo que você{" "}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-400">
-                  pode ver e sentir.
-                </span>
-              </h2>
-              <p className="text-lg text-[#8A8F98] max-w-2xl mx-auto">
-                XP sobe, nível muda, quarto evolui. Não é decoração — é a prova visual de que você tá diferente de 30 dias atrás.
-              </p>
-            </div>
-          </FadeIn>
-
-          {/* Timeline: Day 1 → 90 */}
-          <div className="relative mb-12">
-            <div className="hidden md:block absolute top-8 left-[10%] right-[10%] h-0.5 bg-gradient-to-r from-primary-500/30 via-primary-400/50 to-primary-500/30" />
-            <div className="md:hidden absolute left-8 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary-500/30 via-primary-400/50 to-primary-500/30" />
-            <div className="grid md:grid-cols-4 gap-8 md:gap-4">
-              {[
-                { day: "Dia 1", title: "Seus primeiros XP", desc: "Criou 3 hábitos, fez check-in, registrou o almoço. Nível 1 desbloqueado. O Lumeon já tá aprendendo sua rotina.", color: "text-green-400", dot: "bg-green-400" },
-                { day: "Dia 7", title: "Primeiro streak", desc: "7 dias seguidos. A Lu já sabe em que horário te mandar lembrete. Bônus de streak ativado.", color: "text-primary-400", dot: "bg-primary-400" },
-                { day: "Dia 30", title: "Nível 5. Dados de verdade.", desc: "Gráficos mostram quais hábitos você manteve e quais abandonou. Você vê padrões que nunca percebeu.", color: "text-cyan-400", dot: "bg-cyan-400" },
-                { day: "Dia 90", title: "Nível 15+. Outra pessoa.", desc: "Quarto decorado com suas conquistas. A Lu já sabe que você treina segunda e quarta, gasta mais em delivery na sexta. Sua rotina funciona — e você tem os dados pra provar.", color: "text-yellow-400", dot: "bg-yellow-400" },
-              ].map(({ day, title, desc, color, dot }, i) => (
-                <FadeIn key={i} delay={i * 80}>
-                  <div className="relative flex md:flex-col items-start md:items-center md:text-center gap-4 md:gap-0 pl-16 md:pl-0">
-                    <div className={cn("md:hidden absolute left-[22px] top-0 w-5 h-5 rounded-full shadow-lg", dot)} />
-                    <div className={cn("hidden md:block w-5 h-5 rounded-full shadow-lg mb-6", dot)} />
-                    <div>
-                      <span className={cn("text-sm font-semibold", color)}>{day}</span>
-                      <h3 className="text-lg font-semibold mt-1 mb-2">{title}</h3>
-                      <p className="text-sm text-[#8A8F98]">{desc}</p>
-                    </div>
-                  </div>
-                </FadeIn>
-              ))}
-            </div>
-          </div>
-
-          {/* Gamification rewards strip */}
-          <FadeIn>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { emoji: "⚡", label: "XP & 30 Níveis", color: "border-yellow-500/20 bg-yellow-500/5" },
-                { emoji: "🔥", label: "Streaks protegidos", color: "border-orange-500/20 bg-orange-500/5" },
-                { emoji: "🏰", label: "Quarto 3D & Loja", color: "border-primary-500/20 bg-primary-500/5" },
-                { emoji: "🪙", label: "Coins & Escudos", color: "border-cyan-500/20 bg-cyan-500/5" },
-              ].map(({ emoji, label, color }) => (
-                <div key={label} className={cn("p-4 rounded-xl border text-center transition-colors hover:brightness-110", color)}>
-                  <span className="text-2xl mb-2 block">{emoji}</span>
-                  <p className="font-semibold text-sm">{label}</p>
-                </div>
-              ))}
-            </div>
-          </FadeIn>
-
-          <FadeIn delay={200}>
-            <div className="mt-10 text-center">
-              <button
-                onClick={() => handleCheckout("compound_cta")}
-                className={cn(
-                  "inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                  "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 active:scale-[0.98]",
-                  "bg-surface-card text-white hover:bg-surface-elevated border border-primary-500/40 hover:border-primary-500/60",
-                  "px-8 py-3.5 text-base"
-                )}
-              >
-                <Rocket size={18} className="mr-2 text-primary-400" />
-                Comece o Dia 1 hoje
-              </button>
-              <p className="text-xs text-[#8A8F98] mt-2">Preço de fundador — garanta antes que mude.</p>
-            </div>
-          </FadeIn>
-        </div>
-      </section>
+      {/* Rewards section removida — gamificação agora está na feature do Quarto 3D */}
 
       {/* ============================================================ */}
       {/*  SOCIAL PROOF — PLACEHOLDER                                   */}
@@ -2416,80 +2448,91 @@ export function LandingClientJ() {
             <AdoptionMetrics />
           </FadeIn>
 
-          {/* Vídeos de depoimento — lado a lado no desktop */}
-          <div className="grid lg:grid-cols-2 gap-6 mb-10 max-w-5xl mx-auto">
-            <FadeIn>
-              <div className="relative rounded-2xl overflow-hidden border border-primary-500/30 bg-surface-card shadow-xl shadow-primary-500/10">
-                <video
-                  src="/depoimento-gabriel.mp4"
-                  controls
-                  playsInline
-                  preload="metadata"
-                  poster="/thumbnails/depoimento-gabriel.jpg"
-                  className="w-full"
-                  style={{ display: "block" }}
-                />
-                <div className="px-5 py-4 border-t border-slate-700/40">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="text-sm font-semibold text-white">Gabriel</p>
-                      <p className="text-[10px] text-[#8A8F98]">Empreendedor, 26 anos — SP</p>
-                    </div>
-                    <div className="flex gap-0.5">
-                      {[1,2,3,4,5].map(s => <Star key={s} size={13} className="text-yellow-400 fill-yellow-400" />)}
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#8A8F98] italic leading-relaxed">&ldquo;Coloco meus compromissos na agenda apenas mandando audio no WhatsApp e ele sempre me avisa com antecedencia. Uso todo dia desde o primeiro.&rdquo;</p>
-                </div>
-              </div>
-            </FadeIn>
-            <FadeIn delay={80}>
-              <div className="relative rounded-2xl overflow-hidden border border-primary-500/30 bg-surface-card shadow-xl shadow-primary-500/10">
-                <video
-                  src="/depoimento-jonas.mp4"
-                  controls
-                  playsInline
-                  preload="metadata"
-                  poster="/thumbnails/depoimento-jonas.jpg"
-                  className="w-full"
-                  style={{ display: "block" }}
-                />
-                <div className="px-5 py-4 border-t border-slate-700/40">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
+          {/* Vídeos de depoimento — 3 enfileirados no desktop */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10 max-w-5xl mx-auto">
+            {[
+              { src: "/depoimento-gabriel.mp4", poster: "/thumbnails/depoimento-gabriel.jpg", name: "Gabriel", desc: "Empreendedor, 26 anos — SP", quote: "Coloco meus compromissos na agenda apenas mandando áudio no WhatsApp e ele sempre me avisa com antecedência. Uso todo dia desde o primeiro." },
+              { src: "/depoimento-jonas.mp4", poster: "/thumbnails/depoimento-jonas.jpg", name: "Jonas", desc: "Estudante de Engenharia, 23 anos — GO", quote: "Demorava um dia inteiro para preencher as minhas planilhas do financeiro... Hoje o Lumeon faz tudo no automático pra mim! Economizei 4h por semana." },
+            ].map((dep, i) => (
+              <FadeIn key={dep.name} delay={i * 80}>
+                <div className="relative rounded-xl overflow-hidden border border-primary-500/20 bg-surface-card shadow-lg shadow-primary-500/5">
+                  <video
+                    src={dep.src}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    poster={dep.poster}
+                    className="w-full"
+                    style={{ display: "block" }}
+                  />
+                  <div className="px-4 py-3 border-t border-slate-700/40">
+                    <div className="flex items-center justify-between mb-1.5">
                       <div>
-                        <p className="text-sm font-semibold text-white">Jonas</p>
-                        <p className="text-[10px] text-[#8A8F98]">Estudante de Engenharia, 23 anos — GO</p>
+                        <p className="text-xs font-semibold text-white">{dep.name}</p>
+                        <p className="text-[9px] text-[#8A8F98]">{dep.desc}</p>
                       </div>
                       <div className="flex gap-0.5">
-                        {[1,2,3,4,5].map(s => <Star key={s} size={13} className="text-yellow-400 fill-yellow-400" />)}
+                        {[1,2,3,4,5].map(s => <Star key={s} size={10} className="text-yellow-400 fill-yellow-400" />)}
                       </div>
                     </div>
-                    <p className="text-xs text-[#8A8F98] italic leading-relaxed">&ldquo;Demorava um dia inteiro para preencher as minhas planilhas do financeiro... Hoje o Lumeon faz tudo no automatico pra mim! Economizei 4h por semana.&rdquo;</p>
+                    <p className="text-[10px] text-[#8A8F98] italic leading-relaxed">&ldquo;{dep.quote}&rdquo;</p>
                   </div>
+                </div>
+              </FadeIn>
+            ))}
+
+            {/* Eduardo — carrossel com vídeo + prints */}
+            <FadeIn delay={160}>
+              <div className="relative rounded-xl overflow-hidden border border-primary-500/20 bg-surface-card shadow-lg shadow-primary-500/5">
+                <div className="overflow-x-auto scrollbar-hide snap-x snap-mandatory flex">
+                  <div className="snap-center shrink-0 w-full">
+                    <video
+                      src="/depoimento-eduardo.mp4"
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster="/thumbnails/depoimento-eduardo.jpg"
+                      className="w-full"
+                      style={{ display: "block" }}
+                    />
+                  </div>
+                  <div className="snap-center shrink-0 w-full">
+                    <Image src="/testimonials/edu-print-1.png" alt="Depoimento Eduardo - print 1" width={600} height={600} className="w-full h-auto" />
+                  </div>
+                  <div className="snap-center shrink-0 w-full">
+                    <Image src="/testimonials/edu-print-2.png" alt="Depoimento Eduardo - print 2" width={600} height={600} className="w-full h-auto" />
+                  </div>
+                </div>
+                <div className="absolute bottom-14 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                  <div className="w-1.5 h-1.5 rounded-full bg-white/60" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                </div>
+                <div className="px-4 py-3 border-t border-slate-700/40">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div>
+                      <p className="text-xs font-semibold text-white">Eduardo</p>
+                      <p className="text-[9px] text-[#8A8F98]">Profissional de Marketing — SP</p>
+                    </div>
+                    <div className="flex gap-0.5">
+                      {[1,2,3,4,5].map(s => <Star key={s} size={10} className="text-yellow-400 fill-yellow-400" />)}
+                    </div>
+                  </div>
+                  <p className="text-[9px] text-[#8A8F98]">Arraste para ver mais →</p>
                 </div>
               </div>
             </FadeIn>
           </div>
 
-          {/* Screenshots de depoimentos WhatsApp */}
+          {/* Screenshot depoimento Instagram */}
           <FadeIn delay={120}>
-            <p className="text-center text-[#8A8F98] text-sm mb-6 mt-4">O que dizem no WhatsApp:</p>
-            <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-              {[
-                { src: "/testimonials/whatsapp-1.png", quote: "Até a agenda eu controlo pelo WhatsApp agora.", name: "Lucas M.", time: "Streak de 34 dias" },
-                { src: "/testimonials/whatsapp-2.png", quote: "Finalmente tenho noção de onde meu dinheiro vai.", name: "Mariana S.", time: "Categoriza gastos há 2 meses" },
-              ].map(({ src, quote, name, time }) => (
-                <div key={name} className="rounded-2xl border border-slate-700/60 bg-surface-card overflow-hidden">
-                  <div className="aspect-[9/16] max-h-[400px] bg-surface-elevated flex items-center justify-center overflow-hidden">
-                    <Image src={src} alt={`Depoimento ${name}`} width={360} height={640} className="w-full h-full object-cover" unoptimized />
-                  </div>
-                  <div className="p-4">
-                    <p className="text-sm text-white italic mb-2">&ldquo;{quote}&rdquo;</p>
-                    <p className="text-xs text-[#8A8F98]">{name}{time ? ` · ${time}` : ""}</p>
-                  </div>
+            <p className="text-center text-[#8A8F98] text-sm mb-6 mt-4">O que dizem nas redes:</p>
+            <div className="max-w-sm mx-auto">
+              <div className="rounded-xl border border-slate-700/60 bg-surface-card overflow-hidden">
+                <div className="bg-surface-elevated flex items-center justify-center overflow-hidden">
+                  <Image src="/testimonials/dep-insta.png" alt="Depoimento via Instagram" width={400} height={500} className="w-full h-auto" unoptimized />
                 </div>
-              ))}
+              </div>
             </div>
           </FadeIn>
         </div>
@@ -2502,11 +2545,10 @@ export function LandingClientJ() {
         <div className="max-w-6xl mx-auto">
           <FadeIn>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center mb-3">
-              12 apps numa assinatura só.{" "}
-              <AnimatedGradientText>Por menos que o preço de um.</AnimatedGradientText>
+              Mantenha sua vida organizada, produtiva e{" "}
+              <AnimatedGradientText>centralizada em um lugar só!</AnimatedGradientText>
             </h2>
             <p className="text-center text-[#8A8F98] mb-10 mt-2">
-              Preço de fundador. Garantido enquanto sua assinatura estiver ativa.
             </p>
           </FadeIn>
 
@@ -2514,20 +2556,20 @@ export function LandingClientJ() {
           <FadeIn>
             <div className="max-w-3xl mx-auto mb-10 rounded-2xl border border-slate-700/60 bg-surface-card overflow-hidden">
               <div className="px-5 py-4 bg-surface-elevated border-b border-slate-700/40">
-                <p className="font-semibold text-center">Tudo isso dentro do Lumeon:</p>
+                <p className="font-semibold text-center">Se vendêssemos separado:</p>
               </div>
               <div className="divide-y divide-slate-700/30">
                 {[
                   { item: "Hábitos gamificados com XP, streaks e 30 níveis", price: "~R$25/mês", icon: Target, color: "text-primary-400" },
                   { item: "Finanças + Open Finance com IA categorizando gastos", price: "~R$25/mês", icon: DollarSign, color: "text-green-400" },
-                  { item: "Nutrição com IA — foto, código de barras, rótulo, plano alimentar", price: "~R$35/mês", icon: Utensils, color: "text-orange-400" },
+                  { item: "Nutrição facilitada — Registre por foto, Plano Personalizado, Lista de compras", price: "~R$35/mês", icon: Utensils, color: "text-orange-400" },
                   { item: "Tarefas com prioridade, subtarefas e recorrência", price: "~R$15/mês", icon: CheckSquare, color: "text-blue-400" },
-                  { item: "Treinos com IA, biblioteca de exercícios e planos personalizados", price: "~R$20/mês", icon: Dumbbell, color: "text-red-400" },
-                  { item: "WhatsApp bidirecional — comandos + notificações inteligentes", price: "Não existe", icon: MessageCircle, color: "text-green-400" },
-                  { item: "Assistente de voz \"Lu\" com IA em tempo real", price: "Não existe", icon: Mic, color: "text-[#FF2E9F]" },
-                  { item: "Dashboard customizável com 18+ widgets", price: "Incluso", icon: LayoutDashboard, color: "text-primary-400" },
-                  { item: "Agenda integrada com Google Calendar", price: "Incluso", icon: Calendar, color: "text-purple-400" },
-                  { item: "Pomodoro & Foco + Quarto 3D + Social", price: "Incluso", icon: Timer, color: "text-cyan-400" },
+                  { item: "Plano de treino personalizado, vídeos demonstração dos exercícios", price: "~R$20/mês", icon: Dumbbell, color: "text-red-400" },
+                  { item: "WhatsApp bidirecional — comandos + notificações inteligentes", price: "~R$24,90/mês", icon: MessageCircle, color: "text-green-400" },
+                  { item: "Assistente de voz \"Lu\" com IA em tempo real", price: "~R$19,90/mês", icon: Mic, color: "text-[#FF2E9F]" },
+                  { item: "Dashboard intuitivo e personalizável", price: "~R$14,90/mês", icon: LayoutDashboard, color: "text-primary-400" },
+                  { item: "Agenda integrada com Google Calendar", price: "~R$14,90/mês", icon: Calendar, color: "text-purple-400" },
+                  { item: "Pomodoro & Foco + Quarto 3D + Social", price: "~R$14,90/mês", icon: Timer, color: "text-cyan-400" },
                 ].map(({ item, price, icon: Icon, color }) => (
                   <div key={item} className="flex items-center gap-3 px-5 py-3">
                     <Icon size={16} className={cn("shrink-0", color)} />
@@ -2539,7 +2581,7 @@ export function LandingClientJ() {
               <div className="px-5 py-4 bg-red-500/5 border-t border-red-500/20">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-red-400">Total se comprasse separado:</span>
-                  <span className="text-lg font-bold text-red-400 line-through">+R$120/mês</span>
+                  <span className="text-lg font-bold text-red-400 line-through">+R$209/mês</span>
                 </div>
               </div>
               <div className="px-5 py-4 bg-primary-500/5 border-t border-primary-500/20">
@@ -2556,18 +2598,15 @@ export function LandingClientJ() {
             {/* Monthly */}
             <FadeIn>
               <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
-                <p className="text-xs text-[#8A8F98] font-medium mb-4">Sem compromisso</p>
                 <h3 className="text-lg font-bold mb-3">Mensal</h3>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-3xl font-bold">R$29,90</span>
-                  <span className="text-[#8A8F98] text-sm">/mês</span>
+                <div className="flex items-center gap-2 mb-2">
+                  <Gift size={18} className="text-primary-400" />
+                  <span className="text-2xl font-bold text-primary-400">7 dias grátis</span>
                 </div>
-                <div className="flex items-center gap-2 mt-1 mb-1">
-                  <Gift size={14} className="text-primary-400" />
-                  <p className="text-sm text-primary-400 font-medium">7 dias grátis inclusos</p>
+                <p className="text-sm text-[#8A8F98] mb-4">Depois do 7º dia R$29,90/mês</p>
+                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
+                  <p className="text-xs text-green-400 text-center font-medium">14 dias de garantia incondicional — não gostou, devolvemos sem perguntas.</p>
                 </div>
-                <p className="text-xs text-[#8A8F98] mb-2">Cancele antes do 7o dia e paga R$0.</p>
-                <p className="text-[10px] text-[#8A8F98] mb-6">Acesso completo a todos os 12 modulos.</p>
 
                 <div className="mt-auto">
                   <button
@@ -2582,7 +2621,7 @@ export function LandingClientJ() {
                     <Gift size={16} className="mr-2" />
                     Começar agora — grátis por 7 dias
                   </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento em 2 cliques, sem falar com ninguém.</p>
+                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
                 </div>
               </div>
             </FadeIn>
@@ -2591,7 +2630,6 @@ export function LandingClientJ() {
             <FadeIn delay={80}>
               <div className="rounded-2xl border-2 border-primary-500/50 bg-surface-card p-6 relative flex flex-col h-full shadow-lg shadow-primary-500/10 animate-[pricingGlow_3s_ease-in-out_infinite]">
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-green-500 text-white text-[10px] font-bold rounded-full whitespace-nowrap">Mais escolhido</div>
-                <p className="text-xs text-[#8A8F98] font-medium mb-4">3 meses = hábito formado</p>
                 <h3 className="text-lg font-bold mb-3">Trimestral</h3>
                 <div className="flex items-baseline gap-2 mb-1">
                   <span className="text-3xl font-bold">R$24,90</span>
@@ -2619,7 +2657,7 @@ export function LandingClientJ() {
                     <ArrowRight size={16} className="mr-2" />
                     Começar agora
                   </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Reembolso em até 48h. Sem formulário.</p>
+                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
                 </div>
               </div>
             </FadeIn>
@@ -2628,7 +2666,6 @@ export function LandingClientJ() {
             <FadeIn delay={160}>
               <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-yellow-500 text-black text-[10px] font-bold rounded-full whitespace-nowrap">Melhor valor</div>
-                <p className="text-xs text-[#8A8F98] font-medium mb-4">Pra quem não quer pensar nisso por 1 ano</p>
                 <h3 className="text-lg font-bold mb-3">Anual</h3>
                 <div className="flex items-baseline gap-2 mb-1">
                   <span className="text-3xl font-bold">R$19,90</span>
@@ -2655,7 +2692,7 @@ export function LandingClientJ() {
                     <ArrowRight size={16} className="mr-2" />
                     Começar agora
                   </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Novos usuários vão pagar mais. Esse preço é só pra quem entra agora.</p>
+                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
                 </div>
               </div>
             </FadeIn>
@@ -2705,8 +2742,8 @@ export function LandingClientJ() {
                   Fale com a gente no WhatsApp
                 </a>
                 {" "}ou mande e-mail para{" "}
-                <a href="mailto:tales@lumeonapp.com" className="text-primary-400 hover:text-primary-300 underline underline-offset-2 font-medium">
-                  tales@lumeonapp.com
+                <a href="mailto:suporte@lumeonapp.com" className="text-primary-400 hover:text-primary-300 underline underline-offset-2 font-medium">
+                  suporte@lumeonapp.com
                 </a>
               </p>
             </div>
@@ -2728,24 +2765,12 @@ export function LandingClientJ() {
                 <h3 className="text-xl font-bold">Não gostou? Devolvemos seu dinheiro. Sem drama.</h3>
               </div>
 
-              {/* Block 1 — Monthly trial */}
               <div className="space-y-3 text-left max-w-lg mx-auto mb-5">
-                <div className="p-4 rounded-xl bg-surface-card border border-slate-700/40">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Gift size={16} className="text-primary-400 shrink-0" />
-                    <p className="text-sm font-semibold">Plano Mensal — 7 dias grátis</p>
-                  </div>
-                  <p className="text-sm text-[#8A8F98] leading-relaxed">Seu cartão reserva o acesso completo. Durante 7 dias, zero cobrança. Cancele a qualquer momento antes do 7º dia e não paga nada.</p>
-                  <p className="text-sm text-white font-medium mt-2">Para cancelar: Perfil &rarr; Configurações &rarr; Assinatura &rarr; Cancelar.</p>
-                  <p className="text-xs text-[#8A8F98] mt-1">Feito em 2 cliques, sem precisar falar com suporte. Ou mande mensagem no WhatsApp: +55 11 94088-7781.</p>
-                  <p className="text-xs text-primary-400 mt-2 font-medium">Por que fazemos isso? Porque quem usa o Lumeon por 7 dias não quer sair.</p>
-                </div>
-
-                {/* Block 2 — Quarterly/Annual */}
+                {/* Block — Guarantee */}
                 <div className="p-4 rounded-xl bg-surface-card border border-slate-700/40">
                   <div className="flex items-center gap-2 mb-2">
                     <ShieldCheck size={16} className="text-green-400 shrink-0" />
-                    <p className="text-sm font-semibold">Trimestral e Anual — 14 dias de garantia</p>
+                    <p className="text-sm font-semibold">Mensal, Trimestral e Anual — 14 dias de garantia</p>
                   </div>
                   <p className="text-sm text-[#8A8F98] leading-relaxed">14 dias completos após a compra. Pediu reembolso até o 14º dia: devolvemos em 48h. Sem formulário, sem justificativa, sem burocracia.</p>
                 </div>
@@ -2757,14 +2782,6 @@ export function LandingClientJ() {
               </div>
 
               {/* Block 3 — Security (separate) */}
-              <div className="mt-5 pt-5 border-t border-green-500/20">
-                <p className="text-xs text-[#8A8F98] text-center font-semibold uppercase tracking-wider mb-3">Segurança</p>
-                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#8A8F98]">
-                  <span className="flex items-center gap-1.5"><Lock size={12} className="text-green-400" /> SSL/HTTPS</span>
-                  <span className="flex items-center gap-1.5"><Shield size={12} className="text-green-400" /> Dados criptografados</span>
-                  <span className="flex items-center gap-1.5"><KeyRound size={12} className="text-green-400" /> Pluggy read-only (Banco Central)</span>
-                </div>
-              </div>
             </div>
           </FadeIn>
         </div>
@@ -2827,11 +2844,15 @@ export function LandingClientJ() {
               },
               {
                 q: "Como falo com voces se tiver duvida?",
-                a: "WhatsApp: +55 11 94088-7781 (mesmo numero da Lu). E-mail: tales@lumeonapp.com. Respondemos em horario comercial, geralmente em menos de 2 horas. Se preferir, use o botao verde no canto inferior direito desta pagina."
+                a: "WhatsApp: +55 11 94088-7781 (número do fundador). E-mail: suporte@lumeonapp.com. Respondemos em horário comercial, geralmente em menos de 2 horas."
               },
               {
                 q: "Nao quero obsessao com comida.",
                 a: "O modulo de nutricao do Lumeon foi pensado para dar nocao, nao culpa. Voce nao precisa registrar todas as refeicoes, nao precisa pesar alimentos, e a IA nao moraliza escolhas. E uma ferramenta de clareza: te mostra um panorama geral para voce tomar decisoes melhores, no seu ritmo. Se um dia voce nao registrar nada, nao acontece nada."
+              },
+              {
+                q: "Como peço reembolso?",
+                a: "Simples! Envie uma mensagem no WhatsApp: +55 11 94088-7781 ou mande um e-mail para suporte@lumeonapp.com pedindo o reembolso. Devolvemos em até 48h, sem perguntas e sem burocracia."
               },
             ].map(({ q, a }, i) => (
               <FadeIn key={i} delay={i * 30}>

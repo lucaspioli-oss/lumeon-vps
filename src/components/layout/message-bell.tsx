@@ -8,6 +8,7 @@ export function MessageBell() {
   const router = useRouter();
   const [messageCount, setMessageCount] = useState(0);
 
+  // Initial fetch on mount
   const fetchCount = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications/unread-count");
@@ -20,8 +21,14 @@ export function MessageBell() {
 
   useEffect(() => {
     fetchCount();
-    const interval = setInterval(fetchCount, 30000);
-    return () => clearInterval(interval);
+
+    // Listen to NotificationBell's shared polling instead of polling independently
+    const handleUpdate = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      setMessageCount(detail?.messages ?? 0);
+    };
+    window.addEventListener("unread-counts-updated", handleUpdate);
+    return () => window.removeEventListener("unread-counts-updated", handleUpdate);
   }, [fetchCount]);
 
   return (

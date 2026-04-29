@@ -1,0 +1,12 @@
+{
+  "timestamp": "20260317_031505",
+  "page_url": "https://lumeonapp.com/",
+  "gpt_analysis": {
+    "error": "Expecting value: line 1 column 1 (char 0)",
+    "model": "gpt-5.4"
+  },
+  "gemini_analysis": {
+    "error": "HTTP Error 429: Too Many Requests",
+    "model": "gemini-3.1-pro-preview"
+  }
+}

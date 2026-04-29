@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { CreditCard, Check, Sparkles, ArrowRight, Zap, Clock } from "lucide-react";
+import { CreditCard, Check, Sparkles, ArrowRight, Zap, Clock, MessageCircle, XCircle } from "lucide-react";
 
 type PlanStatus = {
   plan: string | null;
@@ -45,6 +45,8 @@ export default function AssinaturaPage() {
   const [portalLoading, setPortalLoading] = useState(false);
   const [waitingActivation, setWaitingActivation] = useState(isCheckoutSuccess);
   const [upgradeSuccess, setUpgradeSuccess] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval>>();
 
   const fetchStatus = useCallback(() =>
@@ -55,6 +57,11 @@ export default function AssinaturaPage() {
   []);
 
   useEffect(() => {
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((s) => setUserEmail(s?.user?.email ?? null))
+      .catch(() => {});
+
     fetchStatus().finally(() => setLoading(false));
 
     if (isCheckoutSuccess) {
@@ -355,14 +362,13 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        {/* Gerenciar assinatura ativa */}
-        {isActive && !isTrialing && (
+        {/* Cancelar assinatura (orientação via WhatsApp) */}
+        {isActive && (
           <button
-            onClick={handlePortal}
-            disabled={portalLoading}
-            className="w-full mb-4 py-3 px-4 rounded-xl bg-surface-card border border-slate-700/60 text-[#8A8F98] text-sm hover:border-slate-600 hover:text-white transition-colors disabled:opacity-50"
+            onClick={() => setShowCancelModal(true)}
+            className="w-full mb-4 py-3 px-4 rounded-xl bg-surface-card border border-slate-700/60 text-[#8A8F98] text-sm hover:border-slate-600 hover:text-white transition-colors"
           >
-            {portalLoading ? "Abrindo..." : "Gerenciar assinatura / cancelar"}
+            Cancelar assinatura
           </button>
         )}
 
@@ -377,6 +383,55 @@ export default function AssinaturaPage() {
           </button>
         </div>
       </div>
+
+      {/* ── Modal de Cancelamento ── */}
+      {showCancelModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setShowCancelModal(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-surface-card border border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-center space-y-2">
+              <div className="mx-auto w-12 h-12 rounded-full bg-red-500/15 flex items-center justify-center">
+                <XCircle className="w-6 h-6 text-red-400" />
+              </div>
+              <h3 className="text-base font-semibold text-zinc-100">Cancelar assinatura</h3>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Para cancelar, envie uma mensagem no WhatsApp do suporte informando o e-mail da sua conta.
+              </p>
+            </div>
+
+            {userEmail && (
+              <div className="rounded-xl bg-zinc-800/50 border border-zinc-700/40 px-3 py-2.5">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-500 mb-0.5">E-mail da sua conta</p>
+                <p className="text-sm font-medium text-zinc-100 break-all">{userEmail}</p>
+              </div>
+            )}
+
+            <a
+              href={`https://wa.me/5511940887781?text=${encodeURIComponent(
+                `Olá! Gostaria de cancelar minha assinatura do Lumeon.\nE-mail da conta: ${userEmail ?? ""}`,
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Abrir WhatsApp do suporte
+            </a>
+
+            <button
+              onClick={() => setShowCancelModal(false)}
+              className="w-full py-2.5 rounded-xl bg-zinc-800/60 border border-zinc-700/50 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-600 transition-colors"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

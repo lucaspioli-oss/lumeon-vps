@@ -5,8 +5,9 @@ import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Save, Droplet, Sparkles, Eye, EyeOff, Flame, Landmark, TrendingUp, Sun, Moon, Palette as PaletteIcon, Volume2, Play, MessageSquare, Bell, Clock, CheckCircle2, AlertTriangle, CalendarDays, ListChecks, Send, MoonStar, Pill, CircleAlert, Sunrise, BellRing, User, Mail, Lock, Pencil, Check, X, Globe, CreditCard, ExternalLink, Bug } from "lucide-react";
+import { Save, Droplet, Sparkles, Eye, EyeOff, Flame, Landmark, TrendingUp, Sun, Moon, Palette as PaletteIcon, Volume2, Play, MessageSquare, Bell, Clock, CheckCircle2, AlertTriangle, CalendarDays, ListChecks, Send, MoonStar, Pill, CircleAlert, Sunrise, BellRing, User, Mail, Lock, Pencil, Check, X, Globe, CreditCard, ExternalLink, Bug, Upload } from "lucide-react";
 import { BugReportModal } from "@/components/bug-report/bug-report-modal";
+import { ImportModal } from "@/components/import/import-modal";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 import { useRouter } from "next/navigation";
 import { useTheme, type Palette } from "@/contexts/theme-context";
@@ -98,9 +99,10 @@ export default function SettingsPage() {
   const [usernameChecking, setUsernameChecking] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   // Plan / billing
-  const [planData, setPlanData] = useState<{ plan: string | null; planStatus: string | null; planExpiresAt: string | null } | null>(null);
+  const [planData, setPlanData] = useState<{ plan: string | null; planStatus: string | null; planExpiresAt: string | null; canceledRenewal: boolean } | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [bugReportOpen, setBugReportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const usernameCheckRef = useRef<NodeJS.Timeout | null>(null);
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
@@ -171,7 +173,7 @@ export default function SettingsPage() {
       setAccountEmail(profileData.email || "");
       setAccountUsername(profileData.username || "");
       setProfilePublic(!!profileData.profilePublic);
-      setPlanData({ plan: profileData.plan || null, planStatus: profileData.planStatus || null, planExpiresAt: profileData.planExpiresAt || null });
+      setPlanData({ plan: profileData.plan || null, planStatus: profileData.planStatus || null, planExpiresAt: profileData.planExpiresAt || null, canceledRenewal: !!profileData.canceledRenewal });
       setMealPlanDismissed(!!settingsData.mealPlanDismissed);
       setMacrosDismissed(!!settingsData.macrosDismissed);
       setOpenFinanceEnabled(!!settingsData.openFinanceEnabled);
@@ -1618,18 +1620,22 @@ export default function SettingsPage() {
             </div>
           ) : planData?.planStatus === "active" && planData.plan ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-green-500/10 border border-green-500/20">
+              <div className={`flex items-center justify-between p-3 rounded-xl border ${planData.canceledRenewal ? "bg-amber-500/10 border-amber-500/20" : "bg-green-500/10 border-green-500/20"}`}>
                 <div>
-                  <p className="text-sm font-medium text-green-400">
+                  <p className={`text-sm font-medium ${planData.canceledRenewal ? "text-amber-400" : "text-green-400"}`}>
                     Lumeon Pro — {planData.plan === "monthly" ? "Mensal" : planData.plan === "quarterly" ? "Trimestral" : "Anual"}
                   </p>
                   {planData.planExpiresAt && (
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Renova em {new Date(planData.planExpiresAt).toLocaleDateString("pt-BR")}
+                      {planData.canceledRenewal
+                        ? `Renovação cancelada — acesso até ${new Date(planData.planExpiresAt).toLocaleDateString("pt-BR")}`
+                        : `Renova em ${new Date(planData.planExpiresAt).toLocaleDateString("pt-BR")}`}
                     </p>
                   )}
                 </div>
-                <span className="text-xs px-2 py-1 rounded-full bg-green-500/20 text-green-400 font-medium">Ativo</span>
+                <span className={`text-xs px-2 py-1 rounded-full font-medium ${planData.canceledRenewal ? "bg-amber-500/20 text-amber-400" : "bg-green-500/20 text-green-400"}`}>
+                  {planData.canceledRenewal ? "Cancelada" : "Ativo"}
+                </span>
               </div>
               <Button
                 variant="secondary"
@@ -1724,6 +1730,21 @@ export default function SettingsPage() {
           </div>
         </Card>
         <BugReportModal isOpen={bugReportOpen} onClose={() => setBugReportOpen(false)} />
+
+        {/* Importar dados */}
+        <Card className="p-6 mt-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">Importar dados</h3>
+              <p className="text-xs text-zinc-500 mt-1">Importe dados de planilhas, Notion ou outros apps</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)} className="gap-1.5 text-primary-400 border-primary-500/30 hover:bg-primary-500/10">
+              <Upload className="w-3.5 h-3.5" />
+              Importar
+            </Button>
+          </div>
+        </Card>
+        <ImportModal isOpen={importOpen} onClose={() => setImportOpen(false)} />
       </main>
     </>
   );

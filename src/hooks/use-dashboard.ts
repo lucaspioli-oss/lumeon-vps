@@ -38,6 +38,7 @@ export function useDashboard() {
   const [habits, setHabits] = useState<HabitWithProgress[]>([]);
   const [tasksToday, setTasksToday] = useState<Task[]>([]);
   const [tasksYesterday, setTasksYesterday] = useState<Task[]>([]);
+  const [taskDateFilter, setTaskDateFilter] = useState<string | null>(null); // null = hoje
   const [stats, setStats] = useState<UserStats | null>(null);
   const [day, setDay] = useState<Day | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -81,7 +82,7 @@ export function useDashboard() {
   const [userName, setUserName] = useState<string | null>(null);
   const [userImage, setUserImage] = useState<string | null>(null);
   const [completionsToday, setCompletionsToday] = useState<Completion[]>([]);
-  const [whatsappVerified, setWhatsappVerified] = useState(true);
+  const [whatsappVerified, setWhatsappVerified] = useState<boolean | null>(null);
   const [wppBannerDismissed, setWppBannerDismissed] = useState(true);
 
   // Check WhatsApp banner dismiss state
@@ -136,7 +137,7 @@ export function useDashboard() {
     processedDashRef.current = sig;
 
     setHabits(dashData.habits ?? []);
-    setTasksToday(dashData.tasksToday ?? []);
+    if (!taskDateFilter) setTasksToday(dashData.tasksToday ?? []);
     setTasksYesterday(dashData.tasksYesterday ?? []);
     setStats(dashData.stats ?? null);
     setDay(dashData.day ?? null);
@@ -147,7 +148,16 @@ export function useDashboard() {
     if (dashData.whatsappVerified !== undefined) setWhatsappVerified(dashData.whatsappVerified);
     setLoading(false);
     lastLoadRef.current = Date.now();
-  }, [dashData]);
+  }, [dashData, taskDateFilter]);
+
+  // Fetch tarefas de outra data quando taskDateFilter muda
+  useEffect(() => {
+    if (!taskDateFilter) return;
+    fetch(`/api/tasks?date=${taskDateFilter}`)
+      .then(r => r.json())
+      .then(tasks => { if (Array.isArray(tasks)) setTasksToday(tasks); })
+      .catch(() => {});
+  }, [taskDateFilter]);
 
   // Process room data from SWR
   useEffect(() => {
@@ -202,7 +212,9 @@ export function useDashboard() {
   // Poll para detectar mudanças externas (WhatsApp bot)
   useEffect(() => {
     let lastVersion = -1;
-    const interval = setInterval(async () => {
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const poll = async () => {
       try {
         const res = await fetch("/api/sync/version");
         if (!res.ok) return;
@@ -212,8 +224,37 @@ export function useDashboard() {
         }
         lastVersion = version;
       } catch {}
-    }, 30_000);
-    return () => clearInterval(interval);
+    };
+
+    const startPolling = () => {
+      if (!intervalId) {
+        poll();
+        intervalId = setInterval(poll, 60_000);
+      }
+    };
+
+    const stopPolling = () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    startPolling();
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [loadData]);
 
   // Sincroniza quando ação por voz é completada
@@ -231,7 +272,21 @@ export function useDashboard() {
       loadData();
     };
     window.addEventListener("voice-action-complete", handler);
-    return () => window.removeEventListener("voice-action-complete", handler);
+    // Also listen for bulk refresh after all voice actions complete
+    const bulkHandler = () => {
+      setMealRefreshKey((k) => k + 1);
+      setWaterRefreshKey((k) => k + 1);
+      setReminderRefreshKey((k) => k + 1);
+      setEventRefreshKey((k) => k + 1);
+      setFinanceRefreshKey((k) => k + 1);
+      setMacrosRefreshKey((k) => k + 1);
+      loadData();
+    };
+    window.addEventListener("voice-action-complete-all", bulkHandler);
+    return () => {
+      window.removeEventListener("voice-action-complete", handler);
+      window.removeEventListener("voice-action-complete-all", bulkHandler);
+    };
   }, [loadData]);
 
   // Refresca quando volta pra aba home — só se dados estiverem stale (>5 min)
@@ -646,7 +701,9 @@ export function useDashboard() {
     }
   };
 
-  const showWppBanner = !whatsappVerified && !wppBannerDismissed;
+  // Always show reconnect banner if WA was disconnected (ignore dismiss)
+  // Only show after data loaded (whatsappVerified !== null)
+  const showWppBanner = whatsappVerified === false;
   const dismissWppBanner = () => {
     localStorage.setItem("lumeon:wpp-banner-dismissed", String(Date.now()));
     setWppBannerDismissed(true);
@@ -695,6 +752,7 @@ export function useDashboard() {
   return {
     // State
     habits, tasksToday, tasksYesterday, stats, day, toasts, loading, today, todayDisplay,
+    taskDateFilter, setTaskDateFilter,
     isTransactionFormOpen, financeRefreshKey, financeDrillDown,
     isMealFormOpen, mealRefreshKey,
     isTaskFormOpen, taskViewMode, taskRefreshKey,

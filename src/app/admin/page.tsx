@@ -31,6 +31,7 @@ import {
   Bug,
   Mail,
   WifiOff,
+  Headphones,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -522,6 +523,7 @@ export default function AdminPage() {
   const [showAiCosts, setShowAiCosts] = useState(false);
   const [unreadEmailCount, setUnreadEmailCount] = useState(0);
   const [bugCount, setBugCount] = useState(0);
+  const [suporteCount, setSuporteCount] = useState(0);
   const [waDisconnected, setWaDisconnected] = useState<{ main: boolean; poolDown: string[] } | null>(null);
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -536,6 +538,10 @@ export default function AdminPage() {
     fetch("/api/admin/client-errors")
       .then(r => r.json())
       .then(d => setBugCount(d.total || 0))
+      .catch(() => {});
+    fetch("/api/admin/suporte")
+      .then(r => r.json())
+      .then(d => setSuporteCount(d.summary?.suporteAberto || 0))
       .catch(() => {});
     // WhatsApp connection status check
     const checkWaStatus = () => {
@@ -762,6 +768,18 @@ export default function AdminPage() {
           >
             <Monitor className="w-3.5 h-3.5" />
             Renders
+          </Link>
+          <Link
+            href="/admin/suporte"
+            className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-colors text-xs font-medium"
+          >
+            <Headphones className="w-3.5 h-3.5" />
+            Suporte
+            {suporteCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-primary-500 text-white text-[10px] font-bold px-1">
+                {suporteCount > 99 ? "99+" : suporteCount}
+              </span>
+            )}
           </Link>
           <Link
             href="/admin/bug-reports"

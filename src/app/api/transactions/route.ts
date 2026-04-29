@@ -60,8 +60,14 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { type, amount, note, categoryId } = body;
-    // SEGURANÇA: Ignora data do cliente, usa data do servidor
-    const date = getServerDate();
+    // Permite data retroativa (não no futuro)
+    const today = getServerDate();
+    let date = today;
+    if (typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)) {
+      if (body.date <= today) {
+        date = body.date;
+      }
+    }
 
     // Validação básica
     if (!type || !amount || !categoryId) {

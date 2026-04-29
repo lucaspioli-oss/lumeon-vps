@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { REWARDS } from "@/lib/constants";
+import { DEFAULT_CATEGORIES, REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
@@ -13,7 +13,7 @@ interface ImportTransaction {
   description: string;
   amount: number;
   type: "income" | "expense";
-  categoryId: string;
+  categoryId?: string | null;
 }
 
 export async function POST(req: Request) {
@@ -41,30 +41,53 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Máximo de ${MAX_TRANSACTIONS} transações por importação` }, { status: 400 });
   }
 
-  // Validate all categoryIds belong to the user
-  const categoryIds = [...new Set(transactions.map((t) => t.categoryId))];
-  const userCategories = await prisma.category.findMany({
-    where: { userId, id: { in: categoryIds } },
-    select: { id: true },
+  // Garante que o usuário tenha pelo menos as categorias padrão (importação não pode falhar
+  // por usuário novo / categorias não carregadas no front).
+  let userCategories = await prisma.category.findMany({
+    where: { userId },
+    select: { id: true, name: true, isDefault: true },
   });
-  const validCategoryIds = new Set(userCategories.map((c) => c.id));
 
-  const invalidCategories = categoryIds.filter((id) => !validCategoryIds.has(id));
-  if (invalidCategories.length > 0) {
-    return NextResponse.json({ error: "Categorias inválidas detectadas" }, { status: 400 });
+  if (userCategories.length === 0) {
+    await prisma.category.createMany({
+      data: DEFAULT_CATEGORIES.map((cat) => ({
+        name: cat.name,
+        emoji: cat.emoji,
+        color: cat.color,
+        isDefault: true,
+        userId,
+      })),
+    });
+    userCategories = await prisma.category.findMany({
+      where: { userId },
+      select: { id: true, name: true, isDefault: true },
+    });
+  }
+
+  const validCategoryIds = new Set(userCategories.map((c) => c.id));
+  const fallbackCategory =
+    userCategories.find((c) => c.name.toLowerCase().includes("outro")) ?? userCategories[0];
+
+  if (!fallbackCategory) {
+    // Falha defensiva — não deveria acontecer após o seed acima.
+    return NextResponse.json({ error: "Não foi possível resolver categorias do usuário" }, { status: 500 });
   }
 
   try {
-    // Bulk create transactions
+    // Bulk create — substitui categoryId inválido/vazio pelo fallback.
     const result = await prisma.transaction.createMany({
-      data: transactions.map((t) => ({
-        type: t.type,
-        amount: t.amount,
-        date: t.date,
-        note: t.description,
-        categoryId: t.categoryId,
-        userId,
-      })),
+      data: transactions.map((t) => {
+        const categoryId =
+          t.categoryId && validCategoryIds.has(t.categoryId) ? t.categoryId : fallbackCategory.id;
+        return {
+          type: t.type,
+          amount: t.amount,
+          date: t.date,
+          note: t.description,
+          categoryId,
+          userId,
+        };
+      }),
     });
 
     // Award XP: 2 per transaction, capped at 20

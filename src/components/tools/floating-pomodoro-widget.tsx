@@ -62,7 +62,7 @@ export function FloatingPomodoroWidget() {
   const isRest = workTimer.mode === "rest";
 
   return (
-    <div className="fixed bottom-24 lg:bottom-20 right-4 z-[45] flex flex-col gap-2 animate-slide-in-right">
+    <div className="fixed bottom-36 lg:bottom-32 right-4 z-[45] flex flex-col gap-2 animate-slide-in-right">
       {/* Pomodoro widget */}
       {showPomodoro && (
         <div

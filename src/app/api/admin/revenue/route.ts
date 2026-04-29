@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 import { auth } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
+import { getCacheEntry, setCacheEntry } from "@/lib/admin-revenue-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -12,14 +13,16 @@ const PLAN_INVOICE_BRL = { monthly: 29.9, quarterly: 74.9, annual: 238.8 };
 const STRIPE_FEE_PCT = 0.034;
 const STRIPE_FEE_FIXED = 0.6;
 
-export async function GET(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.email || !isAdmin(session.user.email)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+// Cache stale-while-revalidate (SWR) persistido em DB (AdminConfig).
+// FRESH: retorna direto sem revalidar.
+// STALE: retorna direto + dispara revalidação em background.
+// O dado é o mesmo para todos os admins, então o cache key é global (sem userId).
+// Persistir em DB sobrevive a restarts e ao blue/green deploy.
+const FRESH_TTL_MS = 5 * 60 * 1000;        // 5 min — frescura para uso ativo
+const STALE_TTL_MS = 24 * 60 * 60 * 1000;  // 24 h — sempre serve algo enquanto revalida
+const inflightRefreshes = new Map<string, Promise<unknown>>();
 
-  const { searchParams } = new URL(request.url);
-
+async function computeRevenue(searchParams: URLSearchParams) {
   // Suporta ?since=YYYY-MM-DD&until=YYYY-MM-DD OU ?days=N (legado)
   const sinceParam = searchParams.get("since");
   const untilParam = searchParams.get("until");
@@ -512,6 +515,98 @@ export async function GET(request: NextRequest) {
   // CAC histórico: total gasto ads / total pagantes histórico (inclui churned fora do DB)
   const cacAllTime = allTimePaidTotal > 0 && allTimeAdSpendWithTax > 0
     ? allTimeAdSpendWithTax / allTimePaidTotal : null;
+
+  // ── Churn REAL (baseado em quem realmente pagou via Stripe) ──────
+  // Busca em paralelo: paginação de todos charges succeeded + disputes (com charge expandido)
+  let allChargesForChurn: { customer: string | null; created: number }[] = [];
+  let disputeCustomerIds = new Set<string>();
+
+  const allChargesPromise = (async () => {
+    const out: { customer: string | null; created: number }[] = [];
+    let hasMore = true;
+    let startAfter: string | undefined;
+    while (hasMore) {
+      const batch = await stripe.charges.list({
+        limit: 100,
+        ...(startAfter ? { starting_after: startAfter } : {}),
+      });
+      out.push(
+        ...batch.data
+          .filter(c => c.status === "succeeded")
+          .map(c => ({ customer: c.customer as string | null, created: c.created }))
+      );
+      hasMore = batch.has_more;
+      if (batch.data.length > 0) startAfter = batch.data[batch.data.length - 1].id;
+    }
+    return out;
+  })().catch((e) => {
+    console.error("[revenue] Failed to fetch charges for churn:", e);
+    return [] as { customer: string | null; created: number }[];
+  });
+
+  // expand: ["data.charge"] elimina a serialização de stripe.charges.retrieve por dispute
+  const disputesPromise = stripe.disputes.list({ limit: 100, expand: ["data.charge"] })
+    .then(res => {
+      const ids = new Set<string>();
+      for (const d of res.data) {
+        if (d.status === "won") continue; // lost, under_review, needs_response = churn
+        const charge = typeof d.charge === "string" ? null : d.charge;
+        if (charge?.customer) ids.add(charge.customer as string);
+      }
+      return ids;
+    })
+    .catch((e) => {
+      console.error("[revenue] Failed to fetch disputes:", e);
+      return new Set<string>();
+    });
+
+  [allChargesForChurn, disputeCustomerIds] = await Promise.all([allChargesPromise, disputesPromise]);
+  const paidCustomerIds = new Set(allChargesForChurn.map(c => c.customer).filter(Boolean) as string[]);
+
+  // Usuários que realmente pagaram E saíram (refunded/disputed)
+  const churnedPaidUsers = await prisma.user.findMany({
+    where: {
+      stripeCustomerId: { not: null },
+      planStatus: { in: ["refunded", "disputed"] },
+      ...EXCL_ADMIN,
+    },
+    select: { stripeCustomerId: true },
+  });
+  const realChurnedCount = churnedPaidUsers.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
+
+  // Cancelaram renovação (vão sair) + dispute ativo no Stripe
+  const canceledRenewalPaid = await prisma.user.findMany({
+    where: {
+      stripeCustomerId: { not: null },
+      canceledRenewal: true,
+      ...EXCL_ADMIN,
+    },
+    select: { stripeCustomerId: true },
+  });
+  const canceledRenewalPaidCount = canceledRenewalPaid.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
+
+  // Disputes que não estão como refunded/disputed no DB (ex: under_review ainda active)
+  const dbChurnedCustomerSet = new Set(churnedPaidUsers.map(u => u.stripeCustomerId!));
+  const canceledRenewalSet = new Set(canceledRenewalPaid.map(u => u.stripeCustomerId!));
+  const disputeOnlyCount = [...disputeCustomerIds].filter(
+    id => !dbChurnedCustomerSet.has(id) && !canceledRenewalSet.has(id)
+  ).length;
+
+  // Total de pagantes reais (quem teve charge succeeded)
+  const allUsersWithStripe = await prisma.user.findMany({
+    where: { stripeCustomerId: { not: null }, ...EXCL_ADMIN },
+    select: { stripeCustomerId: true },
+  });
+  const totalRealPaid = allUsersWithStripe.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
+
+  const totalRealChurn = realChurnedCount + canceledRenewalPaidCount + disputeOnlyCount;
+  const realChurnRate = totalRealPaid > 0 ? totalRealChurn / totalRealPaid : 0;
+  const realChurnPct = Math.round(realChurnRate * 1000) / 10;
+
+  // Vida média do cliente = 1 / churn rate
+  const avgLifetimeMonths = realChurnRate > 0 ? Math.round(1 / realChurnRate * 10) / 10 : null;
+
+  // Churn antigo (para manter compatibilidade nos cenários)
   const churned = effectiveTotalCanceled + effectiveTotalRefunded;
   const churnRateCumulative = allTimePaidTotal > 0 ? churned / allTimePaidTotal : 0;
 
@@ -541,15 +636,75 @@ export async function GET(request: NextRequest) {
     return { ...s, ltv, avgMonths, ltvCac, cacIdeal, paybackIdeal };
   });
 
-  // LTV estimado fixado em 20% churn (cenário "Realista" — mais honesto que dividir churn histórico por 12)
-  const ltvEst = arpu > 0 ? Math.round(arpu / 0.20 * 100) / 100 : null;
+  // LTV estimado com churn REAL (baseado em pagantes que realmente saíram)
+  const effectiveChurnForLtv = realChurnRate > 0 ? realChurnRate : 0.20; // fallback 20% se sem dados
+  const ltvEst = arpu > 0 ? Math.round(arpu / effectiveChurnForLtv * 100) / 100 : null;
   const ltvCacRatio = ltvEst != null && cacAllTime != null && cacAllTime > 0
     ? Math.round(ltvEst / cacAllTime * 10) / 10 : null;
 
-  // CAC ideal para LTV:CAC ≥ 3x (baseado no LTV@20%)
+  // CAC ideal para LTV:CAC ≥ 3x (baseado no LTV com churn real)
   const cacIdeal = ltvEst != null ? Math.round(ltvEst / 3 * 100) / 100 : null;
   // Payback com CAC ideal
   const paybackIdeal = cacIdeal != null && arpu > 0 ? Math.round(cacIdeal / arpu * 10) / 10 : null;
+
+  // ── CAC histórico (série all-time cumulativa, independente do filtro) ──
+  // Primeiro charge por customer (data em que cada pagante começou a pagar)
+  const firstChargeByCustomer = new Map<string, number>();
+  for (const ch of allChargesForChurn) {
+    if (!ch.customer) continue;
+    const prev = firstChargeByCustomer.get(ch.customer);
+    if (prev == null || ch.created < prev) firstChargeByCustomer.set(ch.customer, ch.created);
+  }
+
+  // AdSpend all-time por dia (ignora filtro de período)
+  const allAdSpendRows = await prisma.adSpend.findMany({
+    orderBy: { date: "asc" },
+    select: { date: true, amountBrl: true },
+  });
+  const adByDayAll = new Map<string, number>();
+  for (const a of allAdSpendRows) {
+    const key = a.date.toISOString().slice(0, 10);
+    adByDayAll.set(key, (adByDayAll.get(key) || 0) + a.amountBrl);
+  }
+
+  // Pagantes all-time (mesmo critério de cacAllTime — coerência entre card e gráfico)
+  const allPaidUsersForHistory = await prisma.user.findMany({
+    where: PAID_EVER_FILTER,
+    select: { stripeCustomerId: true },
+  });
+  const newPayersByDay = new Map<string, number>();
+  for (const u of allPaidUsersForHistory) {
+    if (!u.stripeCustomerId) continue;
+    const ts = firstChargeByCustomer.get(u.stripeCustomerId);
+    if (ts == null) continue;
+    const key = toBRT(new Date(ts * 1000));
+    newPayersByDay.set(key, (newPayersByDay.get(key) || 0) + 1);
+  }
+
+  // Série cumulativa desde o primeiro evento (ad ou pagante) até hoje
+  const cacHistory: { date: string; cumAds: number; cumSubs: number; cac: number | null }[] = [];
+  const historyKeys = [...new Set([...adByDayAll.keys(), ...newPayersByDay.keys()])].sort();
+  if (historyKeys.length > 0) {
+    const firstKey = historyKeys[0];
+    const todayKey = toBRT(new Date());
+    let cAds = 0;
+    let cSubs = 0;
+    const cursor = new Date(firstKey + "T12:00:00Z");
+    const endDate = new Date(todayKey + "T12:00:00Z");
+    while (cursor.getTime() <= endDate.getTime()) {
+      const key = cursor.toISOString().slice(0, 10);
+      cAds += adByDayAll.get(key) || 0;
+      cSubs += newPayersByDay.get(key) || 0;
+      const cAdsWithTax = cAds * (1 + metaTaxRate);
+      cacHistory.push({
+        date: key,
+        cumAds: Math.round(cAdsWithTax * 100) / 100,
+        cumSubs: cSubs,
+        cac: cAdsWithTax > 0 && cSubs > 0 ? Math.round((cAdsWithTax / cSubs) * 100) / 100 : null,
+      });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  }
 
   // ── 8. Trial funnel — 100% baseado no Stripe (dedup por email) ──
   // Excluir admins e amigos com acesso manual
@@ -632,7 +787,7 @@ export async function GET(request: NextRequest) {
   const trialByLpOrigin: { origin: string; started: number; inTrial: number; converted: number; canceled: number; conversionRate: number | null }[] = [];
   const trialCohortByWeek: { week: string; started: number; converted: number; inTrial: number; canceled: number; conversionRate: number | null }[] = [];
 
-  return NextResponse.json({
+  const responseBody = {
     // MRR / ARR
     mrr: Math.round(mrr * 100) / 100,
     arr: Math.round(arr * 100) / 100,
@@ -687,11 +842,23 @@ export async function GET(request: NextRequest) {
       paybackPeriod: paybackPeriod != null ? Math.round(paybackPeriod * 10) / 10 : null,
       paybackAllTime: paybackAllTime != null ? Math.round(paybackAllTime * 10) / 10 : null,
       churnRate: Math.round(churnRateCumulative * 1000) / 10,
+      // Churn REAL (baseado em quem pagou e saiu)
+      realChurn: {
+        totalPaid: totalRealPaid,
+        churned: totalRealChurn,
+        refunded: realChurnedCount,
+        canceledRenewal: canceledRenewalPaidCount,
+        disputes: disputeOnlyCount,
+        rate: realChurnPct,
+        avgLifetimeMonths,
+      },
       ltv: ltvEst,
+      ltvChurnUsed: Math.round(effectiveChurnForLtv * 1000) / 10, // % usado no cálculo
       ltvCacRatio,
       cacIdeal,
       paybackIdeal,
       ltvScenarios,
+      history: cacHistory,
     },
     // Trial funnel
     trialFunnel: {
@@ -709,5 +876,71 @@ export async function GET(request: NextRequest) {
       byLpOrigin: trialByLpOrigin,
       cohortByWeek: trialCohortByWeek,
     },
-  });
+  };
+
+  return responseBody;
+}
+
+export async function GET(request: NextRequest) {
+  const session = await auth();
+  if (!session?.user?.email || !isAdmin(session.user.email)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const bypassCache = searchParams.get("nocache") === "1";
+
+  const cacheKey = [...searchParams.entries()]
+    .filter(([k]) => k !== "nocache")
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join("&") || "default";
+
+  const now = Date.now();
+  const hit = bypassCache ? null : await getCacheEntry(cacheKey);
+
+  if (hit) {
+    const age = now - hit.storedAt;
+
+    if (age < FRESH_TTL_MS) {
+      return NextResponse.json(hit.data, { headers: { "x-cache": "HIT" } });
+    }
+
+    if (age < STALE_TTL_MS) {
+      // Stale-while-revalidate: serve cached imediatamente, revalida em background
+      if (!inflightRefreshes.has(cacheKey)) {
+        const refreshPromise = computeRevenue(searchParams)
+          .then(async data => {
+            await setCacheEntry(cacheKey, data);
+            return data;
+          })
+          .catch(e => {
+            console.error("[revenue] Background refresh failed:", e);
+          })
+          .finally(() => {
+            inflightRefreshes.delete(cacheKey);
+          });
+        inflightRefreshes.set(cacheKey, refreshPromise);
+      }
+      return NextResponse.json(hit.data, { headers: { "x-cache": "STALE" } });
+    }
+  }
+
+  // Coalesça inflight para evitar dois clientes dispararem o mesmo cálculo simultaneamente
+  let inflight = inflightRefreshes.get(cacheKey);
+  if (!inflight) {
+    inflight = computeRevenue(searchParams)
+      .then(async data => {
+        await setCacheEntry(cacheKey, data);
+        return data;
+      })
+      .finally(() => {
+        inflightRefreshes.delete(cacheKey);
+      });
+    inflightRefreshes.set(cacheKey, inflight);
+  }
+
+  const data = await inflight;
+
+  return NextResponse.json(data, { headers: { "x-cache": "MISS" } });
 }

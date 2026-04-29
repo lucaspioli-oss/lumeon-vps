@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumeon — Relatório Completo do Produto</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0B0F1A;
+    --card: #0F172A;
+    --elevated: #151D2E;
+    --border: #1E293B;
+    --text: #EDEDED;
+    --text-secondary: #8A8F98;
+    --violet: #8B5CF6;
+    --violet-dim: rgba(139, 92, 246, 0.15);
+    --neon-blue: #00E5FF;
+    --neon-magenta: #FF2E9F;
+    --neon-pink: #FF4FD8;
+    --green: #34D399;
+    --yellow: #FBBF24;
+    --red: #F87171;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  .hero {
+    text-align: center;
+    padding: 80px 24px 60px;
+    background: linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, transparent 100%);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: var(--violet-dim);
+    color: var(--violet);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-bottom: 20px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--violet), var(--neon-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+
+  .hero .tagline {
+    font-size: 1.2rem;
+    color: var(--text-secondary);
+    font-weight: 300;
+    font-style: italic;
+  }
+
+  .hero .updated {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    opacity: 0.6;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  section {
+    padding: 48px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  section:last-child { border-bottom: none; }
+
+  h2 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 24px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  h2 .icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--violet);
+  }
+
+  p {
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+
+  .intro-text {
+    font-size: 1.05rem;
+    line-height: 1.8;
+    color: var(--text-secondary);
+  }
+
+  .intro-text strong { color: var(--text); }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .meta-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .meta-item .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+
+  .meta-item .value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* Module Cards */
+  .module-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .module-card:hover {
+    border-color: var(--violet);
+  }
+
+  .module-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .module-number {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--violet-dim);
+    color: var(--violet);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .module-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .module-card ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .module-card ul li {
+    padding: 4px 0 4px 20px;
+    position: relative;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .module-card ul li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 12px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--violet);
+    opacity: 0.6;
+  }
+
+  .module-card ul li strong { color: var(--text); }
+
+  /* WhatsApp Bot Table */
+  .bot-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+
+  .bot-table th {
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--elevated);
+    color: var(--violet);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--violet-dim);
+  }
+
+  .bot-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  .bot-table td:first-child {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .bot-table tr:hover td { background: rgba(139, 92, 246, 0.04); }
+
+  /* Gamification */
+  .reward-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+
+  .reward-table th {
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--elevated);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  .reward-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  .reward-table td:first-child { color: var(--text); }
+
+  .xp { color: var(--neon-blue); font-weight: 600; }
+  .coins { color: var(--yellow); font-weight: 600; }
+
+  /* Levels */
+  .levels-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0;
+  }
+
+  .level-phase {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+
+  .level-phase.l1 { background: rgba(139, 92, 246, 0.1); color: #A78BFA; }
+  .level-phase.l2 { background: rgba(0, 229, 255, 0.1); color: #00E5FF; }
+  .level-phase.l3 { background: rgba(52, 211, 153, 0.1); color: #34D399; }
+  .level-phase.l4 { background: rgba(251, 191, 36, 0.1); color: #FBBF24; }
+  .level-phase.l5 { background: rgba(255, 46, 159, 0.1); color: #FF2E9F; }
+  .level-phase.l6 { background: rgba(248, 113, 113, 0.1); color: #F87171; }
+
+  /* Stats Grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .stat-number {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--violet), var(--neon-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+  }
+
+  /* Benefits */
+  .benefit-card {
+    display: flex;
+    gap: 16px;
+    padding: 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+
+  .benefit-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--violet), var(--neon-magenta));
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .benefit-content .benefit-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+    font-size: 15px;
+  }
+
+  .benefit-content .benefit-desc {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  /* Highlight box */
+  .highlight-box {
+    background: var(--elevated);
+    border-left: 3px solid var(--violet);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin: 16px 0;
+  }
+
+  .highlight-box p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .highlight-box strong { color: var(--text); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 40px 24px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    opacity: 0.5;
+  }
+
+  @media (max-width: 600px) {
+    .hero { padding: 50px 20px 40px; }
+    section { padding: 32px 0; }
+    .module-card { padding: 18px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-badge">PRODUCT OVERVIEW</div>
+  <h1>Lumeon</h1>
+  <div class="tagline">"Gamifique sua vida, evolua todos os dias"</div>
+  <div class="updated">Atualizado em 20/03/2026</div>
+</div>
+
+<div class="container">
+
+  <!-- O que e -->
+  <section>
+    <h2>O que e o Lumeon?</h2>
+    <p class="intro-text">
+      Lumeon e uma <strong>plataforma gamificada de gestao de vida</strong> que combina tracking de habitos, tarefas, financas, alimentacao, treinos, produtividade e mais — tudo em uma experiencia unificada com XP, moedas, niveis, streaks e conquistas. O app transforma a rotina do usuario em <strong>progressao tangivel</strong>, como um RPG da vida real.
+    </p>
+    <div class="meta-grid">
+      <div class="meta-item">
+        <div class="label">Dominio</div>
+        <div class="value">lumeonapp.com</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Idioma</div>
+        <div class="value">Portugues (pt-BR)</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Tema</div>
+        <div class="value">Cyberpunk Controlled</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Design</div>
+        <div class="value">Mobile-first, Dark</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modulos -->
+  <section>
+    <h2>Modulos e Funcionalidades (17)</h2>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">1</div>
+        <div class="module-title">Habitos</div>
+      </div>
+      <ul>
+        <li>Tracking diario com metas mensais e frequencia configuravel</li>
+        <li>Categorias: <strong>gerais</strong> e <strong>medicamentos</strong> (medicamentos isentos de check-in)</li>
+        <li>Streaks por habito + streak global</li>
+        <li>Escudo de streak (protege de perda, max 2/semana, 10 coins cada)</li>
+        <li>Reordenacao drag-and-drop</li>
+        <li>Analise mensal por IA</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">2</div>
+        <div class="module-title">Sistema do Dia (Day System)</div>
+      </div>
+      <ul>
+        <li>Fluxo de <strong>check-in/check-out</strong> que estrutura a rotina</li>
+        <li>Multiplicador de XP (1.5x) quando o dia esta ativo</li>
+        <li>Analise de padroes de 14 dias com sugestao de horarios</li>
+        <li>Undo de check-in e check-out</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">3</div>
+        <div class="module-title">Financas</div>
+      </div>
+      <ul>
+        <li>Transacoes manuais (receita/despesa) com categorias e graficos</li>
+        <li><strong>Open Finance via Pluggy</strong> — conexao automatica com bancos, cartoes e emprestimos</li>
+        <li>Importacao de extratos (CSV/Excel) com classificacao por IA</li>
+        <li><strong>Analise financeira por IA</strong> — insights de gastos, padroes, sugestoes</li>
+        <li>Lembretes financeiros com vencimento e valor</li>
+        <li>Graficos: donut por categoria, barras receita/despesa, linha de saldo</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">4</div>
+        <div class="module-title">Alimentacao (Meals)</div>
+      </div>
+      <ul>
+        <li>Estimativa nutricional por IA via <strong>foto, texto, codigo de barras ou rotulo</strong></li>
+        <li>Tracking de macronutrientes (calorias, proteinas, carboidratos, gorduras)</li>
+        <li><strong>Planos alimentares gerados por IA</strong> com ajustes e trocas</li>
+        <li>Lista de compras automatica baseada no plano</li>
+        <li>Analise de padroes alimentares por IA</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">5</div>
+        <div class="module-title">Agua</div>
+      </div>
+      <ul>
+        <li>Registro de ingestao diaria em ml</li>
+        <li>Meta configuravel</li>
+        <li>Analytics de tendencias</li>
+        <li>XP por copo + bonus ao atingir meta</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">6</div>
+        <div class="module-title">Tarefas</div>
+      </div>
+      <ul>
+        <li>Prioridade (baixa, media, alta)</li>
+        <li>Subtarefas</li>
+        <li>Tipos: normal, arrastavel e recorrente</li>
+        <li>Drag-and-drop para reordenar</li>
+        <li>Visualizacao por dia e semana (timeline)</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">7</div>
+        <div class="module-title">Produtividade</div>
+      </div>
+      <ul>
+        <li><strong>Pomodoro Timer</strong> — ciclos de foco com pausas configuraveis</li>
+        <li><strong>Cronometro de Trabalho</strong> — mede tempo dedicado</li>
+        <li>Estado persistido no servidor (nao perde ao fechar o app)</li>
+        <li>Widget flutuante do Pomodoro</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">8</div>
+        <div class="module-title">Dashboard Customizavel</div>
+      </div>
+      <ul>
+        <li>Grid de <strong>18+ widgets</strong> reorganizaveis via drag-and-drop</li>
+        <li>Widgets: score diario, insight IA, habitos, foco, timer, treino, quarto, feed de atividade, macros, eventos, streak heatmap, comando de voz</li>
+        <li>Renderizacao local instantanea + sincronizacao assincrona</li>
+        <li>Layout salvo por dispositivo (mobile/desktop)</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">9</div>
+        <div class="module-title">Agenda / Calendario</div>
+      </div>
+      <ul>
+        <li>Eventos locais com recorrencia e categorias por cor</li>
+        <li><strong>Sincronizacao bidirecional com Google Calendar</strong> (OAuth)</li>
+        <li>Visualizacao semanal e mensal</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">10</div>
+        <div class="module-title">Notificacoes via WhatsApp</div>
+      </div>
+      <ul>
+        <li>Verificacao de telefone com OTP</li>
+        <li>Mensagens automaticas: lembrete de check-in/out, habitos pendentes, risco de streak, medicamentos, resumo diario</li>
+        <li>18 toggles de notificacao configuraveis</li>
+      </ul>
+    </div>
+
+    <div class="module-card" style="border-color: var(--green); border-width: 2px;">
+      <div class="module-header">
+        <div class="module-number" style="background: rgba(52, 211, 153, 0.15); color: var(--green);">11</div>
+        <div class="module-title">WhatsApp Bot (Lu) — Canal Bidirecional</div>
+      </div>
+      <p style="margin-bottom: 14px;">O usuario pode <strong>controlar o app inteiro pelo WhatsApp</strong>, via texto ou audio:</p>
+      <table class="bot-table">
+        <thead><tr><th>Categoria</th><th>Acoes disponiveis</th></tr></thead>
+        <tbody>
+          <tr><td>Dia</td><td>Check-in, check-out, desfazer ambos</td></tr>
+          <tr><td>Habitos</td><td>Marcar/desmarcar, criar, editar, excluir, desfazer</td></tr>
+          <tr><td>Tarefas</td><td>Completar, criar, editar, excluir, desfazer</td></tr>
+          <tr><td>Financas</td><td>Registrar receita/despesa, editar, excluir</td></tr>
+          <tr><td>Refeicoes</td><td>Registrar, editar, excluir</td></tr>
+          <tr><td>Agua</td><td>Registrar ingestao, desfazer</td></tr>
+          <tr><td>Lembretes</td><td>Criar, editar, excluir, resolver</td></tr>
+          <tr><td>Agenda</td><td>Criar evento (com recorrencia), editar, excluir</td></tr>
+          <tr><td>Quarto/Loja</td><td>Selecionar personagem, selecionar quarto</td></tr>
+          <tr><td>Navegacao</td><td>Pedir para abrir uma pagina do app</td></tr>
+          <tr><td>Resumo</td><td>Status do dia (habitos, tarefas, streak, XP)</td></tr>
+          <tr><td>Chat</td><td>Conversar livremente com a Lu</td></tr>
+        </tbody>
+      </table>
+      <div class="highlight-box" style="border-left-color: var(--green);">
+        <p><strong>Destaques:</strong> IA (GPT-4.1-nano) extrai multiplas acoes de uma mensagem | Audio via Whisper-1 | Debounce 3s | Confirmacao para exclusoes | Historico de conversa | Check-in automatico | Gamificacao completa via WhatsApp | Sync instantaneo com browser</p>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">12</div>
+        <div class="module-title">Assistente de Voz "Lu" (Browser)</div>
+      </div>
+      <ul>
+        <li>Ativacao por wake word ("Lu") via SpeechRecognition</li>
+        <li>GPT-4o-mini classifica intencao</li>
+        <li>TTS-1 responde com voz sintetizada</li>
+        <li>Custo ~$0.003/interacao | Rate limit: 5/30s + 15/dia</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">13</div>
+        <div class="module-title">Treino (Training)</div>
+      </div>
+      <ul>
+        <li><strong>Academia</strong>: templates de treino, exercicios com series/reps/peso</li>
+        <li>Biblioteca de exercicios (globais + customizados)</li>
+        <li>Records pessoais (PRs) por exercicio</li>
+        <li><strong>Planos de treino gerados por IA</strong> com ajustes</li>
+        <li>Sessoes de cardio (corrida, caminhada, bike, natacao, trilha)</li>
+        <li>Timer de descanso entre series</li>
+        <li>Historico e estatisticas agregadas</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">14</div>
+        <div class="module-title">Territory / PvP</div>
+      </div>
+      <ul>
+        <li>Captura de hexagonos (grid H3) a partir de polylines de atividades</li>
+        <li>Leaderboard por hexagonos capturados</li>
+        <li>Estatisticas de territorio por usuario</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">15</div>
+        <div class="module-title">Quarto 3D / Loja (Room & Store)</div>
+      </div>
+      <ul>
+        <li>Quartos 3D renderizados com <strong>Blender em GPU na nuvem</strong> (RunPod)</li>
+        <li>Personagens animados dentro dos quartos</li>
+        <li>Sistema de raridade: Comum, Raro, Epico, Lendario, Exclusivo</li>
+        <li>Loja com moedas ganhas no app</li>
+        <li>Primeiro quarto e personagem gratis (estilo "starter Pokemon")</li>
+        <li>Visivel no dashboard, perfil e perfil publico</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">16</div>
+        <div class="module-title">Social</div>
+      </div>
+      <ul>
+        <li><strong>Amizades</strong>: enviar/aceitar/recusar solicitacoes, busca por username</li>
+        <li><strong>Mensagens</strong>: conversas privadas com reacoes por emoji</li>
+        <li><strong>Perfil publico</strong>: /u/[username] — badges, nivel, quarto</li>
+        <li><strong>Ranking global</strong>: leaderboard por XP</li>
+      </ul>
+    </div>
+
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-number">17</div>
+        <div class="module-title">Badges (Conquistas)</div>
+      </div>
+      <ul>
+        <li>Sistema de conquistas desbloqueaveis</li>
+        <li>Verificacao automatica de novos badges</li>
+        <li>Exibicao no perfil e perfil publico</li>
+        <li>Modal de desbloqueio com celebracao</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Gamificacao -->
+  <section>
+    <h2>Gamificacao</h2>
+
+    <h3>Recompensas por acao</h3>
+    <table class="reward-table">
+      <thead><tr><th>Acao</th><th>XP</th><th>Coins</th></tr></thead>
+      <tbody>
+        <tr><td>Completar habito</td><td class="xp">+5</td><td>—</td></tr>
+        <tr><td>Todos os habitos do dia</td><td class="xp">+10</td><td class="coins">+2</td></tr>
+        <tr><td>Concluir tarefa</td><td class="xp">+3</td><td>—</td></tr>
+        <tr><td>Registrar refeicao</td><td class="xp">+2</td><td>—</td></tr>
+        <tr><td>Todas as refeicoes</td><td class="xp">+5</td><td class="coins">+1</td></tr>
+        <tr><td>Copo de agua</td><td class="xp">+1</td><td>—</td></tr>
+        <tr><td>Meta de agua atingida</td><td class="xp">+5</td><td class="coins">+1</td></tr>
+        <tr><td>Resolver lembrete</td><td class="xp">+3</td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Niveis (30 + overflow)</h3>
+    <div class="levels-row">
+      <div class="level-phase l1">Inicio (1-5)</div>
+      <div class="level-phase l2">Evolucao (6-10)</div>
+      <div class="level-phase l3">Dominio (11-15)</div>
+      <div class="level-phase l4">Elite (16-20)</div>
+      <div class="level-phase l5">Transcendencia (21-25)</div>
+      <div class="level-phase l6">Supremo (26-30)</div>
+    </div>
+    <div class="highlight-box">
+      <p>Apos nivel 30: <strong>+10.000 XP</strong> cada nivel extra. Level-up inclui modal especial + confetti + som + toast.</p>
+    </div>
+
+    <h3>Streaks</h3>
+    <ul style="list-style: none; padding: 0;">
+      <li style="padding: 6px 0 6px 20px; position: relative; color: var(--text-secondary); font-size: 14px;">
+        <span style="position: absolute; left: 0; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); opacity: 0.6; display: block;"></span>
+        Streak por habito + streak global
+      </li>
+      <li style="padding: 6px 0 6px 20px; position: relative; color: var(--text-secondary); font-size: 14px;">
+        <span style="position: absolute; left: 0; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); opacity: 0.6; display: block;"></span>
+        Escudos compraveis (max 2/semana, 10 coins)
+      </li>
+      <li style="padding: 6px 0 6px 20px; position: relative; color: var(--text-secondary); font-size: 14px;">
+        <span style="position: absolute; left: 0; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); opacity: 0.6; display: block;"></span>
+        Multiplicador de XP baseado no streak global
+      </li>
+    </ul>
+  </section>
+
+  <!-- Pagamentos & Onboarding -->
+  <section>
+    <h2>Pagamentos & Onboarding</h2>
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-title">Stripe</div>
+      </div>
+      <ul>
+        <li>Checkout (embedded e redirect)</li>
+        <li>Assinaturas com upgrade e agendamento</li>
+        <li>Portal do cliente Stripe</li>
+        <li>Webhooks para eventos de pagamento</li>
+        <li>Convites com codigo (InviteToken)</li>
+      </ul>
+    </div>
+    <div class="module-card">
+      <div class="module-header">
+        <div class="module-title">Onboarding</div>
+      </div>
+      <ul>
+        <li>Quiz de preferencias</li>
+        <li>Setup inicial (selecao de features)</li>
+        <li>Escolha de quarto e personagem starter</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Numeros -->
+  <section>
+    <h2>Numeros do App (Marco 2026)</h2>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-number">~200</div>
+        <div class="stat-label">API Routes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">186</div>
+        <div class="stat-label">Componentes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">70</div>
+        <div class="stat-label">Prisma Models</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">56</div>
+        <div class="stat-label">Lib Files</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">47</div>
+        <div class="stat-label">Paginas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">8</div>
+        <div class="stat-label">Custom Hooks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">5</div>
+        <div class="stat-label">Context Providers</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">17</div>
+        <div class="stat-label">Modulos</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Beneficios -->
+  <section>
+    <h2>Beneficios para o Usuario</h2>
+
+    <div class="benefit-card">
+      <div class="benefit-number">1</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Centralizacao</div>
+        <p class="benefit-desc">Habitos, financas, alimentacao, tarefas, treinos, agenda e produtividade em um so lugar</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">2</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Motivacao Constante</div>
+        <p class="benefit-desc">Gamificacao transforma rotina em jogo, mantendo engajamento a longo prazo</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">3</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Inteligencia</div>
+        <p class="benefit-desc">IA analisa financas, estima nutricao por foto, gera planos alimentares e de treino, responde por voz</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">4</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Automacao</div>
+        <p class="benefit-desc">Open Finance puxa dados bancarios, Google Calendar sincroniza, WhatsApp lembra e executa comandos</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">5</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Acessibilidade</div>
+        <p class="benefit-desc">Controle total via WhatsApp (texto ou audio), sem precisar abrir o app</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">6</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Personalizacao</div>
+        <p class="benefit-desc">Dashboard customizavel, quarto 3D unico, personagem, badges</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">7</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Consistencia</div>
+        <p class="benefit-desc">Streaks, escudos, notificacoes e gamificacao incentivam manter a rotina</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">8</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Progressao</div>
+        <p class="benefit-desc">Sistema de niveis, fases e conquistas da sensacao de evolucao continua</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">9</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Social</div>
+        <p class="benefit-desc">Amigos, ranking, mensagens e perfil publico criam accountability</p>
+      </div>
+    </div>
+
+    <div class="benefit-card">
+      <div class="benefit-number">10</div>
+      <div class="benefit-content">
+        <div class="benefit-title">Visao Completa</div>
+        <p class="benefit-desc">Analytics e insights cruzando dados de todos os modulos</p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="footer">
+  Lumeon &copy; 2026 — Documento interno
+</div>
+
+</body>
+</html>

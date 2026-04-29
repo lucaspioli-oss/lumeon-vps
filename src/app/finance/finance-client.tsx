@@ -224,6 +224,13 @@ export default function FinancePage() {
     }
   }, [cachedProfile]);
 
+  // Gera transações recorrentes do mês atual (fire-and-forget, 1x por sessão)
+  useEffect(() => {
+    if (sessionStorage.getItem("recurring_generated")) return;
+    sessionStorage.setItem("recurring_generated", "1");
+    fetch("/api/recurring-transactions/generate", { method: "POST" }).catch(() => {});
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
       let params = `period=${period}`;

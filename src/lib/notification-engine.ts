@@ -60,13 +60,27 @@ function daysAgoStr(n: number): string {
 }
 
 function nowMinutes(): number {
+  // Retorna minutos em BRT (UTC-3)
   const d = new Date();
-  return d.getHours() * 60 + d.getMinutes();
+  const utcH = d.getUTCHours();
+  const utcM = d.getUTCMinutes();
+  const brtMins = (utcH * 60 + utcM) - 180; // UTC - 3h
+  return brtMins < 0 ? brtMins + 1440 : brtMins;
 }
 
 function parseTime(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
+}
+
+// Cria Date pra hoje no horário BRT (UTC-3) — converte minutos BRT pra UTC
+function scheduleBRT(mins: number): Date {
+  const d = new Date();
+  const brtHour = Math.floor(mins / 60);
+  const brtMin = mins % 60;
+  // BRT = UTC-3, então UTC = BRT + 3
+  d.setUTCHours(brtHour + 3, brtMin, 0, 0);
+  return d;
 }
 
 function isInQuietHours(
@@ -239,8 +253,7 @@ async function _scheduleNotificationsForAllUsers() {
     // 1. Check-in reminder: 30min após horário configurado
     if (isCategoryEnabled("check_in_reminder")) {
       const checkInMinutes = parseTime(settings.checkInTime) + 30;
-      const scheduledFor = new Date();
-      scheduledFor.setHours(Math.floor(checkInMinutes / 60), checkInMinutes % 60, 0, 0);
+      const scheduledFor = scheduleBRT(checkInMinutes);
       if (scheduledFor > new Date()) {
         upserts.push({ userId, category: "check_in_reminder", qualifier: "", scheduledFor });
       }
@@ -249,8 +262,7 @@ async function _scheduleNotificationsForAllUsers() {
     // 2. Check-out reminder: 15min após horário configurado
     if (isCategoryEnabled("check_out_reminder")) {
       const checkOutMinutes = parseTime(settings.checkOutTime) + 15;
-      const scheduledFor = new Date();
-      scheduledFor.setHours(Math.floor(checkOutMinutes / 60), checkOutMinutes % 60, 0, 0);
+      const scheduledFor = scheduleBRT(checkOutMinutes);
       if (scheduledFor > new Date()) {
         upserts.push({ userId, category: "check_out_reminder", qualifier: "", scheduledFor });
       }
@@ -272,8 +284,7 @@ async function _scheduleNotificationsForAllUsers() {
           } catch {}
         }
         const mins = parseTime(habit.time);
-        const scheduledFor = new Date();
-        scheduledFor.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+        const scheduledFor = scheduleBRT(mins);
         if (scheduledFor > new Date()) {
           upserts.push({ userId, category: "habit_reminder", qualifier: habit.id, scheduledFor });
         }
@@ -292,8 +303,7 @@ async function _scheduleNotificationsForAllUsers() {
           } catch {}
         }
         const mins = parseTime(med.time);
-        const scheduledFor = new Date();
-        scheduledFor.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+        const scheduledFor = scheduleBRT(mins);
         if (scheduledFor > new Date()) {
           upserts.push({ userId, category: "medicine_reminder", qualifier: med.id, scheduledFor });
         }
@@ -306,8 +316,7 @@ async function _scheduleNotificationsForAllUsers() {
           if ((settings as Record<string, unknown>).notifMedicineFollowup90 === true) followupOffsets.push(90);
           for (const offset of followupOffsets) {
             const followupMins = mins + offset;
-            const followupFor = new Date();
-            followupFor.setHours(Math.floor(followupMins / 60), followupMins % 60, 0, 0);
+            const followupFor = scheduleBRT(followupMins);
             if (followupFor > new Date()) {
               upserts.push({ userId, category: "medicine_followup", qualifier: `${med.id}:${offset}`, scheduledFor: followupFor });
             }
@@ -320,8 +329,7 @@ async function _scheduleNotificationsForAllUsers() {
     if (isCategoryEnabled("reminder_due")) {
       const userReminders = remindersByUser.get(userId) || [];
       for (const reminder of userReminders) {
-        const scheduledFor = new Date();
-        scheduledFor.setHours(9, 0, 0, 0);
+        const scheduledFor = scheduleBRT(9 * 60); // 09:00 BRT
         if (scheduledFor > new Date()) {
           upserts.push({ userId, category: "reminder_due", qualifier: reminder.id, scheduledFor });
         }
@@ -331,13 +339,12 @@ async function _scheduleNotificationsForAllUsers() {
     // 5. Daily summary: checkOutTime + 30min (personalizado por usuário)
     if (isCategoryEnabled("daily_summary")) {
       const summaryMins = parseTime(settings.checkOutTime) + 30;
-      const scheduledFor = new Date();
+      let scheduledFor: Date;
       if (summaryMins >= 24 * 60) {
+        scheduledFor = scheduleBRT(summaryMins - 24 * 60);
         scheduledFor.setDate(scheduledFor.getDate() + 1);
-        const adjusted = summaryMins - 24 * 60;
-        scheduledFor.setHours(Math.floor(adjusted / 60), adjusted % 60, 0, 0);
       } else {
-        scheduledFor.setHours(Math.floor(summaryMins / 60), summaryMins % 60, 0, 0);
+        scheduledFor = scheduleBRT(summaryMins);
       }
       if (scheduledFor > new Date()) {
         upserts.push({ userId, category: "daily_summary", qualifier: "", scheduledFor });
@@ -356,8 +363,7 @@ async function _scheduleNotificationsForAllUsers() {
         for (const offset of enabledOffsets) {
           const reminderMins = eventMinutes - offset;
           if (reminderMins < 0) continue;
-          const scheduledFor = new Date();
-          scheduledFor.setHours(Math.floor(reminderMins / 60), reminderMins % 60, 0, 0);
+          const scheduledFor = scheduleBRT(reminderMins);
           if (scheduledFor > new Date()) {
             const isGcal = event.id.startsWith("gcal_");
             upserts.push({
@@ -376,8 +382,7 @@ async function _scheduleNotificationsForAllUsers() {
     if (isCategoryEnabled("habit_incomplete")) {
       const userStats = statsByUser.get(userId);
       if (userStats && userStats.globalStreak > 0) {
-        const scheduledFor = new Date();
-        scheduledFor.setHours(19, 0, 0, 0);
+        const scheduledFor = scheduleBRT(19 * 60); // 19:00 BRT
         if (scheduledFor > new Date()) {
           upserts.push({ userId, category: "habit_incomplete", qualifier: "", scheduledFor });
         }
@@ -386,8 +391,7 @@ async function _scheduleNotificationsForAllUsers() {
 
     // 9. Agenda morning: 08:00 — briefing do dia
     if (isCategoryEnabled("agenda_morning")) {
-      const scheduledFor = new Date();
-      scheduledFor.setHours(8, 0, 0, 0);
+      const scheduledFor = scheduleBRT(8 * 60); // 08:00 BRT
       if (scheduledFor > new Date()) {
         upserts.push({ userId, category: "agenda_morning", qualifier: "", scheduledFor });
       }
@@ -470,6 +474,14 @@ export async function processScheduledNotifications() {
 }
 
 async function _processScheduledNotifications() {
+  // Ensure WhatsApp is connected before processing
+  try {
+    const { getConnectionState } = await import("@/lib/whatsapp");
+    if (getConnectionState() !== "open") {
+      return; // Skip silently — schedules will be picked up next cycle
+    }
+  } catch {}
+
   const now = new Date();
   const schedules = await prisma.notificationSchedule.findMany({
     where: {
@@ -493,6 +505,7 @@ async function _processScheduledNotifications() {
   const userIds = [...new Set(schedules.map((s) => s.userId))];
   const allSettings = await prisma.settings.findMany({
     where: { userId: { in: userIds } },
+    include: { user: { select: { planStatus: true } } },
   });
   const settingsMap = new Map(allSettings.map((s) => [s.userId, s]));
 

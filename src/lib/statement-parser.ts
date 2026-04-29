@@ -324,50 +324,77 @@ export function parseOFX(content: string): ParseResult {
   return { transactions, format: "ofx", bankName, warnings };
 }
 
-// ── PDF Parser (GPT-4o-mini vision) ──
+// ── PDF Parser (Responses API + gpt-4.1-mini) ──
+//
+// PDFs são enviados como `input_file` (base64) na Responses API.
+// `chat.completions` com `image_url` NÃO aceita PDFs — só PNG/JPG/WebP/GIF.
 
-export async function parsePDF(base64: string): Promise<ParseResult> {
-  const warnings: string[] = ["PDF processado via IA — verifique os valores extraídos"];
-
-  const response = await openai.chat.completions.create({
-    model: "gpt-4.1-nano",
-    temperature: 0.1,
-    messages: [
-      {
-        role: "system",
-        content: `Você é um extrator de transações de extratos bancários e faturas de cartão em PDF.
+const PDF_SYSTEM_PROMPT = `Você é um extrator de transações de extratos bancários e faturas de cartão em PDF.
 Extraia TODAS as transações e retorne um JSON array.
 Cada transação deve ter: date (YYYY-MM-DD), description (texto original), amount (número positivo), type ("income" ou "expense").
 - Compras, débitos, pagamentos de fatura → type: "expense"
-- Depósitos, créditos, estornos → type: "income"
-- Ignore linhas de saldo, totais, e cabeçalhos
-- Responda APENAS o JSON array, sem markdown, sem explicação`,
-      },
-      {
-        role: "user",
-        content: [
-          {
-            type: "image_url",
-            image_url: { url: `data:application/pdf;base64,${base64}` },
-          },
-          {
-            type: "text",
-            text: "Extraia todas as transações deste extrato/fatura bancária.",
-          },
-        ],
-      },
-    ],
-    max_tokens: 4096,
-  });
+- Depósitos, créditos, estornos, salários → type: "income"
+- Ignore linhas de saldo, totais e cabeçalhos
+- Use a data efetiva da transação (não a data de fechamento)
+- Responda APENAS o JSON array, sem markdown, sem explicação`;
 
-  const inputTokens = response.usage?.prompt_tokens ?? 0;
-  const outputTokens = response.usage?.completion_tokens ?? 0;
+export async function parsePDF(base64: string, fileName = "extrato.pdf"): Promise<ParseResult> {
+  const warnings: string[] = ["PDF processado via IA — confira os valores extraídos antes de importar"];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let rawText = "";
+
+  try {
+    const response = await openai.responses.create({
+      model: "gpt-4.1-mini",
+      temperature: 0.1,
+      max_output_tokens: 4096,
+      instructions: PDF_SYSTEM_PROMPT,
+      input: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "input_file",
+              filename: fileName,
+              file_data: `data:application/pdf;base64,${base64}`,
+            },
+            {
+              type: "input_text",
+              text: "Extraia todas as transações deste extrato/fatura bancária.",
+            },
+          ],
+        },
+      ],
+    });
+
+    inputTokens = response.usage?.input_tokens ?? 0;
+    outputTokens = response.usage?.output_tokens ?? 0;
+    rawText = response.output_text?.trim() ?? "";
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[parsePDF] OpenAI error:", msg);
+    warnings.push("Não foi possível ler o PDF (a IA recusou o arquivo). Tente CSV ou OFX se possível.");
+    return {
+      transactions: [],
+      format: "pdf",
+      bankName: null,
+      warnings,
+      _usage: { inputTokens, outputTokens },
+    } as ParseResult & { _usage: { inputTokens: number; outputTokens: number } };
+  }
 
   let transactions: ParsedTransaction[] = [];
   try {
-    const raw = response.choices[0]?.message?.content?.trim() || "[]";
-    const cleaned = raw.replace(/^```json?\s*/i, "").replace(/\s*```$/i, "");
-    const parsed = JSON.parse(cleaned) as Array<{
+    const cleaned = rawText
+      .replace(/^```json?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const jsonStart = cleaned.indexOf("[");
+    const jsonEnd = cleaned.lastIndexOf("]");
+    const sliced = jsonStart >= 0 && jsonEnd > jsonStart ? cleaned.slice(jsonStart, jsonEnd + 1) : cleaned || "[]";
+
+    const parsed = JSON.parse(sliced) as Array<{
       date: string;
       description: string;
       amount: number;
@@ -375,15 +402,16 @@ Cada transação deve ter: date (YYYY-MM-DD), description (texto original), amou
     }>;
 
     transactions = parsed
-      .filter((t) => t.date && t.amount && t.description)
+      .filter((t) => t && t.date && typeof t.amount === "number" && t.description)
       .map((t) => ({
         date: t.date,
-        description: t.description,
+        description: String(t.description).trim(),
         amount: Math.abs(t.amount),
-        type: t.type === "income" ? "income" as const : "expense" as const,
+        type: t.type === "income" ? ("income" as const) : ("expense" as const),
       }));
-  } catch {
-    warnings.push("Erro ao processar resposta da IA. Tente outro formato (CSV ou OFX).");
+  } catch (err) {
+    console.error("[parsePDF] JSON parse error:", err instanceof Error ? err.message : err);
+    warnings.push("A IA não retornou transações em formato válido. Tente outro formato (CSV ou OFX).");
   }
 
   return {
@@ -415,7 +443,7 @@ export async function parseStatement(
   }
 
   if (ext === "pdf" || mimeType === "application/pdf") {
-    return parsePDF(base64);
+    return parsePDF(base64, fileName);
   }
 
   return {

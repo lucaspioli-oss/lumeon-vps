@@ -664,17 +664,24 @@ export function VoiceFab() {
           (e) => e.title.toLowerCase().includes(target) || target.includes(e.title.toLowerCase())
         );
         if (!matched) return { success: false, errorMessage: `Não encontrei o evento "${action.eventTitle}".` };
+        // Only include fields that are explicitly being changed — don't overwrite startDate
+        // unless the user specifically asked to change the date
         const body: Record<string, unknown> = {
           title: (action.title as string) || matched.title,
-          startDate: (action.startDate as string) || matched.startDate,
+          startDate: matched.startDate, // Preserve original date by default
           startTime: (action.startTime as string) || matched.startTime,
-          endDate: (action.startDate as string) || matched.startDate,
+          endDate: matched.startDate, // Keep in sync with startDate
           endTime: (action.endTime as string) || matched.endTime,
           allDay: action.startTime ? false : matched.allDay,
           color: matched.color,
           category: (action.category as string) || matched.category,
           description: action.description !== undefined ? action.description : matched.description,
         };
+        // Only change startDate/endDate if explicitly provided in action
+        if (action.startDate) {
+          body.startDate = action.startDate;
+          body.endDate = action.startDate;
+        }
         // Preserve or update recurrence — only update if explicitly provided in action
         if ("recurrence" in action) {
           body.recurrence = action.recurrence || null;
@@ -1044,7 +1051,8 @@ export function VoiceFab() {
         }
 
         console.log(`[Timing] Actions executed: ${Math.round(performance.now() - tExecStart)}ms (${executableActions.length} actions)`);
-        routerRef.current.refresh();
+        // Dispatch event to refresh dashboard data without full page reload
+        window.dispatchEvent(new Event("voice-action-complete-all"));
       }
 
       // Play TTS response (single path — never double-speak)

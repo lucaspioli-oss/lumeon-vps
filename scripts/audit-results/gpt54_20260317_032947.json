@@ -1,0 +1,701 @@
+{
+  "model": "gpt-5.4",
+  "summary": {
+    "overall_score": 5.2,
+    "conversion_potential_score": 6.4,
+    "copy_score": 6.1,
+    "offer_clarity_score": 5.4,
+    "layout_score": 5.7,
+    "trust_score": 3.9,
+    "friction_score": 6.8
+  },
+  "diagnosis": {
+    "biggest_strengths": [
+      "A proposta central de consolidação é forte e relevante: 'Sua vida não precisa de mais um app. Precisa de um sistema.' Isso ataca uma dor real de fragmentação e cria um posicionamento claro contra apps isolados.",
+      "O produto real é muito mais robusto que a média e a LP já comunica parte disso com diferenciais raros no mercado brasileiro: Open Finance via Pluggy, WhatsApp integrado, assistente de voz e gamificação profunda.",
+      "A página consegue articular bem o mecanismo de retenção comportamental em alguns trechos, especialmente em 'ferramentas fragmentadas exigem disciplina sobre-humana' e no uso de streaks, XP, escudos e feedback imediato.",
+      "O pricing de entrada é competitivo para o volume de funcionalidades entregues, especialmente com trial sem cartão no mensal. Isso reduz resistência inicial se a percepção de valor estiver bem construída.",
+      "Há vários assets visuais de produto nas seções de features, o que é positivo. O problema é que eles estão enterrados; mesmo assim, quando o usuário chega neles, finalmente vê que existe produto real."
+    ],
+    "biggest_weaknesses": [
+      "O hero é um erro grave de conversão: tela inteira sem screenshot, sem dashboard, sem demo, sem interface, sem visual do produto. Você pede atenção e clique sem mostrar o que está sendo vendido.",
+      "A LP sofre de inflação de promessa e dispersão narrativa. Quer vender ao mesmo tempo hábitos, finanças, nutrição, tarefas, calendário, treinos, WhatsApp, voz, quarto 3D, recompensas físicas e IA. Isso não aumenta valor percebido; aumenta confusão.",
+      "Há promessas potencialmente falsas ou inconsistentes: 'impossível abandonar', '50 níveis' quando o sistema real tem 30 + overflow, e a seção de recompensas físicas vende algo que ainda não está implementado. Isso destrói confiança.",
+      "A prova social é fraca e facilmente percebida como fabricada. Depoimentos com iniciais, sem rostos reais, sem links, sem vídeo, sem métricas verificáveis, sem volume total de usuários e sem qualquer validação externa.",
+      "A oferta é mal apresentada. O plano mensal tem trial sem cartão, mas a garantia de 7 dias repete o mesmo período e não agrega nada. O anual usa um '75% de desconto vs R$79,90 referência' que parece âncora artificial e pouco crível.",
+      "A LP tem estrutura longa demais para o nível atual de confiança da marca. Você pede muito investimento cognitivo antes de resolver as perguntas básicas: 'o que é?', 'como parece?', 'funciona mesmo?', 'quem fez?', 'posso confiar meus dados aqui?'.",
+      "O foco visual é inconsistente. CTA verde para trial, CTA roxo para assinatura direta, badges múltiplos, gradientes animados, estrelas interativas, marquee, carrossel, mockups variados. Há muito movimento e pouca hierarquia clara.",
+      "Features implementadas de alto valor estão subcomunicadas ou mal priorizadas: check-in/check-out diário, persistência server-side do timer, recorrência robusta, integração Google Calendar bidirecional, análise IA em finanças, PWA e modularidade real."
+    ],
+    "conversion_blockers": [
+      "Ausência de visual do produto no hero. O visitante não consegue formar imagem mental do que está comprando nos primeiros 5 segundos.",
+      "Baixa credibilidade para um produto que pede acesso a dados financeiros, rotina, saúde e WhatsApp. Faltam fundador, empresa, CNPJ, provas verificáveis, logos de integrações, políticas e sinais de confiança fortes.",
+      "Promessas infladas ou inconsistentes reduzem confiança imediatamente: recompensas físicas não implementadas, '50 níveis', garantia irrelevante para o plano com trial, desconto anual baseado em referência fraca.",
+      "Excesso de módulos e seções antes da decisão. A página troca clareza por volume. O usuário não sai com uma imagem simples do produto; sai com sensação de 'tem coisa demais'.",
+      "Apresentação da oferta sem ancoragem de uso/resultado. O preço existe, mas a relação entre plano, benefício principal, onboarding e primeiro resultado em 10-15 minutos está mal trabalhada."
+    ],
+    "missing_elements": [
+      "Screenshot ou vídeo overview no hero mostrando dashboard + 3-4 módulos conectados",
+      "Demonstração curta do fluxo real de uso: check-in → tarefas → refeição → finanças → XP/insight",
+      "Prova social quantitativa: número de usuários, número de check-ins, hábitos concluídos, refeições registradas, conexões bancárias, retenção, NPS ou qualquer dado concreto",
+      "Identidade da empresa/fundador: quem criou, por que existe, de onde veio a visão, por que confiar",
+      "Sinais de confiança para Open Finance: logos de bancos suportados, Pluggy, Google Calendar, Stripe, WhatsApp, Supabase/cloud security",
+      "Casos de uso por persona: estudante, profissional, pessoa focada em saúde, pessoa tentando controlar dinheiro",
+      "Seção 'Como funciona em 3 passos' reduzindo complexidade percebida",
+      "Onboarding e tempo até valor: o que o usuário configura no dia 1 e em quanto tempo começa a usar",
+      "Explicação honesta do que já existe vs o que está no roadmap",
+      "FAQ sobre privacidade de dados de saúde e finanças, custo de IA, necessidade de instalar app, integração com iPhone/Android, offline real e limites do trial"
+    ],
+    "redundancies": [
+      "A mesma promessa central de 'não é mais um app, é um sistema' aparece no hero, FAQ, manifesto e CTA final sem acrescentar novas provas.",
+      "A lógica de integração entre áreas é repetida em pain, consolidation, FAQ e manifesto com pouca evolução argumentativa.",
+      "Há múltiplos momentos com CTA '7 dias grátis' mas sem novos gatilhos ou novas provas entre eles.",
+      "Gamificação aparece em features, seção de rewards, compound effect, depoimentos e pricing card. Muito espaço para o mesmo argumento, pouca prova concreta.",
+      "Manifesto repete a tensão da seção de dor e do hero, mas entra tarde e não ajuda conversão no estágio em que aparece."
+    ],
+    "confusing_sections": [
+      "Seção de rewards: vende recompensas físicas, vouchers e colecionáveis como se já fossem parte consolidada da oferta, mas o contexto informa que isso não está implementado. Isso não é confusão leve; é risco de frustração e chargeback.",
+      "Pricing: badge 'Mais popular' continua visível no trimestral mesmo quando outro plano está selecionado. Isso gera ruído e parece truque visual.",
+      "Garantia de 7 dias logo após um trial de 7 dias no mensal cria mensagem contraditória. O usuário pode pensar: 'mas eu ainda nem paguei'.",
+      "Hero fala 'a partir de R$19,90/mês', mas o CTA principal leva ao trial do mensal de R$29,90. O usuário pode sentir desalinhamento entre preço de entrada comunicado e caminho real de conversão.",
+      "LP menciona 9 módulos em destaque, mas existem 12 implementados. Alguns módulos aparecem forte, outros quase somem, dificultando entender o núcleo da proposta."
+    ],
+    "trust_gaps": [
+      "Sem rosto humano, sem fundador, sem história, sem empresa, sem CNPJ, sem imprensa, sem logos de clientes, sem parceiros visíveis.",
+      "Depoimentos não verificáveis e com claims fortes demais ('12kg perdidos', 'R$1.200 economizados') sem contexto temporal, metodologia ou qualquer prova.",
+      "Para um app que lida com finanças, saúde e WhatsApp, a comunicação de segurança é superficial e aparece tarde demais.",
+      "A referência de preço anual 'R$79,90' parece preço fictício de comparação se não houver explicação clara de origem.",
+      "Prometer 'impossível abandonar' e recompensas físicas futuras diminui a sensação de honestidade.",
+      "Não há menção clara ao estágio do produto: beta, lançamento, já em operação, número de clientes pagantes, estabilidade, SLA, suporte."
+    ],
+    "objection_handling_gaps": [
+      "Não trata a objeção 'parece complexo demais para começar' de forma operacional. Dizer 'é modular' ajuda, mas não mostra um onboarding simples.",
+      "Não trata 'isso serve para mim se eu quiser usar só finanças?' ou 'só hábitos?'. Falta clareza de entrada por caso de uso principal.",
+      "Não trata 'o que acontece se eu não conectar banco?' ou 'funciona sem Open Finance?'.",
+      "Não trata 'os dados de nutrição por IA são precisos o suficiente?' com honestidade e limites.",
+      "Não trata 'preciso instalar app?' e 'funciona no iPhone/Android como PWA?' com clareza prática suficiente.",
+      "Não trata 'quanto tempo por dia eu preciso usar?' e 'quanto demora para configurar?'.",
+      "Não trata 'é para iniciantes ou para usuários avançados?'",
+      "Não trata 'o quarto 3D é obrigatório ou só opcional?'. Para parte do público, isso pode parecer infantil e desalinhar o produto."
+    ],
+    "cta_issues": [
+      "Todos os CTAs principais levam para #pricing, mas não existe CTA contextual intermediário após provas fortes ou features mais decisivas. Você desperdiça intenção no meio da página.",
+      "Dois códigos de cor para CTA principal criam ambiguidade de ação: verde para trial, roxo para assinatura. Em vez de orientar, isso fragmenta a prioridade visual.",
+      "O texto 'Começar 7 dias grátis' é bom para o plano mensal, mas não há equivalente persuasivo e consistente para trimestral/anual. 'Assinar agora' é fraco, genérico e sem valor percebido.",
+      "CTA hero pede clique cedo demais sem mostrar produto. Isso reduz CTR qualificado.",
+      "Sticky bar mobile só aparece após 600px, mas o hero já é fraco; você ainda adia uma ancoragem decisória móvel forte."
+    ],
+    "offer_issues": [
+      "A proposta de valor está mais clara que a oferta. O usuário entende relativamente bem a dor, mas não entende com nitidez qual é o melhor plano para ele e por quê.",
+      "O trial sem cartão é ótimo, mas não é explorado como peça central de reversão de risco. Está citado, não vendido.",
+      "A âncora de valor usa comparação com outros apps, mas falta uma construção de valor orientada a resultado: economia de tempo, simplificação mental, consistência maior, melhor visibilidade da rotina.",
+      "O plano anual depende de desconto agressivo e referência questionável, o que pode soar marketês demais.",
+      "O pricing card omite diferenciais de alto apelo como treinos, assistente de voz Lu e quarto 3D, justamente onde o usuário está decidindo pagar.",
+      "Não há tabela clara do que muda entre mensal/trimestral/anual além do preço. Se tudo é igual, isso precisa ser explicitamente simplificado."
+    ],
+    "layout_issues": [
+      "O hero está visualmente vazio demais para um SaaS. Fundo animado com estrelas não vende software.",
+      "A ordem atual enterra prova social e pricing tarde demais. O usuário percorre uma longa caminhada antes de chegar em credibilidade e decisão.",
+      "Excesso de seções longas e heterogêneas gera fadiga cognitiva, especialmente no mobile.",
+      "Há competição entre motion, gradientes, badges e mockups. O resultado é uma estética chamativa, mas não necessariamente uma hierarquia de conversão eficiente.",
+      "A tabela comparativa e a seção de consolidação cumprem funções parecidas e poderiam ser condensadas.",
+      "Manifesto no final consome atenção sem aumentar convicção o suficiente. Em performance, é luxo antes de resolver confiança."
+    ]
+  },
+  "section_by_section_review": [
+    {
+      "section_name": "Hero",
+      "section_goal": "Explicar instantaneamente o que o produto é, para quem é, por que é diferente e por que vale dar o próximo passo.",
+      "current_effectiveness": 4,
+      "what_exists_today": "Badge 'O primeiro Life OS do Brasil', headline forte ('Sua vida não precisa de mais um app. Precisa de um sistema.'), subheadline com lista de áreas ('Hábitos, finanças, nutrição, tarefas, produtividade e calendário'), prova de risco baixa ('Cancele quando quiser', 'Sem cobrança agora', 'A partir de R$19,90/mês') e CTA para trial. Visualmente, só texto sobre fundo de estrelas interativas.",
+      "problems_found": [
+        "Não mostra o produto. Isso é um pecado capital em landing de SaaS.",
+        "A headline é boa conceitualmente, mas abstrata. 'Sistema' pode significar tudo e nada.",
+        "A subheadline lista features, mas não traduz claramente o mecanismo principal nem o resultado concreto.",
+        "A frase 'gamificação que tornam impossível abandonar' é exagerada e reduz credibilidade.",
+        "O preço 'a partir de R$19,90/mês' no hero pode conflitar com o CTA principal que empurra para o mensal de R$29,90 após trial.",
+        "O fundo animado compete com a clareza e entrega zero prova visual de produto."
+      ],
+      "what_should_be_improved": [
+        "Adicionar screenshot real ou mini demo autoplay sem som mostrando dashboard, hábitos, finanças e calendário integrados.",
+        "Trocar abstração por mecanismo + benefício: um lugar, dados conectados, rotina mais fácil de manter.",
+        "Inserir subtítulo secundário com 'sem cartão no trial' e 'setup em X minutos' se isso for verdadeiro.",
+        "Incluir uma faixa de integrações visuais: Google Calendar, Pluggy/Open Finance, WhatsApp, Stripe.",
+        "Adicionar uma linha de prova: número de usuários, check-ins ou qualquer métrica real, mesmo pequena."
+      ],
+      "what_should_be_removed": [
+        "A promessa 'impossível abandonar'.",
+        "Dependência do fundo de estrelas como principal elemento visual.",
+        "Excesso de gradiente animado na segunda linha se isso prejudicar legibilidade."
+      ],
+      "what_should_be_added": [
+        "Mockup hero do produto",
+        "Microdemo 'como funciona em 20 segundos'",
+        "Selo '7 dias grátis sem cartão' em destaque real",
+        "Prova quantitativa ou social acima da dobra"
+      ],
+      "rewrite_suggestions": [
+        "Trocar subheadline por: 'O Lumeon conecta hábitos, tarefas, finanças, refeições, agenda e foco em uma única rotina diária — com WhatsApp, IA e gamificação para você continuar usando.'",
+        "Adicionar supporting copy: 'Em vez de abrir 5 apps e abandonar todos, você acompanha seu dia em um único painel que se adapta ao que você usa.'"
+      ]
+    },
+    {
+      "section_name": "Pain Agitation",
+      "section_goal": "Criar identificação emocional e nomear a dor com precisão para preparar a solução.",
+      "current_effectiveness": 7,
+      "what_exists_today": "Timeline do ciclo Segunda → Quarta → Sexta → Repeat com a ideia de entusiasmo inicial, abandono e retorno ao caos. Fecho: 'O problema nunca foi você. O problema é que ferramentas fragmentadas exigem disciplina sobre-humana.'",
+      "problems_found": [
+        "Boa identificação, mas ainda genérica. Fala de '3 apps' e 'planilha', sem aprofundar custos reais do problema.",
+        "Não conecta explicitamente a dor com perfis diferentes de público.",
+        "Falta transição mais forte para a solução: por que o Lumeon quebra esse ciclo na prática?"
+      ],
+      "what_should_be_improved": [
+        "Adicionar detalhes concretos: esquecer hábito, lançar gasto manualmente, não pesar refeição, tarefas soltas.",
+        "Conectar com custo emocional e funcional: culpa, perda de visão, zero continuidade.",
+        "Fechar com ponte direta para o mecanismo do produto."
+      ],
+      "what_should_be_removed": [
+        "Nada essencial; a estrutura da seção funciona."
+      ],
+      "what_should_be_added": [
+        "1 bloco final 'O que muda quando tudo conversa entre si'",
+        "1 exemplo de automação entre módulos"
+      ],
+      "rewrite_suggestions": [
+        "Conclusão melhor: 'Você não falha por falta de disciplina. Você falha porque sua rotina está espalhada em ferramentas que não compartilham contexto. O Lumeon junta tudo no mesmo fluxo diário.'"
+      ]
+    },
+    {
+      "section_name": "Consolidação + Price Anchoring",
+      "section_goal": "Mostrar economicamente e operacionalmente por que centralizar em uma única ferramenta faz sentido.",
+      "current_effectiveness": 6,
+      "what_exists_today": "Comparação de 6 apps com preços aproximados e headline 'Pare de alternar entre 7 apps que não conversam entre si.' Fecho: total separado ~R$115+/mês vs Lumeon a partir de R$19,90/mês.",
+      "problems_found": [
+        "As referências de preço parecem aproximadas demais e potencialmente contestáveis.",
+        "Mistura apps grátis com pagos e depois soma valor de forma agressiva; isso pode soar manipulativo.",
+        "A conta não inclui treinos, voz, WhatsApp e quarto 3D, então a argumentação fica incompleta e até incoerente.",
+        "Não demonstra integração concreta entre dados; só afirma."
+      ],
+      "what_should_be_improved": [
+        "Menos foco em soma oportunista de preços e mais em custo de contexto fragmentado.",
+        "Trocar alguns preços aproximados por logos/integrações e usos substituídos.",
+        "Mostrar um mini diagrama: refeição registrada → macros no dashboard → XP → insight diário."
+      ],
+      "what_should_be_removed": [
+        "A ênfase excessiva no total de R$115+ se não houver precisão melhor.",
+        "Qualquer comparação que possa parecer desonesta ou cherry-picked."
+      ],
+      "what_should_be_added": [
+        "Visual de ecossistema integrado",
+        "Comparação baseada em fluxo, não só em preço",
+        "Treinos e WhatsApp como diferenciais ausentes hoje"
+      ],
+      "rewrite_suggestions": [
+        "Headline alternativa: 'O problema não é pagar por vários apps. É depender de vários apps para manter uma única rotina.'"
+      ]
+    },
+    {
+      "section_name": "Features",
+      "section_goal": "Provar profundidade de produto e transformar curiosidade em desejo concreto.",
+      "current_effectiveness": 7,
+      "what_exists_today": "9 módulos com descrições e mockups em vídeo para quase todos. Destaques incluem dashboard, hábitos, finanças, nutrição, agenda, quarto 3D, treinos, WhatsApp e Lu.",
+      "problems_found": [
+        "A seção é longa demais e sem narrativa de prioridade. Parece catálogo, não argumento.",
+        "Ordem dos módulos não segue necessariamente o que mais vende ou reduz mais objeção.",
+        "Algumas descrições estão ótimas, outras parecem infladas demais.",
+        "Há inconsistência factual: '50 níveis' na LP vs 30 níveis + overflow no produto real.",
+        "Lu não tem demo real, só card estático; isso pode fazer parecer feature vaporware."
+      ],
+      "what_should_be_improved": [
+        "Agrupar features por resultado: organizar o dia, cuidar do corpo, controlar dinheiro, manter consistência.",
+        "Destacar 3-4 diferenciais matadores no topo e deixar o restante como expandable.",
+        "Corrigir inconsistências factuais imediatamente.",
+        "Incluir pequenos resultados do usuário em cada bloco, não só descrição de feature."
+      ],
+      "what_should_be_removed": [
+        "Texto excessivo do quarto 3D se ele desalinhar parte do público no topo da seção.",
+        "Claims não comprovados ou imprecisos como '50 níveis'."
+      ],
+      "what_should_be_added": [
+        "Tag 'mais usado' ou 'comece por aqui' em módulos-chave",
+        "Mini fluxo de uso real",
+        "Demo real da Lu ou remover destaque exagerado"
+      ],
+      "rewrite_suggestions": [
+        "Para dashboard: 'Seu dia começa em um painel só. Hábitos, tarefas, refeições, gastos e agenda no mesmo lugar — sem trocar de app o tempo todo.'",
+        "Para WhatsApp: 'Os lembretes chegam onde você já está. Em vez de depender de push que você ignora, o Lumeon te chama no WhatsApp na hora certa.'"
+      ]
+    },
+    {
+      "section_name": "Mobile",
+      "section_goal": "Remover objeção de acesso e usabilidade no celular.",
+      "current_effectiveness": 7,
+      "what_exists_today": "Headline 'Funciona no celular também', mockup de iPhone com 7 screenshots, benefícios sobre tela inicial, sync em tempo real, leveza e WhatsApp.",
+      "problems_found": [
+        "O título é fraco. 'Também' diminui, como se mobile fosse apêndice.",
+        "A promessa 'funciona offline para ações rápidas' precisa ser cuidadosamente validada; se não for robusta, vira risco.",
+        "Não há instrução visual de adicionar à tela inicial, o que ajudaria a tangibilizar a experiência."
+      ],
+      "what_should_be_improved": [
+        "Reposicionar como 'Use no celular como app' em vez de defesa tímida.",
+        "Mostrar PWA claramente com benefício prático.",
+        "Adicionar frame comparando uso no desktop e continuidade no mobile."
+      ],
+      "what_should_be_removed": [
+        "Qualquer claim de offline se não houver cobertura robusta."
+      ],
+      "what_should_be_added": [
+        "Passo a passo visual de instalação na tela inicial",
+        "Selo 'sem App Store'",
+        "Exemplo real de notificação via WhatsApp"
+      ],
+      "rewrite_suggestions": [
+        "Headline melhor: 'No celular, funciona como app. Sem App Store.'"
+      ]
+    },
+    {
+      "section_name": "Comparison Table",
+      "section_goal": "Aumentar contraste competitivo e justificar a escolha do Lumeon.",
+      "current_effectiveness": 6,
+      "what_exists_today": "Tabela comparativa Lumeon vs Habitica, TickTick, MyFitnessPal, Notion e Mobills com checks e categorias.",
+      "problems_found": [
+        "É mais uma comparação depois da seção de consolidação. Redundante.",
+        "Alguns critérios são subjetivos, como 'Básico', e podem parecer arbitrários.",
+        "O quadro favorece o Lumeon em tudo; isso pode soar propaganda demais.",
+        "Falta uma nota explicando critérios e data da comparação."
+      ],
+      "what_should_be_improved": [
+        "Transformar em comparação de cenários de uso, não checklist inflado.",
+        "Consolidar com a seção anterior em uma única peça mais elegante.",
+        "Trazer 3 comparações decisivas, não 12 linhas."
+      ],
+      "what_should_be_removed": [
+        "Duplicação com a seção de consolidação."
+      ],
+      "what_should_be_added": [
+        "Nota metodológica",
+        "Comparação baseada em 'quantos apps preciso abrir por dia?'"
+      ],
+      "rewrite_suggestions": [
+        "Subheadline melhor: 'Se quiser, continue montando sua rotina em peças separadas. Se quiser continuidade, use um sistema único.'"
+      ]
+    },
+    {
+      "section_name": "Gamificação / Rewards",
+      "section_goal": "Mostrar diferencial de retenção e recompensa para tornar o uso desejável e memorável.",
+      "current_effectiveness": 3,
+      "what_exists_today": "Seção vende recompensas físicas, vouchers e colecionáveis. Tagline: 'Sua consistência vira moedas. Moedas viram recompensas. Recompensas chegam na sua porta.'",
+      "problems_found": [
+        "Promete algo não implementado. Isso é grave.",
+        "A seção atual pode gerar expectativa falsa e reclamação futura.",
+        "O benefício real já implementado — loop de XP, streak, escudos, coins e quarto 3D — fica misturado com promessa futura.",
+        "Para alguns públicos, o tom pode parecer infantil se não for calibrado."
+      ],
+      "what_should_be_improved": [
+        "Separar 'o que existe hoje' de 'o que vem na próxima season'.",
+        "Vender primeiro a gamificação já real: progresso visível, proteção de streak, coins, loja virtual, níveis, quarto 3D.",
+        "Se quiser mencionar recompensas físicas, fazer como roadmap opcional, não promessa de compra hoje."
+      ],
+      "what_should_be_removed": [
+        "Promessa direta de recompensas físicas já disponíveis se isso não existe."
+      ],
+      "what_should_be_added": [
+        "Exemplo visual de level-up",
+        "Exemplo de loja atual com itens virtuais",
+        "Mecânica de escudos de streak e coins"
+      ],
+      "rewrite_suggestions": [
+        "Headline segura: 'Gamificação que te faz voltar amanhã.'",
+        "Body: 'XP, streaks, escudos, coins e evolução visual transformam consistência em progresso que você vê e sente todos os dias.'"
+      ]
+    },
+    {
+      "section_name": "Compound Effect",
+      "section_goal": "Mostrar que o valor do produto aumenta com o uso contínuo e criar visão de longo prazo.",
+      "current_effectiveness": 6,
+      "what_exists_today": "Linha do tempo dia 1, 7, 30 e 90 com evolução de dados, streak e organização.",
+      "problems_found": [
+        "Boa lógica, mas falta prova. Parece promessa ilustrativa, não evidência.",
+        "O salto para 'Nível 15+, vida organizada' é sedutor, mas pode soar fantasioso.",
+        "Está deslocado porque a prova social vem depois; o usuário ainda não acredita."
+      ],
+      "what_should_be_improved": [
+        "Incluir prints reais de analytics ao longo do tempo.",
+        "Adicionar benchmark mais concreto do que o usuário ganha após 7, 30, 90 dias.",
+        "Mover ou integrar perto de prova social/casos."
+      ],
+      "what_should_be_removed": [
+        "Claims muito definitivos como 'vida organizada' sem nuance."
+      ],
+      "what_should_be_added": [
+        "Exemplo real de evolução de usuário",
+        "Indicadores reais de retenção/uso"
+      ],
+      "rewrite_suggestions": [
+        "No dia 30, trocar por: 'Você para de depender da memória. Sua rotina passa a ter histórico, padrões e sinais claros do que está funcionando.'"
+      ]
+    },
+    {
+      "section_name": "Social Proof",
+      "section_goal": "Reduzir risco percebido e provar que pessoas reais tiveram resultado.",
+      "current_effectiveness": 4,
+      "what_exists_today": "Cinco depoimentos com iniciais, profissão e métricas fortes como streak, economia e perda de peso.",
+      "problems_found": [
+        "Muito fraco para credibilidade real.",
+        "Claims fortes sem prova aumentam suspeita em vez de confiança.",
+        "Iniciais como avatar parecem inventadas.",
+        "Sem screenshots de mensagens, sem vídeos, sem LinkedIn, sem nada verificável."
+      ],
+      "what_should_be_improved": [
+        "Trocar por depoimentos reais com nome, foto, contexto e mini caso.",
+        "Adicionar prints reais do produto com blur onde necessário.",
+        "Trazer métricas agregadas do uso do app.",
+        "Se ainda não houver base robusta, usar honestidade: beta users, testers, comunidade inicial."
+      ],
+      "what_should_be_removed": [
+        "Depoimentos genéricos e possivelmente percebidos como fabricados."
+      ],
+      "what_should_be_added": [
+        "Vídeo ou áudio testimonials",
+        "Prova quantitativa",
+        "Antes/depois de rotina ou dashboard"
+      ],
+      "rewrite_suggestions": [
+        "Estrutura ideal: 'Antes eu usava X, Y e Z. Em 21 dias no Lumeon eu passei a fazer A, B e C. O que mais mudou foi D.'"
+      ]
+    },
+    {
+      "section_name": "Pricing",
+      "section_goal": "Transformar desejo em decisão com clareza, segurança e mínima fricção.",
+      "current_effectiveness": 6,
+      "what_exists_today": "Seleção entre mensal, trimestral e anual com um card dinâmico, badge de preço de lançamento, destaque para trial no mensal, benefícios listados e microcopy de cancelamento/garantia.",
+      "problems_found": [
+        "A oferta principal não está ancorada em um 'melhor plano para começar'.",
+        "O badge 'Mais popular' no trimestral mesmo quando não selecionado é truque visual barato.",
+        "A lista de benefícios omite diferenciais muito fortes do produto.",
+        "A ancoragem de 75% no anual parece agressiva demais sem base sólida.",
+        "O trial vale apenas para o mensal, mas isso não é contextualizado como escolha consciente de plano de entrada."
+      ],
+      "what_should_be_improved": [
+        "Declarar explicitamente: 'Todos os planos têm acesso completo. Muda só a forma de pagamento.'",
+        "Escolher um plano recomendado com lógica clara e honesta.",
+        "Reescrever benefícios em linguagem mais concreta e menos marketeira.",
+        "Adicionar bloco 'o que você consegue configurar no primeiro dia'."
+      ],
+      "what_should_be_removed": [
+        "Badge persistente de 'Mais popular' no plano não selecionado.",
+        "Desconto anual mal explicado."
+      ],
+      "what_should_be_added": [
+        "Q&A rápido abaixo do pricing",
+        "Indicação de acesso completo em todos os planos",
+        "Prova de zero risco: sem cartão no trial mensal"
+      ],
+      "rewrite_suggestions": [
+        "Título melhor: 'Comece com 7 dias grátis. Se fizer sentido, continue por menos de R$1 por dia.'"
+      ]
+    },
+    {
+      "section_name": "Guarantee",
+      "section_goal": "Reduzir medo da compra.",
+      "current_effectiveness": 2,
+      "what_exists_today": "Garantia incondicional de 7 dias, reembolso em 48h, zero burocracia, SSL, criptografia e segurança bancária.",
+      "problems_found": [
+        "No plano mensal ela é praticamente inútil porque o usuário ainda não pagou durante os 7 dias.",
+        "Está mais para decoração do que reversão de risco real.",
+        "SSL e dados criptografados são higiene básica, não diferencial."
+      ],
+      "what_should_be_improved": [
+        "Diferenciar trial e garantia.",
+        "Se possível, ampliar garantia para planos pagos sem trial.",
+        "Explicar processo de cancelamento/reembolso de forma concreta."
+      ],
+      "what_should_be_removed": [
+        "Formulação atual que duplica o trial."
+      ],
+      "what_should_be_added": [
+        "Se mantiver 7 dias, direcionar para trimestral/anual explicitamente",
+        "FAQ sobre cobrança após trial"
+      ],
+      "rewrite_suggestions": [
+        "Se o mensal segue sem cartão: 'No plano mensal, você testa 7 dias sem cartão. Nos planos trimestral e anual, você tem 7 dias de garantia integral após a compra.'"
+      ]
+    },
+    {
+      "section_name": "FAQ",
+      "section_goal": "Resolver objeções finais e remover dúvidas operacionais.",
+      "current_effectiveness": 7,
+      "what_exists_today": "7 perguntas cobrindo 'é só mais um app?', 'já tentei antes', 'parece muita coisa', confiança financeira, nutrição IA, mobile e cancelamento.",
+      "problems_found": [
+        "As respostas são razoáveis, mas faltam objeções essenciais de onboarding, tempo de uso, precisão da IA e necessidade de conectar tudo.",
+        "Não esclarece o que é opcional versus obrigatório o suficiente.",
+        "Não aborda o quarto 3D para públicos céticos."
+      ],
+      "what_should_be_improved": [
+        "Adicionar perguntas sobre setup inicial, uso parcial dos módulos, trial sem cartão, cobrança após trial e limites da IA.",
+        "Responder com linguagem mais operacional e menos institucional."
+      ],
+      "what_should_be_removed": [
+        "Nada crítico; a seção é útil."
+      ],
+      "what_should_be_added": [
+        "Preciso usar tudo?",
+        "Quanto tempo leva para configurar?",
+        "Funciona sem conectar banco?",
+        "O quarto 3D é opcional?",
+        "Como funciona a cobrança após o trial?"
+      ],
+      "rewrite_suggestions": [
+        "Resposta mais forte para 'Parece muita coisa': 'Você não precisa configurar 12 módulos. A maioria começa com hábitos + tarefas ou hábitos + finanças. Em poucos minutos o resto pode ser adicionado depois.'"
+      ]
+    },
+    {
+      "section_name": "Manifesto",
+      "section_goal": "Fechar emocionalmente e reforçar identidade de marca.",
+      "current_effectiveness": 4,
+      "what_exists_today": "Texto emocional sobre organização não ser um fardo, ferramentas não conversarem entre si e consistência virar jogo.",
+      "problems_found": [
+        "É bonito, mas fraco para conversão tardia.",
+        "Repete mensagens já ditas várias vezes.",
+        "Entra quando o usuário já deveria estar decidindo, não contemplando branding abstrato."
+      ],
+      "what_should_be_improved": [
+        "Ou mover parte da essência para o hero ou transformar em bloco curto de founder story com credibilidade.",
+        "Se mantiver, encurtar drasticamente."
+      ],
+      "what_should_be_removed": [
+        "A versão longa atual."
+      ],
+      "what_should_be_added": [
+        "Rosto do fundador",
+        "Motivo da criação",
+        "Por que isso importa"
+      ],
+      "rewrite_suggestions": [
+        "Substituir por: 'Criamos o Lumeon porque manter a rotina em 5 apps diferentes não é organização — é atrito disfarçado. Queríamos um sistema diário que fosse simples de abrir, fácil de continuar e útil de verdade.'"
+      ]
+    },
+    {
+      "section_name": "Final CTA",
+      "section_goal": "Capturar os usuários convencidos com uma chamada final direta.",
+      "current_effectiveness": 6,
+      "what_exists_today": "Headline 'Sua vida não vai se organizar sozinha. Mas também não precisa ser tão difícil.', badge de trial, CTA e microcopys.",
+      "problems_found": [
+        "Repete ideia do hero sem nova prova ou novo incentivo.",
+        "Não adiciona urgência legítima nem resumo de valor.",
+        "Manda para pricing em vez de oferecer ação direta contextual."
+      ],
+      "what_should_be_improved": [
+        "Fechar com resumo de transformação + risco reverso.",
+        "Se possível, CTA direto para checkout do plano recomendado ou para trial do mensal."
+      ],
+      "what_should_be_removed": [
+        "Repetição pura de tese sem fato novo."
+      ],
+      "what_should_be_added": [
+        "Resumo de 3 ganhos concretos",
+        "Linha de zero risco"
+      ],
+      "rewrite_suggestions": [
+        "Headline melhor: 'Em 10 minutos, você já consegue tirar sua rotina do caos e colocar tudo em um sistema só.'"
+      ]
+    },
+    {
+      "section_name": "Sticky Mobile CTA Bar",
+      "section_goal": "Capturar intenção no mobile sem exigir muito scroll de volta.",
+      "current_effectiveness": 7,
+      "what_exists_today": "Barra fixa após 600px com 'Lumeon Pro | 7 dias grátis · depois R$29,90/mês', botão verde e link 'Entrar'.",
+      "problems_found": [
+        "Aparece relativamente tarde para compensar um hero fraco.",
+        "Só empurra para pricing, não reduz incerteza.",
+        "Poderia reforçar 'sem cartão' se isso for verdade no mensal."
+      ],
+      "what_should_be_improved": [
+        "Testar aparição mais cedo.",
+        "Adicionar 'sem cartão' na mensagem.",
+        "Incluir ação direta para trial em vez de apenas scroll."
+      ],
+      "what_should_be_removed": [
+        "Nada crítico."
+      ],
+      "what_should_be_added": [
+        "Microcopy 'sem cartão' ou 'setup em 2 min' se verdadeiro"
+      ],
+      "rewrite_suggestions": [
+        "Texto melhor: 'Teste 7 dias grátis sem cartão' "
+      ]
+    }
+  ],
+  "copy_improvements": {
+    "headline": [
+      "A headline atual é boa, mas ainda abstrata. Precisa mostrar mecanismo e benefício com menos poesia e mais tangibilidade.",
+      "Evitar promessas absolutas como 'impossível abandonar'. Elas enfraquecem a credibilidade do restante da página.",
+      "Exemplos melhores: 'Sua rotina em um sistema só — hábitos, tarefas, finanças, refeições e agenda conectados.'",
+      "Outra linha forte: 'Pare de tentar se organizar em 5 apps. Use um sistema que junta tudo no mesmo lugar.'",
+      "Se quiser manter o posicionamento Life OS: 'O Life OS que transforma rotina fragmentada em um sistema diário simples de usar.'"
+    ],
+    "subheadline": [
+      "A subheadline atual é uma lista de features. Troque por mecanismo + resultado + diferencial.",
+      "Exemplo: 'O Lumeon reúne hábitos, tarefas, finanças, refeições, agenda e foco em um único painel — com IA, WhatsApp e gamificação para você continuar usando.'",
+      "Exemplo: 'Em vez de abrir vários apps e perder o ritmo, você acompanha seu dia inteiro em um só lugar e vê tudo se conectar.'",
+      "Inclua o redutor de risco: 'Teste 7 dias grátis, sem cartão no plano mensal.'"
+    ],
+    "bullets": [
+      "Os bullets de confiança do hero são bons, mas faltam bullets de valor concreto do produto.",
+      "Substituir bullets genéricos por benefícios acionáveis: 'Veja hábitos, gastos, refeições e agenda no mesmo painel', 'Receba lembretes no WhatsApp', 'Conecte banco e Google Calendar', 'Comece com hábitos e adicione o resto depois'.",
+      "No pricing, os bullets precisam ser mais curtos e visualmente escaneáveis. Hoje misturam benefício, explicação e emoção em frases longas.",
+      "Exemplo de bullet melhor: 'Banco conectado via Open Finance — veja para onde seu dinheiro foi sem lançar tudo manualmente.'"
+    ],
+    "cta": [
+      "Padronizar a linguagem de CTA em toda a página. Hoje há 'Começar 7 dias grátis' e 'Assinar agora'. O segundo é burocrático e mais fraco.",
+      "Melhores alternativas para planos pagos: 'Começar agora', 'Escolher este plano', 'Entrar no Lumeon Pro'.",
+      "Sempre que possível, adicionar contexto de risco reduzido: 'Testar 7 dias grátis', 'Começar sem cartão'.",
+      "Evitar CTA que só rola a página quando a intenção está madura. Em pontos estratégicos, use CTA direto para checkout/trial."
+    ],
+    "offer_presentation": [
+      "Explicar claramente: 'Todos os planos dão acesso completo ao Lumeon Pro. O que muda é só o valor por período.'",
+      "Tornar o mensal o plano de entrada natural: 'Ideal para testar sem compromisso'.",
+      "Posicionar trimestral/anual por economia real, mas sem exagero de desconto de referência mal sustentado.",
+      "Adicionar bloco 'Primeiro dia no Lumeon' com 3 passos simples para reduzir percepção de complexidade.",
+      "Colocar diferenciais mais vendáveis dentro do card: WhatsApp, Open Finance, IA de refeições, treinos e dashboard integrado."
+    ],
+    "guarantee": [
+      "A garantia atual é mal calibrada para o plano mensal com trial. Isso precisa ser reescrito com honestidade.",
+      "Separar claramente trial de garantia.",
+      "Exemplo: 'No plano mensal, você testa 7 dias grátis sem cartão. Nos planos trimestral e anual, você ainda tem 7 dias de garantia total após a compra.'",
+      "Se possível, aumentar a garantia de planos pagos para 14 dias. Isso sim adiciona confiança."
+    ],
+    "faq": [
+      "Adicionar: 'Preciso usar todos os módulos?'.",
+      "Adicionar: 'Quanto tempo leva para configurar?'.",
+      "Adicionar: 'Funciona sem conectar meu banco?'.",
+      "Adicionar: 'O quarto 3D e a gamificação são opcionais?'.",
+      "Adicionar: 'Como funciona a cobrança depois dos 7 dias grátis?'.",
+      "Adicionar: 'A IA de nutrição acerta sempre?'. Resposta honesta: é estimativa útil, não laudo clínico."
+    ],
+    "objection_handling": [
+      "Para complexidade: mostrar um onboarding mínimo viável em 3 passos.",
+      "Para credibilidade: adicionar fundador, empresa, integrações e métricas reais.",
+      "Para segurança: aprofundar comunicação de Open Finance, permissões e read-only.",
+      "Para 'isso parece brincadeira': posicionar quarto 3D/gamificação como camada opcional de consistência, não essência infantil do produto.",
+      "Para 'não vou usar tudo': dizer explicitamente quais combinações mais comuns de uso existem.",
+      "Para 'não quero conectar banco': mostrar valor do módulo manual e do resto do sistema sem Open Finance."
+    ]
+  },
+  "strategic_recommendations": {
+    "high_impact_low_effort": [
+      "Colocar screenshot real ou vídeo curto do dashboard no hero imediatamente.",
+      "Corrigir inconsistências factuais: remover '50 níveis' e alinhar com 30 níveis + overflow.",
+      "Remover ou rebaixar a promessa de recompensas físicas até estarem implementadas.",
+      "Reescrever a garantia para não duplicar o trial do mensal.",
+      "Adicionar 'sem cartão' em todos os pontos onde o trial mensal é mencionado.",
+      "Padronizar CTAs e suas cores para reduzir confusão.",
+      "Incluir bloco curto de trust com logos: Pluggy, Google Calendar, Stripe, WhatsApp.",
+      "Adicionar texto claro: 'Todos os planos incluem acesso completo. Você escolhe só a forma de pagamento.'"
+    ],
+    "high_impact_high_effort": [
+      "Redesenhar completamente o hero com demo interativa ou vídeo overview de 20-30s.",
+      "Reestruturar a LP para reduzir comprimento e organizar por narrativa de decisão: problema → solução visual → como funciona → provas → pricing.",
+      "Produzir prova social verificável: casos reais, vídeos, screenshots, resultados agregados.",
+      "Criar seção de onboarding real: setup em 3 passos com screenshots.",
+      "Criar segmentação por persona/caso de uso para reduzir complexidade percebida.",
+      "Integrar melhor os 12 módulos em 4 pilares visuais para evitar catálogo desordenado."
+    ],
+    "ab_tests": [
+      {
+        "hypothesis": "Mostrar o produto no hero aumenta CTR para pricing e melhora a qualidade do tráfego que chega ao checkout.",
+        "variant_a": "Hero atual só com texto e fundo de estrelas",
+        "variant_b": "Hero com screenshot/video do dashboard + mini callouts de hábitos, finanças e agenda",
+        "expected_impact": "Alto impacto em engajamento, compreensão e clique qualificado"
+      },
+      {
+        "hypothesis": "Uma proposta de valor mais concreta converte melhor que o posicionamento abstrato de 'Life OS'.",
+        "variant_a": "'Sua vida não precisa de mais um app. Precisa de um sistema.'",
+        "variant_b": "'Hábitos, tarefas, finanças, refeições e agenda em um sistema só para você finalmente manter a rotina.'",
+        "expected_impact": "Melhora na compreensão imediata e redução de bounce"
+      },
+      {
+        "hypothesis": "Remover a seção de recompensas físicas ou convertê-la em roadmap aumenta confiança e reduz atrito cognitivo.",
+        "variant_a": "Seção atual prometendo itens físicos e vouchers",
+        "variant_b": "Seção focada na gamificação já implementada + nota opcional de roadmap futuro",
+        "expected_impact": "Melhora de trust e diminuição de objeções silenciosas"
+      },
+      {
+        "hypothesis": "Trazer prova social antes do pricing aumenta a taxa de clique no checkout.",
+        "variant_a": "Proof vem depois de compound effect e antes do pricing",
+        "variant_b": "Proof real e trust logos aparecem logo após hero/como funciona",
+        "expected_impact": "Aumento na confiança antes da decisão"
+      },
+      {
+        "hypothesis": "Posicionar o mensal como plano de entrada recomendado com trial sem cartão aumenta conversão primária.",
+        "variant_a": "Trimestral com badge 'Mais popular'",
+        "variant_b": "Mensal com badge 'Melhor para testar sem compromisso' e CTA reforçando sem cartão",
+        "expected_impact": "Mais inícios de trial e menor hesitação inicial"
+      },
+      {
+        "hypothesis": "Uma seção 'Como funciona em 3 passos' reduz a objeção 'parece muita coisa'.",
+        "variant_a": "Sem seção de onboarding simples",
+        "variant_b": "Seção com 3 passos: criar conta, escolher módulos, começar o dia",
+        "expected_impact": "Melhora na clareza e redução da sensação de complexidade"
+      }
+    ],
+    "new_sections_to_add": [
+      "Seção 'Veja o Lumeon em 20 segundos' logo após o hero",
+      "Seção 'Como funciona em 3 passos'",
+      "Seção de trust com logos de integrações, segurança e empresa",
+      "Seção de casos de uso por persona",
+      "Seção 'O que você configura no primeiro dia'",
+      "Seção 'O que existe hoje vs o que está no roadmap' para honestidade"
+    ],
+    "sections_to_merge_or_remove": [
+      "Fundir 'Consolidação + Price Anchoring' com 'Comparison Table' em uma única seção mais objetiva.",
+      "Remover ou reescrever drasticamente a seção de recompensas físicas enquanto não estiver implementada.",
+      "Reduzir manifesto ou substituí-lo por founder story com credibilidade.",
+      "Enxugar features de 9 blocos para 4 pilares principais com expand/collapse para o resto."
+    ]
+  },
+  "rewrites": {
+    "new_headline_options": [
+      "Pare de tentar se organizar em vários apps. Use um sistema que junta tudo no mesmo lugar.",
+      "Hábitos, tarefas, finanças, refeições e agenda em um único sistema diário.",
+      "O app que conecta sua rotina inteira — e faz você continuar usando.",
+      "Sua vida não precisa de mais ferramentas. Precisa de um sistema que conversa com tudo.",
+      "O Life OS para quem já cansou de recomeçar toda segunda-feira."
+    ],
+    "new_subheadline_options": [
+      "O Lumeon reúne hábitos, tarefas, finanças, refeições, foco e agenda em um único painel — com IA, WhatsApp e gamificação para transformar consistência em rotina real.",
+      "Em vez de abrir 5 apps e abandonar todos, você acompanha seu dia em um só lugar, conecta seus dados e ganha clareza para continuar.",
+      "Comece com hábitos, tarefas ou finanças. O resto você adiciona depois. Tudo sincronizado, no desktop e no celular, com 7 dias grátis sem cartão no plano mensal.",
+      "Conecte banco, Google Calendar e sua rotina diária em um sistema simples de usar e difícil de largar — porque ele finalmente faz sentido."
+    ],
+    "new_cta_options": [
+      "Testar 7 dias grátis",
+      "Começar sem cartão",
+      "Quero organizar minha rotina",
+      "Entrar no Lumeon Pro",
+      "Começar agora"
+    ],
+    "new_offer_angle_options": [
+      "Ângulo 'anti-fragmentação': um sistema só para substituir o caos de apps soltos.",
+      "Ângulo 'consistência': o sistema que reduz atrito e aumenta a chance de você continuar amanhã.",
+      "Ângulo 'comando do dia': veja hábitos, dinheiro, alimentação, tarefas e agenda no mesmo painel para tomar melhores decisões diárias."
+    ],
+    "example_rewritten_sections": [
+      {
+        "section": "Hero",
+        "original": "Sua vida não precisa de mais um app. Precisa de um sistema.\nHábitos, finanças, nutrição, tarefas, produtividade e calendário — tudo num único lugar, com IA e gamificação que tornam impossível abandonar.",
+        "rewritten": "Pare de tentar se organizar em 5 apps diferentes.\nUse um sistema que junta hábitos, tarefas, finanças, refeições e agenda no mesmo lugar.\n\nO Lumeon conecta sua rotina diária em um único painel, com WhatsApp, IA e gamificação para você finalmente continuar usando.\n\n✓ 7 dias grátis no plano mensal\n✓ Sem cartão para começar\n✓ Desktop + celular, sem App Store\n\n[ Testar 7 dias grátis ]"
+      },
+      {
+        "section": "Gamificação / Rewards",
+        "original": "Gamificação real.\nTroque suas coins por recompensas de verdade.\nOutros apps te dão XP que não serve pra nada. No Lumeon, suas moedas viram itens reais, vouchers e colecionáveis.\nSua consistência vira moedas. Moedas viram recompensas. Recompensas chegam na sua porta.",
+        "rewritten": "Gamificação que te faz voltar amanhã.\n\nNo Lumeon, consistência não fica invisível.\nCada hábito, refeição, tarefa e check-in gera XP, coins, streaks e evolução visível dentro do seu sistema.\n\n• Complete hábitos e proteja sua sequência com escudos\n• Suba de nível e veja seu progresso tomar forma\n• Use coins na loja do app para evoluir seu quarto e sua experiência\n\nO resultado: você sente progresso todos os dias — e isso aumenta a chance de continuar.\n\n[Ver como funciona]"
+      },
+      {
+        "section": "Guarantee",
+        "original": "Garantia incondicional de 7 dias\nSe dentro dos primeiros 7 dias você sentir que não mudou nada na sua rotina, devolvemos 100% do valor — sem perguntas, sem burocracia, sem letra miúda.",
+        "rewritten": "Risco praticamente zero.\n\nNo plano mensal, você testa 7 dias grátis sem cartão.\nSe preferir entrar direto no trimestral ou anual, você ainda tem 7 dias de garantia para pedir reembolso total.\n\n✓ Cancelamento simples\n✓ Reembolso rápido\n✓ Sem fidelidade"
+      }
+    ]
+  }
+}

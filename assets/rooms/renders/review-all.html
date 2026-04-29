@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Review de Renders — Lumeon</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0B0F1A;
+      color: #EDEDED;
+      font-family: Inter, system-ui, sans-serif;
+      padding: 32px 24px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #8B5CF6;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: #8A8F98;
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+    .room-section {
+      margin-bottom: 48px;
+    }
+    .room-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #00E5FF;
+      border-bottom: 1px solid #1E293B;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .chars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #0F172A;
+      border: 1px solid #1E293B;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card video {
+      width: 100%;
+      aspect-ratio: 1;
+      display: block;
+      background: #111827;
+    }
+    .card-label {
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #EDEDED;
+      font-weight: 500;
+    }
+    .card-label span {
+      display: block;
+      font-size: 11px;
+      color: #8A8F98;
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .badge-ok {
+      display: inline-block;
+      background: #064E3B;
+      color: #6EE7B7;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .badge-fail {
+      display: inline-block;
+      background: #7F1D1D;
+      color: #FCA5A5;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .stats {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+    .stat {
+      background: #0F172A;
+      border: 1px solid #1E293B;
+      border-radius: 10px;
+      padding: 12px 20px;
+    }
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #8B5CF6;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #8A8F98;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Review de Renders — Lumeon</h1>
+<p class="subtitle">Todos os renders produção — 6 personagens × 5 ambientes</p>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-value" id="total-renders">0</div>
+    <div class="stat-label">Renders Total</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value" id="total-loaded" style="color:#6EE7B7">0</div>
+    <div class="stat-label">Carregados OK</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value" id="total-errors" style="color:#FCA5A5">0</div>
+    <div class="stat-label">Erros</div>
+  </div>
+</div>
+
+<div id="content"></div>
+
+<script>
+const BASE = "https://lumeonapp.com";
+
+const rooms = [
+  { name: "Retro Lounge",       slug: "room_template_v4" },
+  { name: "Quarto Gamer",       slug: "room_template_v6" },
+  { name: "Sala Zen",           slug: "room_template_v7" },
+  { name: "Quarto Adolescente", slug: "room_template_v1" },
+  { name: "Studio DJ",          slug: "room_template_v2" },
+];
+
+const characters = [
+  { name: "Elizabeth", slug: "character_girl_01" },
+  { name: "Mark",      slug: "character_men_01" },
+  { name: "Daniel",    slug: "character_men_02" },
+  { name: "Omni Man",  slug: "character_omniman_05" },
+  { name: "Daredevil", slug: "daredevil" },
+  { name: "Wolverine", slug: "wolverine" },
+];
+
+// Mapa real dos arquivos no servidor
+const renderMap = {
+  "room_template_v4": {
+    "character_girl_01":    "/rooms/renders/character_girl_01_room_template_v4.mp4",
+    "character_men_01":     "/rooms/renders/character_men_01_room_template_v4.mp4",
+    "character_men_02":     "/rooms/renders/character_men_02_room_template_v4.mp4",
+    "character_omniman_05": "/rooms/renders/character_omniman_05_room_template_v4.mp4",
+    "daredevil":            "/rooms/renders/daredevil_room_template_v4.mp4",
+    "wolverine":            "/rooms/renders/wolverine_room_template_v4.mp4",
+  },
+  "room_template_v6": {
+    "character_girl_01":    "/rooms/renders/character_girl_01_room_template_v6.mp4",
+    "character_men_01":     "/rooms/renders/character_men_01_room_template_v6.mp4",
+    "character_men_02":     "/rooms/renders/character_men_02_room_template_v6.mp4",
+    "character_omniman_05": "/rooms/renders/character_omniman_05_room_template_v6.mp4",
+    "daredevil":            "/rooms/renders/daredevil_room_template_v6.mp4",
+    "wolverine":            "/rooms/renders/wolverine_room_template_v6.mp4",
+  },
+  "room_template_v7": {
+    "character_girl_01":    "/rooms/renders/character_girl_01_room_template_v7.mp4",
+    "character_men_01":     "/rooms/renders/character_men_01_room_template_v7.mp4",
+    "character_men_02":     "/rooms/renders/character_men_02_room_template_v7.mp4",
+    "character_omniman_05": "/rooms/renders/character_omniman_05_room_template_v7.mp4",
+    "daredevil":            "/rooms/renders/daredevil_room_template_v7.mp4",
+    "wolverine":            "/rooms/renders/wolverine_room_template_v7.mp4",
+  },
+  "room_template_v1": {
+    "character_girl_01":    "/rooms/renders/character_girl_01_room_template_v1.mp4",
+    "character_men_01":     "/rooms/renders/character_men_01_room_template_v1.mp4",
+    "character_men_02":     "/rooms/renders/character_men_02_room_template_v1.mp4",
+    "character_omniman_05": "/rooms/renders/character_omniman_05_room_template_v1.mp4",
+    "daredevil":            "/rooms/renders/daredevil_room_template_v1.mp4",
+    "wolverine":            "/rooms/renders/wolverine_room_template_v1.mp4",
+  },
+  "room_template_v2": {
+    "character_girl_01":    "/rooms/renders/character_girl_01_room_template_v2.mp4",
+    "character_men_01":     "/rooms/renders/character_men_01_room_template_v2.mp4",
+    "character_men_02":     "/rooms/renders/character_men_02_room_template_v2.mp4",
+    "character_omniman_05": "/rooms/renders/character_omniman_05_room_template_v2.mp4",
+    "daredevil":            "/rooms/renders/daredevil_room_template_v2.mp4",
+    "wolverine":            "/rooms/renders/wolverine_room_template_v2.mp4",
+  },
+};
+
+let totalLoaded = 0;
+let totalErrors = 0;
+let totalRenders = 0;
+
+const content = document.getElementById("content");
+
+rooms.forEach(room => {
+  const section = document.createElement("div");
+  section.className = "room-section";
+  section.innerHTML = `<div class="room-title">${room.name}</div><div class="chars-grid" id="grid-${room.slug}"></div>`;
+  content.appendChild(section);
+
+  const grid = document.getElementById(`grid-${room.slug}`);
+
+  characters.forEach(char => {
+    const url = renderMap[room.slug]?.[char.slug];
+    totalRenders++;
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    if (url) {
+      const fullUrl = BASE + url;
+      card.innerHTML = `
+        <video src="${fullUrl}" loop muted autoplay playsinline></video>
+        <div class="card-label">
+          ${char.name} <span id="badge-${room.slug}-${char.slug}"></span>
+          <span>${url.split("/").pop()}</span>
+        </div>`;
+      grid.appendChild(card);
+
+      const video = card.querySelector("video");
+      video.addEventListener("canplay", () => {
+        totalLoaded++;
+        document.getElementById(`badge-${room.slug}-${char.slug}`).innerHTML = '<span class="badge-ok">OK</span>';
+        document.getElementById("total-loaded").textContent = totalLoaded;
+      });
+      video.addEventListener("error", () => {
+        totalErrors++;
+        document.getElementById(`badge-${room.slug}-${char.slug}`).innerHTML = '<span class="badge-fail">ERRO</span>';
+        document.getElementById("total-errors").textContent = totalErrors;
+        video.closest(".card").style.border = "1px solid #7F1D1D";
+      });
+    } else {
+      card.innerHTML = `
+        <div style="aspect-ratio:1;background:#111827;display:flex;align-items:center;justify-content:center;color:#8A8F98;font-size:13px;">Sem render</div>
+        <div class="card-label">${char.name} <span class="badge-fail">FALTANDO</span></div>`;
+      grid.appendChild(card);
+      totalErrors++;
+    }
+  });
+});
+
+document.getElementById("total-renders").textContent = totalRenders;
+document.getElementById("total-errors").textContent = totalErrors;
+</script>
+</body>
+</html>

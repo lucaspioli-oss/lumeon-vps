@@ -11,19 +11,22 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, description, category, severity } = body;
+    const { title, description, category, severity, type } = body;
 
     if (!title?.trim() || !description?.trim()) {
-      return NextResponse.json({ error: "Título e descrição são obrigatórios" }, { status: 400 });
+      return NextResponse.json({ error: "Titulo e descricao sao obrigatorios" }, { status: 400 });
     }
+
+    const reportType = type === "suporte" ? "suporte" : "bug";
 
     const report = await prisma.bugReport.create({
       data: {
         userId: session.user.id,
+        type: reportType,
         title: title.trim().slice(0, 255),
         description: description.trim(),
         category: category || "geral",
-        severity: severity || "medio",
+        severity: reportType === "suporte" ? "medio" : (severity || "medio"),
         userAgent: request.headers.get("user-agent") ?? undefined,
       },
       include: { user: { select: { name: true, email: true } } },
@@ -56,15 +59,23 @@ export async function POST(request: NextRequest) {
           desempenho: "Desempenho",
           dados: "Dados",
         };
-        const msg =
-          `🐛 *NOVO BUG REPORT*\n\n` +
-          `👤 *Usuário:* ${report.user.name ?? report.user.email}\n` +
-          `📌 *Título:* ${report.title}\n` +
-          `🗂 *Categoria:* ${categoryLabel[report.category] ?? report.category}\n` +
-          `${severityEmoji[report.severity] ?? "🟡"} *Severidade:* ${report.severity}\n\n` +
-          `📝 *Descrição:*\n${report.description}\n\n` +
-          `_${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}_\n` +
-          `Ver em: lumeonapp.com/admin/bug-reports`;
+        const isSuporte = reportType === "suporte";
+        const msg = isSuporte
+          ? `🎧 *NOVO CHAMADO DE SUPORTE*\n\n` +
+            `👤 *Usuario:* ${report.user.name ?? report.user.email}\n` +
+            `📌 *Assunto:* ${report.title}\n` +
+            `🗂 *Categoria:* ${categoryLabel[report.category] ?? report.category}\n\n` +
+            `📝 *Descricao:*\n${report.description}\n\n` +
+            `_${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}_\n` +
+            `Ver em: lumeonapp.com/admin/suporte`
+          : `🐛 *NOVO BUG REPORT*\n\n` +
+            `👤 *Usuario:* ${report.user.name ?? report.user.email}\n` +
+            `📌 *Titulo:* ${report.title}\n` +
+            `🗂 *Categoria:* ${categoryLabel[report.category] ?? report.category}\n` +
+            `${severityEmoji[report.severity] ?? "🟡"} *Severidade:* ${report.severity}\n\n` +
+            `📝 *Descricao:*\n${report.description}\n\n` +
+            `_${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}_\n` +
+            `Ver em: lumeonapp.com/admin/bug-reports`;
         await Promise.allSettled(phones.map((phone) => sendTextMessage(phone, msg)));
       }
     } catch (alertErr) {

@@ -10,6 +10,39 @@ import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from
 
 const PLAN_PRICES: Record<string, number> = { monthly: 29.9, quarterly: 74.9, annual: 238.8 };
 
+/**
+ * Extract subscription ID from a Stripe Invoice.
+ * New Stripe SDK moved `subscription` to `parent.subscription_details.subscription`.
+ */
+function getInvoiceSubId(invoice: Stripe.Invoice): string | null {
+  // Legacy field (older SDK versions)
+  if (invoice.subscription) {
+    return typeof invoice.subscription === "string"
+      ? invoice.subscription
+      : (invoice.subscription as { id?: string })?.id || null;
+  }
+  // New Stripe SDK: parent.subscription_details.subscription
+  const parent = (invoice as Record<string, unknown>).parent as
+    | { subscription_details?: { subscription?: string } }
+    | undefined;
+  if (parent?.subscription_details?.subscription) {
+    return parent.subscription_details.subscription;
+  }
+  return null;
+}
+
+/**
+ * Extract subscription ID from a Stripe Checkout Session.
+ */
+function getSessionSubId(session: Stripe.Checkout.Session): string | null {
+  if (session.subscription) {
+    return typeof session.subscription === "string"
+      ? session.subscription
+      : (session.subscription as { id?: string })?.id || null;
+  }
+  return null;
+}
+
 // Desconecta WhatsApp quando plano é revogado (cancelamento, reembolso, disputa)
 async function disconnectWhatsApp(userId: string) {
   try {
@@ -57,9 +90,10 @@ export async function POST(request: NextRequest) {
         // Busca a subscription para verificar o status real
         let isTrialing = false;
         let trialEndDate: Date | null = null;
-        if (session.subscription) {
+        const sessionSubId = getSessionSubId(session);
+        if (sessionSubId) {
           try {
-            const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+            const sub = await stripe.subscriptions.retrieve(sessionSubId);
             if (sub.status === "trialing" && sub.trial_end) {
               isTrialing = true;
               trialEndDate = new Date(sub.trial_end * 1000);
@@ -119,7 +153,7 @@ export async function POST(request: NextRequest) {
           where: { id: userId },
           select: { stripeSubId: true },
         });
-        const newSubId = session.subscription as string;
+        const newSubId = sessionSubId || "";
         if (existingUser?.stripeSubId && existingUser.stripeSubId !== newSubId) {
           // Verificar qual sub é mais recente — NUNCA cancelar a mais nova
           try {
@@ -148,6 +182,7 @@ export async function POST(request: NextRequest) {
             trialEnd: trialEndDate,
             stripeCustomerId: session.customer as string,
             stripeSubId: newSubId,
+            canceledRenewal: false,
             lpOrigin: session.metadata?.lp_page || null,
             lpUtmSource: session.metadata?.utm_source || null,
             lpUtmMedium: session.metadata?.utm_medium || null,
@@ -236,9 +271,12 @@ export async function POST(request: NextRequest) {
 
       case "invoice.payment_succeeded": {
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription as string;
+        const subId = getInvoiceSubId(invoice);
 
-        if (!subId) break;
+        if (!subId) {
+          console.error(`[stripe-webhook] invoice.payment_succeeded: could not extract subscription ID from invoice ${invoice.id}`);
+          break;
+        }
 
         // Ignora faturas de R$ 0 (geradas no início de trials — não é conversão)
         if ((invoice.amount_paid || 0) === 0) {
@@ -322,9 +360,12 @@ export async function POST(request: NextRequest) {
 
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription as string;
+        const subId = getInvoiceSubId(invoice);
 
-        if (!subId) break;
+        if (!subId) {
+          console.error(`[stripe-webhook] invoice.payment_failed: could not extract subscription ID from invoice ${invoice.id}`);
+          break;
+        }
 
         const user = await prisma.user.findFirst({
           where: { stripeSubId: subId },
@@ -358,7 +399,15 @@ export async function POST(request: NextRequest) {
         }
 
         if (user) {
-          if (user.pendingPlan && user.stripeCustomerId) {
+          // Only execute pending upgrade if the subscription was canceled by
+          // the USER's own upgrade flow (cancel_at_period_end), NOT by admin refund/manual cancel.
+          // Check: sub.cancellation_details.reason === "cancellation_requested" means user-initiated
+          // If it was canceled via API (admin refund), reason is usually null or "payment_failed"
+          const wasUserUpgrade = user.pendingPlan
+            && user.stripeCustomerId
+            && sub.cancellation_details?.reason === "cancellation_requested";
+
+          if (wasUserUpgrade) {
             // Executar upgrade agendado: criar nova assinatura com o plano pendente
             try {
               const newPlan = user.pendingPlan as PlanInterval;
@@ -395,12 +444,14 @@ export async function POST(request: NextRequest) {
               await disconnectWhatsApp(user.id);
             }
           } else {
+            // Normal cancellation (admin, refund, payment failure, etc.)
+            // Always clear pendingPlan to prevent accidental upgrade
             await prisma.user.update({
               where: { id: user.id },
-              data: { planStatus: "canceled", stripeSubId: null },
+              data: { planStatus: "canceled", stripeSubId: null, pendingPlan: null },
             });
             await disconnectWhatsApp(user.id);
-            console.log(`[stripe-webhook] Subscription canceled for user ${user.id}`);
+            console.log(`[stripe-webhook] Subscription canceled for user ${user.id} (pendingPlan cleared)`);
           }
         }
         break;
@@ -436,10 +487,12 @@ export async function POST(request: NextRequest) {
             data: {
               planStatus: "refunded",
               planExpiresAt: null,
+              pendingPlan: null, // Clear to prevent accidental upgrade on subscription.deleted
+              stripeSubId: null,
             },
           });
           await disconnectWhatsApp(user.id);
-          console.log(`[stripe-webhook] Full refund — access revoked for user ${user.id}`);
+          console.log(`[stripe-webhook] Full refund — access revoked for user ${user.id} (pendingPlan cleared)`);
         }
         break;
       }
@@ -474,21 +527,21 @@ export async function POST(request: NextRequest) {
 
         const user = await prisma.user.findFirst({
           where: { stripeSubId: sub.id },
-          select: { id: true, planStatus: true },
+          select: { id: true, planStatus: true, plan: true },
         });
 
         if (!user) break;
 
-        // Registra se o usuário cancelou a renovação automática durante o trial
+        // Registra se o usuário cancelou a renovação automática (trial OU ativo)
         // cancel_at_period_end=true OU cancel_at com data definida = cancelou renovação
-        if (user.planStatus === "trialing") {
+        if (user.planStatus === "trialing" || user.planStatus === "active") {
           const nowCanceled = sub.cancel_at_period_end === true || sub.cancel_at != null;
           await prisma.user.update({
             where: { id: user.id },
             data: { canceledRenewal: nowCanceled },
           });
-          if (nowCanceled) console.log(`[stripe-webhook] Trial cancelou renovação automática: user ${user.id}`);
-          else console.log(`[stripe-webhook] Trial reativou renovação automática: user ${user.id}`);
+          if (nowCanceled) console.log(`[stripe-webhook] ${user.planStatus} cancelou renovação automática: user ${user.id}`);
+          else console.log(`[stripe-webhook] ${user.planStatus} reativou renovação automática: user ${user.id}`);
         }
 
         // Trial → Active: quando assinatura sai do trial e vira ativa
@@ -496,6 +549,20 @@ export async function POST(request: NextRequest) {
         // O Stripe muda status pra "active" antes do pagamento ser processado
         if (sub.status === "active" && user.planStatus === "trialing") {
           console.log(`[stripe-webhook] Subscription leaving trial for user ${user.id} — waiting for invoice.payment_succeeded`);
+          break;
+        }
+
+        // Past_due → Active: pagamento retried com sucesso (fallback caso invoice.payment_succeeded falhe)
+        if (sub.status === "active" && user.planStatus === "past_due") {
+          const plan = user.plan || "monthly";
+          const days = PLAN_DAYS[plan as PlanInterval] || 33;
+          const expiresAt = new Date();
+          expiresAt.setDate(expiresAt.getDate() + days);
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { planStatus: "active", planExpiresAt: expiresAt },
+          });
+          console.log(`[stripe-webhook] Past_due RECOVERED to active for user ${user.id}`);
           break;
         }
 

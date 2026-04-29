@@ -67,6 +67,7 @@ model User {
   hexTerritories            HexTerritory[]
   territoryStats            TerritoryStats?
   gifts                     UserGift[]
+  recurringTransactions     RecurringTransaction[]
 
   // Stripe billing
   plan              String?    // "monthly" | "quarterly" | "annual"
@@ -236,7 +237,8 @@ model Category {
   createdAt    DateTime      @default(now())
   userId       String?
   user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  transactions             Transaction[]
+  recurringTransactions    RecurringTransaction[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -261,6 +263,24 @@ model Transaction {
   @@index([userId, categoryId])
 }
 
+model RecurringTransaction {
+  id            String   @id @default(cuid())
+  type          String   // "income" | "expense"
+  amount        Float
+  note          String?
+  dayOfMonth    Int      // 1-31
+  categoryId    String
+  userId        String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  lastGenerated String?  // YYYY-MM da última transação gerada
+  category      Category @relation(fields: [categoryId], references: [id])
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model Meal {
   id             String             @id @default(cuid())
   date           String
@@ -280,9 +300,9 @@ model Meal {
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   items          MealItemEstimate[]
 
-  @@unique([userId, date, type])
   @@index([userId])
   @@index([userId, date])
+  @@index([userId, date, type])
 }
 
 model MealItemEstimate {
@@ -807,21 +827,36 @@ model RenderJob {
 model BugReport {
   id          String    @id @default(cuid())
   userId      String
+  type        String    @default("bug") // "bug" | "suporte"
   title       String    @db.VarChar(255)
   description String    @db.Text
   category    String    @default("geral")
   severity    String    @default("medio")
   userAgent   String?
-  status      String    @default("aberto")
+  status      String    @default("aberto") // "aberto" | "em_andamento" | "resolvido" | "fechado"
   adminNotes  String?   @db.Text
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replies BugReportReply[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([severity])
+}
+
+model BugReportReply {
+  id        String   @id @default(cuid())
+  ticketId  String
+  fromAdmin Boolean  @default(true) // true = resposta do admin; false = resposta do cliente
+  authorEmail String? // email de quem respondeu (admin ou cliente)
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  ticket BugReport @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
 }
 
 // ==================== SISTEMA DE MENSAGENS ====================

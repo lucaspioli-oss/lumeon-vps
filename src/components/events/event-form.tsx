@@ -287,11 +287,11 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[92vh] sm:max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Scope dialog for recurring Google events */}
@@ -425,7 +425,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               </div>
 
               {/* Start date/time */}
-              <div className={cn("grid gap-3", allDay ? "grid-cols-1" : "grid-cols-2")}>
+              <div className={cn("grid gap-3", allDay ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                     {allDay ? "Data" : "Início"}
@@ -458,7 +458,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
 
               {/* End date/time */}
               {!allDay && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                       Fim

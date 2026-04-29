@@ -13,7 +13,7 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, email: true, image: true, username: true, profilePublic: true, plan: true, planStatus: true, planExpiresAt: true },
+    select: { name: true, email: true, image: true, username: true, profilePublic: true, plan: true, planStatus: true, planExpiresAt: true, canceledRenewal: true },
   });
 
   if (!user) {

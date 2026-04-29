@@ -195,11 +195,11 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4"
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-lg lg:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200"
+        className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-lg lg:max-w-2xl max-h-[92vh] sm:max-h-[85vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom sm:animate-in sm:zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

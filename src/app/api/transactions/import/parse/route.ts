@@ -14,18 +14,6 @@ export async function POST(req: Request) {
 
   const userId = session.user.id;
 
-  // Check if user has active Pluggy connection
-  const pluggyItem = await prisma.pluggyItem.findFirst({
-    where: { userId, status: { not: "DISCONNECTED" } },
-  });
-
-  if (pluggyItem) {
-    return NextResponse.json(
-      { error: "Você já tem Open Finance conectado. As transações são importadas automaticamente." },
-      { status: 400 }
-    );
-  }
-
   let body: { file: string; fileName: string; mimeType: string };
   try {
     body = await req.json();
@@ -60,7 +48,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // Log AI usage for PDF parsing
+    // Log AI usage for PDF parsing — gpt-4.1-mini: $0.40/M input, $1.60/M output
     const pdfUsage = (parseResult as { _usage?: { inputTokens: number; outputTokens: number } })._usage;
     if (pdfUsage && (pdfUsage.inputTokens > 0 || pdfUsage.outputTokens > 0)) {
       await prisma.aiUsageLog.create({
@@ -69,7 +57,7 @@ export async function POST(req: Request) {
           type: "statement_parse",
           inputTokens: pdfUsage.inputTokens,
           outputTokens: pdfUsage.outputTokens,
-          costCents: ((pdfUsage.inputTokens * 0.15 + pdfUsage.outputTokens * 0.6) / 1_000_000) * 100,
+          costCents: ((pdfUsage.inputTokens * 0.4 + pdfUsage.outputTokens * 1.6) / 1_000_000) * 100,
           metadata: { format: "pdf", fileName },
         },
       });

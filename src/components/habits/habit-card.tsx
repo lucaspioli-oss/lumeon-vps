@@ -126,8 +126,8 @@ export function HabitCard({ habit, onToggle, disabled, serverDate, dragHandlePro
           {/* Toggle button */}
           <button
             onClick={() => {
-              // For freq=1, don't allow incrementing beyond completion (prevents double-tap corruption)
-              if (!isMulti && habit.completedToday) return;
+              // Don't allow incrementing beyond daily frequency
+              if (habit.completedToday) return;
               onToggle(habit.id, "increment");
             }}
             disabled={disabled}

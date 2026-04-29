@@ -64,25 +64,9 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             </div>
           )}
 
-          {/* WhatsApp Notification Banner */}
-          {d.showWppBanner && (
-            <div className="p-4 bg-primary-500/10 border border-primary-500/30 rounded-xl">
-              <div className="flex items-start gap-3">
-                <MessageSquare className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-primary-300">Receba lembretes pelo WhatsApp</p>
-                  <p className="text-xs text-zinc-400 mt-0.5">Check-in, hábitos, streak e mais — direto no seu WhatsApp</p>
-                  <button
-                    onClick={() => d.router.push("/settings")}
-                    className="mt-2.5 px-4 py-1.5 text-xs font-medium bg-primary-600 hover:bg-primary-500 text-white rounded-lg transition-colors"
-                  >
-                    Configurar
-                  </button>
-                </div>
-                <button onClick={d.dismissWppBanner} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 p-2.5 flex-shrink-0">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          {/* WhatsApp banner placeholder (moved to top) */}
+          {false && (
+            <div>
             </div>
           )}
 
@@ -209,6 +193,35 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                   </span>
                 )}
               </div>
+            </div>
+            {/* Filtro de data - Mobile */}
+            <div className="flex items-center gap-1">
+              {[
+                { label: "Ontem", offset: -1 },
+                { label: "Hoje", offset: 0 },
+                { label: "Amanhã", offset: 1 },
+                { label: "+2d", offset: 2 },
+              ].map(({ label, offset }) => {
+                const target = new Date();
+                target.setDate(target.getDate() + offset);
+                const targetStr = target.toISOString().split("T")[0];
+                const isActive = offset === 0 ? !d.taskDateFilter : d.taskDateFilter === targetStr;
+                return (
+                  <button
+                    key={label}
+                    onClick={() => d.setTaskDateFilter(offset === 0 ? null : targetStr)}
+                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors ${
+                      isActive
+                        ? "bg-primary-500/20 text-primary-400"
+                        : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-1">
                 {d.tasksToday.length > 0 && (
                   <>

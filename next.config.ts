@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@whiskeysockets/baileys",
     "qrcode",
+    "xlsx",
   ],
   async headers() {
     return [
