@@ -13,6 +13,7 @@ import { IncomeExpenseBarChart } from "@/components/finance/income-expense-bar-c
 import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
 import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { OpenFinancePausedBanner } from "@/components/finance/open-finance-paused-banner";
+import { BudgetsSection } from "@/components/finance/budgets-section";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -82,6 +83,7 @@ import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
+  { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
   { id: "insights", title: "Insights", description: "Insights do período" },
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
@@ -613,9 +615,19 @@ export default function FinancePage() {
   const txDateRange = getDateRange(period, selectedMonth, customStart, customEnd);
   const bankTransactions = <PluggyTransactionsList refreshKey={refreshKey} valuesHidden={valuesHidden} dateFrom={txDateRange.from} dateTo={txDateRange.to} />;
 
+  const budgetsSection = (
+    <BudgetsSection
+      monthYear={period === "thismonth" ? selectedMonth : undefined}
+      hideValues={valuesHidden}
+      limit={4}
+      variant="preview"
+    />
+  );
+
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
+    "budgets": budgetsSection,
     "credit-cards": creditCards,
     "balance-chart": balanceChart,
     "income-expense-chart": incomeExpenseChart,
@@ -738,6 +750,9 @@ export default function FinancePage() {
         <div className="hidden lg:block space-y-4">
           {/* Full-width: Summary Cards */}
           {sectionWidgets["summary-cards"]}
+
+          {/* Full-width: Budgets preview */}
+          {sectionWidgets["budgets"]}
 
           {/* Full-width: Insights */}
           {sectionWidgets["insights"]}

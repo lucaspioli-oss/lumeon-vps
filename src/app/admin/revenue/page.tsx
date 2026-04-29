@@ -1016,7 +1016,14 @@ export default function RevenuePage() {
               tooltip="Assinantes que efetivamente pagaram — trials gratuitos são contados separadamente e não entram aqui."
             />
             <KpiCard label="ARPU" value={R(data.arpu)} sub="receita por usuário/mês" icon={<DollarSign size={18} />} color="text-cyan-400" tooltip="Average Revenue Per User — MRR dividido pelo número de pagantes reais. Mede o valor médio de cada cliente por mês." />
-            <KpiCard label={`Receita (${periodLabel})`} value={R(data.grossRevenue)} sub={`líq. ${R(data.netRevenue)}`} icon={<CreditCard size={18} />} color="text-white" />
+            <KpiCard
+              label={`Receita bruta (${periodLabel})`}
+              value={R(data.grossRevenue)}
+              sub={`Líquida ${R(data.netRevenue)} · após refunds e taxas`}
+              icon={<CreditCard size={18} />}
+              color="text-white"
+              tooltip="Receita BRUTA = soma de todos os pagamentos sucedidos no Stripe no período (sem deduzir nada). A 'Líquida' embaixo é o que sobra após refunds e taxas Stripe — é a que você reporta como faturamento real."
+            />
             <KpiCard
               label="Lucro Líquido"
               value={R(data.netProfit)}
@@ -1173,17 +1180,17 @@ export default function RevenuePage() {
           <SectionCard title="Breakdown de Receita e Custos">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: "Receita Bruta", value: data.grossRevenue, color: "text-white", desc: "Stripe pagamentos" },
-                { label: "Reembolsos", value: -data.refundAmount, color: "text-red-400", desc: `${data.refunds?.length ?? 0} transação(ões)` },
-                { label: "Taxas Stripe", value: -data.stripeFees, color: "text-orange-400", desc: "~3,4% + R$0,60/tx" },
-                { label: "Receita Líquida", value: data.netRevenue, color: "text-green-400", desc: "após reembolsos e taxas" },
-                { label: "Gastos com Ads", value: -data.adSpendPeriod, color: "text-red-400", desc: "lançamentos manuais" },
-                { label: "Imposto Meta (13%)", value: -data.metaTaxAmount, color: "text-red-300", desc: `13% sobre ${R(data.adSpendPeriod)} em ads` },
-                { label: "Ads + Imposto Meta", value: -data.adSpendWithTax, color: "text-red-500", desc: "custo real com anúncios" },
-                { label: "Custos com IA", value: -data.aiCostBrl, color: "text-yellow-400", desc: "OpenAI período" },
-                { label: "Impostos", value: -data.taxAmount, color: "text-pink-400", desc: `${data.taxRate}% sobre líquida` },
-                { label: "Outros Custos", value: -data.otherCostsPeriod, color: "text-slate-400", desc: `custos fixos (${data.period.days}d / 30)` },
-                { label: "Lucro Líquido", value: data.netProfit, color: data.netProfit >= 0 ? "text-emerald-400" : "text-red-400", desc: `margem ${data.margin}%` },
+                { label: "Receita bruta", value: data.grossRevenue, color: "text-white", desc: "tudo que entrou no Stripe" },
+                { label: "− Reembolsos", value: -data.refundAmount, color: "text-red-400", desc: `${data.refunds?.length ?? 0} transação(ões) estornadas` },
+                { label: "− Taxas Stripe", value: -data.stripeFees, color: "text-orange-400", desc: "~3,4% + R$0,60 por transação" },
+                { label: "= Receita líquida", value: data.netRevenue, color: "text-green-400", desc: "o que sobrou após refunds + taxas" },
+                { label: "− Gastos com ads", value: -data.adSpendPeriod, color: "text-red-400", desc: "lançamentos manuais (sem imposto)" },
+                { label: "− Imposto Meta (13%)", value: -data.metaTaxAmount, color: "text-red-300", desc: `13% sobre ${R(data.adSpendPeriod)} em ads` },
+                { label: "= Ads + Imposto Meta", value: -data.adSpendWithTax, color: "text-red-500", desc: "custo real com anúncios" },
+                { label: "− Custos com IA", value: -data.aiCostBrl, color: "text-yellow-400", desc: "OpenAI no período" },
+                { label: "− Impostos sobre receita", value: -data.taxAmount, color: "text-pink-400", desc: `${data.taxRate}% sobre receita líquida` },
+                { label: "− Outros custos fixos", value: -data.otherCostsPeriod, color: "text-slate-400", desc: `proporcional ao período (${data.period.days}d / 30d)` },
+                { label: "= Lucro líquido", value: data.netProfit, color: data.netProfit >= 0 ? "text-emerald-400" : "text-red-400", desc: `margem ${data.margin}% sobre receita líquida` },
               ].map(({ label, value, color, desc }) => (
                 <div key={label} className="bg-[#111827] rounded-xl p-4">
                   <p className="text-[10px] text-[#8A8F98] mb-1">{label}</p>
@@ -1472,12 +1479,12 @@ export default function RevenuePage() {
                   <div className="mt-2 pt-4 border-t border-slate-700/30 space-y-2">
                     <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide font-medium">Resumo — {periodLabel}</p>
                     {[
-                      { label: "Receita líquida Stripe", value: data.netRevenue, color: "text-white" },
-                      { label: "− Gastos com Ads", value: -data.adSpendPeriod, color: "text-red-400" },
+                      { label: "Receita líquida (após refunds + taxas)", value: data.netRevenue, color: "text-white" },
+                      { label: "− Gastos com ads", value: -data.adSpendPeriod, color: "text-red-400" },
                       { label: "− Imposto Meta (13%)", value: -data.metaTaxAmount, color: "text-red-300" },
-                      { label: "− Custos IA", value: -data.aiCostBrl, color: "text-yellow-400" },
-                      { label: `− Impostos (${data.taxRate}%)`, value: -data.taxAmount, color: "text-pink-400" },
-                      { label: `− Outros fixos (${data.period.days}d)`, value: -data.otherCostsPeriod, color: "text-slate-400" },
+                      { label: "− Custos IA (OpenAI)", value: -data.aiCostBrl, color: "text-yellow-400" },
+                      { label: `− Impostos sobre receita (${data.taxRate}%)`, value: -data.taxAmount, color: "text-pink-400" },
+                      { label: `− Custos fixos rateados (${data.period.days}d)`, value: -data.otherCostsPeriod, color: "text-slate-400" },
                     ].map(({ label, value, color }) => (
                       <div key={label} className="flex justify-between text-xs">
                         <span className="text-[#8A8F98]">{label}</span>

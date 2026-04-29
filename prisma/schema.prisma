@@ -70,6 +70,7 @@ model User {
   recurringTransactions     RecurringTransaction[]
   bankAccounts              BankAccount[]
   creditCards               CreditCard[]
+  budgets                   Budget[]
 
   // Stripe billing
   plan             String? // "monthly" | "quarterly" | "annual"
@@ -246,6 +247,7 @@ model Category {
   user                  User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions          Transaction[]
   recurringTransactions RecurringTransaction[]
+  budgets               Budget[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -278,6 +280,50 @@ model Transaction {
   @@index([userId, type, date])
   @@index([bankAccountId])
   @@index([creditCardId])
+}
+
+// ==================== ORÇAMENTOS ====================
+
+model Budget {
+  id              String   @id @default(cuid())
+  userId          String
+  categoryId      String?  // null = orçamento total (todas categorias)
+  name            String?  // discriminador opcional ("Comida fora", "Casa")
+  amount          Float                                       // teto do período
+  period          String   @default("monthly")                // monthly | weekly | yearly
+  rolloverEnabled Boolean  @default(false)                    // sobra acumula
+  startMonth      String                                      // YYYY-MM (vigência inicial)
+  endMonth        String?                                     // YYYY-MM (null = sem fim)
+  active          Boolean  @default(true)
+  color           String   @default("#8B5CF6")
+  emoji           String?
+  notify80        Boolean  @default(true)                     // alerta ao cruzar 80%
+  notify100       Boolean  @default(true)                     // alerta ao estourar
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  alerts   BudgetAlert[]
+
+  @@index([userId, active])
+  @@index([userId, categoryId])
+  @@index([userId, startMonth])
+}
+
+model BudgetAlert {
+  id               String   @id @default(cuid())
+  budgetId         String
+  threshold        Int      // 50 | 80 | 100 | 120 ...
+  triggeredAt      DateTime @default(now())
+  monthYear        String   // YYYY-MM (mês em que disparou)
+  notificationSent Boolean  @default(false)
+  channel          String?  // whatsapp | in_app | email
+
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetId, threshold, monthYear])
+  @@index([budgetId])
 }
 
 // ==================== RESERVADOS PARA USO FUTURO ====================
