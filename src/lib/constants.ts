@@ -53,6 +53,12 @@ export const REWARDS = {
   TERRITORY_CAPTURE_10: { xp: 2, coins: 0 },
   TERRITORY_CAPTURE_50: { xp: 5, coins: 1 },
   TERRITORY_STEAL: { xp: 3, coins: 1 },
+  // Metas financeiras — proporcionais ao engajamento, não ao valor monetário
+  GOAL_CONTRIBUTION: { xp: 2, coins: 0 },
+  GOAL_MILESTONE_25: { xp: 5, coins: 1 },
+  GOAL_MILESTONE_50: { xp: 10, coins: 2 },
+  GOAL_MILESTONE_75: { xp: 15, coins: 3 },
+  GOAL_COMPLETED: { xp: 50, coins: 10 },
 } as const;
 
 // ==================== META DE ÁGUA ====================

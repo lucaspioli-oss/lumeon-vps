@@ -14,6 +14,7 @@ import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
 import { OpenFinanceSection } from "@/components/finance/open-finance-section";
 import { OpenFinancePausedBanner } from "@/components/finance/open-finance-paused-banner";
 import { BudgetsSection } from "@/components/finance/budgets-section";
+import { GoalsSection } from "@/components/finance/goals-section";
 import { CreditCardSummaryCard } from "@/components/finance/credit-card-summary-card";
 // PluggyFinanceSummaryCard removed — Visão Bancária card was deprecated
 import { PluggyTransactionsList } from "@/components/finance/pluggy-transactions-list";
@@ -84,6 +85,7 @@ import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 const FINANCE_SECTIONS: PageSection[] = [
   { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
   { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
+  { id: "goals", title: "Metas", description: "Objetivos financeiros com aporte" },
   { id: "insights", title: "Insights", description: "Insights do período" },
   { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
   { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
@@ -624,10 +626,15 @@ export default function FinancePage() {
     />
   );
 
+  const goalsSection = (
+    <GoalsSection hideValues={valuesHidden} limit={3} variant="preview" />
+  );
+
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
     "summary-cards": summaryCards,
     "budgets": budgetsSection,
+    "goals": goalsSection,
     "credit-cards": creditCards,
     "balance-chart": balanceChart,
     "income-expense-chart": incomeExpenseChart,
@@ -753,6 +760,9 @@ export default function FinancePage() {
 
           {/* Full-width: Budgets preview */}
           {sectionWidgets["budgets"]}
+
+          {/* Full-width: Goals preview */}
+          {sectionWidgets["goals"]}
 
           {/* Full-width: Insights */}
           {sectionWidgets["insights"]}

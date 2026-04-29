@@ -71,6 +71,7 @@ model User {
   bankAccounts              BankAccount[]
   creditCards               CreditCard[]
   budgets                   Budget[]
+  financialGoals            FinancialGoal[]
 
   // Stripe billing
   plan             String? // "monthly" | "quarterly" | "annual"
@@ -280,6 +281,46 @@ model Transaction {
   @@index([userId, type, date])
   @@index([bankAccountId])
   @@index([creditCardId])
+}
+
+// ==================== METAS FINANCEIRAS ====================
+
+model FinancialGoal {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  description   String?
+  emoji         String   @default("🎯")
+  type          String   @default("savings") // savings | debt_payoff | purchase | emergency_fund | other
+  targetAmount  Float
+  currentAmount Float    @default(0)
+  currency      String   @default("BRL")
+  targetDate    String?  // YYYY-MM-DD
+  startDate     String   // YYYY-MM-DD
+  status        String   @default("active") // active | completed | abandoned | paused
+  color         String   @default("#8B5CF6")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  completedAt   DateTime?
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions GoalContribution[]
+
+  @@index([userId, status])
+}
+
+model GoalContribution {
+  id        String   @id @default(cuid())
+  goalId    String
+  amount    Float
+  date      String   // YYYY-MM-DD
+  source    String   @default("manual") // manual | recurring | auto_round_up
+  note      String?
+  createdAt DateTime @default(now())
+
+  goal FinancialGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, date])
 }
 
 // ==================== ORÇAMENTOS ====================
