@@ -71,6 +71,11 @@ export async function POST(request: NextRequest) {
       },
       allow_promotion_codes: true,
       locale: "pt-BR",
+      // Coleta CPF/CNPJ obrigatório (necessário para NFS-e).
+      // Endereço fica opcional (Stripe usa "auto" — só coleta o mínimo do meio de pagamento).
+      tax_id_collection: { enabled: true, required: "if_supported" },
+      // Atualiza nome no Customer existente quando o checkout for de usuário logado
+      ...(customerId ? { customer_update: { name: "auto" } } : {}),
     });
 
     return NextResponse.json({ url: checkoutSession.url });

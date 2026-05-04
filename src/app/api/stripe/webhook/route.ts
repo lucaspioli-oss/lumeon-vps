@@ -4,7 +4,7 @@ import { stripe, PLAN_DAYS, PRICE_IDS, PlanInterval } from "@/lib/stripe";
 import { hash } from "bcryptjs";
 import { randomBytes } from "crypto";
 import Stripe from "stripe";
-import { sendTrialStartEmail, sendWelcomeEmail } from "@/lib/email";
+import { sendTrialStartEmail, sendWelcomeEmail, sendTrialConvertedEmail, sendCancellationEmail } from "@/lib/email";
 
 import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from "@/lib/fb-capi";
 
@@ -83,8 +83,24 @@ export async function POST(request: NextRequest) {
   try {
     switch (event.type) {
       case "checkout.session.completed": {
-        const session = event.data.object as Stripe.Checkout.Session;
+        const rawSession = event.data.object as Stripe.Checkout.Session;
+        // Recarrega a session com tax_ids expandido (não vem no payload do webhook por padrão)
+        let session: Stripe.Checkout.Session = rawSession;
+        try {
+          session = await stripe.checkout.sessions.retrieve(rawSession.id, {
+            expand: ["customer_details.tax_ids"],
+          });
+        } catch (err) {
+          console.error("[stripe-webhook] Failed to expand session tax_ids:", err);
+        }
         const plan = (session.metadata?.plan || "monthly") as PlanInterval;
+
+        // Extrai dados fiscais para emissão de NFS-e
+        const taxIdEntry = session.customer_details?.tax_ids?.[0];
+        const taxIdValue = taxIdEntry?.value || null;
+        const taxIdType = taxIdEntry?.type || null; // "br_cpf" | "br_cnpj"
+        const billingAddr = session.customer_details?.address || null;
+        const billingName = session.customer_details?.name || null;
 
         // Determina se o checkout criou uma assinatura em trial
         // Busca a subscription para verificar o status real
@@ -190,6 +206,16 @@ export async function POST(request: NextRequest) {
             lpSessionId: session.metadata?.lp_session_id || null,
             fbFbp: session.metadata?.fb_fbp || null,
             fbFbc: session.metadata?.fb_fbc || null,
+            // Dados fiscais p/ NFS-e (não sobrescreve se vier vazio)
+            ...(taxIdValue ? { taxId: taxIdValue.replace(/\D/g, "") } : {}),
+            ...(taxIdType ? { taxIdType } : {}),
+            ...(billingName ? { billingName } : {}),
+            ...(billingAddr?.line1 ? { billingLine1: billingAddr.line1 } : {}),
+            ...(billingAddr?.line2 ? { billingLine2: billingAddr.line2 } : {}),
+            ...(billingAddr?.city ? { billingCity: billingAddr.city } : {}),
+            ...(billingAddr?.state ? { billingState: billingAddr.state } : {}),
+            ...(billingAddr?.postal_code ? { billingPostalCode: billingAddr.postal_code } : {}),
+            ...(billingAddr?.country ? { billingCountry: billingAddr.country } : {}),
           },
         });
 
@@ -204,9 +230,13 @@ export async function POST(request: NextRequest) {
         // Envia email conforme o tipo de checkout
         if (purchaseEmail) {
           if (isTrialing) {
-            sendTrialStartEmail(purchaseEmail, plan).catch(() => {});
+            sendTrialStartEmail(purchaseEmail, plan).catch((err) => {
+              console.error(`[stripe-webhook] sendTrialStartEmail failed for ${purchaseEmail}:`, err);
+            });
           } else {
-            sendWelcomeEmail(purchaseEmail).catch(() => {});
+            sendWelcomeEmail(purchaseEmail).catch((err) => {
+              console.error(`[stripe-webhook] sendWelcomeEmail failed for ${purchaseEmail}:`, err);
+            });
           }
         }
 
@@ -323,6 +353,12 @@ export async function POST(request: NextRequest) {
 
         if (wasTrialing) {
           console.log(`[stripe-webhook] Trial CONVERTED to paid for user ${user.id}, plan=${plan}`);
+          // Email de confirmação de conversão (trial → pago)
+          if (invoiceUser?.email) {
+            sendTrialConvertedEmail(invoiceUser.email, plan).catch((err) => {
+              console.error(`[stripe-webhook] sendTrialConvertedEmail failed for ${invoiceUser.email}:`, err);
+            });
+          }
           // Trial converteu → dispara Purchase real + TrialConvert (sinal de qualidade)
           sendFbCapiPurchase({
             email: invoiceUser?.email || null,
@@ -527,7 +563,7 @@ export async function POST(request: NextRequest) {
 
         const user = await prisma.user.findFirst({
           where: { stripeSubId: sub.id },
-          select: { id: true, planStatus: true, plan: true },
+          select: { id: true, planStatus: true, plan: true, email: true, canceledRenewal: true },
         });
 
         if (!user) break;
@@ -540,8 +576,22 @@ export async function POST(request: NextRequest) {
             where: { id: user.id },
             data: { canceledRenewal: nowCanceled },
           });
-          if (nowCanceled) console.log(`[stripe-webhook] ${user.planStatus} cancelou renovação automática: user ${user.id}`);
-          else console.log(`[stripe-webhook] ${user.planStatus} reativou renovação automática: user ${user.id}`);
+          if (nowCanceled) {
+            console.log(`[stripe-webhook] ${user.planStatus} cancelou renovação automática: user ${user.id}`);
+            // Email de confirmação de cancelamento — só dispara na primeira transição false→true
+            if (user.canceledRenewal === false && user.email) {
+              const expiresAt = sub.cancel_at
+                ? new Date(sub.cancel_at * 1000)
+                : sub.current_period_end
+                  ? new Date(sub.current_period_end * 1000)
+                  : null;
+              sendCancellationEmail(user.email, expiresAt, user.plan || "monthly").catch((err) => {
+                console.error(`[stripe-webhook] sendCancellationEmail failed for ${user.email}:`, err);
+              });
+            }
+          } else {
+            console.log(`[stripe-webhook] ${user.planStatus} reativou renovação automática: user ${user.id}`);
+          }
         }
 
         // Trial → Active: quando assinatura sai do trial e vira ativa

@@ -74,6 +74,9 @@ export async function POST(request: NextRequest) {
         ...(withTrial ? { trial_period_days: 7 } : {}),
       },
       ...(email ? { customer_email: email } : {}),
+      // Coleta CPF/CNPJ obrigatório (necessário para emissão de NFS-e).
+      // Endereço fica opcional (Stripe usa "auto" — só coleta se o meio de pagamento exigir).
+      tax_id_collection: { enabled: true, required: "if_supported" },
     });
 
     // CAPI: InitiateCheckout server-side (dedup com pixel via event_id)

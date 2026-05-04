@@ -110,6 +110,17 @@ model User {
   fbFbp String?
   fbFbc String?
 
+  // Dados fiscais (coletados no Stripe Checkout p/ emissão de NFS-e)
+  taxId             String? // CPF ou CNPJ (apenas dígitos)
+  taxIdType         String? // "br_cpf" | "br_cnpj"
+  billingName       String? // Nome/Razão social do tomador
+  billingLine1      String?
+  billingLine2      String?
+  billingCity       String?
+  billingState      String?
+  billingPostalCode String?
+  billingCountry    String?
+
   // Índices para acelerar queries do painel /admin/revenue (planos, churn, trial)
   @@index([planStatus])
   @@index([planStatus, stripeCustomerId])
