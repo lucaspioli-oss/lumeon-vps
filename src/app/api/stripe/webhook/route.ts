@@ -5,6 +5,7 @@ import { hash } from "bcryptjs";
 import { randomBytes } from "crypto";
 import Stripe from "stripe";
 import { sendTrialStartEmail, sendWelcomeEmail, sendTrialConvertedEmail, sendCancellationEmail } from "@/lib/email";
+import { validateTaxId } from "@/lib/validate-tax-id";
 
 import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from "@/lib/fb-capi";
 
@@ -96,9 +97,25 @@ export async function POST(request: NextRequest) {
         const plan = (session.metadata?.plan || "monthly") as PlanInterval;
 
         // Extrai dados fiscais para emissão de NFS-e
+        // Prioridade: custom_field "cpf_cnpj" (Payment Links) > tax_id_collection (Checkout API)
+        const cpfCustomField = session.custom_fields?.find((f) => f.key === "cpf_cnpj");
+        const cpfCustomValue = cpfCustomField?.text?.value || null;
         const taxIdEntry = session.customer_details?.tax_ids?.[0];
-        const taxIdValue = taxIdEntry?.value || null;
-        const taxIdType = taxIdEntry?.type || null; // "br_cpf" | "br_cnpj"
+        const taxIdValueRaw = cpfCustomValue || taxIdEntry?.value || null;
+
+        let taxIdValue: string | null = null;
+        let taxIdType: string | null = taxIdEntry?.type || null;
+        let taxIdInvalid = false;
+        if (taxIdValueRaw) {
+          const v = validateTaxId(taxIdValueRaw);
+          taxIdValue = v.normalized || null;
+          taxIdType = v.type || taxIdType;
+          taxIdInvalid = !v.valid;
+          if (taxIdInvalid) {
+            console.warn(`[stripe-webhook] CPF/CNPJ inválido recebido: "${taxIdValueRaw}" → normalizado "${v.normalized}" (session ${session.id})`);
+          }
+        }
+
         const billingAddr = session.customer_details?.address || null;
         const billingName = session.customer_details?.name || null;
 
@@ -207,7 +224,7 @@ export async function POST(request: NextRequest) {
             fbFbp: session.metadata?.fb_fbp || null,
             fbFbc: session.metadata?.fb_fbc || null,
             // Dados fiscais p/ NFS-e (não sobrescreve se vier vazio)
-            ...(taxIdValue ? { taxId: taxIdValue.replace(/\D/g, "") } : {}),
+            ...(taxIdValue ? { taxId: taxIdValue, taxIdInvalid } : {}),
             ...(taxIdType ? { taxIdType } : {}),
             ...(billingName ? { billingName } : {}),
             ...(billingAddr?.line1 ? { billingLine1: billingAddr.line1 } : {}),

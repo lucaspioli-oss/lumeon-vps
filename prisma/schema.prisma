@@ -113,6 +113,7 @@ model User {
   // Dados fiscais (coletados no Stripe Checkout p/ emissão de NFS-e)
   taxId             String? // CPF ou CNPJ (apenas dígitos)
   taxIdType         String? // "br_cpf" | "br_cnpj"
+  taxIdInvalid      Boolean @default(false) // true quando algoritmo do CPF/CNPJ não passa
   billingName       String? // Nome/Razão social do tomador
   billingLine1      String?
   billingLine2      String?
@@ -201,23 +202,24 @@ model UserStats {
 }
 
 model Settings {
-  id                  String  @id @default(cuid())
-  checkInTime         String  @default("06:00")
-  checkOutTime        String  @default("22:00")
-  userId              String  @unique
-  waterGoalMl         Int     @default(2500)
-  dashboardLayout     Json?
-  macrosDismissed     Boolean @default(false)
-  mealPlanDismissed   Boolean @default(false)
-  macroGoals          Json?
-  openFinanceEnabled  Boolean @default(false)
-  onboardingCompleted Boolean @default(false)
-  pageLayouts         Json?
-  colorMode           String  @default("dark")
-  palette             String  @default("violet")
-  nightRoutine        Boolean @default(false)
-  activityVersion     Int     @default(0)
-  tutorialCompleted   Boolean @default(false)
+  id                   String  @id @default(cuid())
+  checkInTime          String  @default("06:00")
+  checkOutTime         String  @default("22:00")
+  userId               String  @unique
+  waterGoalMl          Int     @default(2500)
+  dashboardLayout      Json?
+  macrosDismissed      Boolean @default(false)
+  mealPlanDismissed    Boolean @default(false)
+  macroGoals           Json?
+  openFinanceEnabled   Boolean @default(false)
+  onboardingCompleted  Boolean @default(false)
+  pageLayouts          Json?
+  colorMode            String  @default("dark")
+  palette              String  @default("violet")
+  nightRoutine         Boolean @default(false)
+  activityVersion      Int     @default(0)
+  tutorialCompleted    Boolean @default(false)
+  showBusinessFinances Boolean @default(false) // opt-in para separar PF e PJ
 
   // WhatsApp Notifications
   whatsappPhone           String?
@@ -249,9 +251,9 @@ model Settings {
   notifPausedReason       String? // "inactivity" = paused by system, null = active
 
   // Notificações financeiras
-  notifBudgetAlert        Boolean   @default(true)
-  notifUnusualSpend       Boolean   @default(true)
-  notifFinanceWeekly      Boolean   @default(false)
+  notifBudgetAlert   Boolean @default(true)
+  notifUnusualSpend  Boolean @default(true)
+  notifFinanceWeekly Boolean @default(false)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -275,7 +277,7 @@ model Category {
 
 model Transaction {
   id                String             @id @default(cuid())
-  type              String
+  type              String // income | expense | transfer
   amount            Float
   date              String
   note              String?
@@ -286,12 +288,14 @@ model Transaction {
   currency          String             @default("BRL")
   source            String             @default("manual") // manual | whatsapp | import | recurring | pluggy_legacy
   sourceRef         String?
-  bankAccountId     String?            // reservado — uso futuro
-  creditCardId      String?            // reservado — uso futuro
+  bankAccountId     String? // origem (transfer) ou conta única (income/expense)
+  toBankAccountId   String? // destino (apenas em transfer)
+  creditCardId      String?
   pluggyTransaction PluggyTransaction?
   category          Category           @relation(fields: [categoryId], references: [id])
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bankAccount       BankAccount?       @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankAccount       BankAccount?       @relation("TxFromAccount", fields: [bankAccountId], references: [id], onDelete: SetNull)
+  toBankAccount     BankAccount?       @relation("TxToAccount", fields: [toBankAccountId], references: [id], onDelete: SetNull)
   creditCard        CreditCard?        @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
   tags              TransactionTag[]
 
@@ -300,6 +304,7 @@ model Transaction {
   @@index([userId, categoryId])
   @@index([userId, type, date])
   @@index([bankAccountId])
+  @@index([toBankAccountId])
   @@index([creditCardId])
 }
 
@@ -338,11 +343,11 @@ model TransactionTag {
 model FinancialAlert {
   id             String    @id @default(cuid())
   userId         String
-  type           String    // budget_overrun | unusual_spend | bill_due | low_balance | income_spike | card_high | goal_milestone
+  type           String // budget_overrun | unusual_spend | bill_due | low_balance | income_spike | card_high | goal_milestone
   severity       String    @default("info") // info | warning | critical
   title          String
   message        String
-  metadata       Json?     // ids relacionados, valores
+  metadata       Json? // ids relacionados, valores
   acknowledged   Boolean   @default(false)
   acknowledgedAt DateTime?
   expiresAt      DateTime?
@@ -357,8 +362,8 @@ model FinancialAlert {
 model AlertRule {
   id        String   @id @default(cuid())
   userId    String
-  type      String   // mesmos tipos de FinancialAlert
-  threshold Float?   // % ou R$, depende do tipo
+  type      String // mesmos tipos de FinancialAlert
+  threshold Float? // % ou R$, depende do tipo
   enabled   Boolean  @default(true)
   channel   String   @default("whatsapp") // whatsapp | in_app | email
   metadata  Json?
@@ -373,24 +378,24 @@ model AlertRule {
 // ==================== METAS FINANCEIRAS ====================
 
 model FinancialGoal {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   userId        String
   title         String
   description   String?
-  emoji         String   @default("🎯")
-  type          String   @default("savings") // savings | debt_payoff | purchase | emergency_fund | other
+  emoji         String    @default("🎯")
+  type          String    @default("savings") // savings | debt_payoff | purchase | emergency_fund | other
   targetAmount  Float
-  currentAmount Float    @default(0)
-  currency      String   @default("BRL")
-  targetDate    String?  // YYYY-MM-DD
-  startDate     String   // YYYY-MM-DD
-  status        String   @default("active") // active | completed | abandoned | paused
-  color         String   @default("#8B5CF6")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  currentAmount Float     @default(0)
+  currency      String    @default("BRL")
+  targetDate    String? // YYYY-MM-DD
+  startDate     String // YYYY-MM-DD
+  status        String    @default("active") // active | completed | abandoned | paused
+  color         String    @default("#8B5CF6")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
   completedAt   DateTime?
 
-  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   contributions GoalContribution[]
 
   @@index([userId, status])
@@ -400,7 +405,7 @@ model GoalContribution {
   id        String   @id @default(cuid())
   goalId    String
   amount    Float
-  date      String   // YYYY-MM-DD
+  date      String // YYYY-MM-DD
   source    String   @default("manual") // manual | recurring | auto_round_up
   note      String?
   createdAt DateTime @default(now())
@@ -415,18 +420,18 @@ model GoalContribution {
 model Budget {
   id              String   @id @default(cuid())
   userId          String
-  categoryId      String?  // null = orçamento total (todas categorias)
-  name            String?  // discriminador opcional ("Comida fora", "Casa")
-  amount          Float                                       // teto do período
-  period          String   @default("monthly")                // monthly | weekly | yearly
-  rolloverEnabled Boolean  @default(false)                    // sobra acumula
-  startMonth      String                                      // YYYY-MM (vigência inicial)
-  endMonth        String?                                     // YYYY-MM (null = sem fim)
+  categoryId      String? // null = orçamento total (todas categorias)
+  name            String? // discriminador opcional ("Comida fora", "Casa")
+  amount          Float // teto do período
+  period          String   @default("monthly") // monthly | weekly | yearly
+  rolloverEnabled Boolean  @default(false) // sobra acumula
+  startMonth      String // YYYY-MM (vigência inicial)
+  endMonth        String? // YYYY-MM (null = sem fim)
   active          Boolean  @default(true)
   color           String   @default("#8B5CF6")
   emoji           String?
-  notify80        Boolean  @default(true)                     // alerta ao cruzar 80%
-  notify100       Boolean  @default(true)                     // alerta ao estourar
+  notify80        Boolean  @default(true) // alerta ao cruzar 80%
+  notify100       Boolean  @default(true) // alerta ao estourar
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -442,11 +447,11 @@ model Budget {
 model BudgetAlert {
   id               String   @id @default(cuid())
   budgetId         String
-  threshold        Int      // 50 | 80 | 100 | 120 ...
+  threshold        Int // 50 | 80 | 100 | 120 ...
   triggeredAt      DateTime @default(now())
-  monthYear        String   // YYYY-MM (mês em que disparou)
+  monthYear        String // YYYY-MM (mês em que disparou)
   notificationSent Boolean  @default(false)
-  channel          String?  // whatsapp | in_app | email
+  channel          String? // whatsapp | in_app | email
 
   budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
 
@@ -463,6 +468,7 @@ model BankAccount {
   userId         String
   name           String
   type           String   @default("checking")
+  scope          String   @default("personal") // personal | business
   balance        Float    @default(0)
   initialBalance Float    @default(0)
   currency       String   @default("BRL")
@@ -473,12 +479,15 @@ model BankAccount {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
-  adjustments  BalanceAdjustment[]
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]          @relation("TxFromAccount")
+  transfersIn           Transaction[]          @relation("TxToAccount")
+  recurringTransactions RecurringTransaction[]
+  adjustments           BalanceAdjustment[]
 
   @@index([userId])
   @@index([userId, archived])
+  @@index([userId, scope])
 }
 
 model BalanceAdjustment {
@@ -497,19 +506,21 @@ model BalanceAdjustment {
 }
 
 model CreditCard {
-  id          String   @id @default(cuid())
-  userId      String
-  name        String
-  brand       String?
-  lastDigits  String?
-  creditLimit Float    @default(0)
-  closingDay  Int      @default(20)
-  dueDay      Int      @default(28)
-  color       String   @default("#FF2E9F")
-  emoji       String?
-  archived    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  userId               String
+  name                 String
+  brand                String?
+  lastDigits           String?
+  scope                String   @default("personal") // personal | business
+  creditLimit          Float    @default(0)
+  closingDay           Int      @default(20)
+  dueDay               Int      @default(28)
+  color                String   @default("#FF2E9F")
+  emoji                String?
+  archived             Boolean  @default(false)
+  paymentBankAccountId String? // conta padrão usada para quitar fatura
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
@@ -517,6 +528,8 @@ model CreditCard {
 
   @@index([userId])
   @@index([userId, archived])
+  @@index([userId, scope])
+  @@index([paymentBankAccountId])
 }
 
 model CreditCardInvoice {
@@ -546,6 +559,8 @@ model RecurringTransaction {
   dayOfMonth    Int // 1-31 (legado — para frequency=monthly)
   categoryId    String
   userId        String
+  bankAccountId String?
+  scope         String   @default("personal") // personal | business
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -558,12 +573,14 @@ model RecurringTransaction {
   startDate String? // YYYY-MM-DD — primeira ocorrência
   endDate   String? // YYYY-MM-DD — fim da recorrência (opcional)
 
-  category Category @relation(fields: [categoryId], references: [id])
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category     @relation(fields: [categoryId], references: [id])
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([userId, active])
   @@index([userId, dayOfMonth])
+  @@index([bankAccountId])
 }
 
 model Meal {
