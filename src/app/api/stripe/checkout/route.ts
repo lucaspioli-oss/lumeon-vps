@@ -71,9 +71,17 @@ export async function POST(request: NextRequest) {
       },
       allow_promotion_codes: true,
       locale: "pt-BR",
-      // Coleta CPF/CNPJ obrigatório (necessário para NFS-e).
-      // Endereço fica opcional (Stripe usa "auto" — só coleta o mínimo do meio de pagamento).
-      tax_id_collection: { enabled: true, required: "if_supported" },
+      // CPF/CNPJ obrigatório (campo fixo na tela) — necessário para emissão de NFS-e.
+      // Validação de algoritmo é feita no webhook em src/lib/validate-tax-id.ts.
+      custom_fields: [
+        {
+          key: "cpf_cnpj",
+          label: { type: "custom", custom: "CPF ou CNPJ (sem pontos)" },
+          type: "text",
+          text: { minimum_length: 11, maximum_length: 18 },
+          optional: false,
+        },
+      ],
       // Atualiza nome no Customer existente quando o checkout for de usuário logado
       ...(customerId ? { customer_update: { name: "auto" } } : {}),
     });
