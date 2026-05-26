@@ -49,3 +49,6 @@ ecosystem.config.cjs
 /scripts/relatorio-nf.csv
 /scripts/relatorio-nf.json
 /scripts/relatorio-nf.md
+
+# assets 3D do Blender (binários grandes — backup fora do git)
+*.blend
