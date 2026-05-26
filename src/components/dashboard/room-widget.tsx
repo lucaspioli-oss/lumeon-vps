@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Castle, Sparkles, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
@@ -22,6 +23,7 @@ interface RoomWidgetProps {
 }
 
 export function RoomWidget({ prefetchedRoom, prefetchedHasRoom }: RoomWidgetProps = {}) {
+  const t = useTranslations("dashboard");
   const { setActiveTab } = useTab();
   const hasPrefetch = prefetchedHasRoom !== undefined;
   const [room, setRoom] = useState<RoomData | null>(prefetchedRoom ?? null);
@@ -142,7 +144,7 @@ export function RoomWidget({ prefetchedRoom, prefetchedHasRoom }: RoomWidgetProp
                   <Castle className={cn("w-4 h-4", config?.colors.text || "text-primary-400")} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">Meu Quarto</p>
+                  <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">{t("room.myRoom")}</p>
                   <p className="text-sm font-bold text-zinc-100 truncate">
                     {room.characterName ? `${room.characterName} — ${room.templateName}` : room.templateName}
                   </p>
@@ -150,7 +152,7 @@ export function RoomWidget({ prefetchedRoom, prefetchedHasRoom }: RoomWidgetProp
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-white hover:bg-white/15 transition-colors flex-shrink-0">
                 <Eye className="w-3.5 h-3.5" />
-                <span className="text-xs font-semibold">Ver</span>
+                <span className="text-xs font-semibold">{t("room.view")}</span>
               </div>
             </div>
           </div>
@@ -180,11 +182,11 @@ export function RoomWidget({ prefetchedRoom, prefetchedHasRoom }: RoomWidgetProp
             <div className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-primary-400 animate-pulse" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-base font-bold text-zinc-100">Escolha seu Quarto</p>
-            <p className="text-xs text-zinc-500 mt-0.5">Monte e personalize seu ambiente virtual</p>
+            <p className="text-base font-bold text-zinc-100">{t("room.chooseRoom")}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t("room.chooseRoomSubtitle")}</p>
           </div>
           <span className="px-4 py-2 text-xs font-bold rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/30 uppercase tracking-wider flex-shrink-0">
-            Explorar
+            {t("room.explore")}
           </span>
         </div>
       </div>

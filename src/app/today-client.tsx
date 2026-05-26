@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "@/components/layout/header";
 import { ToastContainer } from "@/components/ui/toast";
+import { CommunityAnnouncementBanner } from "@/components/community/community-announcement-banner";
 import { CheckInPromptModal } from "@/components/ui/check-in-prompt-modal";
 import { WaterQuickModal } from "@/components/meals/water-quick-modal";
 import { DashboardDesktopSkeleton, DashboardMobileSkeleton } from "@/components/ui/widget-skeletons";
@@ -74,6 +75,9 @@ export default function TodayPage() {
     <>
       <Header stats={d.stats} streakAtRisk={d.streakAtRisk} userName={d.userName} userImage={d.userImage} />
       <ToastContainer toasts={d.toasts} onClose={d.removeToast} />
+
+      {/* Community announcement (lançamento da feature) — dismissible */}
+      <CommunityAnnouncementBanner />
 
       {/* WhatsApp Reconnect Banner — GLOBAL, above everything */}
       {d.showWppBanner && (

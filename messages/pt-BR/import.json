@@ -1,0 +1,50 @@
+{
+  "title": "Importar dados",
+  "upload": {
+    "description": "Importe dados de planilhas, Notion, ou outros apps. Aceitamos CSV, Excel, JSON e texto.",
+    "dropHere": "Arraste um arquivo aqui",
+    "clickToSelect": "ou clique para selecionar",
+    "fileHint": "CSV, XLSX, JSON, TXT (max 10MB / 5000 linhas)"
+  },
+  "analyzing": {
+    "title": "Analisando {fileName}...",
+    "subtitle": "A IA está identificando e classificando seus dados"
+  },
+  "preview": {
+    "identified": "Identifiquei <strong>{count}</strong> registros",
+    "records": "{count, plural, one {# registro} other {# registros}}",
+    "confidence": "{percent}% confiança",
+    "sample": "Amostra",
+    "unclassified": "{count, plural, one {# registro não classificado (será ignorado)} other {# registros não classificados (serão ignorados)}}"
+  },
+  "importing": {
+    "title": "Importando dados...",
+    "subtitle": "Isso pode levar alguns segundos"
+  },
+  "done": {
+    "imported": "{count, plural, one {# registro importado!} other {# registros importados!}}",
+    "skipped": "{count, plural, one {# ignorado (duplicado ou incompleto)} other {# ignorados (duplicados ou incompletos)}}",
+    "importedCount": "importados",
+    "skippedCount": "{count} ignorados",
+    "errorsCount": "{count, plural, one {# erro} other {# erros}}"
+  },
+  "error": {
+    "title": "Erro na importação",
+    "analyzeFailed": "Erro ao analisar",
+    "analyzeFileFailed": "Erro ao analisar arquivo",
+    "importFailed": "Erro ao importar",
+    "importDataFailed": "Erro ao importar dados"
+  },
+  "footer": {
+    "importButton": "Importar",
+    "importButtonWithCount": "Importar {count} registros"
+  },
+  "modules": {
+    "financas": "Finanças",
+    "habitos": "Hábitos",
+    "tarefas": "Tarefas",
+    "refeicoes": "Refeições",
+    "agua": "Água",
+    "eventos": "Eventos"
+  }
+}

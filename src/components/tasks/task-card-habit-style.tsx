@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ interface TaskCardProps {
 }
 
 export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, disabled, dragHandleProps }: TaskCardProps) {
+  const t = useTranslations("tasks");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showSubtasks, setShowSubtasks] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
@@ -31,11 +33,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
     high: "🔴",
   }[task.priority];
 
-  const priorityLabel = {
-    low: "Baixa",
-    medium: "Média",
-    high: "Alta",
-  }[task.priority];
+  const priorityLabel = t(`priority.${task.priority}`);
 
   const subtasks = task.subtasks || [];
   const completedSubtasks = subtasks.filter((s) => s.completed).length;
@@ -59,7 +57,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
                 {...dragHandleProps.listeners}
                 {...dragHandleProps.attributes}
                 className="touch-none cursor-grab active:cursor-grabbing p-1 -ml-1 text-zinc-400 dark:text-zinc-600 hover:text-zinc-600 dark:hover:text-zinc-400 transition-colors flex-shrink-0"
-                aria-label="Arrastar para reordenar"
+                aria-label={t("card.dragAria")}
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
               </button>
@@ -138,7 +136,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
               <button
                 onClick={() => onEdit(task)}
                 className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-500 hover:text-primary-400 hover:bg-zinc-800 transition-all active:scale-95"
-                title="Editar tarefa"
+                title={t("card.editTask")}
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -150,7 +148,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
                 <button
                   onClick={() => { onDelete(task.id); setConfirmDelete(false); }}
                   className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-all active:scale-95"
-                  title="Confirmar exclusão"
+                  title={t("card.confirmDelete")}
                 >
                   <Trash2 className="w-5 h-5" />
                 </button>
@@ -159,7 +157,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
                   onClick={() => setConfirmDelete(true)}
                   onBlur={() => setTimeout(() => setConfirmDelete(false), 200)}
                   className="w-10 h-10 rounded-lg flex items-center justify-center text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-all active:scale-95"
-                  title="Excluir tarefa"
+                  title={t("card.deleteTask")}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -241,7 +239,7 @@ export function TaskCard({ task, onToggle, onDelete, onEdit, onSubtaskToggle, di
           className="w-full py-3 px-5 bg-primary-50/50 dark:bg-primary-900/20 border-t border-primary-100 dark:border-primary-800/50 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-100/50 dark:hover:bg-primary-900/30 flex items-center justify-center gap-2 transition-colors whitespace-nowrap font-medium min-h-[48px]"
         >
           <Undo2 className="w-4 h-4 flex-shrink-0" />
-          Desfazer
+          {t("card.undo")}
         </button>
       )}
 

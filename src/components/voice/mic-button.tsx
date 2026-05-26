@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Mic, Square } from "lucide-react";
 import { useVoiceInput } from "@/hooks/use-voice-input";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ interface MicButtonProps {
 }
 
 export function MicButton({ onTranscription, disabled, className }: MicButtonProps) {
+  const t = useTranslations("voice");
   const [processing, setProcessing] = useState(false);
 
   const handleRecordingComplete = useCallback(
@@ -71,7 +73,7 @@ export function MicButton({ onTranscription, disabled, className }: MicButtonPro
         (disabled || isBusy) && "opacity-40 cursor-not-allowed",
         className
       )}
-      title={isRecording ? "Parar gravação" : "Ditar por voz"}
+      title={isRecording ? t("mic.stop") : t("mic.dictate")}
     >
       {isBusy ? (
         <DotSpinner size="sm" />

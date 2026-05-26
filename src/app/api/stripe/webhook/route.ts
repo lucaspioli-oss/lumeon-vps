@@ -485,6 +485,17 @@ export async function POST(request: NextRequest) {
                   stripeSubId: newSub.id,
                   planExpiresAt: expiresAt,
                   pendingPlan: null,
+                  upgradeRemindedAt: null,
+                },
+              });
+              await prisma.planChangeLog.create({
+                data: {
+                  userId: user.id,
+                  action: "execute_upgrade",
+                  toPlan: newPlan,
+                  stripeSubId: newSub.id,
+                  amountCents: newSub.items.data[0]?.price?.unit_amount ?? null,
+                  scheduledFor: new Date(newSub.current_period_end * 1000),
                 },
               });
               console.log(`[stripe-webhook] Upgrade executado: ${newPlan} para user ${user.id}`);

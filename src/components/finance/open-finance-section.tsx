@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BankConnectionCard } from "./bank-connection-card";
@@ -22,6 +23,7 @@ interface OpenFinanceSectionProps {
 }
 
 export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
+  const t = useTranslations("finance");
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [items, setItems] = useState<PluggyItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,8 +70,8 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
 
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => setToast(null), 3000);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setToast(null), 3000);
+      return () => clearTimeout(timer);
     }
   }, [toast]);
 
@@ -125,7 +127,7 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
 
   const handleConnectSuccess = (itemId?: string) => {
     setIsConnectOpen(false);
-    setToast({ message: "Conexão realizada! Sincronizando dados...", type: "success" });
+    setToast({ message: t("openFinance.connectionSuccess"), type: "success" });
     setLocalRefreshKey((k) => k + 1);
     pollUntilConnected(itemId);
   };
@@ -137,7 +139,7 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
 
   const handleDelete = (itemId: string) => {
     setItems((prev) => prev.filter((i) => i.id !== itemId));
-    setToast({ message: "Conexão removida", type: "success" });
+    setToast({ message: t("openFinance.connectionRemoved"), type: "success" });
     setLocalRefreshKey((k) => k + 1);
     notifyFinanceChanged();
   };
@@ -155,41 +157,41 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
             <Lock className="w-7 h-7 text-yellow-500" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-zinc-100">Open Finance — Trial</h3>
+            <h3 className="text-base font-semibold text-zinc-100">{t("openFinance.trialTitle")}</h3>
             <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-              A conexão com o seu banco está disponível nos planos pagos. Durante o trial, você pode registrar transações manualmente.
+              {t("openFinance.trialDesc")}
             </p>
           </div>
           <div className="border-t border-zinc-800 pt-4 space-y-2">
-            <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider mb-3">Faça upgrade para desbloquear</p>
+            <p className="text-xs text-zinc-500 font-medium uppercase tracking-wider mb-3">{t("openFinance.upgradeToUnlock")}</p>
             <a href="/assinatura?plan=monthly" className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-zinc-800/60 border border-zinc-700/50 hover:border-zinc-600 transition-colors">
               <div className="text-left">
-                <div className="text-sm font-semibold text-zinc-100">Mensal</div>
-                <div className="text-xs text-zinc-500">Cancele quando quiser</div>
+                <div className="text-sm font-semibold text-zinc-100">{t("openFinance.monthly")}</div>
+                <div className="text-xs text-zinc-500">{t("openFinance.cancelAnytime")}</div>
               </div>
-              <div className="text-sm font-bold text-zinc-100">R$ 29,90<span className="text-xs font-normal text-zinc-500">/mês</span></div>
+              <div className="text-sm font-bold text-zinc-100">R$ 29,90<span className="text-xs font-normal text-zinc-500">{t("openFinance.perMonth")}</span></div>
             </a>
             <a href="/assinatura?plan=quarterly" className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-primary-900/20 border border-primary-700/50 hover:border-primary-600 transition-colors">
               <div className="text-left">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-zinc-100">Trimestral</span>
-                  <span className="text-xs font-semibold text-primary-400 bg-primary-900/40 border border-primary-700/50 px-2 py-0.5 rounded-full">Popular</span>
+                  <span className="text-sm font-semibold text-zinc-100">{t("openFinance.quarterly")}</span>
+                  <span className="text-xs font-semibold text-primary-400 bg-primary-900/40 border border-primary-700/50 px-2 py-0.5 rounded-full">{t("openFinance.popular")}</span>
                 </div>
-                <div className="text-xs text-zinc-500">R$ 74,90 a cada 3 meses · economize 17%</div>
+                <div className="text-xs text-zinc-500">{t("openFinance.quarterlyDesc")}</div>
               </div>
-              <div className="text-sm font-bold text-primary-400">R$ 24,90<span className="text-xs font-normal text-zinc-500">/mês</span></div>
+              <div className="text-sm font-bold text-primary-400">R$ 24,90<span className="text-xs font-normal text-zinc-500">{t("openFinance.perMonth")}</span></div>
             </a>
             <a href="/assinatura?plan=annual" className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-zinc-800/60 border border-zinc-700/50 hover:border-zinc-600 transition-colors">
               <div className="text-left">
-                <div className="text-sm font-semibold text-zinc-100">Anual</div>
-                <div className="text-xs text-zinc-500">R$ 238,80/ano · economize 33%</div>
+                <div className="text-sm font-semibold text-zinc-100">{t("openFinance.annual")}</div>
+                <div className="text-xs text-zinc-500">{t("openFinance.annualDesc")}</div>
               </div>
-              <div className="text-sm font-bold text-zinc-100">R$ 19,90<span className="text-xs font-normal text-zinc-500">/mês</span></div>
+              <div className="text-sm font-bold text-zinc-100">R$ 19,90<span className="text-xs font-normal text-zinc-500">{t("openFinance.perMonth")}</span></div>
             </a>
             <Button asChild className="w-full gap-2 mt-2">
               <a href="/assinatura">
                 <Zap className="w-4 h-4" />
-                Ver planos e fazer upgrade
+                {t("openFinance.seePlans")}
               </a>
             </Button>
           </div>
@@ -219,18 +221,18 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
             <Landmark className="w-7 h-7 text-primary-400" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Open Finance</h3>
+            <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("openFinance.title")}</h3>
             <p className="text-sm text-zinc-400 mt-1">
-              Conecte suas contas bancárias e importe transações automaticamente
+              {t("openFinance.connectDesc")}
             </p>
           </div>
           <div className="flex items-center justify-center gap-2 text-xs text-zinc-500">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Conexão segura via Open Finance Brasil</span>
+            <span>{t("openFinance.secureConnection")}</span>
           </div>
           <Button onClick={handleEnable} className="gap-2">
             <Landmark className="w-4 h-4" />
-            Ativar Open Finance
+            {t("openFinance.enable")}
             <ArrowRight className="w-4 h-4" />
           </Button>
         </div>
@@ -270,9 +272,9 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
         <Card className="p-6">
           <div className="text-center space-y-3">
             <Building2 className="w-10 h-10 text-zinc-700 mx-auto" />
-            <p className="text-sm text-zinc-400">Nenhum banco conectado</p>
+            <p className="text-sm text-zinc-400">{t("openFinance.noBankConnected")}</p>
             <p className="text-xs text-zinc-500">
-              Conecte seu primeiro banco para ver saldos e transações
+              {t("openFinance.connectFirstBank")}
             </p>
           </div>
         </Card>
@@ -286,7 +288,7 @@ export function OpenFinanceSection({ refreshKey }: OpenFinanceSectionProps) {
           variant={items.length > 0 ? "secondary" : "primary"}
         >
           <Plus className="w-4 h-4" />
-          {items.length > 0 ? "Conectar Outro Banco" : "Conectar Banco"}
+          {items.length > 0 ? t("openFinance.connectAnother") : t("openFinance.connectBank")}
         </Button>
       )}
 

@@ -2,6 +2,7 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 
 interface BudgetCardProps {
   budget: {
@@ -33,7 +34,8 @@ export function BudgetCard({
   onDelete,
   hideValues,
 }: BudgetCardProps) {
-  const label = budget.name || budget.category?.name || "Orçamento total";
+  const t = useTranslations("finance");
+  const label = budget.name || budget.category?.name || t("budgets.totalBudget");
   const emoji = budget.emoji || budget.category?.emoji || "💸";
 
   // Anel de progresso SVG — cyberpunk neon
@@ -114,10 +116,10 @@ export function BudgetCard({
               </h3>
               <p className="text-[11px] text-zinc-500">
                 {budget.status === "exceeded"
-                  ? "Estourou"
+                  ? t("budgets.statusExceeded")
                   : budget.status === "warning"
-                  ? "Atenção"
-                  : "Dentro do limite"}
+                  ? t("budgets.statusWarning")
+                  : t("budgets.statusOk")}
               </p>
             </div>
             <div className="flex shrink-0 gap-1">
@@ -125,7 +127,7 @@ export function BudgetCard({
                 <button
                   onClick={() => onEdit(budget.id)}
                   className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-                  aria-label="Editar orçamento"
+                  aria-label={t("budgets.editAria")}
                 >
                   <Pencil size={14} />
                 </button>
@@ -134,7 +136,7 @@ export function BudgetCard({
                 <button
                   onClick={() => onDelete(budget.id)}
                   className="rounded-lg p-1 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
-                  aria-label="Excluir orçamento"
+                  aria-label={t("budgets.deleteAria")}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -167,7 +169,7 @@ export function BudgetCard({
           <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
             <span className="text-zinc-400">
               {hideValues ? "•••" : fmt(budget.spent)}{" "}
-              <span className="text-zinc-600">de {hideValues ? "•••" : fmt(budget.amount)}</span>
+              <span className="text-zinc-600">{t("budgets.ofAmount", { amount: hideValues ? "•••" : fmt(budget.amount) })}</span>
             </span>
             <span
               className={`font-semibold ${
@@ -177,8 +179,8 @@ export function BudgetCard({
               {hideValues
                 ? "•••"
                 : budget.remaining >= 0
-                ? `${fmt(budget.remaining)} restantes`
-                : `${fmt(Math.abs(budget.remaining))} acima`}
+                ? t("budgets.remaining", { amount: fmt(budget.remaining) })
+                : t("budgets.above", { amount: fmt(Math.abs(budget.remaining)) })}
             </span>
           </div>
         </div>

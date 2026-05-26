@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Download, Loader2, FileSpreadsheet } from "lucide-react";
 
 interface ExportButtonProps {
@@ -9,6 +10,7 @@ interface ExportButtonProps {
 }
 
 export function ExportButton({ monthYear, className }: ExportButtonProps) {
+  const t = useTranslations("finance");
   const [downloading, setDownloading] = useState(false);
 
   const handleDownload = async () => {
@@ -23,14 +25,14 @@ export function ExportButton({ monthYear, className }: ExportButtonProps) {
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = downloadUrl;
-      a.download = `lumeon-finance-${monthYear ?? "atual"}.xlsx`;
+      a.download = `lumeon-finance-${monthYear ?? t("export.fileFallback")}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(downloadUrl);
     } catch (err) {
       console.error("[ExportButton]", err);
-      alert("Não consegui gerar o arquivo. Tente novamente.");
+      alert(t("export.errorGenerate"));
     } finally {
       setDownloading(false);
     }
@@ -45,14 +47,14 @@ export function ExportButton({ monthYear, className }: ExportButtonProps) {
         className ??
         "flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-60"
       }
-      title="Exportar Excel do mês"
+      title={t("export.exportExcel")}
     >
       {downloading ? (
         <Loader2 size={14} className="animate-spin" />
       ) : (
         <FileSpreadsheet size={14} />
       )}
-      Exportar
+      {t("export.export")}
     </button>
   );
 }

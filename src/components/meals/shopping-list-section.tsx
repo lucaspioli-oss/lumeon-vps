@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import {
   ShoppingCart,
   ChevronDown,
@@ -16,9 +17,9 @@ interface ShoppingListSectionProps {
 }
 
 const PERIOD_OPTIONS = [
-  { value: 1, label: "1 semana" },
-  { value: 2, label: "2 semanas" },
-  { value: 4, label: "1 mês" },
+  { value: 1, labelKey: "shoppingList.periods.week1" },
+  { value: 2, labelKey: "shoppingList.periods.weeks2" },
+  { value: 4, labelKey: "shoppingList.periods.month1" },
 ] as const;
 
 function getStorageKey() {
@@ -41,6 +42,7 @@ function saveCheckedItems(checked: Set<string>) {
 }
 
 export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectionProps) {
+  const t = useTranslations("meals");
   const [isOpen, setIsOpen] = useState(false);
   const [multiplier, setMultiplier] = useState(1);
   const [checked, setChecked] = useState<Set<string>>(() => loadCheckedItems());
@@ -86,7 +88,7 @@ export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectio
         <div className="flex items-center gap-2">
           <ShoppingCart className="w-4 h-4 text-primary-500" />
           <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-            Lista de Compras
+            {t("shoppingList.title")}
           </span>
           {total > 0 && (
             <span className="text-xs text-green-400 font-semibold ml-1">
@@ -124,7 +126,7 @@ export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectio
                     : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                 )}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>
@@ -133,7 +135,7 @@ export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectio
           {total > 0 && (
             <div className="bg-green-950/20 border border-green-800/30 rounded-lg px-3 py-2 flex items-center justify-between">
               <span className="text-xs text-green-400 font-medium">
-                Total estimado ({PERIOD_OPTIONS.find((p) => p.value === multiplier)?.label})
+                {t("shoppingList.totalEstimated", { period: (() => { const k = PERIOD_OPTIONS.find((p) => p.value === multiplier)?.labelKey; return k ? t(k) : ""; })() })}
               </span>
               <span className="text-sm font-bold text-green-300">
                 R$ {total.toFixed(2)}
@@ -145,7 +147,7 @@ export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectio
           {checkedCount > 0 && (
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs text-zinc-500">
-                <span>{checkedCount}/{items.length} itens comprados</span>
+                <span>{t("shoppingList.itemsBought", { checked: checkedCount, total: items.length })}</span>
                 <span>{Math.round((checkedCount / items.length) * 100)}%</span>
               </div>
               <div className="h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
@@ -213,7 +215,7 @@ export function ShoppingListSection({ items, totalFromPlan }: ShoppingListSectio
 
           {/* Disclaimer */}
           <p className="text-[10px] text-zinc-600 text-center pt-1">
-            Valores estimados. Podem variar por região.
+            {t("shoppingList.disclaimer")}
           </p>
         </div>
       )}

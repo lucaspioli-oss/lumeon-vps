@@ -1,0 +1,229 @@
+{
+  "startedAt": "2026-04-30T21:47:55.870Z",
+  "endedAt": "2026-04-30T21:48:40.444Z",
+  "totalCases": 155,
+  "passStrict": 152,
+  "passLoose": 154,
+  "byCategory": {
+    "expense-basic": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "expense-mais": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "income-basic": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-custom-cat": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "recurring": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "balance": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "delete-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "edit-explicit": {
+      "total": 5,
+      "passStrict": 4,
+      "passLoose": 5
+    },
+    "query-finance": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-registra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-combustivel": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-date": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-cat-hint": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "recurring-extra": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 10
+    },
+    "query-finance-extra": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "balance-extra": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-not-delete": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    }
+  },
+  "byIntent": {
+    "expense": {
+      "expected": 73,
+      "matched": 73
+    },
+    "income": {
+      "expected": 18,
+      "matched": 18
+    },
+    "chat": {
+      "expected": 14,
+      "matched": 14
+    },
+    "recurring_transaction": {
+      "expected": 18,
+      "matched": 18
+    },
+    "query_finance": {
+      "expected": 11,
+      "matched": 10
+    },
+    "delete_transaction": {
+      "expected": 6,
+      "matched": 6
+    },
+    "adjust_balance": {
+      "expected": 9,
+      "matched": 9
+    },
+    "edit_transaction": {
+      "expected": 5,
+      "matched": 5
+    },
+    "task": {
+      "expected": 1,
+      "matched": 1
+    },
+    "list_today": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "edit-05",
+      "category": "edit-explicit",
+      "input": "altera o valor da última pra 80",
+      "expected": [
+        {
+          "type": "edit_transaction",
+          "must": {
+            "newAmount": 80
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "edit_transaction",
+          "transactionNote": "última",
+          "transactionAmount": 80,
+          "newAmount": null,
+          "newNote": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "edit_transaction.newAmount: esperado 80, recebido null"
+      ],
+      "latencyMs": 919,
+      "promptTokens": 14088,
+      "completionTokens": 42
+    },
+    {
+      "caseId": "x-rec-04",
+      "category": "recurring-extra",
+      "input": "anuidade do cartão 600 todo dia 10 de janeiro",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "frequency": "yearly",
+            "amount": 600,
+            "dayOfMonth": 10
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 600,
+          "note": "anuidade do cartão",
+          "dayOfMonth": 10,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.frequency: esperado \"yearly\", recebido \"monthly\""
+      ],
+      "latencyMs": 864,
+      "promptTokens": 14091,
+      "completionTokens": 61
+    },
+    {
+      "caseId": "x-q-09",
+      "category": "query-finance-extra",
+      "input": "quanto entrou no app 99 esse mês",
+      "expected": [
+        {
+          "type": "query_finance"
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Não tenho esse dado registrado. Posso te ajudar com alguma outra coisa?"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 724,
+      "promptTokens": 14087,
+      "completionTokens": 40
+    }
+  ],
+  "totalCostCents": 22.108940000000004,
+  "p50Ms": 899,
+  "p95Ms": 1930
+}

@@ -1,0 +1,80 @@
+{
+  "priority": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High"
+  },
+  "recurrence": {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "dailyShort": "Daily",
+    "weeklyShort": "Weekly",
+    "monthlyShort": "Monthly"
+  },
+  "weekdays": {
+    "sun": "Sun",
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat"
+  },
+  "card": {
+    "editTask": "Edit task",
+    "deleteTask": "Delete task",
+    "confirmDelete": "Confirm deletion",
+    "dragAria": "Drag to reorder",
+    "undo": "Undo"
+  },
+  "detail": {
+    "priority": "Priority",
+    "time": "Time",
+    "recurrence": "Recurrence",
+    "tag": "Tag",
+    "description": "Description",
+    "subtasks": "Subtasks ({completed}/{total})",
+    "createdAt": "Created on {date}",
+    "complete": "Complete",
+    "undo": "Undo",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Confirm"
+  },
+  "quick": {
+    "title": "Tasks",
+    "empty": "No tasks for today",
+    "allDone": "All done!",
+    "morePending": "+{count} pending"
+  },
+  "form": {
+    "editTitle": "Edit Task",
+    "newTitle": "New Task / Event",
+    "title": "Title",
+    "titlePlaceholder": "e.g. Team meeting, Doctor appointment...",
+    "priority": "Priority",
+    "date": "Date",
+    "dateDefault": "Default: today",
+    "time": "Time",
+    "optional": "(optional)",
+    "description": "Description",
+    "descriptionPlaceholder": "Details about the task...",
+    "subtasks": "Subtasks",
+    "subtaskPlaceholder": "Add subtask...",
+    "recurrence": "Recurrence",
+    "dayOfMonth": "Day of the month",
+    "category": "Category",
+    "saving": "Saving...",
+    "creating": "Creating...",
+    "save": "Save",
+    "createTask": "Create Task"
+  },
+  "timeline": {
+    "noTime": "No time"
+  },
+  "week": {
+    "completedCount": "{completed}/{total} done",
+    "empty": "No tasks"
+  }
+}

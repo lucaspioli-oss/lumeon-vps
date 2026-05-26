@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Droplet, Plus, Minus, Trophy } from "lucide-react";
 import { WATER_QUICK_ADD } from "@/lib/constants";
 import { emitBadgeUnlock, emitLevelUp } from "@/lib/badge-events";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface WaterCardProps {
   onRefresh?: () => void;
@@ -22,6 +24,8 @@ interface WaterIntake {
 }
 
 export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }: WaterCardProps) {
+  const t = useTranslations("meals");
+  const intlLocale = useIntlLocale();
   const [water, setWater] = useState<WaterIntake>({
     milliliters: 0,
     goalReached: false,
@@ -131,10 +135,10 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
 
   // Format date label for past days
   const dateLabel = isToday
-    ? "Hoje"
+    ? t("water.today")
     : (() => {
         const d = new Date(date + "T00:00:00");
-        return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", weekday: "short" }).replace(".", "");
+        return d.toLocaleDateString(intlLocale, { day: "2-digit", month: "short", weekday: "short" }).replace(".", "");
       })();
 
   if (loading) {
@@ -168,12 +172,12 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
             className="text-left hover:opacity-80 transition-opacity"
           >
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-              Hidratação
+              {t("water.title")}
             </h3>
             {water.goalReached && (
               <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
                 <Trophy className="w-3 h-3" />
-                <span className="font-medium">Meta atingida!</span>
+                <span className="font-medium">{t("water.goalReached")}</span>
               </div>
             )}
           </button>
@@ -203,7 +207,7 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
         <div className="flex items-center justify-between text-xs text-zinc-500 mt-1.5">
           <span>{percentage.toFixed(0)}%</span>
           {!water.goalReached && water.milliliters > 0 && (
-            <span>Faltam {((waterGoalMl - water.milliliters) / 1000).toFixed(1)}L</span>
+            <span>{t("water.remaining", { liters: ((waterGoalMl - water.milliliters) / 1000).toFixed(1) })}</span>
           )}
         </div>
       </div>
@@ -212,7 +216,7 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
       {isToday && (
         <div className="space-y-2">
           <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-2">
-            Adicionar:
+            {t("water.add")}
           </p>
           <div className="grid grid-cols-4 gap-2">
             {WATER_QUICK_ADD.map(({ ml, label }) => (
@@ -239,7 +243,7 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
               className="w-full text-xs text-zinc-600 dark:text-zinc-400"
             >
               <Minus className="w-3 h-3 mr-1" />
-              Remover 250ml
+              {t("water.remove250")}
             </Button>
           )}
         </div>
@@ -250,11 +254,11 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
         <div className="mt-4 p-3 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800">
           <p className="text-xs text-cyan-700 dark:text-cyan-400">
             {water.goalReached ? (
-              <>🎉 Parabéns! Você está bem hidratado hoje!</>
+              <>{t("water.wellHydrated")}</>
             ) : percentage >= 50 ? (
-              <>💪 Continue assim! Você está no caminho certo.</>
+              <>{t("water.keepGoing")}</>
             ) : (
-              <>💧 Lembre-se de beber água regularmente ao longo do dia!</>
+              <>{t("water.drinkRegularly")}</>
             )}
           </p>
         </div>
@@ -264,7 +268,7 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
       {!isToday && water.milliliters === 0 && (
         <div className="mt-2 p-3 rounded-lg bg-amber-900/15 border border-amber-800/30">
           <p className="text-xs text-amber-400/90">
-            Nenhum registro de água neste dia.
+            {t("water.noRecordThisDay")}
           </p>
         </div>
       )}
@@ -274,10 +278,10 @@ export function WaterCard({ onRefresh, refreshKey, onNavigate, onXpGain, date }:
         <div className="mt-2 p-3 rounded-lg bg-amber-900/15 border border-amber-800/30">
           <p className="text-xs text-amber-400/90">
             {percentage < 30
-              ? "⚠️ Hidratação muito abaixo do recomendado neste dia."
+              ? t("water.veryLow")
               : percentage < 60
-                ? "Hidratação abaixo da meta neste dia."
-                : "Quase lá! Ficou perto da meta."}
+                ? t("water.belowGoal")
+                : t("water.almostThere")}
           </p>
         </div>
       )}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 interface RestTimerProps {
@@ -15,6 +16,7 @@ export function RestTimer({
   onDismiss,
   onFinish,
 }: RestTimerProps) {
+  const t = useTranslations("training");
   const [remaining, setRemaining] = useState(initialSeconds);
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
@@ -71,7 +73,7 @@ export function RestTimer({
         <div className="px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-sm font-medium text-zinc-400">
-              Descanso:
+              {t("restTimer.label")}
             </span>
             <button
               onClick={() => setRemaining((r) => Math.max(0, r - 15))}

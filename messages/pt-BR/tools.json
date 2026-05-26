@@ -1,0 +1,45 @@
+{
+  "title": "Ferramentas",
+  "mode": {
+    "pomodoro": "Pomodoro",
+    "stopwatch": "Cronômetro"
+  },
+  "pomodoro": {
+    "phase": {
+      "work": "FOCO",
+      "shortBreak": "PAUSA CURTA",
+      "longBreak": "PAUSA LONGA"
+    },
+    "reset": "Resetar",
+    "skip": "Pular fase",
+    "completedToday": "{count, plural, one {# pomodoro completo hoje} other {# pomodoros completos hoje}}",
+    "settings": "Configurações",
+    "minutes": "min",
+    "setting": {
+      "work": "Foco",
+      "shortBreak": "Pausa curta",
+      "longBreak": "Pausa longa",
+      "cycles": "Ciclos"
+    }
+  },
+  "work": {
+    "mode": {
+      "work": "TRABALHO",
+      "rest": "DESCANSO",
+      "idle": "CRONÔMETRO"
+    },
+    "fullHours": "{count, plural, one {# h completa} other {# h completas}}",
+    "restLabel": "Descanso: {duration}",
+    "workLabel": "Trabalho: {duration}",
+    "endShift": "Encerrar turno",
+    "endShiftConfirm": "Clique de novo para confirmar",
+    "endShiftConfirmText": "Clique de novo para encerrar o turno",
+    "history": "Histórico de turnos",
+    "noSessions": "Nenhum turno registrado",
+    "sessionsCount": "{count, plural, one {# turno} other {# turnos}}",
+    "deleteSession": "Excluir turno",
+    "deleteConfirm": "Clique de novo para confirmar",
+    "dateToday": "Hoje",
+    "dateYesterday": "Ontem"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "mic": {
+    "stop": "Stop recording",
+    "dictate": "Dictate by voice"
+  },
+  "permModal": {
+    "titleSr": "Speech recognition blocked",
+    "titleMic": "Microphone blocked",
+    "subtitle": "Voice command not available",
+    "srInstructions": "On iPhone, enable Speech Recognition for Safari:",
+    "micInstructions": "On iPhone, allow microphone access:",
+    "srPath": "Settings → Privacy & Security → Speech Recognition",
+    "micPath": "Settings → Privacy & Security → Microphone",
+    "enableSafari": "and enable",
+    "safari": "Safari",
+    "gotIt": "Got it"
+  },
+  "support": {
+    "title": "Talk directly with the founder",
+    "description": "Ask questions, share suggestions or get help — it's a direct line, no bots and no queue.",
+    "whatsapp": "Chat on WhatsApp",
+    "urgentPrefix": "If it's",
+    "urgent": "urgent",
+    "urgentSuffix": ", you can call directly at the same number. We're available during business hours."
+  },
+  "fab": {
+    "needHelp": "Need help?",
+    "enableLu": "Enable Lu",
+    "disableLu": "Disable Lu",
+    "errorTooltipTitle": "Speech recognition blocked",
+    "errorTooltipIos": "On iPhone, enable it in:",
+    "errorTooltipPath": "Settings → Privacy & Security → Speech Recognition → Safari"
+  }
+}

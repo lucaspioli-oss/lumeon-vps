@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getEffectivePlan, isPlanActive } from "@/lib/plan/effective-plan";
 
 export async function GET() {
   const session = await auth();
@@ -10,16 +11,19 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { plan: true, planStatus: true, planExpiresAt: true, pendingPlan: true, stripeSubId: true },
+    select: {
+      plan: true, planStatus: true, planExpiresAt: true,
+      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true,
+      pendingPlan: true, stripeSubId: true,
+    },
   });
 
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  // Check if plan has expired
-  const isExpired = user.planExpiresAt && new Date(user.planExpiresAt) < new Date();
-  const active = user.planStatus === "active" && !isExpired;
+  const effective = getEffectivePlan(user);
+  const active = isPlanActive(effective);
 
   // If there's a pending upgrade, get the renewal date from Stripe
   let renewsAt: string | null = null;
@@ -31,11 +35,12 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    plan: user.plan,
-    status: isExpired ? "expired" : user.planStatus,
-    expiresAt: user.planExpiresAt,
+    plan: effective.plan,
+    status: effective.status,
+    expiresAt: effective.expiresAt,
     active,
     pendingPlan: user.pendingPlan ?? null,
     renewsAt,
+    subscriptionSource: effective.source,
   });
 }

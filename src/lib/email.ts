@@ -220,6 +220,144 @@ export async function sendTrialStartEmail(email: string, plan: string) {
   });
 }
 
+export async function sendTrialConvertedEmail(email: string, plan: string) {
+  const planLabels: Record<string, string> = { monthly: "Mensal", quarterly: "Trimestral", annual: "Anual" };
+  const planPrices: Record<string, string> = { monthly: "R$ 29,90/mês", quarterly: "R$ 74,90 a cada 3 meses", annual: "R$ 238,80/ano" };
+  const planLabel = planLabels[plan] || "Mensal";
+  const planPrice = planPrices[plan] || "R$ 29,90/mês";
+  await resend.emails.send({
+    from: FROM_SUPORTE,
+    to: email,
+    subject: "Sua assinatura foi confirmada 🎉 — Lumeon",
+    html: `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
+<body style="margin:0;padding:0;background:#060912;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">Bem-vindo de vez ao Lumeon. Sua assinatura ${planLabel} está ativa e todos os recursos premium liberados.&#847; &#847; &#847; &#847; &#847; &#847; &#847; &#847; &#847;</div>
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#060912;">
+<tr><td align="center" style="padding:40px 16px;">
+  <table width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;background:#0B0F1A;border-radius:20px;border:1px solid #1E2D4A;overflow:hidden;">
+    <tr>
+      <td style="background:linear-gradient(135deg,#0D2E1F 0%,#0B1628 50%,#13103A 100%);padding:40px 40px 36px;text-align:center;border-bottom:1px solid #1E2D4A;">
+        <div style="margin-bottom:24px;"><img src="${BASE}/logo-lumeon.png" alt="Lumeon" width="140" style="height:auto;display:inline-block;"/></div>
+        <div style="display:inline-block;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);border-radius:100px;padding:6px 18px;margin-bottom:20px;">
+          <span style="color:#34D399;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">Pagamento confirmado</span>
+        </div>
+        <h1 style="margin:0 0 12px;font-size:30px;font-weight:800;color:#FFFFFF;line-height:1.2;letter-spacing:-0.02em;">Você é Premium<span style="color:#8B5CF6;">.</span></h1>
+        <p style="margin:0;font-size:16px;color:#8A8F98;line-height:1.6;">Sua assinatura ${planLabel} foi ativada.<br/>Todos os recursos liberados.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:36px 40px 0;">
+        <p style="margin:0 0 24px;font-size:15px;color:#B0B7C3;line-height:1.7;">Obrigado por continuar conosco depois do trial. Seu pagamento de <strong style="color:#EDEDED;">${planPrice}</strong> foi processado com sucesso e sua conta agora tem acesso completo ao Lumeon.</p>
+        <p style="margin:0 0 16px;font-size:13px;font-weight:700;color:#8B5CF6;letter-spacing:0.1em;text-transform:uppercase;">O que está liberado agora</p>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:16px 20px;margin-bottom:10px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="32" style="vertical-align:top;padding-top:2px;"><div style="width:24px;height:24px;background:linear-gradient(135deg,#065F46,#10B981);border-radius:8px;text-align:center;line-height:24px;font-size:13px;">🏦</div></td>
+            <td style="padding-left:12px;vertical-align:top;"><div style="font-size:14px;font-weight:700;color:#EDEDED;margin-bottom:3px;">Open Finance liberado</div><div style="font-size:12px;color:#8A8F98;line-height:1.5;">Conecte sua conta bancária via Pluggy e tenha análise automática dos seus gastos.</div></td>
+          </tr></table>
+        </div>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:16px 20px;margin-bottom:10px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="32" style="vertical-align:top;padding-top:2px;"><div style="width:24px;height:24px;background:linear-gradient(135deg,#7C3AED,#8B5CF6);border-radius:8px;text-align:center;line-height:24px;font-size:13px;">🤖</div></td>
+            <td style="padding-left:12px;vertical-align:top;"><div style="font-size:14px;font-weight:700;color:#EDEDED;margin-bottom:3px;">IA sem limites</div><div style="font-size:12px;color:#8A8F98;line-height:1.5;">Análises de finanças, planos de refeição e treinos gerados sob demanda.</div></td>
+          </tr></table>
+        </div>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:16px 20px;margin-bottom:28px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="32" style="vertical-align:top;padding-top:2px;"><div style="width:24px;height:24px;background:linear-gradient(135deg,#831843,#EC4899);border-radius:8px;text-align:center;line-height:24px;font-size:13px;">💬</div></td>
+            <td style="padding-left:12px;vertical-align:top;"><div style="font-size:14px;font-weight:700;color:#EDEDED;margin-bottom:3px;">WhatsApp completo</div><div style="font-size:12px;color:#8A8F98;line-height:1.5;">Notificações inteligentes e comandos por voz/texto direto pelo WhatsApp.</div></td>
+          </tr></table>
+        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+          <tr><td align="center">
+            <a href="${BASE}/login" style="display:inline-block;background:linear-gradient(135deg,#7C3AED,#8B5CF6);color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:700;padding:16px 48px;border-radius:12px;letter-spacing:0.01em;">Acessar o Lumeon →</a>
+          </td></tr>
+        </table>
+        <div style="border-top:1px solid #1E293B;margin-bottom:28px;"></div>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:20px 24px;margin-bottom:36px;">
+          <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#EDEDED;">Gerenciar assinatura</p>
+          <p style="margin:0;font-size:13px;color:#8A8F98;line-height:1.6;">Você pode atualizar dados de pagamento, fazer upgrade ou cancelar a qualquer momento em <a href="${BASE}/assinatura" style="color:#8B5CF6;text-decoration:none;font-weight:600;">Configurações → Assinatura</a>. Dúvidas? <a href="${WA}" style="color:#8B5CF6;text-decoration:none;font-weight:600;">Fale conosco no WhatsApp</a>.</p>
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px 40px 32px;border-top:1px solid #111827;text-align:center;">
+        <p style="margin:0 0 8px;font-size:12px;color:#4A5568;">Você está recebendo este email porque sua assinatura no Lumeon foi confirmada.</p>
+        <p style="margin:0;font-size:12px;color:#374151;"><a href="${BASE}/settings" style="color:#6B7280;text-decoration:underline;">Gerenciar preferências</a> &nbsp;·&nbsp; <a href="${BASE}/" style="color:#6B7280;text-decoration:underline;">lumeonapp.com</a></p>
+      </td>
+    </tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>`,
+  });
+}
+
+export async function sendCancellationEmail(email: string, expiresAt: Date | null, plan: string) {
+  const planLabels: Record<string, string> = { monthly: "Mensal", quarterly: "Trimestral", annual: "Anual" };
+  const planLabel = planLabels[plan] || "Mensal";
+  const dateLabel = expiresAt
+    ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric" }).format(expiresAt)
+    : "o fim do período atual";
+  await resend.emails.send({
+    from: FROM_SUPORTE,
+    to: email,
+    subject: "Cancelamento confirmado — Lumeon",
+    html: `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/></head>
+<body style="margin:0;padding:0;background:#060912;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">Recebemos seu pedido de cancelamento. Seu acesso continua até ${dateLabel}.&#847; &#847; &#847; &#847; &#847; &#847; &#847; &#847; &#847;</div>
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#060912;">
+<tr><td align="center" style="padding:40px 16px;">
+  <table width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;background:#0B0F1A;border-radius:20px;border:1px solid #1E2D4A;overflow:hidden;">
+    <tr>
+      <td style="background:linear-gradient(135deg,#1E1B2E 0%,#0B1628 100%);padding:40px 40px 36px;text-align:center;border-bottom:1px solid #1E2D4A;">
+        <div style="margin-bottom:24px;"><img src="${BASE}/logo-lumeon.png" alt="Lumeon" width="140" style="height:auto;display:inline-block;"/></div>
+        <div style="display:inline-block;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.3);border-radius:100px;padding:6px 18px;margin-bottom:20px;">
+          <span style="color:#94A3B8;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">Cancelamento recebido</span>
+        </div>
+        <h1 style="margin:0 0 12px;font-size:28px;font-weight:800;color:#FFFFFF;line-height:1.2;letter-spacing:-0.02em;">Vamos sentir sua falta<span style="color:#8B5CF6;">.</span></h1>
+        <p style="margin:0;font-size:15px;color:#8A8F98;line-height:1.6;">Acesso ao plano ${planLabel} continua ativo até<br/><strong style="color:#EDEDED;">${dateLabel}</strong>.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:36px 40px 0;">
+        <p style="margin:0 0 24px;font-size:15px;color:#B0B7C3;line-height:1.7;">Confirmamos o cancelamento da renovação automática da sua assinatura. Você continua com acesso completo aos recursos premium até <strong style="color:#EDEDED;">${dateLabel}</strong> — depois disso, sua conta migra para o plano gratuito.</p>
+        <p style="margin:0 0 16px;font-size:13px;font-weight:700;color:#8B5CF6;letter-spacing:0.1em;text-transform:uppercase;">O que acontece depois</p>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:20px 24px;margin-bottom:28px;">
+          <p style="margin:0 0 12px;font-size:13px;color:#B0B7C3;line-height:1.7;">✓ Seu histórico, hábitos, finanças e configurações ficam <strong style="color:#EDEDED;">preservados</strong>.</p>
+          <p style="margin:0 0 12px;font-size:13px;color:#B0B7C3;line-height:1.7;">✓ Open Finance e notificações via WhatsApp ficam <strong style="color:#EDEDED;">indisponíveis</strong> após o vencimento.</p>
+          <p style="margin:0;font-size:13px;color:#B0B7C3;line-height:1.7;">✓ Você pode reativar a qualquer momento sem perder nada.</p>
+        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+          <tr><td align="center">
+            <a href="${BASE}/assinatura" style="display:inline-block;background:linear-gradient(135deg,#7C3AED,#8B5CF6);color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:700;padding:16px 48px;border-radius:12px;letter-spacing:0.01em;">Reativar assinatura</a>
+          </td></tr>
+        </table>
+        <div style="border-top:1px solid #1E293B;margin-bottom:28px;"></div>
+        <div style="background:#0F172A;border:1px solid #1E2D4A;border-radius:12px;padding:20px 24px;margin-bottom:36px;">
+          <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#EDEDED;">Algo deu errado?</p>
+          <p style="margin:0;font-size:13px;color:#8A8F98;line-height:1.6;">Se você cancelou por engano ou está com algum problema, responda este email ou fale com a gente pelo WhatsApp: <a href="${WA}" style="color:#8B5CF6;text-decoration:none;font-weight:600;">+55 (11) 94088-7781</a>. Adoraríamos entender o que podemos melhorar.</p>
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px 40px 32px;border-top:1px solid #111827;text-align:center;">
+        <p style="margin:0 0 8px;font-size:12px;color:#4A5568;">Você está recebendo este email porque cancelou a renovação da sua assinatura no Lumeon.</p>
+        <p style="margin:0;font-size:12px;color:#374151;"><a href="${BASE}/settings" style="color:#6B7280;text-decoration:underline;">Gerenciar preferências</a> &nbsp;·&nbsp; <a href="${BASE}/" style="color:#6B7280;text-decoration:underline;">lumeonapp.com</a></p>
+      </td>
+    </tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>`,
+  });
+}
+
 export async function sendPasswordResetEmail(email: string, token: string) {
   const resetUrl = `${process.env.NEXTAUTH_URL}/reset-password?token=${token}`;
 

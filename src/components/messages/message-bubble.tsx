@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { cn } from "@/lib/utils";
 import { Check, CheckCheck } from "lucide-react";
 import { ReactionPicker } from "./reaction-picker";
@@ -27,12 +29,12 @@ interface MessageBubbleProps {
   friendImage?: string | null;
 }
 
-function formatTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+function formatTime(dateStr: string, intlLocale: string): string {
+  return new Date(dateStr).toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit" });
 }
 
-function formatFullDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleString("pt-BR", {
+function formatFullDate(dateStr: string, intlLocale: string): string {
+  return new Date(dateStr).toLocaleString(intlLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -50,6 +52,8 @@ export function MessageBubble({
   friendName,
   friendImage,
 }: MessageBubbleProps) {
+  const t = useTranslations("messages");
+  const intlLocale = useIntlLocale();
   const isSent = message.senderId === currentUserId;
   const [showReactions, setShowReactions] = useState(false);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -123,7 +127,7 @@ export function MessageBubble({
         {/* Sender name for first message in group (received only) */}
         {!isSent && isFirst && (
           <span className="text-[11px] font-medium text-zinc-500 mb-0.5 ml-1">
-            {friendName || "Usuário"}
+            {friendName || t("userFallback")}
           </span>
         )}
 
@@ -196,13 +200,13 @@ export function MessageBubble({
             {isLast && (
               <div
                 className={cn("flex items-center gap-1 mt-0.5", isSent ? "justify-end" : "justify-start")}
-                title={formatFullDate(message.createdAt)}
+                title={formatFullDate(message.createdAt, intlLocale)}
               >
                 <span className={cn(
                   "text-[10px]",
                   isSent ? "text-white/60" : "text-zinc-500"
                 )}>
-                  {formatTime(message.createdAt)}
+                  {formatTime(message.createdAt, intlLocale)}
                 </span>
                 {isSent && (
                   message.readAt ? (

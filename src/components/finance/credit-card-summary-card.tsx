@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { CreditCard, CalendarClock, Check, X, AlertCircle, RefreshCw, Settings2, Trash2, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,8 @@ interface CreditCardSummaryCardProps {
 }
 
 export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSummaryCardProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [cards, setCards] = useState<CreditCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -153,17 +156,17 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-3">
           <CreditCard className="w-5 h-5 text-purple-400" />
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("creditCardSummary.title")}</h3>
         </div>
         <div className="text-center py-6">
           <AlertCircle className="w-8 h-8 text-red-400/60 mx-auto mb-2" />
-          <p className="text-sm text-zinc-400 mb-3">Não foi possível carregar dados do cartão</p>
+          <p className="text-sm text-zinc-400 mb-3">{t("creditCardSummary.loadError")}</p>
           <button
             onClick={loadCards}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Tentar novamente
+            {t("creditCardSummary.retry")}
           </button>
         </div>
       </Card>
@@ -176,10 +179,10 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-3">
           <CreditCard className="w-5 h-5 text-purple-400" />
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("creditCardSummary.title")}</h3>
         </div>
         <p className="text-sm text-zinc-500 text-center py-6">
-          Nenhum cartão de crédito conectado
+          {t("creditCardSummary.empty")}
         </p>
       </Card>
     );
@@ -189,7 +192,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-4">
         <CreditCard className="w-5 h-5 text-purple-400" />
-        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Fatura do Cartão</h3>
+        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("creditCardSummary.title")}</h3>
       </div>
 
       <div className="space-y-4">
@@ -226,12 +229,12 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   <>
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-zinc-400">Pagamento mínimo da fatura</span>
+                        <span className="text-xs text-zinc-400">{t("creditCardSummary.minimumPayment")}</span>
                         <span className="text-base font-bold text-orange-400">
                           {formatCurrency(card.minimumPayment)}
                         </span>
                       </div>
-                      <p className="text-[10px] text-zinc-600 mt-0.5">Valor mínimo exigido pelo banco nesta fatura</p>
+                      <p className="text-[10px] text-zinc-600 mt-0.5">{t("creditCardSummary.minimumPaymentHint")}</p>
                     </div>
                     {(() => {
                       const usedAmount = card.creditLimit - card.availableCreditLimit;
@@ -240,12 +243,12 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                         return (
                           <div>
                             <div className="flex items-center justify-between">
-                              <span className="text-xs text-zinc-400">Parcelas futuras</span>
+                              <span className="text-xs text-zinc-400">{t("creditCardSummary.futureInstallments")}</span>
                               <span className="text-sm font-medium text-zinc-400">
                                 {formatCurrency(futureInstallments)}
                               </span>
                             </div>
-                            <p className="text-[10px] text-zinc-600 mt-0.5">Compras parceladas que ainda vão cair nas próximas faturas</p>
+                            <p className="text-[10px] text-zinc-600 mt-0.5">{t("creditCardSummary.futureInstallmentsHint")}</p>
                           </div>
                         );
                       }
@@ -254,8 +257,8 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   </>
                 ) : (
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-zinc-400">Fatura do cartão</span>
-                    <span className="text-xs text-zinc-500">Sem dados disponíveis</span>
+                    <span className="text-xs text-zinc-400">{t("creditCardSummary.cardBill")}</span>
+                    <span className="text-xs text-zinc-500">{t("creditCardSummary.noData")}</span>
                   </div>
                 )}
                 {/* Botão para definir datas se nenhuma configurada */}
@@ -265,7 +268,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                     className="flex items-center gap-1.5 text-xs text-primary-400 hover:text-primary-300 transition-colors"
                   >
                     <Settings2 className="w-3 h-3" />
-                    Definir fechamento e vencimento
+                    {t("creditCardSummary.setDates")}
                   </button>
                 )}
               </div>
@@ -275,7 +278,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                 <div className="p-2.5 rounded-lg bg-surface-card/60 border border-zinc-700/50 space-y-2">
                   <div className="flex items-center gap-3">
                     <div className="flex-1">
-                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">Fecha dia</label>
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">{t("creditCardSummary.closingDay")}</label>
                       <input
                         type="number"
                         min="1"
@@ -288,7 +291,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                       />
                     </div>
                     <div className="flex-1">
-                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">Vence dia</label>
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-wider">{t("creditCardSummary.dueDay")}</label>
                       <input
                         type="number"
                         min="1"
@@ -308,14 +311,14 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                         onClick={() => handleSaveDays(card.id)}
                         disabled={saving}
                         className="p-1 rounded hover:bg-green-900/30 transition-colors"
-                        title="Salvar"
+                        title={tc("save")}
                       >
                         <Check className="w-4 h-4 text-green-400" />
                       </button>
                       <button
                         onClick={() => { setEditingId(null); setEditDueDay(""); setEditClosingDay(""); }}
                         className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
-                        title="Cancelar"
+                        title={tc("cancel")}
                       >
                         <X className="w-4 h-4 text-zinc-500" />
                       </button>
@@ -328,7 +331,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                       className="flex items-center gap-1 text-[10px] text-red-400/70 hover:text-red-400 transition-colors"
                     >
                       <Trash2 className="w-3 h-3" />
-                      Limpar datas
+                      {t("creditCardSummary.clearDates")}
                     </button>
                   )}
                 </div>
@@ -338,9 +341,9 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                     <div className="flex items-center gap-1.5">
                       <CalendarClock className="w-3.5 h-3.5 text-zinc-500" />
                       <span className="text-xs text-zinc-400">
-                        {card.billClosingDay != null && `Fecha dia ${card.billClosingDay}`}
+                        {card.billClosingDay != null && t("creditCardSummary.closesOn", { day: card.billClosingDay })}
                         {card.billClosingDay != null && card.billDueDay != null && " · "}
-                        {card.billDueDay != null && `Vence dia ${card.billDueDay}`}
+                        {card.billDueDay != null && t("creditCardSummary.dueOn", { day: card.billDueDay })}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -351,17 +354,17 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                           diffDays <= 7 ? "text-yellow-400" :
                           "text-zinc-500"
                         )}>
-                          {diffDays === 0 ? "Vence hoje!" :
-                           diffDays === 1 ? "Amanhã" :
-                           diffDays < 0 ? "Vencida" :
-                           `em ${diffDays}d`}
+                          {diffDays === 0 ? t("creditCardSummary.dueToday") :
+                           diffDays === 1 ? t("creditCardSummary.dueTomorrow") :
+                           diffDays < 0 ? t("creditCardSummary.overdue") :
+                           t("creditCardSummary.dueInDays", { days: diffDays })}
                         </span>
                       )}
                       <button
                         onClick={() => startEditing(card)}
                         className="text-[10px] text-zinc-600 hover:text-zinc-400 transition-colors"
                       >
-                        Editar
+                        {t("creditCardSummary.edit")}
                       </button>
                     </div>
                   </div>
@@ -369,10 +372,10 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   {card.billDueDay != null && (
                     <button
                       className="flex items-center gap-1.5 text-[10px] text-yellow-500/60 hover:text-yellow-400 transition-colors cursor-default"
-                      title="Em breve: notificação quando a fatura estiver próxima do vencimento"
+                      title={t("creditCardSummary.remindTooltip")}
                     >
                       <Bell className="w-3 h-3" />
-                      <span>Me avise quando a fatura estiver próxima ao vencimento</span>
+                      <span>{t("creditCardSummary.remindMe")}</span>
                     </button>
                   )}
                 </div>
@@ -383,7 +386,7 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                 <>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-400">Utilização</span>
+                      <span className="text-zinc-400">{t("creditCardSummary.utilization")}</span>
                       <span className={cn("font-medium", utilizationTextColor)}>
                         {utilization.toFixed(0)}%
                       </span>
@@ -399,13 +402,13 @@ export function CreditCardSummaryCard({ refreshKey, valuesHidden }: CreditCardSu
                   {/* Limit Details */}
                   <div className="grid grid-cols-2 gap-2 text-center">
                     <div>
-                      <p className="text-xs text-zinc-500">Limite total</p>
+                      <p className="text-xs text-zinc-500">{t("creditCardSummary.totalLimit")}</p>
                       <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
                         {formatCurrency(card.creditLimit)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-zinc-500">Disponível</p>
+                      <p className="text-xs text-zinc-500">{t("creditCardSummary.available")}</p>
                       <p className="text-xs font-medium text-green-400">
                         {formatCurrency(card.availableCreditLimit)}
                       </p>

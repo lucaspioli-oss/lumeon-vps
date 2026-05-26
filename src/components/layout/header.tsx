@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Coins, Flame, Shield, Zap } from "lucide-react";
 import { getLevelInfo, formatXp } from "@/lib/levels";
 import { UserProfileMenu } from "@/components/profile/user-profile-menu";
@@ -19,6 +20,7 @@ interface HeaderProps {
 }
 
 export function Header({ stats, title, streakAtRisk = false, userName, userImage }: HeaderProps) {
+  const t = useTranslations("layout");
   const levelInfo = stats ? getLevelInfo(stats.totalXp) : null;
   const [showUpgrade, setShowUpgrade] = useState(false);
 
@@ -70,7 +72,7 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-primary-600 text-white text-sm font-semibold shadow-sm shadow-primary-500/30 hover:from-primary-600 hover:to-primary-700 transition-all"
               >
                 <Zap className="w-3.5 h-3.5" />
-                Upgrade
+                {t("upgrade")}
               </Link>
             )}
             <MessageBell />
@@ -98,7 +100,7 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
                   className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gradient-to-r from-primary-500 to-primary-600 text-white text-xs font-semibold shadow-sm shadow-primary-500/30"
                 >
                   <Zap className="w-3 h-3" />
-                  Upgrade
+                  {t("upgrade")}
                 </Link>
               )}
               {userProfileData && <UserProfileMenu user={userProfileData} />}

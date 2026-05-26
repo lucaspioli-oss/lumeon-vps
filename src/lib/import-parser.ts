@@ -45,16 +45,34 @@ function parseCsv(text: string, forceSep?: string): ParseResult {
 async function parseExcel(buffer: Buffer): Promise<ParseResult> {
   // eslint-disable-next-line no-eval
   const XLSX = eval('require')("xlsx") as typeof import("xlsx");
-  const wb = XLSX.read(buffer, { type: "buffer" });
+  // cellDates: converte serial numbers em Date nativos
+  // raw: false força formatação textual (datas formatadas, valores legíveis)
+  const wb = XLSX.read(buffer, { type: "buffer", cellDates: true, cellNF: false, cellText: false });
   const sheets: ParsedSheet[] = [];
 
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
-    const data: string[][] = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, defval: "" });
+    const data: unknown[][] = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+      header: 1,
+      defval: "",
+      raw: false,
+      dateNF: "yyyy-mm-dd",
+    });
     if (data.length === 0) continue;
 
-    const headers = data[0].map(h => String(h).trim());
-    const rows = data.slice(1).map(row => row.map(cell => String(cell ?? "").trim()));
+    const headers = (data[0] as unknown[]).map(h => String(h ?? "").trim());
+    const rows = data.slice(1).map(row =>
+      (row as unknown[]).map(cell => {
+        if (cell instanceof Date) {
+          // XLSX armazena datas em UTC; usa componentes UTC para evitar drift por timezone do servidor
+          const y = cell.getUTCFullYear();
+          const m = String(cell.getUTCMonth() + 1).padStart(2, "0");
+          const d = String(cell.getUTCDate()).padStart(2, "0");
+          return `${y}-${m}-${d}`;
+        }
+        return String(cell ?? "").trim();
+      })
+    );
 
     // Remove linhas completamente vazias
     const filteredRows = rows.filter(r => r.some(cell => cell !== ""));

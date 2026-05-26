@@ -8,6 +8,7 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,13 +36,14 @@ interface FormExercise {
 
 const LABEL_OPTIONS = ["A", "B", "C", "D", "E", "F"];
 
+// `labelKey` resolves at render via templateForm.colors.* in the training namespace.
 const COLOR_OPTIONS = [
-  { value: "#8B5CF6", label: "Violeta" },
-  { value: "#3B82F6", label: "Azul" },
-  { value: "#10B981", label: "Verde" },
-  { value: "#F59E0B", label: "Amarelo" },
-  { value: "#EF4444", label: "Vermelho" },
-  { value: "#EC4899", label: "Rosa" },
+  { value: "#8B5CF6", labelKey: "violet" },
+  { value: "#3B82F6", labelKey: "blue" },
+  { value: "#10B981", labelKey: "green" },
+  { value: "#F59E0B", labelKey: "yellow" },
+  { value: "#EF4444", labelKey: "red" },
+  { value: "#EC4899", labelKey: "pink" },
 ];
 
 export function WorkoutTemplateForm({
@@ -50,6 +52,8 @@ export function WorkoutTemplateForm({
   onSave,
   editTemplate,
 }: WorkoutTemplateFormProps) {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState("");
   const [label, setLabel] = useState("A");
   const [description, setDescription] = useState("");
@@ -190,7 +194,7 @@ export function WorkoutTemplateForm({
         {/* Header */}
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
           <h3 className="text-base font-bold text-zinc-100">
-            {editTemplate ? "Editar Ficha" : "Nova Ficha de Treino"}
+            {editTemplate ? t("templateForm.editTitle") : t("templateForm.newTitle")}
           </h3>
           <button
             onClick={onClose}
@@ -204,8 +208,8 @@ export function WorkoutTemplateForm({
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Name */}
           <Input
-            label="Nome da ficha"
-            placeholder="Ex: Peito e Tríceps"
+            label={t("templateForm.nameLabel")}
+            placeholder={t("templateForm.namePlaceholder")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -215,7 +219,7 @@ export function WorkoutTemplateForm({
             {/* Label selector */}
             <div className="space-y-1">
               <label className="block text-sm font-medium text-zinc-300">
-                Letra
+                {t("templateForm.letterLabel")}
               </label>
               <div className="flex gap-1.5">
                 {LABEL_OPTIONS.map((l) => (
@@ -242,7 +246,7 @@ export function WorkoutTemplateForm({
             {/* Color picker */}
             <div className="space-y-1">
               <label className="block text-sm font-medium text-zinc-300">
-                Cor
+                {t("templateForm.colorLabel")}
               </label>
               <div className="flex gap-1.5">
                 {COLOR_OPTIONS.map((c) => (
@@ -257,7 +261,7 @@ export function WorkoutTemplateForm({
                         : "hover:scale-105"
                     )}
                     style={{ backgroundColor: c.value }}
-                    title={c.label}
+                    title={t(`templateForm.colors.${c.labelKey}`)}
                   />
                 ))}
               </div>
@@ -267,12 +271,12 @@ export function WorkoutTemplateForm({
           {/* Description */}
           <div className="space-y-1">
             <label className="block text-sm font-medium text-zinc-300">
-              Descrição (opcional)
+              {t("templateForm.descriptionLabel")}
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ex: Foco em peito e tríceps com exercícios compostos"
+              placeholder={t("templateForm.descriptionPlaceholder")}
               maxLength={200}
               rows={2}
               className={cn(
@@ -290,14 +294,14 @@ export function WorkoutTemplateForm({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-sm font-medium text-zinc-300">
-                Exercícios ({exercises.length})
+                {t("templateForm.exercisesLabel", { count: exercises.length })}
               </label>
             </div>
 
             {exercises.length === 0 ? (
               <div className="py-8 text-center border border-dashed border-zinc-700 rounded-xl">
                 <p className="text-sm text-zinc-500 mb-3">
-                  Nenhum exercício adicionado
+                  {t("templateForm.noExercises")}
                 </p>
                 <button
                   onClick={() => setShowPicker(true)}
@@ -307,7 +311,7 @@ export function WorkoutTemplateForm({
                   )}
                 >
                   <Plus className="w-4 h-4" />
-                  Adicionar exercício
+                  {t("templateForm.addExercise")}
                 </button>
               </div>
             ) : (
@@ -328,8 +332,9 @@ export function WorkoutTemplateForm({
                           {ex.exerciseName}
                         </span>
                         <span className="text-[10px] text-zinc-500">
-                          {MUSCLE_GROUP_LABELS[ex.muscleGroup] ||
-                            ex.muscleGroup}
+                          {MUSCLE_GROUP_LABELS[ex.muscleGroup]
+                            ? t(`muscleGroups.${ex.muscleGroup}`)
+                            : ex.muscleGroup}
                         </span>
                       </div>
                       <button
@@ -344,7 +349,7 @@ export function WorkoutTemplateForm({
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label className="block text-[10px] text-zinc-500 mb-0.5">
-                          Séries
+                          {t("templateForm.setsLabel")}
                         </label>
                         <input
                           type="number"
@@ -363,7 +368,7 @@ export function WorkoutTemplateForm({
                       </div>
                       <div>
                         <label className="block text-[10px] text-zinc-500 mb-0.5">
-                          Reps
+                          {t("templateForm.repsLabel")}
                         </label>
                         <input
                           type="text"
@@ -381,7 +386,7 @@ export function WorkoutTemplateForm({
                       </div>
                       <div>
                         <label className="block text-[10px] text-zinc-500 mb-0.5">
-                          Descanso (s)
+                          {t("templateForm.restLabel")}
                         </label>
                         <input
                           type="number"
@@ -407,7 +412,7 @@ export function WorkoutTemplateForm({
                       onChange={(e) =>
                         handleUpdateExercise(idx, "notes", e.target.value)
                       }
-                      placeholder="Observações (opcional)"
+                      placeholder={t("templateForm.notesPlaceholder")}
                       className="mt-2 w-full px-2 py-1.5 rounded-lg text-xs bg-zinc-900 border border-zinc-700 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
@@ -426,7 +431,7 @@ export function WorkoutTemplateForm({
                 )}
               >
                 <Plus className="w-4 h-4" />
-                Adicionar Exercício
+                {t("templateForm.addExerciseMore")}
               </button>
             )}
           </div>
@@ -435,7 +440,7 @@ export function WorkoutTemplateForm({
         {/* Footer */}
         <div className="px-4 py-3 border-t border-zinc-800 flex gap-3">
           <Button variant="secondary" onClick={onClose} className="flex-1">
-            Cancelar
+            {tCommon("cancel")}
           </Button>
           <Button
             onClick={handleSave}
@@ -443,7 +448,7 @@ export function WorkoutTemplateForm({
             disabled={!name.trim() || exercises.length === 0}
             className="flex-1"
           >
-            {editTemplate ? "Salvar" : "Criar Ficha"}
+            {editTemplate ? t("templateForm.saveEdit") : t("templateForm.createTemplate")}
           </Button>
         </div>
 

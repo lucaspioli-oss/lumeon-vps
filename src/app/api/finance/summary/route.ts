@@ -20,7 +20,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const period = searchParams.get("period") || "week";
     const monthParam = searchParams.get("month");
+    const scopeParam = searchParams.get("scope"); // personal | business | all (default: all)
     const today = getServerDate(); // YYYY-MM-DD
+
+    // Resolve scope filter para todas as queries: filtra por contas com scope correspondente.
+    let scopedAccountIds: string[] | null = null;
+    if (scopeParam === "personal" || scopeParam === "business") {
+      const accs = await prisma.bankAccount.findMany({
+        where: { userId: session.user.id, scope: scopeParam },
+        select: { id: true },
+      });
+      scopedAccountIds = accs.map((a) => a.id);
+    }
+    const scopeWhereTx: Record<string, unknown> = scopedAccountIds
+      ? { OR: [{ bankAccountId: { in: scopedAccountIds } }, { toBankAccountId: { in: scopedAccountIds } }] }
+      : {};
 
     // Period date range
     let startDateStr: string;
@@ -94,18 +108,26 @@ export async function GET(request: NextRequest) {
     };
 
     // === 1. Period income/expense (manual transactions) ===
+    // Exclui transfers (movimentação interna entre contas).
     const transactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
         date: dateFilter,
+        type: { in: ["income", "expense"] },
+        ...(scopedAccountIds ? { bankAccountId: { in: scopedAccountIds } } : {}),
       },
     });
 
-    let totalIncome = transactions
+    // Ajustes manuais de saldo não são fluxo de caixa — fora de entrou/saiu.
+    const flowTx = transactions.filter(
+      (t) => t.sourceRef !== "balance-adjustment",
+    );
+
+    let totalIncome = flowTx
       .filter((t) => t.type === "income")
       .reduce((sum, t) => sum + t.amount, 0);
 
-    let totalExpense = transactions
+    let totalExpense = flowTx
       .filter((t) => t.type === "expense")
       .reduce((sum, t) => sum + t.amount, 0);
 
@@ -114,7 +136,7 @@ export async function GET(request: NextRequest) {
     const todayInRange = today >= startDateStr && (!endDateStr || today <= endDateStr);
 
     if (todayInRange) {
-      todayExpense = transactions
+      todayExpense = flowTx
         .filter((t) => t.date === today && t.type === "expense")
         .reduce((sum, t) => sum + t.amount, 0);
     }
@@ -228,18 +250,35 @@ export async function GET(request: NextRequest) {
     const periodBalance = totalIncome - totalExpense;
 
     // === 3. SALDO ATUAL (not period-dependent) ===
-    // Saldo manual = soma de todas as transações manuais
-    const allManualTransactions = await prisma.transaction.findMany({
+    // Prefer balance das BankAccounts (mantido pela finance-engine).
+    // Fallback para soma de transações se user não tiver contas (legado).
+    const userBankAccounts = await prisma.bankAccount.findMany({
       where: {
         userId: session.user.id,
-        ...(OPEN_FINANCE_ENABLED ? { pluggyTransaction: { is: null } } : {}),
+        archived: false,
+        ...(scopeParam === "personal" || scopeParam === "business" ? { scope: scopeParam } : {}),
       },
-      select: { type: true, amount: true },
+      select: { balance: true },
     });
+    void scopeWhereTx;
 
-    const manualBalance = allManualTransactions.reduce((sum, t) => {
-      return sum + (t.type === "income" ? t.amount : -t.amount);
-    }, 0);
+    let manualBalance: number;
+    if (userBankAccounts.length > 0) {
+      manualBalance = userBankAccounts.reduce((s, a) => s + a.balance, 0);
+    } else {
+      // Legado: nenhuma BankAccount — soma transactions manualmente, ignorando transfers.
+      const allManualTransactions = await prisma.transaction.findMany({
+        where: {
+          userId: session.user.id,
+          ...(OPEN_FINANCE_ENABLED ? { pluggyTransaction: { is: null } } : {}),
+          type: { in: ["income", "expense"] },
+        },
+        select: { type: true, amount: true },
+      });
+      manualBalance = allManualTransactions.reduce((sum, t) => {
+        return sum + (t.type === "income" ? t.amount : -t.amount);
+      }, 0);
+    }
 
     // Saldo total = bank (Pluggy) + manual
     const currentBalance = bankBalance + manualBalance;

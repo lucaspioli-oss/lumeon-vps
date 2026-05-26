@@ -1,0 +1,191 @@
+{
+  "startedAt": "2026-05-05T01:08:20.284Z",
+  "endedAt": "2026-05-05T01:09:23.261Z",
+  "totalCases": 30,
+  "passStrict": 27,
+  "passLoose": 28,
+  "byCategory": {
+    "balance-extra": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "query-finance": {
+      "total": 4,
+      "passStrict": 4,
+      "passLoose": 4
+    },
+    "expense-basic": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "income-basic": {
+      "total": 3,
+      "passStrict": 3,
+      "passLoose": 3
+    },
+    "expense-mais": {
+      "total": 2,
+      "passStrict": 2,
+      "passLoose": 2
+    },
+    "expense-date": {
+      "total": 2,
+      "passStrict": 1,
+      "passLoose": 2
+    },
+    "expense-registra": {
+      "total": 2,
+      "passStrict": 2,
+      "passLoose": 2
+    },
+    "expense-combustivel": {
+      "total": 2,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "expense-cat-hint": {
+      "total": 3,
+      "passStrict": 3,
+      "passLoose": 3
+    },
+    "recurring": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "expense-not-delete": {
+      "total": 3,
+      "passStrict": 3,
+      "passLoose": 3
+    },
+    "recurring-extra": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "query-finance-extra": {
+      "total": 1,
+      "passStrict": 0,
+      "passLoose": 0
+    }
+  },
+  "byIntent": {
+    "adjust_balance": {
+      "expected": 1,
+      "matched": 1
+    },
+    "query_finance": {
+      "expected": 3,
+      "matched": 3
+    },
+    "expense": {
+      "expected": 16,
+      "matched": 16
+    },
+    "income": {
+      "expected": 5,
+      "matched": 5
+    },
+    "task": {
+      "expected": 1,
+      "matched": 0
+    },
+    "recurring_transaction": {
+      "expected": 2,
+      "matched": 2
+    },
+    "chat": {
+      "expected": 2,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "x-date-09",
+      "category": "expense-date",
+      "input": "gastei 40 dia 10 deste mês",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 40,
+            "date": "2026-04-10"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "expense",
+          "amount": 40,
+          "note": null,
+          "date": "2026-05-10",
+          "categoryHint": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "expense.date: esperado \"2026-04-10\", recebido \"2026-05-10\""
+      ],
+      "latencyMs": 889,
+      "promptTokens": 14512,
+      "completionTokens": 52
+    },
+    {
+      "caseId": "x-comb-05",
+      "category": "expense-combustivel",
+      "input": "Reabastecer combustível",
+      "expected": [
+        {
+          "type": "task"
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Por favor, informe o valor gasto no reabastecimento de combustível para eu registrar."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [task], recebido []"
+      ],
+      "latencyMs": 747,
+      "promptTokens": 14507,
+      "completionTokens": 43
+    },
+    {
+      "caseId": "x-q-09",
+      "category": "query-finance-extra",
+      "input": "quanto entrou de app 99 esse mês?",
+      "expected": [
+        {
+          "type": "chat",
+          "responseMatches": {}
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "income_total",
+          "category": null,
+          "period": "month"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [query_finance]"
+      ],
+      "latencyMs": 10522,
+      "promptTokens": 14511,
+      "completionTokens": 43
+    }
+  ],
+  "totalCostCents": 4.40643,
+  "p50Ms": 1682,
+  "p95Ms": 30100
+}

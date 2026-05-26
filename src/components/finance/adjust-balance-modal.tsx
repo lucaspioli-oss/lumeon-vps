@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Save, Loader2, Scale } from "lucide-react";
+import { useEscapeKey } from "@/hooks/use-escape-key";
 
 interface AdjustBalanceModalProps {
   open: boolean;
@@ -24,6 +26,8 @@ export function AdjustBalanceModal({
   onClose,
   onSaved,
 }: AdjustBalanceModalProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [target, setTarget] = useState<string>("");
   const [reason, setReason] = useState<string>("");
   const [saving, setSaving] = useState(false);
@@ -36,6 +40,8 @@ export function AdjustBalanceModal({
     setTarget(currentBalance.toFixed(2));
   }, [open, currentBalance]);
 
+  useEscapeKey(onClose, open);
+
   if (!open) return null;
   if (typeof document === "undefined") return null;
 
@@ -47,7 +53,7 @@ export function AdjustBalanceModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validTarget) {
-      setError("Informe um valor válido");
+      setError(t("adjustBalance.errorValid"));
       return;
     }
     setSaving(true);
@@ -63,13 +69,13 @@ export function AdjustBalanceModal({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Falha ao ajustar saldo");
+        throw new Error(json?.error ?? t("adjustBalance.errorAdjust"));
       }
       const data = await res.json();
       onSaved({ delta: data.delta ?? 0, newBalance: data.newBalance ?? targetNum });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      setError(err instanceof Error ? err.message : t("adjustBalance.errorUnexpected"));
     } finally {
       setSaving(false);
     }
@@ -89,17 +95,17 @@ export function AdjustBalanceModal({
             </div>
             <div>
               <h2 className="text-base font-semibold text-zinc-100">
-                Ajustar saldo
+                {t("adjustBalance.title")}
               </h2>
               <p className="text-[11px] text-zinc-500">
-                Corrige o saldo calculado para bater com o valor real
+                {t("adjustBalance.subtitle")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200"
-            aria-label="Fechar"
+            aria-label={tc("close")}
           >
             <X size={18} />
           </button>
@@ -108,7 +114,7 @@ export function AdjustBalanceModal({
         <form onSubmit={handleSubmit} className="space-y-4 p-4">
           <div className="rounded-xl border border-zinc-800/60 bg-zinc-900/30 p-3">
             <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-              Saldo atual calculado
+              {t("adjustBalance.currentCalculated")}
             </div>
             <div
               className={`mt-1 text-xl font-semibold tabular-nums ${currentBalance >= 0 ? "text-emerald-300" : "text-rose-300"}`}
@@ -119,7 +125,7 @@ export function AdjustBalanceModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Saldo correto (R$)
+              {t("adjustBalance.correctBalance")}
             </label>
             <input
               type="number"
@@ -132,31 +138,31 @@ export function AdjustBalanceModal({
             />
             {validTarget && Math.abs(delta) > 0.005 && (
               <p className="mt-1.5 text-[11px] text-zinc-500">
-                Será criada uma transação de{" "}
+                {t("adjustBalance.willBeAdjusted")}{" "}
                 <span
                   className={isPositive ? "text-emerald-400" : "text-rose-400"}
                 >
-                  {isPositive ? "ajuste positivo" : "ajuste negativo"} de{" "}
-                  {fmt(Math.abs(delta))}
-                </span>
+                  {t("adjustBalance.correctedBy", { sign: isPositive ? "+" : "−", amount: fmt(Math.abs(delta)) })}
+                </span>{" "}
+                {t("adjustBalance.notIncomeOrExpense")}
               </p>
             )}
             {validTarget && Math.abs(delta) < 0.005 && (
               <p className="mt-1.5 text-[11px] text-emerald-300">
-                Saldo já está correto.
+                {t("adjustBalance.alreadyCorrect")}
               </p>
             )}
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Motivo do ajuste (opcional)
+              {t("adjustBalance.reasonOptional")}
             </label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Conferi o extrato, esqueci de registrar uma compra..."
+              placeholder={t("adjustBalance.reasonPlaceholder")}
               maxLength={500}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500 focus:outline-none"
             />
@@ -174,7 +180,7 @@ export function AdjustBalanceModal({
               onClick={onClose}
               className="rounded-xl border border-zinc-700 bg-zinc-900/40 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-600"
             >
-              Cancelar
+              {tc("cancel")}
             </button>
             <button
               type="submit"
@@ -182,7 +188,7 @@ export function AdjustBalanceModal({
               className="flex items-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-400 disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              Confirmar ajuste
+              {t("adjustBalance.confirm")}
             </button>
           </div>
         </form>

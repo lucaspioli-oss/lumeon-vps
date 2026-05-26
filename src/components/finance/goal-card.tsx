@@ -1,6 +1,8 @@
 "use client";
 
 import { Pencil, Plus, Trophy, CalendarClock, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface GoalCardProps {
   goal: {
@@ -35,10 +37,10 @@ const fmt = (v: number) =>
     minimumFractionDigits: 2,
   }).format(v);
 
-const formatDate = (s: string | null) => {
+const formatDate = (s: string | null, intlLocale: string) => {
   if (!s) return null;
   const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", {
+  return new Date(y, m - 1, d).toLocaleDateString(intlLocale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -52,6 +54,8 @@ export function GoalCard({
   onEdit,
   onDelete,
 }: GoalCardProps) {
+  const t = useTranslations("finance");
+  const intlLocale = useIntlLocale();
   const isCompleted = goal.status === "completed";
   const ringColor = isCompleted ? "#10b981" : goal.color || "#8B5CF6";
 
@@ -124,7 +128,7 @@ export function GoalCard({
                 <button
                   onClick={() => onContribute(goal.id)}
                   className="rounded-lg p-1.5 text-violet-300 transition hover:bg-violet-500/10"
-                  aria-label="Aportar"
+                  aria-label={t("goals.contributeAria")}
                 >
                   <Plus size={14} />
                 </button>
@@ -133,7 +137,7 @@ export function GoalCard({
                 <button
                   onClick={() => onEdit(goal.id)}
                   className="rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-                  aria-label="Editar"
+                  aria-label={t("goals.editAria")}
                 >
                   <Pencil size={14} />
                 </button>
@@ -142,7 +146,7 @@ export function GoalCard({
                 <button
                   onClick={() => onDelete(goal.id)}
                   className="rounded-lg p-1 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
-                  aria-label="Excluir"
+                  aria-label={t("goals.deleteAria")}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -164,16 +168,16 @@ export function GoalCard({
           <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
             <span className="text-zinc-400">
               {hideValues ? "•••" : fmt(goal.currentAmount)}{" "}
-              <span className="text-zinc-600">de {hideValues ? "•••" : fmt(goal.targetAmount)}</span>
+              <span className="text-zinc-600">{t("goals.ofAmount", { amount: hideValues ? "•••" : fmt(goal.targetAmount) })}</span>
             </span>
             {!isCompleted && (
               <span className="font-semibold text-zinc-300">
-                faltam {hideValues ? "•••" : fmt(goal.remaining)}
+                {t("goals.remaining", { amount: hideValues ? "•••" : fmt(goal.remaining) })}
               </span>
             )}
             {isCompleted && (
               <span className="flex items-center gap-1 font-semibold text-emerald-400">
-                <Trophy size={11} /> concluída
+                <Trophy size={11} /> {t("goals.completed")}
               </span>
             )}
           </div>
@@ -182,16 +186,16 @@ export function GoalCard({
             <div className="mt-2 flex items-center gap-1.5 text-[11px]">
               <CalendarClock size={11} className="text-zinc-500" />
               <span className="text-zinc-500">
-                meta para {formatDate(goal.targetDate)}
+                {t("goals.targetFor", { date: formatDate(goal.targetDate, intlLocale) ?? "" })}
               </span>
               {projection.isOnTrack === false && (
                 <span className="ml-auto rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
-                  atrasado
+                  {t("goals.behind")}
                 </span>
               )}
               {projection.isOnTrack === true && (
                 <span className="ml-auto rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                  em ritmo
+                  {t("goals.onTrack")}
                 </span>
               )}
             </div>

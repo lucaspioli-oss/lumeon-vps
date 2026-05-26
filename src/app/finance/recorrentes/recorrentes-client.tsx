@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { RecurringSection } from "@/components/finance/recurring-section";
+import { TransactionForm } from "@/components/finance/transaction-form";
 
 export function RecorrentesClient() {
+  const t = useTranslations("finance");
   const [hideValues, setHideValues] = useState(false);
+  const [isTxFormOpen, setIsTxFormOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -22,22 +27,35 @@ export function RecorrentesClient() {
           <Link
             href="/finance"
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/40 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
-            aria-label="Voltar"
+            aria-label={t("recurring.pageTitle")}
           >
             <ArrowLeft size={16} />
           </Link>
           <div>
             <h1 className="text-lg font-bold text-zinc-100 sm:text-xl">
-              Despesas e receitas recorrentes
+              {t("recurring.pageTitle")}
             </h1>
             <p className="text-xs text-zinc-500">
-              Aluguel, streaming, salário — cadastre uma vez e o Lumeon registra
-              automaticamente todo mês no dia escolhido.
+              {t("recurring.pageSubtitle")}
             </p>
           </div>
         </div>
 
-        <RecurringSection hideValues={hideValues} variant="full" limit={0} />
+        <RecurringSection
+          hideValues={hideValues}
+          variant="full"
+          limit={0}
+          refreshKey={refreshKey}
+          onCreateRequest={() => setIsTxFormOpen(true)}
+        />
+
+        <TransactionForm
+          isOpen={isTxFormOpen}
+          defaultMode="recurring"
+          onClose={() => setIsTxFormOpen(false)}
+          onSuccess={() => setRefreshKey((k) => k + 1)}
+          onRefresh={() => setRefreshKey((k) => k + 1)}
+        />
       </main>
     </>
   );

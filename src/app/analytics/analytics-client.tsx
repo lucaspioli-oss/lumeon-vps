@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ interface HabitProgress extends Habit {
 }
 
 export default function AnalyticsPage() {
+  const t = useTranslations("analytics");
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -91,7 +93,7 @@ export default function AnalyticsPage() {
 
   return (
     <>
-      <Header title="Análises" />
+      <Header title={t("title")} />
 
       <main className="max-w-md lg:max-w-5xl mx-auto px-4 lg:px-6 py-6 mb-20">
         {/* Top row: Visão Geral + Chart side by side on desktop */}
@@ -99,7 +101,7 @@ export default function AnalyticsPage() {
           {/* Monthly - Visão Geral */}
           <Card className="p-4">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">
-              {MONTHS[month]} - Visão Geral
+              {t("monthOverview", { month: MONTHS[month] })}
             </h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center mb-4">
@@ -107,20 +109,20 @@ export default function AnalyticsPage() {
                 <p className="text-2xl font-bold text-primary-600">
                   {Math.round(analytics.percentage)}%
                 </p>
-                <p className="text-xs text-zinc-500">Completados</p>
+                <p className="text-xs text-zinc-500">{t("completed")}</p>
               </div>
               <div>
                 <p className="text-2xl font-bold text-zinc-700 dark:text-zinc-300">
                   {analytics.totalCompleted}
                 </p>
-                <p className="text-xs text-zinc-500">Total Feito</p>
+                <p className="text-xs text-zinc-500">{t("totalDone")}</p>
               </div>
               <div className="flex flex-col items-center">
                 <div className="flex items-center gap-1">
                   <Flame className="w-5 h-5 text-orange-500" />
                   <p className="text-2xl font-bold text-orange-500">{stats?.globalStreak ?? 0}</p>
                 </div>
-                <p className="text-xs text-zinc-500">Melhor Sequência</p>
+                <p className="text-xs text-zinc-500">{t("bestStreak")}</p>
               </div>
             </div>
 
@@ -130,7 +132,7 @@ export default function AnalyticsPage() {
           {/* Daily Trend Chart */}
           <Card className="p-4">
             <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">
-              Conclusões Diárias
+              {t("dailyCompletions")}
             </h3>
             <div className="flex items-end gap-1 h-32">
               {dailyData.map(([date, count], index) => {
@@ -160,7 +162,7 @@ export default function AnalyticsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <AlertTriangle className="w-5 h-5 text-yellow-500" />
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  Hábitos em Risco
+                  {t("habitsAtRisk")}
                 </h3>
               </div>
               <div className="space-y-3">
@@ -190,7 +192,7 @@ export default function AnalyticsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <CheckCircle className="w-5 h-5 text-green-500" />
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  Em Dia
+                  {t("onTrack")}
                 </h3>
               </div>
               <div className="space-y-3">

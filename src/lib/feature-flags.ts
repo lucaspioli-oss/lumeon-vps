@@ -13,3 +13,15 @@
  * voltam a agregar PluggyTransaction. Os dados existentes ficam preservados.
  */
 export const OPEN_FINANCE_ENABLED = false as const;
+
+/**
+ * Apple In-App Purchase endpoints (`/api/iap/verify-receipt`, `/api/iap/notifications`).
+ *
+ * Default off: enquanto a flag estiver `false`, ambos os endpoints respondem 503.
+ * O resto do app (Stripe, getEffectivePlan etc.) continua intacto.
+ *
+ * Para ligar em produção, setar `IAP_ENABLED=true` no ambiente da VPS e reiniciar.
+ */
+export function iapEnabled(): boolean {
+  return process.env.IAP_ENABLED === "true";
+}

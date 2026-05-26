@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { StravaStatus } from "@/types/training";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface StravaConnectCardProps {
   status: StravaStatus | null;
@@ -12,6 +14,9 @@ interface StravaConnectCardProps {
 }
 
 export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: StravaConnectCardProps) {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
+  const intlLocale = useIntlLocale();
   const [syncing, setSyncing] = useState(false);
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
 
@@ -37,8 +42,8 @@ export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: S
             </svg>
           </div>
           <div className="text-left">
-            <p className="text-sm font-medium text-[#FC4C02]">Conectar Strava</p>
-            <p className="text-[11px] text-zinc-500">Sincronize suas atividades automaticamente</p>
+            <p className="text-sm font-medium text-[#FC4C02]">{t("cardio.strava.connect")}</p>
+            <p className="text-[11px] text-zinc-500">{t("cardio.strava.connectSubtitle")}</p>
           </div>
         </div>
       </button>
@@ -60,8 +65,8 @@ export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: S
             </p>
             <p className="text-[11px] text-zinc-500">
               {status.lastSyncAt
-                ? `Sincronizado ${new Date(status.lastSyncAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}`
-                : "Conectado"}
+                ? t("cardio.strava.syncedAt", { date: new Date(status.lastSyncAt).toLocaleDateString(intlLocale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) })
+                : t("cardio.strava.connected")}
             </p>
           </div>
         </div>
@@ -71,14 +76,14 @@ export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: S
             onClick={handleSync}
             disabled={syncing}
             className="p-2 rounded-lg bg-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700 transition-colors disabled:opacity-50"
-            title="Sincronizar"
+            title={t("cardio.strava.syncTitle")}
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
           </button>
           <button
             onClick={() => setShowDisconnectConfirm(true)}
             className="p-2 rounded-lg bg-zinc-800 text-zinc-500 hover:text-red-400 hover:bg-zinc-700 transition-colors"
-            title="Desconectar"
+            title={t("cardio.strava.disconnectTitle")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -88,13 +93,13 @@ export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: S
       {/* Disconnect confirm */}
       {showDisconnectConfirm && (
         <div className="mt-3 pt-3 border-t border-zinc-800">
-          <p className="text-xs text-zinc-400 mb-2">Desconectar o Strava?</p>
+          <p className="text-xs text-zinc-400 mb-2">{t("cardio.strava.disconnectConfirm")}</p>
           <div className="flex gap-2">
             <button
               onClick={() => setShowDisconnectConfirm(false)}
               className="flex-1 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
             >
-              Cancelar
+              {tCommon("cancel")}
             </button>
             <button
               onClick={() => {
@@ -103,7 +108,7 @@ export function StravaConnectCard({ status, onConnect, onDisconnect, onSync }: S
               }}
               className="flex-1 py-1.5 rounded-lg text-xs font-medium bg-red-600/80 text-white hover:bg-red-600"
             >
-              Desconectar
+              {t("cardio.strava.disconnect")}
             </button>
           </div>
         </div>

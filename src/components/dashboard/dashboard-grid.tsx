@@ -25,6 +25,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Edit3, Check, RotateCcw, Plus } from "lucide-react";
 import { SortableWidgetCard } from "./sortable-widget-card";
@@ -33,6 +34,7 @@ import {
   type WidgetId,
   type DashboardLayoutV3,
   type ColumnType,
+  WIDGET_TO_MODULE,
   loadWidgetLayout,
   loadWidgetLayoutSync,
   saveWidgetLayout,
@@ -42,6 +44,7 @@ import {
   hideWidget,
   showWidget,
 } from "./widget-types";
+import { useEnabledModules } from "@/lib/hooks/use-enabled-modules";
 
 interface DashboardGridProps {
   widgets: Record<WidgetId, React.ReactNode>;
@@ -78,6 +81,8 @@ function DroppableColumn({
 }
 
 export function DashboardGrid({ widgets }: DashboardGridProps) {
+  const t = useTranslations("dashboard");
+  const { isEnabled: isModuleEnabled } = useEnabledModules();
   const [isEditMode, setIsEditMode] = useState(false);
   const [layout, setLayout] = useState<DashboardLayoutV3>(() => loadWidgetLayoutSync() ?? getDefaultLayout());
   const [activeId, setActiveId] = useState<WidgetId | null>(null);
@@ -303,7 +308,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
   };
 
   const handleResetLayout = () => {
-    if (confirm("Deseja restaurar o layout padrão? Esta ação não pode ser desfeita.")) {
+    if (confirm(t("grid.resetConfirm"))) {
       resetLayoutToDefault();
       setLayout(getDefaultLayout());
     }
@@ -334,14 +339,22 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
     []
   );
 
-  // Filtra widgets que existem
+  // Filtra widgets que existem E cujos módulos estão ativados.
+  // Filtragem é apenas client-side — layout salvo permanece intacto, então
+  // ao reativar um módulo, os widgets voltam à mesma posição.
   const getColumnWidgets = (column: ColumnType): WidgetId[] => {
-    return layout.columns[column].filter((widgetId) => widgets[widgetId]);
+    return layout.columns[column].filter(
+      (widgetId) => widgets[widgetId] && isModuleEnabled(WIDGET_TO_MODULE[widgetId]),
+    );
   };
 
   const leftWidgets = getColumnWidgets("left");
   const centerWidgets = getColumnWidgets("center");
   const rightWidgets = getColumnWidgets("right");
+  // Conta apenas widgets de módulos ativos no botão "Adicionar Cards"
+  const visibleHiddenCount = layout.hidden.filter((id) =>
+    isModuleEnabled(WIDGET_TO_MODULE[id]),
+  ).length;
 
   // Drop animation para o DragOverlay
   const dropAnimation = {
@@ -372,7 +385,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
               className="gap-2 text-primary-400 hover:text-primary-300"
             >
               <Plus className="w-4 h-4" />
-              Adicionar Cards ({layout.hidden.length})
+              {t("grid.addCards", { count: visibleHiddenCount })}
             </Button>
             <Button
               onClick={handleResetLayout}
@@ -381,7 +394,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
               className="gap-2 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
             >
               <RotateCcw className="w-4 h-4" />
-              Resetar
+              {t("grid.reset")}
             </Button>
           </>
         )}
@@ -394,12 +407,12 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
           {isEditMode ? (
             <>
               <Check className="w-4 h-4" />
-              Salvar Layout
+              {t("grid.saveLayout")}
             </>
           ) : (
             <>
               <Edit3 className="w-4 h-4" />
-              Editar Layout
+              {t("grid.editLayout")}
             </>
           )}
         </Button>
@@ -409,7 +422,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
       {isEditMode && (
         <div className="hidden lg:block mb-4 p-3 bg-primary-500/10 border border-primary-500/30 rounded-lg">
           <p className="text-sm text-primary-400 text-center">
-            🎯 Modo de edição ativado — Arraste os cards para reorganizar ou remova cards indesejados
+            {t("grid.editModeHint")}
           </p>
         </div>
       )}
@@ -450,7 +463,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
                 {/* Placeholder para coluna vazia */}
                 {leftWidgets.length === 0 && isEditMode && (
                   <div className="h-32 flex items-center justify-center border-2 border-dashed border-zinc-700 rounded-lg text-sm text-zinc-500">
-                    Solte cards aqui
+                    {t("grid.dropHere")}
                   </div>
                 )}
               </SortableContext>
@@ -477,7 +490,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
                 ))}
                 {centerWidgets.length === 0 && isEditMode && (
                   <div className="h-32 flex items-center justify-center border-2 border-dashed border-zinc-700 rounded-lg text-sm text-zinc-500">
-                    Solte cards aqui
+                    {t("grid.dropHere")}
                   </div>
                 )}
               </SortableContext>
@@ -504,7 +517,7 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
                 ))}
                 {rightWidgets.length === 0 && isEditMode && (
                   <div className="h-32 flex items-center justify-center border-2 border-dashed border-zinc-700 rounded-lg text-sm text-zinc-500">
-                    Solte cards aqui
+                    {t("grid.dropHere")}
                   </div>
                 )}
               </SortableContext>
@@ -532,10 +545,12 @@ export function DashboardGrid({ widgets }: DashboardGridProps) {
         </DragOverlay>
       </DndContext>
 
-      {/* Modal Adicionar Cards */}
+      {/* Modal Adicionar Cards — só lista widgets de módulos ativos */}
       {showAddModal && (
         <AddWidgetsModal
-          hiddenWidgets={layout.hidden}
+          hiddenWidgets={layout.hidden.filter((id) =>
+            isModuleEnabled(WIDGET_TO_MODULE[id]),
+          )}
           onAdd={handleShowWidget}
           onClose={() => setShowAddModal(false)}
         />

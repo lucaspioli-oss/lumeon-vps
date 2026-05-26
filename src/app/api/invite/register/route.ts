@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hash } from "bcryptjs";
+import { sendWelcomeEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -59,6 +60,10 @@ export async function POST(request: Request) {
         data: { used: true, usedByEmail: normalizedEmail, usedAt: new Date() },
       }),
     ]);
+
+    sendWelcomeEmail(normalizedEmail).catch((err) => {
+      console.error(`[invite/register] sendWelcomeEmail failed for ${normalizedEmail}:`, err);
+    });
 
     return NextResponse.json({ message: "Conta criada com sucesso!" });
   } catch (error) {

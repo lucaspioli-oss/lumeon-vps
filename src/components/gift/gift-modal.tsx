@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Gift, Coins, Star, Check } from "lucide-react";
 
@@ -70,6 +71,7 @@ function ItemCard({ item, selected, onToggle }: { item: GiftItem; selected: bool
 }
 
 export function GiftModal({ recipientName, coins, message, rooms, characters, onClaim }: GiftModalProps) {
+  const t = useTranslations("gift");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedChar, setSelectedChar] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -98,8 +100,8 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
           <div className="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
             <Check className="w-10 h-10 text-emerald-400" />
           </div>
-          <h2 className="text-2xl font-bold text-zinc-100">Presente recebido!</h2>
-          <p className="text-zinc-400">Aproveite seus novos itens e moedas 🎉</p>
+          <h2 className="text-2xl font-bold text-zinc-100">{t("received")}</h2>
+          <p className="text-zinc-400">{t("enjoy")}</p>
         </div>
       </div>
     );
@@ -124,7 +126,7 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
           </div>
 
           <h2 className="text-lg font-bold text-zinc-100 mb-0.5">
-            Presente especial, {firstName}! 🎁
+            {t("specialGift", { name: firstName })}
           </h2>
           {message && <p className="text-xs text-zinc-400 mb-2 italic">"{message}"</p>}
 
@@ -132,7 +134,7 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
             <div className="flex justify-center">
               <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/30">
                 <Coins className="w-3.5 h-3.5 text-yellow-400" />
-                <span className="text-sm font-bold text-yellow-300">+{coins} coins</span>
+                <span className="text-sm font-bold text-yellow-300">{t("coins", { count: coins })}</span>
               </div>
             </div>
           )}
@@ -146,7 +148,7 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
             <div>
               <div className="flex items-center justify-between mb-2 px-0.5">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <span>🏠</span> Escolha 1 ambiente
+                  <span>🏠</span> {t("chooseRoom")}
                 </p>
                 {selectedRoom && (
                   <span className="text-[10px] text-violet-400 font-medium">
@@ -175,7 +177,7 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
             <div>
               <div className="flex items-center justify-between mb-2 px-0.5">
                 <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <span>🧍</span> Escolha 1 personagem
+                  <span>🧍</span> {t("chooseCharacter")}
                 </p>
                 {selectedChar && (
                   <span className="text-[10px] text-violet-400 font-medium">
@@ -207,13 +209,13 @@ export function GiftModal({ recipientName, coins, message, rooms, characters, on
                 : "bg-zinc-800 text-zinc-500 cursor-not-allowed"
             )}
           >
-            {loading ? "Processando..." : needsRoom && !selectedRoom && needsChar && !selectedChar
-              ? "Selecione 1 ambiente e 1 personagem"
+            {loading ? t("processing") : needsRoom && !selectedRoom && needsChar && !selectedChar
+              ? t("selectBoth")
               : needsRoom && !selectedRoom
-              ? "Selecione 1 ambiente"
+              ? t("selectRoom")
               : needsChar && !selectedChar
-              ? "Selecione 1 personagem"
-              : "🎁 Aceitar Presente"}
+              ? t("selectCharacter")
+              : t("accept")}
           </button>
         </div>
       </div>

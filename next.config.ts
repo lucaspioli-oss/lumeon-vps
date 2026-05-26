@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -10,6 +13,14 @@ const nextConfig: NextConfig = {
     "qrcode",
     "xlsx",
   ],
+  async redirects() {
+    return [
+      { source: "/communities", destination: "/comunidade/explorar", permanent: true },
+      { source: "/communities/propor", destination: "/comunidade/propor", permanent: true },
+      { source: "/communities/:slug", destination: "/comunidade/:slug", permanent: true },
+      { source: "/communities/:slug/ranking", destination: "/comunidade/:slug/ranking", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
@@ -24,4 +35,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

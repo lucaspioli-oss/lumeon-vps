@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { X, Brain, Sparkles, Target, Puzzle, Link2, Zap, DollarSign, UtensilsCrossed, ListChecks, Droplets } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,20 +25,21 @@ interface DashboardAiInsightModalProps {
 }
 
 const AREA_CONFIG = {
-  habitos: { icon: Zap, color: "text-orange-400", border: "border-orange-500/20", label: "Hábitos" },
-  financas: { icon: DollarSign, color: "text-green-400", border: "border-green-500/20", label: "Finanças" },
-  alimentacao: { icon: UtensilsCrossed, color: "text-emerald-400", border: "border-emerald-500/20", label: "Alimentação" },
-  tarefas: { icon: ListChecks, color: "text-blue-400", border: "border-blue-500/20", label: "Tarefas" },
-  agua: { icon: Droplets, color: "text-cyan-400", border: "border-cyan-500/20", label: "Hidratação" },
+  habitos: { icon: Zap, color: "text-orange-400", border: "border-orange-500/20" },
+  financas: { icon: DollarSign, color: "text-green-400", border: "border-green-500/20" },
+  alimentacao: { icon: UtensilsCrossed, color: "text-emerald-400", border: "border-emerald-500/20" },
+  tarefas: { icon: ListChecks, color: "text-blue-400", border: "border-blue-500/20" },
+  agua: { icon: Droplets, color: "text-cyan-400", border: "border-cyan-500/20" },
 };
 
 const TIPO_STYLES = {
-  positivo: { bg: "bg-green-500/10", text: "text-green-400", label: "Positivo" },
-  atencao: { bg: "bg-orange-500/10", text: "text-orange-400", label: "Atenção" },
-  neutro: { bg: "bg-zinc-500/10", text: "text-zinc-400", label: "Neutro" },
+  positivo: { bg: "bg-green-500/10", text: "text-green-400" },
+  atencao: { bg: "bg-orange-500/10", text: "text-orange-400" },
+  neutro: { bg: "bg-zinc-500/10", text: "text-zinc-400" },
 };
 
 function ScoreGauge({ score }: { score: number }) {
+  const t = useTranslations("dashboard");
   const color = score >= 70 ? "text-green-400" : score >= 40 ? "text-yellow-400" : "text-red-400";
   const bgColor = score >= 70 ? "from-green-500/20" : score >= 40 ? "from-yellow-500/20" : "from-red-500/20";
 
@@ -58,9 +60,9 @@ function ScoreGauge({ score }: { score: number }) {
         </div>
       </div>
       <div>
-        <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Score Geral</p>
+        <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t("aiModal.scoreGeneral")}</p>
         <p className="text-xs text-zinc-400">
-          {score >= 80 ? "Excelente!" : score >= 60 ? "Bom, com margem para melhorar" : score >= 40 ? "Razoável, tem potencial" : "Atenção necessária"}
+          {score >= 80 ? t("aiModal.scoreExcellent") : score >= 60 ? t("aiModal.scoreGood") : score >= 40 ? t("aiModal.scoreFair") : t("aiModal.scoreNeedsAttention")}
         </p>
       </div>
     </div>
@@ -68,6 +70,7 @@ function ScoreGauge({ score }: { score: number }) {
 }
 
 export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsightModalProps) {
+  const t = useTranslations("dashboard");
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
@@ -78,7 +81,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
         <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary-400" />
-            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">Análise Geral por IA</h2>
+            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("aiModal.title")}</h2>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
             <X className="w-5 h-5 text-zinc-400" />
@@ -91,7 +94,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
           <ScoreGauge score={analysis.scoreGeral} />
 
           {/* Diagnóstico */}
-          <Section icon={<Brain className="w-4 h-4 text-purple-400" />} title="Diagnóstico Geral">
+          <Section icon={<Brain className="w-4 h-4 text-purple-400" />} title={t("aiModal.diagnosis")}>
             <div className="p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
               <p className="text-xs font-medium text-purple-300 mb-1">{analysis.diagnostico.titulo}</p>
               <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">{analysis.diagnostico.texto}</p>
@@ -100,11 +103,12 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
 
           {/* Destaques por Área */}
           {analysis.destaques.length > 0 && (
-            <Section icon={<Sparkles className="w-4 h-4 text-primary-400" />} title="Destaques">
+            <Section icon={<Sparkles className="w-4 h-4 text-primary-400" />} title={t("aiModal.highlights")}>
               <div className="space-y-2">
                 {analysis.destaques.map((d, i) => {
                   const area = AREA_CONFIG[d.area] || AREA_CONFIG.habitos;
                   const tipo = TIPO_STYLES[d.tipo] || TIPO_STYLES.neutro;
+                  const tipoKey = TIPO_STYLES[d.tipo] ? d.tipo : "neutro";
                   const AreaIcon = area.icon;
                   return (
                     <div key={i} className={cn("p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border", area.border)}>
@@ -114,7 +118,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
                           <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200">{d.titulo}</p>
                         </div>
                         <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full font-medium", tipo.bg, tipo.text)}>
-                          {tipo.label}
+                          {t(`aiModal.types.${tipoKey}`)}
                         </span>
                       </div>
                       <p className="text-xs text-zinc-400 leading-relaxed">{d.descricao}</p>
@@ -127,7 +131,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
 
           {/* Correlações Cross-Domain */}
           {analysis.correlacoes.length > 0 && (
-            <Section icon={<Link2 className="w-4 h-4 text-cyan-400" />} title="Correlações Descobertas">
+            <Section icon={<Link2 className="w-4 h-4 text-cyan-400" />} title={t("aiModal.correlations")}>
               <div className="space-y-2">
                 {analysis.correlacoes.map((c, i) => (
                   <div key={i} className="p-2.5 rounded-lg bg-cyan-500/5 border border-cyan-500/20">
@@ -141,7 +145,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
 
           {/* Sugestões para Hoje */}
           {analysis.sugestoesDia.length > 0 && (
-            <Section icon={<Target className="w-4 h-4 text-primary-400" />} title="Sugestões para Hoje">
+            <Section icon={<Target className="w-4 h-4 text-primary-400" />} title={t("aiModal.suggestionsToday")}>
               <div className="space-y-2">
                 {analysis.sugestoesDia.map((s, i) => (
                   <div key={i} className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 border border-primary-500/20">
@@ -154,7 +158,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
           )}
 
           {/* Próximo Passo */}
-          <Section icon={<Puzzle className="w-4 h-4 text-primary-400" />} title="Próximo Passo">
+          <Section icon={<Puzzle className="w-4 h-4 text-primary-400" />} title={t("aiModal.nextStep")}>
             <div className="p-3 rounded-lg bg-primary-500/5 border-2 border-primary-500/30">
               <p className="text-xs font-semibold text-primary-300 mb-1">{analysis.proximoPasso.titulo}</p>
               <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">{analysis.proximoPasso.descricao}</p>
@@ -167,7 +171,7 @@ export function DashboardAiInsightModal({ analysis, onClose }: DashboardAiInsigh
               &ldquo;{analysis.resumoEmUmaFrase}&rdquo;
             </p>
             <p className="text-[9px] text-zinc-700 text-center">
-              Gerado por IA — visão geral baseada nos últimos 14 dias
+              {t("aiModal.footerNote")}
             </p>
           </div>
         </div>

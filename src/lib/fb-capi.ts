@@ -166,3 +166,44 @@ export async function sendFbCapiTrialConvert(opts: FbUserOpts & {
     content_type: "product",
   }, `trialconvert_${opts.invoiceId}`);
 }
+
+// Purchase Mobile (iOS IAP) — dedup natural via event_id=purchase_{transactionId}
+// (mesmo eventID que o app dispara no Pixel client-side, garante que o
+// Facebook agrupe ambas as entregas como um único evento de conversão).
+//
+// action_source: "app" (paridade com SDK FacebookAppEvents que entrega
+// compras no contexto mobile). custom_data.source = "ios_iap" distingue
+// da Stripe Web no funnel.
+export async function sendFbCapiPurchaseMobile(opts: FbUserOpts & {
+  plan: string; transactionId: string; source?: string;
+}) {
+  const token = process.env.FB_CAPI_ACCESS_TOKEN;
+  if (!token) return;
+  const userData = buildUserData(opts);
+  const eventData = {
+    event_name: "Purchase",
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: `purchase_${opts.transactionId}`,
+    action_source: "app" as const,
+    user_data: userData,
+    custom_data: {
+      value: PLAN_PRICES[opts.plan] ?? 29.9,
+      currency: "BRL",
+      content_name: `Lumeon Pro - ${opts.plan}`,
+      content_type: "product",
+      order_id: opts.transactionId,
+      source: opts.source ?? "ios_iap",
+    },
+  };
+  try {
+    const res = await fetch(`https://graph.facebook.com/v22.0/${FB_PIXEL_ID}/events?access_token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: [eventData] }),
+    });
+    const result = await res.json();
+    console.log(`[fb-capi] Purchase (mobile) sent: events_received=${result.events_received ?? 0}`, result.error || "");
+  } catch (err) {
+    console.error(`[fb-capi] Purchase (mobile) error:`, err);
+  }
+}

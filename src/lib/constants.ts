@@ -59,6 +59,10 @@ export const REWARDS = {
   GOAL_MILESTONE_50: { xp: 10, coins: 2 },
   GOAL_MILESTONE_75: { xp: 15, coins: 3 },
   GOAL_COMPLETED: { xp: 50, coins: 10 },
+  // Estudos
+  STUDY_SESSION_COMPLETE: { xp: 6, coins: 1 },
+  STUDY_TOPIC_DONE: { xp: 4, coins: 1 },
+  STUDY_REVIEW_DONE: { xp: 5, coins: 1 },
 } as const;
 
 // ==================== META DE ÁGUA ====================
@@ -225,6 +229,7 @@ export const BADGE_CATEGORY_CONFIG = {
   treino:           { label: "Treino",                  icon: "💪", order: 9 },
   cardio:           { label: "Cardio & Corrida",       icon: "🏃", order: 10 },
   territorio:       { label: "Território",             icon: "🗺️", order: 11 },
+  estudos:          { label: "Estudos",                icon: "📚", order: 12 },
 } as const;
 
 export const BADGES: BadgeDefinition[] = [
@@ -337,6 +342,13 @@ export const BADGES: BadgeDefinition[] = [
   { id: "invasor",           name: "Invasor",               icon: "⚔️", description: "Roube 50 hexágonos de amigos",                          category: "territorio", rarity: "raro",     criteriaType: "hex_stolen_count", criteriaValue: 50 },
   { id: "defensor",          name: "Defensor",              icon: "🛡️", description: "Recapture 20 hexágonos roubados",                       category: "territorio", rarity: "epico",    criteriaType: "hex_recaptured", criteriaValue: 20 },
   { id: "dominador_bairro",  name: "Dominador de Bairro",   icon: "🏘️", description: "Domine todos os hexágonos em 1km²",                    category: "territorio", rarity: "lendario", criteriaType: "hex_area_domination" },
+
+  // === ESTUDOS (5) ===
+  { id: "primeiro_estudo",   name: "Primeira Sessão",       icon: "📖", description: "Registre sua primeira sessão de estudo",               category: "estudos", rarity: "comum",    criteriaType: "first_study_session" },
+  { id: "estudante_dedicado",name: "Estudante Dedicado",    icon: "📚", description: "Complete 10 sessões de estudo",                        category: "estudos", rarity: "raro",     criteriaType: "study_session_count", criteriaValue: 10 },
+  { id: "rato_biblioteca",   name: "Rato de Biblioteca",    icon: "🦉", description: "Complete 50 sessões de estudo",                        category: "estudos", rarity: "epico",    criteriaType: "study_session_count", criteriaValue: 50 },
+  { id: "topicos_dominados", name: "Conhecimento Sólido",   icon: "🧠", description: "Domine 10 tópicos",                                    category: "estudos", rarity: "raro",     criteriaType: "topic_mastered_count", criteriaValue: 10 },
+  { id: "revisor_fiel",      name: "Revisor Fiel",          icon: "🔁", description: "Complete 20 revisões agendadas",                       category: "estudos", rarity: "epico",    criteriaType: "review_done_count", criteriaValue: 20 },
 ];
 
 export const BADGE_MAP = new Map(BADGES.map(b => [b.id, b]));

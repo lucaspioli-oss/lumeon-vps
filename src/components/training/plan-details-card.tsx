@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 export function PlanDetailsCard() {
+  const t = useTranslations("training");
   const [isOpen, setIsOpen] = useState(false);
   const [guidelines, setGuidelines] = useState<string[]>([]);
   const [progressionTips, setProgressionTips] = useState<string[]>([]);
@@ -42,7 +44,7 @@ export function PlanDetailsCard() {
           <Lightbulb className="w-4 h-4 text-amber-400" />
         </div>
         <span className="flex-1 text-sm font-semibold text-zinc-200">
-          Diretrizes do Plano
+          {t("planDetails.title")}
         </span>
         {isOpen ? (
           <ChevronUp className="w-4 h-4 text-zinc-500" />
@@ -56,7 +58,7 @@ export function PlanDetailsCard() {
           {guidelines.length > 0 && (
             <div>
               <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">
-                Diretrizes
+                {t("planDetails.guidelines")}
               </h4>
               <ul className="space-y-1.5">
                 {guidelines.map((g, i) => (
@@ -77,7 +79,7 @@ export function PlanDetailsCard() {
           {progressionTips.length > 0 && (
             <div>
               <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">
-                Dicas de Progressão
+                {t("planDetails.progressionTips")}
               </h4>
               <ul className="space-y-1.5">
                 {progressionTips.map((t, i) => (

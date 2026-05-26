@@ -1,13 +1,24 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Plus, Minus, CalendarDays, Repeat, ChevronDown } from "lucide-react";
+import { X, Plus, Minus, CalendarDays, Repeat, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { MicButton } from "@/components/voice/mic-button";
 import type { Category } from "@/types";
 import { emitBadgeUnlock } from "@/lib/badge-events";
+import { TagSelector } from "@/components/finance/tag-selector";
+
+type RecurringFrequency =
+  | "daily"
+  | "weekly"
+  | "biweekly"
+  | "monthly"
+  | "quarterly"
+  | "yearly";
 
 interface TransactionFormProps {
   isOpen: boolean;
@@ -16,16 +27,48 @@ interface TransactionFormProps {
   onRefresh: () => void;
   prefillAmount?: number;
   prefillNote?: string;
+  /** Pré-seleciona "Única" (default) ou "Recorrente" ao abrir o modal */
+  defaultMode?: "single" | "recurring";
 }
 
 const EMOJI_OPTIONS = ["🏠", "🚗", "🎮", "💊", "📚", "🛒", "🎬", "✈️", "💅", "🐾", "☕", "📱", "🏋️", "🎵", "👕", "🔧", "💰", "📌"];
+
+const FREQUENCY_KEYS: Record<RecurringFrequency, string> = {
+  daily: "transactionForm.freqDaily",
+  weekly: "transactionForm.freqWeekly",
+  biweekly: "transactionForm.freqBiweekly",
+  monthly: "transactionForm.freqMonthly",
+  quarterly: "transactionForm.freqQuarterly",
+  yearly: "transactionForm.freqYearly",
+};
+
+const WEEKDAY_KEYS = [
+  "transactionForm.weekdays.sunday",
+  "transactionForm.weekdays.monday",
+  "transactionForm.weekdays.tuesday",
+  "transactionForm.weekdays.wednesday",
+  "transactionForm.weekdays.thursday",
+  "transactionForm.weekdays.friday",
+  "transactionForm.weekdays.saturday",
+];
 
 function getToday(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefillAmount, prefillNote }: TransactionFormProps) {
+interface BankAccountLite {
+  id: string;
+  name: string;
+  emoji: string | null;
+  color: string;
+  isDefault: boolean;
+}
+
+export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefillAmount, prefillNote, defaultMode = "single" }: TransactionFormProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
+  const [mode, setMode] = useState<"single" | "recurring">(defaultMode);
   const [type, setType] = useState<"income" | "expense">("expense");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -33,8 +76,17 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
-  const [isRecurring, setIsRecurring] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccountLite[]>([]);
+  const [bankAccountId, setBankAccountId] = useState<string>("");
+
+  // Campos da recorrência
+  const [frequency, setFrequency] = useState<RecurringFrequency>("monthly");
   const [recurringDay, setRecurringDay] = useState("1");
+  const [weekDay, setWeekDay] = useState<number | null>(null);
+  const [startDate, setStartDate] = useState<string | null>(null);
+  const [endDate, setEndDate] = useState<string | null>(null);
 
   // Nova categoria
   const [showNewCategory, setShowNewCategory] = useState(false);
@@ -45,11 +97,13 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
   useEffect(() => {
     if (isOpen) {
       loadCategories();
+      loadBankAccounts();
       setDate(getToday());
+      setMode(defaultMode);
       if (prefillAmount) setAmount(String(prefillAmount));
       if (prefillNote) setNote(prefillNote);
     }
-  }, [isOpen, prefillAmount, prefillNote]);
+  }, [isOpen, prefillAmount, prefillNote, defaultMode]);
 
   const loadCategories = async () => {
     try {
@@ -61,6 +115,20 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
       }
     } catch (error) {
       console.error("Error loading categories:", error);
+    }
+  };
+
+  const loadBankAccounts = async () => {
+    try {
+      const res = await fetch("/api/finance/bank-accounts");
+      if (!res.ok) return;
+      const data = await res.json();
+      const accs: BankAccountLite[] = data.accounts || [];
+      setBankAccounts(accs);
+      const def = accs.find((a) => a.isDefault) || accs[0];
+      if (def) setBankAccountId(def.id);
+    } catch (error) {
+      console.error("Error loading bank accounts:", error);
     }
   };
 
@@ -91,46 +159,96 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+
+    // Valor precisa ser um número positivo (vale para os dois modos)
+    const parsedAmount = parseFloat(amount.replace(",", "."));
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+      setError(t("transactionForm.errorAmount"));
+      return;
+    }
+
+    // Validações específicas por modo
+    if (mode === "recurring") {
+      if ((frequency === "weekly" || frequency === "biweekly") && weekDay === null) {
+        setError(t("transactionForm.errorWeekDay"));
+        return;
+      }
+      if (startDate && endDate && endDate < startDate) {
+        setError(t("transactionForm.errorEndDate"));
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
-      // Cria a transação normal
+      if (mode === "recurring") {
+        const res = await fetch("/api/recurring-transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type,
+            amount: parsedAmount,
+            note,
+            categoryId,
+            dayOfMonth: parseInt(recurringDay) || 1,
+            frequency,
+            weekDay,
+            monthWeek: null,
+            startDate,
+            endDate,
+            active: true,
+          }),
+        });
+        if (res.ok) {
+          onSuccess(
+            type === "income" ? t("transactionForm.recurringIncomeCreated") : t("transactionForm.recurringExpenseCreated"),
+          );
+          onRefresh();
+          handleClose();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          setError(data?.error ?? t("transactionForm.errorRecurringCreate"));
+        }
+        return;
+      }
+
+      // Modo "Única" — cria transação normal
       const res = await fetch("/api/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type,
-          amount: parseFloat(amount),
+          amount: parsedAmount,
           note,
           categoryId,
           date,
+          ...(bankAccountId ? { bankAccountId } : {}),
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        // Se recorrente, cria também a recorrência
-        if (isRecurring) {
-          await fetch("/api/recurring-transactions", {
-            method: "POST",
+        // Atribui tags se houver
+        if (selectedTagIds.length > 0 && data.transaction?.id) {
+          await fetch(`/api/transactions/${data.transaction.id}/tags`, {
+            method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              type,
-              amount: parseFloat(amount),
-              note,
-              categoryId,
-              dayOfMonth: parseInt(recurringDay),
-            }),
+            body: JSON.stringify({ tagIds: selectedTagIds }),
           }).catch(() => {});
         }
 
-        onSuccess("Transação registrada!", data.xp, data.coins);
+        onSuccess(t("transactionForm.transactionSaved"), data.xp, data.coins);
         if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
         onRefresh();
         handleClose();
+      } else {
+        setError(data?.error ?? t("transactionForm.errorTransactionCreate"));
       }
-    } catch (error) {
-      console.error("Error creating transaction:", error);
+    } catch (err) {
+      console.error("Error creating transaction:", err);
+      setError(t("transactionForm.errorConnection"));
     } finally {
       setLoading(false);
     }
@@ -142,11 +260,19 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
     setNote("");
     setDate(getToday());
     setCategoryId(categories[0]?.id || "");
-    setIsRecurring(false);
+    setMode(defaultMode);
+    setFrequency("monthly");
     setRecurringDay("1");
+    setWeekDay(null);
+    setStartDate(null);
+    setEndDate(null);
     setShowNewCategory(false);
+    setSelectedTagIds([]);
+    setError(null);
     onClose();
   };
+
+  useEscapeKey(handleClose, isOpen);
 
   if (!isOpen) return null;
 
@@ -159,9 +285,9 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
         className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[92vh] sm:max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-5">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            Nova Transação
+            {mode === "recurring" ? t("transactionForm.newRecurringTitle") : t("transactionForm.newTransactionTitle")}
           </h2>
           <button
             onClick={handleClose}
@@ -172,6 +298,36 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Mode Toggle: Única / Recorrente */}
+          <div className="flex gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-900/60 p-1 border border-zinc-200 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setMode("single")}
+              className={cn(
+                "flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                mode === "single"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm"
+                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              )}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              {t("transactionForm.single")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("recurring")}
+              className={cn(
+                "flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5",
+                mode === "recurring"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm"
+                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              )}
+            >
+              <Repeat className="w-3.5 h-3.5" />
+              {t("transactionForm.recurring")}
+            </button>
+          </div>
+
           {/* Type Toggle */}
           <div className="flex gap-2">
             <button
@@ -185,7 +341,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
               )}
             >
               <Minus className="w-4 h-4" />
-              Despesa
+              {mode === "recurring" ? t("transactionForm.fixedExpense") : t("transactionForm.expense")}
             </button>
             <button
               type="button"
@@ -198,14 +354,14 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
               )}
             >
               <Plus className="w-4 h-4" />
-              Receita
+              {mode === "recurring" ? t("transactionForm.fixedIncome") : t("transactionForm.income")}
             </button>
           </div>
 
           {/* Amount */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Valor
+              {t("transactionForm.amount")}
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500">
@@ -214,6 +370,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
               <Input
                 type="number"
                 step="0.01"
+                min="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="pl-10"
@@ -223,26 +380,142 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
             </div>
           </div>
 
-          {/* Date */}
-          <div>
-            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              <CalendarDays className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-              Data
-            </label>
-            <Input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              max={getToday()}
-              className="w-full"
-              required
-            />
-          </div>
+          {/* Bank Account selector — visível só se tiver 2+ contas */}
+          {mode === "single" && bankAccounts.length >= 2 && (
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                {t("transactionForm.account")}
+              </label>
+              <select
+                value={bankAccountId}
+                onChange={(e) => setBankAccountId(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                {bankAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.emoji || "💰"} {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Data (modo Única) ou Frequência (modo Recorrente) */}
+          {mode === "single" ? (
+            <div>
+              <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
+                <CalendarDays className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                {t("transactionForm.date")}
+              </label>
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                max={getToday()}
+                className="w-full"
+                required
+              />
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 p-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                  {t("transactionForm.frequency")}
+                </label>
+                <select
+                  value={frequency}
+                  onChange={(e) => {
+                    const f = e.target.value as RecurringFrequency;
+                    setFrequency(f);
+                    // Pre-fill weekDay com o dia atual ao escolher weekly/biweekly
+                    if ((f === "weekly" || f === "biweekly") && weekDay === null) {
+                      setWeekDay(new Date().getDay());
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  {(Object.keys(FREQUENCY_KEYS) as RecurringFrequency[]).map((f) => (
+                    <option key={f} value={f}>
+                      {t(FREQUENCY_KEYS[f])}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(frequency === "weekly" || frequency === "biweekly") && (
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                    {t("transactionForm.weekDay")}
+                  </label>
+                  <select
+                    value={weekDay ?? ""}
+                    onChange={(e) =>
+                      setWeekDay(e.target.value === "" ? null : Number(e.target.value))
+                    }
+                    className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    required
+                  >
+                    <option value="">{t("transactionForm.choose")}</option>
+                    {WEEKDAY_KEYS.map((key, idx) => (
+                      <option key={idx} value={idx}>
+                        {t(key)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {(frequency === "monthly" ||
+                frequency === "quarterly" ||
+                frequency === "yearly") && (
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                    {t("transactionForm.dayOfMonth")}
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={recurringDay}
+                    onChange={(e) => setRecurringDay(e.target.value)}
+                    className="w-full"
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                    {t("transactionForm.startOptional")}
+                  </label>
+                  <Input
+                    type="date"
+                    value={startDate ?? ""}
+                    onChange={(e) => setStartDate(e.target.value || null)}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                    {t("transactionForm.endOptional")}
+                  </label>
+                  <Input
+                    type="date"
+                    value={endDate ?? ""}
+                    onChange={(e) => setEndDate(e.target.value || null)}
+                    min={startDate ?? undefined}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Category */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Categoria
+              {t("transactionForm.category")}
             </label>
             <div className="flex gap-2">
               <select
@@ -262,7 +535,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
                     {cat.emoji} {cat.name}
                   </option>
                 ))}
-                <option value="__new__">+ Nova categoria...</option>
+                <option value="__new__">{t("transactionForm.newCategory")}</option>
               </select>
             </div>
 
@@ -285,7 +558,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
                     type="text"
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
-                    placeholder="Nome da categoria"
+                    placeholder={t("transactionForm.newCategoryPlaceholder")}
                     maxLength={40}
                     className="flex-1"
                     autoFocus
@@ -299,7 +572,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
                     disabled={creatingCat || !newCatName.trim()}
                     className="flex-1"
                   >
-                    {creatingCat ? "Criando..." : "Criar"}
+                    {creatingCat ? tc("saving") : tc("create")}
                   </Button>
                   <Button
                     type="button"
@@ -310,7 +583,7 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
                       setNewCatName("");
                     }}
                   >
-                    Cancelar
+                    {tc("cancel")}
                   </Button>
                 </div>
               </div>
@@ -320,61 +593,37 @@ export function TransactionForm({ isOpen, onClose, onSuccess, onRefresh, prefill
           {/* Note */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Observação (opcional)
+              {t("transactionForm.noteOptional")}
             </label>
             <div className="flex gap-2">
               <Input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Ex: Almoço no restaurante"
+                placeholder={t("transactionForm.notePlaceholder")}
                 className="flex-1"
               />
               <MicButton onTranscription={(t) => setNote(t)} />
             </div>
           </div>
 
-          {/* Recurring toggle */}
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700/50">
-            <button
-              type="button"
-              onClick={() => setIsRecurring(!isRecurring)}
-              className={cn(
-                "w-10 h-6 rounded-full transition-colors relative flex-shrink-0",
-                isRecurring ? "bg-primary-600" : "bg-zinc-300 dark:bg-zinc-600"
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform",
-                  isRecurring ? "translate-x-[18px]" : "translate-x-0.5"
-                )}
-              />
-            </button>
-            <div className="flex-1 min-w-0">
-              <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
-                <Repeat className="w-3.5 h-3.5" />
-                Repetir todo mês
-              </span>
-              {isRecurring && (
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="text-xs text-zinc-500">Todo dia</span>
-                  <Input
-                    type="number"
-                    min="1"
-                    max="31"
-                    value={recurringDay}
-                    onChange={(e) => setRecurringDay(e.target.value)}
-                    className="w-16 h-8 text-center text-sm"
-                  />
-                  <span className="text-xs text-zinc-500">de cada mês</span>
-                </div>
-              )}
+          {/* Tags — só faz sentido em lançamento único */}
+          {mode === "single" && (
+            <TagSelector selected={selectedTagIds} onChange={setSelectedTagIds} />
+          )}
+
+          {error && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+              {error}
             </div>
-          </div>
+          )}
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Salvando..." : "Salvar Transação"}
+            {loading
+              ? t("transactionForm.saving")
+              : mode === "recurring"
+              ? t("transactionForm.createRecurring")
+              : t("transactionForm.saveTransaction")}
           </Button>
         </form>
       </div>

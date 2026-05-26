@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { MessageBubble } from "./message-bubble";
 import { MessageInput } from "./message-input";
 import { MessageCircle } from "lucide-react";
@@ -32,16 +34,20 @@ interface ChatViewProps {
   userId: string;
 }
 
-function formatDateSeparator(dateStr: string): string {
+function formatDateSeparator(
+  dateStr: string,
+  labels: { today: string; yesterday: string },
+  intlLocale: string,
+): string {
   const date = new Date(dateStr);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const msgDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const diffDays = Math.floor((today.getTime() - msgDate.getTime()) / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return "Hoje";
-  if (diffDays === 1) return "Ontem";
-  return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  if (diffDays === 0) return labels.today;
+  if (diffDays === 1) return labels.yesterday;
+  return date.toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function isSameDay(a: string, b: string): boolean {
@@ -51,6 +57,9 @@ function isSameDay(a: string, b: string): boolean {
 }
 
 export function ChatView({ conversationId, onConversationUpdate, userId }: ChatViewProps) {
+  const t = useTranslations("messages");
+  const intlLocale = useIntlLocale();
+  const dateLabels = { today: t("dateSeparator.today"), yesterday: t("dateSeparator.yesterday") };
   const [messages, setMessages] = useState<MessageData[]>([]);
   const [friend, setFriend] = useState<FriendData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -263,7 +272,7 @@ export function ChatView({ conversationId, onConversationUpdate, userId }: ChatV
         items.push(
           <div key={`sep-${msg.id}`} className="flex justify-center my-4">
             <span className="text-xs text-zinc-500 bg-surface-card px-3 py-1 rounded-full border border-zinc-800/50">
-              {formatDateSeparator(msg.createdAt)}
+              {formatDateSeparator(msg.createdAt, dateLabels, intlLocale)}
             </span>
           </div>
         );
@@ -276,7 +285,7 @@ export function ChatView({ conversationId, onConversationUpdate, userId }: ChatV
       items.push(
         <div key={`sep-top`} className="flex justify-center my-4">
           <span className="text-xs text-zinc-500 bg-surface-card px-3 py-1 rounded-full border border-zinc-800/50">
-            {formatDateSeparator(oldestMsg.createdAt)}
+            {formatDateSeparator(oldestMsg.createdAt, dateLabels, intlLocale)}
           </span>
         </div>
       );
@@ -313,7 +322,7 @@ export function ChatView({ conversationId, onConversationUpdate, userId }: ChatV
               {loadingMore ? (
                 <DotSpinner size="sm" />
               ) : (
-                "Carregar mensagens anteriores"
+                t("chat.loadOlder")
               )}
             </button>
           </div>
@@ -325,10 +334,10 @@ export function ChatView({ conversationId, onConversationUpdate, userId }: ChatV
               <MessageCircle className="w-7 h-7 text-primary-400" />
             </div>
             <p className="text-sm font-medium text-zinc-200 mb-1">
-              Nenhuma mensagem ainda
+              {t("chat.emptyTitle")}
             </p>
             <p className="text-xs text-zinc-500">
-              Envie a primeira mensagem para começar a conversa!
+              {t("chat.emptyBody")}
             </p>
           </div>
         )}

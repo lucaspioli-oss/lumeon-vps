@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Sparkles, X } from "lucide-react";
 import { Button } from "./button";
@@ -36,6 +37,8 @@ interface BadgeUnlockModalProps {
 }
 
 export function BadgeUnlockModal({ isOpen, badge, onClose }: BadgeUnlockModalProps) {
+  const t = useTranslations("ui");
+  const tg = useTranslations("gamification");
   const [show, setShow] = useState(false);
   const { playRewardSound } = useRewardSound();
   const confettiRef = useRef<HTMLDivElement>(null);
@@ -109,6 +112,8 @@ export function BadgeUnlockModal({ isOpen, badge, onClose }: BadgeUnlockModalPro
 
   const rarityConfig = BADGE_RARITY_CONFIG[badge.rarity];
   const categoryConfig = BADGE_CATEGORY_CONFIG[badge.category];
+  const badgeName = tg.has(`badges.${badge.id}.name`) ? tg(`badges.${badge.id}.name`) : badge.name;
+  const badgeDesc = tg.has(`badges.${badge.id}.description`) ? tg(`badges.${badge.id}.description`) : badge.description;
 
   return (
     <div
@@ -175,7 +180,7 @@ export function BadgeUnlockModal({ isOpen, badge, onClose }: BadgeUnlockModalPro
 
         {/* Title */}
         <h2 className="text-2xl font-bold text-center text-white mb-1">
-          Conquista Desbloqueada!
+          {t("badgeUnlock.title")}
         </h2>
 
         {/* Badge name */}
@@ -188,12 +193,12 @@ export function BadgeUnlockModal({ isOpen, badge, onClose }: BadgeUnlockModalPro
             "text-yellow-300": badge.rarity === "lendario",
           }
         )}>
-          {badge.name}
+          {badgeName}
         </p>
 
         {/* Description */}
         <p className="text-center text-zinc-400 text-sm mb-4">
-          {badge.description}
+          {badgeDesc}
         </p>
 
         {/* Category & Rarity */}
@@ -234,7 +239,7 @@ export function BadgeUnlockModal({ isOpen, badge, onClose }: BadgeUnlockModalPro
             }
           )}
         >
-          Continuar
+          {t("badgeUnlock.continue")}
         </Button>
       </div>
     </div>

@@ -1,0 +1,102 @@
+{
+  "title": "Schedule",
+  "newEvent": "New Event",
+  "viewWeek": "Week",
+  "viewMonth": "Month",
+  "google": {
+    "label": "Google Calendar",
+    "fallbackName": "Google",
+    "connectedTooltip": "Connected: {email}",
+    "connected": "Google Calendar connected!",
+    "disconnected": "Google Calendar disconnected",
+    "disconnectedReconnect": "Google Calendar disconnected. Reconnect to sync.",
+    "connectError": "Connection error: {reason}",
+    "startConnectError": "Error starting connection",
+    "disconnectError": "Error disconnecting",
+    "openInGoogle": "Open in Google Calendar"
+  },
+  "calendar": {
+    "noEventsWeek": "No events this week",
+    "noEventsToday": "No events today",
+    "noEventsMonth": "No events this month",
+    "allDayShort": "Day",
+    "moreCount": "+{count} more"
+  },
+  "block": {
+    "allDay": "All day",
+    "allDayTitle": "{title} (all day)"
+  },
+  "weekdays": {
+    "sun": "Sun",
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat"
+  },
+  "recurrence": {
+    "none": "None",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "biweekly": "Biweekly (every 15 days)",
+    "monthly": "Monthly",
+    "yearly": "Yearly"
+  },
+  "categories": {
+    "trabalho": "Work",
+    "pessoal": "Personal",
+    "saude": "Health",
+    "educacao": "Education",
+    "outro": "Other"
+  },
+  "colors": {
+    "blue": "Blue",
+    "violet": "Violet",
+    "pink": "Pink",
+    "emerald": "Emerald",
+    "amber": "Amber",
+    "red": "Red",
+    "cyan": "Cyan"
+  },
+  "scope": {
+    "editTitle": "Edit recurring event",
+    "deleteTitle": "Delete recurring event",
+    "prompt": "This event is part of a series. What would you like to do?",
+    "single": "This event",
+    "following": "This and following events",
+    "all": "All events",
+    "processing": "Processing..."
+  },
+  "form": {
+    "editTitle": "Edit Event",
+    "duplicateTitle": "Duplicate Event",
+    "newTitle": "New Event",
+    "localRecurringNotice": "Changes will be applied to all occurrences of this event.",
+    "googleRecurringNotice": "Recurring event from Google Calendar. When saving or deleting, you can choose the scope.",
+    "title": "Title",
+    "titlePlaceholder": "E.g.: Team meeting, Appointment...",
+    "description": "Description",
+    "descriptionPlaceholder": "Event details (optional)",
+    "allDay": "All day",
+    "date": "Date",
+    "start": "Start",
+    "startTime": "Start time",
+    "end": "End",
+    "endTime": "End time",
+    "color": "Color",
+    "category": "Category",
+    "repeat": "Repeat",
+    "weekdaysLabel": "Days of the week",
+    "weekdaysHint": "(optional — default: same day as the event)",
+    "repeatUntil": "Repeat until",
+    "repeatUntilHint": "Leave empty to repeat indefinitely",
+    "deleteEvent": "Delete event",
+    "duplicateEvent": "Duplicate event",
+    "confirm": "Confirm",
+    "saving": "Saving...",
+    "save": "Save",
+    "createEvent": "Create Event",
+    "deleteError": "Error deleting event"
+  }
+}

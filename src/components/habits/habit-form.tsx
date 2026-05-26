@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WeekdaySelector } from "@/components/ui/weekday-selector";
@@ -32,6 +33,8 @@ interface HabitFormProps {
 }
 
 export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCategory }: HabitFormProps) {
+  const t = useTranslations("habits");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🎯");
   const [monthlyMeta, setMonthlyMeta] = useState(30);
@@ -135,7 +138,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
       >
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            {isEditing ? "Editar Hábito" : "Novo Hábito"}
+            {isEditing ? t("editTitle") : t("newTitle")}
           </h2>
           <button
             onClick={handleClose}
@@ -149,7 +152,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {/* Categoria: Geral / Remédio */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Tipo
+              {t("typeLabel")}
             </label>
             <div className="flex gap-2">
               <button
@@ -162,7 +165,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
                     : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                 )}
               >
-                🎯 Hábito
+                🎯 {t("typeHabit")}
               </button>
               <button
                 type="button"
@@ -174,7 +177,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
                     : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                 )}
               >
-                💊 Remédio
+                💊 {t("typeMedicine")}
               </button>
             </div>
           </div>
@@ -182,14 +185,14 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {/* Nome */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              {category === "medicine" ? "Nome do Remédio" : "Nome do Hábito"}
+              {category === "medicine" ? t("nameMedicineLabel") : t("nameHabitLabel")}
             </label>
             <div className="flex gap-2">
               <Input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={category === "medicine" ? "ex.: Vitamina D" : "ex.: Exercício Matinal"}
+                placeholder={category === "medicine" ? t("nameMedicinePlaceholder") : t("nameHabitPlaceholder")}
                 required
                 className="flex-1"
               />
@@ -201,7 +204,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {category !== "medicine" && (
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Ícone
+                {t("iconLabel")}
               </label>
               <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 p-2">
                 {EMOJI_OPTIONS.map((emoji) => (
@@ -226,12 +229,12 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {/* Dias da semana */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Dias da Semana
+              {t("weekdaysLabel")}
             </label>
             <WeekdaySelector value={weekdays} onChange={handleWeekdaysChange} />
             {weekdays.length < 7 && (
               <p className="text-[10px] text-zinc-400 mt-1.5">
-                Meta mensal estimada: ~{weekdays.length === 7 ? 30 : Math.round(weekdays.length * 4.33)} dias
+                {t("estimatedMonthlyGoal", { days: weekdays.length === 7 ? 30 : Math.round(weekdays.length * 4.33) })}
               </p>
             )}
           </div>
@@ -240,7 +243,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Meta Mensal
+                {t("monthlyGoalLabel")}
               </label>
               <Input
                 type="number"
@@ -252,7 +255,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                Vezes por dia
+                {t("timesPerDayLabel")}
               </label>
               <input
                 type="number"
@@ -264,7 +267,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
               />
               {dailyFrequency > 1 && (
                 <p className="text-[10px] text-zinc-400 mt-1">
-                  Precisa marcar {dailyFrequency}x para completar o dia
+                  {t("timesPerDayHint", { count: dailyFrequency })}
                 </p>
               )}
             </div>
@@ -274,9 +277,9 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
               {category === "medicine" ? (
-                <>Horário <span className="text-red-400">*</span></>
+                <>{t("timeLabel")} <span className="text-red-400">*</span></>
               ) : (
-                <>Horário Preferido <span className="text-zinc-400 font-normal">(opcional)</span></>
+                <>{t("timePreferredLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span></>
               )}
             </label>
             <Input
@@ -290,7 +293,7 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
             />
             {category === "medicine" && (
               <p className="text-[10px] text-zinc-400 mt-1">
-                Obrigatório para receber lembrete no WhatsApp
+                {t("timeMedicineHint")}
               </p>
             )}
           </div>
@@ -298,12 +301,12 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {/* Observações */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Observações <span className="text-zinc-400 font-normal">(opcional)</span>
+              {t("notesLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span>
             </label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={category === "medicine" ? "ex.: Tomar em jejum, 2 comprimidos..." : "ex.: Fazer antes do café..."}
+              placeholder={category === "medicine" ? t("notesMedicinePlaceholder") : t("notesHabitPlaceholder")}
               maxLength={500}
               rows={2}
               className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
@@ -313,13 +316,13 @@ export function HabitForm({ isOpen, onClose, onSuccess, editingHabit, defaultCat
           {/* Tag */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Categoria <span className="text-zinc-400 font-normal">(opcional)</span>
+              {t("tagLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span>
             </label>
             <TagSelector value={tag} onChange={setTag} />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading || (category === "medicine" && !time)}>
-            {loading ? (isEditing ? "Salvando..." : "Criando...") : (isEditing ? "Salvar" : "Criar")}
+            {loading ? (isEditing ? tCommon("saving") : t("creating")) : (isEditing ? tCommon("save") : tCommon("create"))}
           </Button>
         </form>
       </div>

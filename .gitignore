@@ -43,3 +43,9 @@ next-env.d.ts
 /.claude
 ecosystem.config.cjs
 
+.secrets/
+
+# dados sensíveis de clientes (PII) — relatórios fiscais/financeiros
+/scripts/relatorio-nf.csv
+/scripts/relatorio-nf.json
+/scripts/relatorio-nf.md

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Dumbbell, Flame, Play, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DotSpinner } from "@/components/ui/dot-spinner";
@@ -10,6 +11,7 @@ interface TrainingWidgetProps {
 }
 
 export function TrainingWidget({ onNavigate }: TrainingWidgetProps) {
+  const t = useTranslations("dashboard");
   const [weekSessions, setWeekSessions] = useState(0);
   const [weekGoal] = useState(4);
   const [currentStreak, setCurrentStreak] = useState(0);
@@ -54,7 +56,7 @@ export function TrainingWidget({ onNavigate }: TrainingWidgetProps) {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Dumbbell className="w-4 h-4 text-primary-400" />
-          <h3 className="text-sm font-semibold text-zinc-100">Treino</h3>
+          <h3 className="text-sm font-semibold text-zinc-100">{t("training.title")}</h3>
         </div>
         {currentStreak > 0 && (
           <div className="flex items-center gap-1">
@@ -75,7 +77,7 @@ export function TrainingWidget({ onNavigate }: TrainingWidgetProps) {
           {/* Weekly progress */}
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs text-zinc-500">Esta semana</span>
+              <span className="text-xs text-zinc-500">{t("training.thisWeek")}</span>
               <span className="text-xs font-bold text-zinc-300">
                 {weekSessions}/{weekGoal}
               </span>
@@ -100,14 +102,14 @@ export function TrainingWidget({ onNavigate }: TrainingWidgetProps) {
                 <div className="flex-1 bg-zinc-900/50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
                   <span className="text-xs">🏃</span>
                   <span className="text-xs font-medium text-zinc-300">{cardioWeekKm}km</span>
-                  <span className="text-[10px] text-zinc-600">semana</span>
+                  <span className="text-[10px] text-zinc-600">{t("training.weekUnit")}</span>
                 </div>
               )}
               {hexCount > 0 && (
                 <div className="flex-1 bg-zinc-900/50 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
                   <MapPin className="w-3 h-3 text-primary-400" />
                   <span className="text-xs font-medium text-zinc-300">{hexCount}</span>
-                  <span className="text-[10px] text-zinc-600">hexes</span>
+                  <span className="text-[10px] text-zinc-600">{t("training.hexes")}</span>
                 </div>
               )}
             </div>
@@ -122,7 +124,7 @@ export function TrainingWidget({ onNavigate }: TrainingWidgetProps) {
             )}
           >
             <Play className="w-3.5 h-3.5" />
-            Iniciar Treino
+            {t("training.startWorkout")}
           </button>
         </>
       )}

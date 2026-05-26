@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Droplet, Plus, Minus, X, Trophy } from "lucide-react";
 import { WATER_QUICK_ADD } from "@/lib/constants";
@@ -18,6 +19,7 @@ interface WaterIntake {
 }
 
 export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalProps) {
+  const t = useTranslations("meals");
   const [water, setWater] = useState<WaterIntake>({ milliliters: 0, goalReached: false, date: "" });
   const [waterGoalMl, setWaterGoalMl] = useState(2500);
   const [loading, setLoading] = useState(true);
@@ -99,11 +101,11 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
               <Droplet className="w-5 h-5 text-cyan-400" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-zinc-800 dark:text-[#EDEDED]">Hidratação</h3>
+              <h3 className="text-base font-semibold text-zinc-800 dark:text-[#EDEDED]">{t("water.title")}</h3>
               {water.goalReached && (
                 <div className="flex items-center gap-1 text-[10px] text-blue-400">
                   <Trophy className="w-3 h-3" />
-                  <span className="font-medium">Meta atingida!</span>
+                  <span className="font-medium">{t("water.goalReached")}</span>
                 </div>
               )}
             </div>
@@ -126,7 +128,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
             {/* Progress */}
             <div>
               <div className="flex items-baseline justify-between mb-2">
-                <span className="text-xs text-zinc-500 dark:text-zinc-500">Hoje</span>
+                <span className="text-xs text-zinc-500 dark:text-zinc-500">{t("water.today")}</span>
                 <span className="text-xl font-bold text-zinc-800 dark:text-[#EDEDED]">
                   {liters.toFixed(1)}L <span className="text-xs text-zinc-500 dark:text-zinc-500">/ {goalLiters}L</span>
                 </span>
@@ -146,7 +148,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
 
             {/* Quick add buttons */}
             <div>
-              <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">Adicionar</p>
+              <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">{t("water.addShort")}</p>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 {WATER_QUICK_ADD.map(({ ml, label }) => (
                   <button
@@ -170,7 +172,7 @@ export function WaterQuickModal({ isOpen, onClose, onSuccess }: WaterQuickModalP
                 className="w-full py-3 rounded-lg text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
               >
                 <Minus className="w-3 h-3" />
-                Remover 250ml
+                {t("water.remove250")}
               </button>
             )}
           </>

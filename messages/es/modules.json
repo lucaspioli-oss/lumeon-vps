@@ -1,0 +1,71 @@
+{
+  "addSheet": {
+    "title": "Agregar módulo",
+    "subtitle": "Amplía tu Lumeon con más funciones",
+    "close": "Cerrar",
+    "allEnabledTitle": "¡Todo activado!",
+    "allEnabledSubtitle": "Ya estás usando todos los módulos de Lumeon.",
+    "addError": "Error al agregar el módulo",
+    "footer": "Puedes desactivar cualquier módulo en <highlight>Configuración → Mis Módulos</highlight>"
+  },
+  "guard": {
+    "disabledTitle": "{module} está desactivado",
+    "disabledSubtitle": "{description}. Actívalo ahora para empezar a usarlo — puedes desactivarlo cuando quieras.",
+    "activating": "Activando…",
+    "activate": "Activar {module}",
+    "activateError": "Error al activar",
+    "backHome": "Volver al inicio"
+  },
+  "list": {
+    "habitos": {
+      "label": "Hábitos",
+      "description": "Rutina diaria, tareas, recordatorios y Day System"
+    },
+    "agenda": {
+      "label": "Agenda",
+      "description": "Eventos, Google Calendar y compromisos"
+    },
+    "financeiro": {
+      "label": "Finanzas",
+      "description": "Gastos, cuentas y Open Finance"
+    },
+    "refeicao": {
+      "label": "Comidas",
+      "description": "Alimentación, macros, agua y plan de comidas"
+    },
+    "ferramentas": {
+      "label": "Herramientas",
+      "description": "Pomodoro, cronómetro de trabajo y enfoque"
+    },
+    "treino": {
+      "label": "Entrenamiento",
+      "description": "Gimnasio, ejercicios, planes y PRs"
+    },
+    "quarto": {
+      "label": "Habitación y Tienda",
+      "description": "Personaliza tu espacio, personajes y objetos"
+    }
+  },
+  "profiles": {
+    "produtividade": {
+      "label": "Productividad",
+      "tagline": "Organizar trabajo, estudio y rutina"
+    },
+    "saude": {
+      "label": "Salud y Bienestar",
+      "tagline": "Cuidar tu cuerpo: comida, entrenamiento y hábitos"
+    },
+    "financeiro": {
+      "label": "Vida Financiera",
+      "tagline": "Controlar tus gastos y organizar tu dinero"
+    },
+    "completo": {
+      "label": "Lumeon Completo",
+      "tagline": "Quiero explorar todo lo que ofrece la app"
+    },
+    "personalizado": {
+      "label": "Personalizado",
+      "tagline": "Yo elijo exactamente qué activar"
+    }
+  }
+}

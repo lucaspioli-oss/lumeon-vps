@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
 import { EmptyTrainingState } from "@/components/training/empty-training-state";
@@ -21,6 +22,7 @@ interface ActiveSession {
   id: string;
   templateId?: string;
   templateName?: string;
+  startedAt: string;
   exercises: Array<{
     workoutExerciseId: string;
     exerciseId: string;
@@ -45,6 +47,8 @@ interface SummaryData {
 }
 
 export function GymView() {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
   const [viewMode, setViewMode] = useState<ViewMode>("templates");
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [stats, setStats] = useState<TrainingStats | null>(null);
@@ -98,10 +102,11 @@ export function GymView() {
                   id: session.id,
                   templateId: session.templateId,
                   templateName: session.templateName,
+                  startedAt: session.startedAt,
                   exercises: (tplData.template?.exercises || []).map((e: Record<string, unknown>) => ({
                     workoutExerciseId: e.id,
                     exerciseId: (e.exercise as Record<string, unknown>)?.id || e.exerciseId,
-                    exerciseName: (e.exercise as Record<string, unknown>)?.name || "Exercício",
+                    exerciseName: (e.exercise as Record<string, unknown>)?.name || t("exerciseFallback"),
                     muscleGroup: (e.exercise as Record<string, unknown>)?.muscleGroup || "",
                     targetSets: e.targetSets,
                     targetReps: e.targetReps,
@@ -115,6 +120,7 @@ export function GymView() {
             } else {
               setActiveSession({
                 id: session.id,
+                startedAt: session.startedAt,
                 exercises: [],
               });
               setViewMode("workout");
@@ -131,7 +137,7 @@ export function GymView() {
 
   const handleStartWorkout = async (templateId: string) => {
     try {
-      const template = templates.find(t => t.id === templateId);
+      const template = templates.find(tpl => tpl.id === templateId);
       const res = await fetch("/api/training/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -147,6 +153,7 @@ export function GymView() {
         id: data.session.id,
         templateId,
         templateName: template?.name,
+        startedAt: data.session.startedAt,
         exercises: (template?.exercises || []).map(e => ({
           workoutExerciseId: e.id,
           exerciseId: e.exercise.id,
@@ -239,6 +246,7 @@ export function GymView() {
         sessionId={activeSession.id}
         templateId={activeSession.templateId}
         templateName={activeSession.templateName}
+        startedAt={activeSession.startedAt}
         exercises={activeSession.exercises}
         onFinish={handleFinishWorkout}
         onAbandon={handleAbandonWorkout}
@@ -302,12 +310,12 @@ export function GymView() {
               className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-primary-500/30 text-primary-400 text-sm hover:bg-primary-500/10 transition-colors"
             >
               <Sparkles className="w-4 h-4" />
-              Gerar novas fichas com IA
+              {t("gym.generateNewWithAI")}
             </button>
             <button
               onClick={() => setShowDeletePlan(true)}
               className="flex items-center justify-center px-3 py-3 rounded-xl border border-dashed border-red-500/30 text-red-400 text-sm hover:bg-red-500/10 transition-colors"
-              title="Excluir plano de treino"
+              title={t("gym.deletePlanTitleAttr")}
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -322,7 +330,7 @@ export function GymView() {
             className="w-full flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-dashed border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800/50 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Nova Ficha Manual
+            {t("gym.newManualTemplate")}
           </button>
 
           {/* Templates */}
@@ -335,7 +343,7 @@ export function GymView() {
                 isTodayTemplate={todayLabel != null && template.label === todayLabel}
                 onStart={handleStartWorkout}
                 onEdit={(id) => {
-                  const tpl = templates.find(t => t.id === id);
+                  const tpl = templates.find(tt => tt.id === id);
                   setEditTemplate(tpl);
                   setShowTemplateForm(true);
                 }}
@@ -369,23 +377,23 @@ export function GymView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-card rounded-2xl p-6 w-full max-w-sm border border-zinc-800">
             <h3 className="text-lg font-bold text-zinc-100 mb-2">
-              Excluir ficha?
+              {t("gym.deleteTemplateTitle")}
             </h3>
             <p className="text-sm text-zinc-400 mb-6">
-              A ficha &quot;{templates.find(t => t.id === deleteConfirmId)?.name}&quot; será removida. Essa ação não pode ser desfeita.
+              {t("gym.deleteTemplateBody", { name: templates.find(tpl => tpl.id === deleteConfirmId)?.name ?? "" })}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setDeleteConfirmId(null)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition-colors"
               >
-                Cancelar
+                {tCommon("cancel")}
               </button>
               <button
                 onClick={confirmDeleteTemplate}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
               >
-                Excluir
+                {tCommon("delete")}
               </button>
             </div>
           </div>
@@ -397,10 +405,10 @@ export function GymView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-card rounded-2xl p-6 w-full max-w-sm border border-zinc-800">
             <h3 className="text-lg font-bold text-zinc-100 mb-2">
-              Excluir plano de treino?
+              {t("gym.deletePlanTitle")}
             </h3>
             <p className="text-sm text-zinc-400 mb-6">
-              Todas as fichas geradas pela IA serão removidas. Fichas manuais serão mantidas. Você poderá gerar um novo plano depois.
+              {t("gym.deletePlanBody")}
             </p>
             <div className="flex gap-3">
               <button
@@ -408,7 +416,7 @@ export function GymView() {
                 disabled={deletingPlan}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition-colors"
               >
-                Cancelar
+                {tCommon("cancel")}
               </button>
               <button
                 onClick={async () => {
@@ -428,7 +436,7 @@ export function GymView() {
                 disabled={deletingPlan}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
               >
-                {deletingPlan ? "Excluindo..." : "Excluir"}
+                {deletingPlan ? t("gym.deleting") : tCommon("delete")}
               </button>
             </div>
           </div>

@@ -2,6 +2,7 @@
 
 import { Info } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 const STORAGE_KEY = "lumeon:open-finance-paused-dismissed";
 
@@ -10,6 +11,7 @@ const STORAGE_KEY = "lumeon:open-finance-paused-dismissed";
  * Dismissible — guarda dismissão em localStorage para não reaparecer.
  */
 export function OpenFinancePausedBanner() {
+  const t = useTranslations("finance");
   const [dismissed, setDismissed] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem(STORAGE_KEY) === "1";
@@ -38,20 +40,20 @@ export function OpenFinancePausedBanner() {
         </div>
         <div className="flex-1 space-y-1">
           <h3 className="text-sm font-semibold text-zinc-100">
-            Open Finance temporariamente desativado
+            {t("openFinance.pausedTitle")}
           </h3>
           <p className="text-xs leading-relaxed text-zinc-400">
-            A conexão automática com bancos está em pausa para uma reformulação. Suas
-            transações <span className="text-zinc-200">manuais</span> continuam funcionando
-            normalmente. Em breve traremos a integração de volta — melhor que antes.
+            {t("openFinance.pausedDesc1")}{" "}
+            <span className="text-zinc-200">{t("openFinance.pausedDescManual")}</span>{" "}
+            {t("openFinance.pausedDesc2")}
           </p>
         </div>
         <button
           onClick={handleDismiss}
           className="shrink-0 rounded-lg border border-zinc-700/60 bg-zinc-900/40 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
-          aria-label="Dispensar aviso"
+          aria-label={t("openFinance.dismissAria")}
         >
-          Entendi
+          {t("openFinance.dismiss")}
         </button>
       </div>
     </div>

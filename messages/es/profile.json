@@ -1,0 +1,79 @@
+{
+  "fallbackUser": "Usuario",
+  "fallbackTitle": "Principiante",
+
+  "badges": {
+    "title": "Logros",
+    "unlockedCount": "{unlocked} de {total} desbloqueados",
+    "filterAll": "Todos",
+    "emptyCategory": "Aún no hay logros en esta categoría."
+  },
+
+  "dropdown": {
+    "levelShort": "Nv. {level}",
+    "progressTo": "Progreso hacia Nv. {level}",
+    "xpToNext": "{xp} XP para el siguiente nivel",
+    "recentBadges": "Logros Recientes",
+    "seeAll": "Ver todos",
+    "viewFullProfile": "Ver perfil completo",
+    "social": "Social",
+    "ranking": "Clasificación",
+    "messages": "Mensajes",
+    "upgradeScheduled": "Mejora programada",
+    "upgradeScheduledFor": "{plan} el {date}",
+    "renewal": "renovación",
+    "upgradeConfirmed": "¡Mejora confirmada!",
+    "upgradeStartsFrom": "{plan} a partir del {date}",
+    "upgradeTitle": "Mejora de Plan",
+    "upgradeHint": "El cambio ocurre en la próxima renovación. Verás el importe exacto antes de confirmar.",
+    "cancelUpgrade": "Cancelar mejora",
+    "settings": "Configuración",
+    "supportBug": "Soporte / Reportar Error",
+    "logout": "Cerrar sesión",
+    "loadPlanError": "No se pudieron cargar los datos del plan.",
+    "scheduleUpgradeError": "No se pudo programar la mejora.",
+    "connectionError": "Falló la conexión. Inténtalo de nuevo."
+  },
+
+  "plans": {
+    "monthly": "Mensual",
+    "quarterly": "Trimestral",
+    "annual": "Anual",
+    "quarterlyPer": "cada 3 meses",
+    "annualPer": "por año",
+    "monthlyPrice": "R$24,90/mes",
+    "annualMonthlyPrice": "R$19,90/mes"
+  },
+
+  "menu": {
+    "levelShort": "Nivel {level}",
+    "profile": "Perfil"
+  },
+
+  "page": {
+    "level": "Nivel {level}",
+    "xp": "{xp} XP",
+    "coins": "{coins} monedas",
+    "streakDays": "{count, plural, one {# día} other {# días}}",
+    "progressTo": "Progreso hacia el Nivel {level}",
+    "memberSince": "Miembro desde {date}",
+    "roomCharacter": "Personaje: {name}",
+    "rankingTitle": "Clasificación",
+    "rankingSubtitle": "Mira tu posición entre todos los usuarios",
+    "messagesTitle": "Mensajes",
+    "messagesSubtitle": "Conversa con tus amigos",
+    "statCurrentStreak": "Racha Actual",
+    "statActiveDays": "días activos",
+    "statBestStreak": "Mejor Racha",
+    "statConsecutiveDays": "días consecutivos",
+    "statPerfectDays": "Días Perfectos",
+    "statCurrentSequence": "racha actual",
+    "statShields": "Escudos",
+    "statAvailable": "disponibles",
+    "statActiveDaysTitle": "Días Activos",
+    "statActiveDaysOf": "de {total} días",
+    "statHabits": "Hábitos",
+    "statCompleted": "completados",
+    "featuredBadges": "Logros destacados"
+  }
+}

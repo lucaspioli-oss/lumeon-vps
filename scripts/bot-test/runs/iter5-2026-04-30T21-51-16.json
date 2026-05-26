@@ -1,0 +1,292 @@
+{
+  "startedAt": "2026-04-30T21:50:25.268Z",
+  "endedAt": "2026-04-30T21:51:16.518Z",
+  "totalCases": 155,
+  "passStrict": 150,
+  "passLoose": 150,
+  "byCategory": {
+    "expense-basic": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "expense-mais": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "income-basic": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-custom-cat": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "recurring": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "balance": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "delete-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "edit-explicit": {
+      "total": 5,
+      "passStrict": 4,
+      "passLoose": 4
+    },
+    "query-finance": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-registra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-combustivel": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-date": {
+      "total": 10,
+      "passStrict": 8,
+      "passLoose": 8
+    },
+    "expense-cat-hint": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "recurring-extra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "query-finance-extra": {
+      "total": 10,
+      "passStrict": 8,
+      "passLoose": 8
+    },
+    "balance-extra": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-not-delete": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    }
+  },
+  "byIntent": {
+    "expense": {
+      "expected": 73,
+      "matched": 72
+    },
+    "income": {
+      "expected": 18,
+      "matched": 17
+    },
+    "chat": {
+      "expected": 14,
+      "matched": 14
+    },
+    "recurring_transaction": {
+      "expected": 18,
+      "matched": 18
+    },
+    "query_finance": {
+      "expected": 11,
+      "matched": 9
+    },
+    "delete_transaction": {
+      "expected": 6,
+      "matched": 6
+    },
+    "adjust_balance": {
+      "expected": 9,
+      "matched": 9
+    },
+    "edit_transaction": {
+      "expected": 5,
+      "matched": 4
+    },
+    "task": {
+      "expected": 1,
+      "matched": 1
+    },
+    "list_today": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "edit-03",
+      "category": "edit-explicit",
+      "input": "muda a nota daquela despesa pra Almoço",
+      "expected": [
+        {
+          "type": "edit_transaction"
+        }
+      ],
+      "actual": [
+        {
+          "type": ": ",
+          "reminderTitle": "Última despesa registrada"
+        },
+        {
+          "type": "edit_transaction",
+          "transactionNote": "Última despesa registrada",
+          "transactionAmount": null,
+          "newAmount": null,
+          "newNote": "Almoço"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [edit_transaction], recebido [: , edit_transaction]"
+      ],
+      "latencyMs": 2246,
+      "promptTokens": 14236,
+      "completionTokens": 80
+    },
+    {
+      "caseId": "x-date-04",
+      "category": "expense-date",
+      "input": "gasto de 30 com uber semana passada",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 30
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "expense_total",
+          "category": "Transporte",
+          "period": "last_7_days"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [query_finance]"
+      ],
+      "latencyMs": 969,
+      "promptTokens": 14235,
+      "completionTokens": 40
+    },
+    {
+      "caseId": "x-date-06",
+      "category": "expense-date",
+      "input": "ganhei 200 anteontem",
+      "expected": [
+        {
+          "type": "income",
+          "must": {
+            "amount": 200
+          },
+          "shouldHave": [
+            "date"
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "type": "income",
+          "amount": 200,
+          "note": "",
+          "date": "2026-04-28",
+          "categoryHint": ""
+        },
+        {
+          "type": "chat",
+          "response": "Legal! Seu saldo foi atualizado com essa receita de 200 de anteontem."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [income], recebido [chat, income]"
+      ],
+      "latencyMs": 1563,
+      "promptTokens": 14233,
+      "completionTokens": 70
+    },
+    {
+      "caseId": "x-q-07",
+      "category": "query-finance-extra",
+      "input": "média de gastos por dia",
+      "expected": [
+        {
+          "type": "query_finance"
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "expense_total",
+          "category": null,
+          "period": "last_7_days"
+        },
+        {
+          "type": "chat",
+          "response": "Nos últimos 7 dias, sua média de gastos diários foi aproximadamente R$ 125,17."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat, query_finance]"
+      ],
+      "latencyMs": 1060,
+      "promptTokens": 14232,
+      "completionTokens": 83
+    },
+    {
+      "caseId": "x-q-08",
+      "category": "query-finance-extra",
+      "input": "transações de hoje",
+      "expected": [
+        {
+          "type": "query_finance"
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Hoje você gastou R$ 134,50 em despesas."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 1056,
+      "promptTokens": 14230,
+      "completionTokens": 32
+    }
+  ],
+  "totalCostCents": 22.343720000000005,
+  "p50Ms": 1001,
+  "p95Ms": 3047
+}

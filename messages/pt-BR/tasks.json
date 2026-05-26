@@ -1,0 +1,80 @@
+{
+  "priority": {
+    "low": "Baixa",
+    "medium": "Média",
+    "high": "Alta"
+  },
+  "recurrence": {
+    "daily": "Diariamente",
+    "weekly": "Semanalmente",
+    "monthly": "Mensalmente",
+    "dailyShort": "Diária",
+    "weeklyShort": "Semanal",
+    "monthlyShort": "Mensal"
+  },
+  "weekdays": {
+    "sun": "Dom",
+    "mon": "Seg",
+    "tue": "Ter",
+    "wed": "Qua",
+    "thu": "Qui",
+    "fri": "Sex",
+    "sat": "Sab"
+  },
+  "card": {
+    "editTask": "Editar tarefa",
+    "deleteTask": "Excluir tarefa",
+    "confirmDelete": "Confirmar exclusão",
+    "dragAria": "Arrastar para reordenar",
+    "undo": "Desfazer"
+  },
+  "detail": {
+    "priority": "Prioridade",
+    "time": "Horário",
+    "recurrence": "Recorrência",
+    "tag": "Tag",
+    "description": "Descrição",
+    "subtasks": "Subtarefas ({completed}/{total})",
+    "createdAt": "Criado em {date}",
+    "complete": "Concluir",
+    "undo": "Desfazer",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "confirm": "Confirmar"
+  },
+  "quick": {
+    "title": "Tarefas",
+    "empty": "Nenhuma tarefa para hoje",
+    "allDone": "Todas concluídas!",
+    "morePending": "+{count} pendentes"
+  },
+  "form": {
+    "editTitle": "Editar Tarefa",
+    "newTitle": "Nova Tarefa / Evento",
+    "title": "Título",
+    "titlePlaceholder": "Ex: Reunião com equipe, Consulta médica...",
+    "priority": "Prioridade",
+    "date": "Data",
+    "dateDefault": "Padrão: hoje",
+    "time": "Horário",
+    "optional": "(opcional)",
+    "description": "Descrição",
+    "descriptionPlaceholder": "Detalhes sobre a tarefa...",
+    "subtasks": "Subtarefas",
+    "subtaskPlaceholder": "Adicionar subtarefa...",
+    "recurrence": "Recorrência",
+    "dayOfMonth": "Dia do mês",
+    "category": "Categoria",
+    "saving": "Salvando...",
+    "creating": "Criando...",
+    "save": "Salvar",
+    "createTask": "Criar Tarefa"
+  },
+  "timeline": {
+    "noTime": "Sem horário"
+  },
+  "week": {
+    "completedCount": "{completed}/{total} concluídas",
+    "empty": "Nenhuma tarefa"
+  }
+}

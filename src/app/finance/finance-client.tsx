@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +10,10 @@ import { SortablePageSections } from "@/components/ui/sortable-page-sections";
 import type { PageSection } from "@/components/ui/sortable-page-sections";
 import { SortablePageGrid } from "@/components/ui/sortable-page-grid";
 import { TransactionManagementModal } from "@/components/finance/transaction-management-modal";
+import { TransactionForm } from "@/components/finance/transaction-form";
+import { TransferForm } from "@/components/finance/transfer-form";
+import { ScopeToggle, type Scope } from "@/components/finance/scope-toggle";
+import { RecentTransactionsCard } from "@/components/finance/recent-transactions-card";
 import { BalanceLineChart } from "@/components/finance/balance-line-chart";
 import { IncomeExpenseBarChart } from "@/components/finance/income-expense-bar-chart";
 import { CategoryDonutChart } from "@/components/finance/category-donut-chart";
@@ -46,9 +52,16 @@ import {
   ChevronRight,
   RefreshCw,
   Sparkles,
+  ArrowLeftRight,
+  Wallet,
+  CreditCard,
+  Sliders,
+  Plus,
+  LayoutGrid,
+  Check,
 } from "lucide-react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import type { UserStats } from "@/types";
 import { useCountUp } from "@/hooks/use-count-up";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
@@ -89,40 +102,64 @@ interface GroupData {
 
 import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
-const FINANCE_SECTIONS: PageSection[] = [
-  { id: "summary-cards", title: "Resumo Financeiro", description: "Total que entrou, saiu e diferença" },
-  { id: "alerts", title: "Alertas", description: "Pontos de atenção identificados" },
-  { id: "month-over-month", title: "Comparativo mensal", description: "Mês atual vs mês anterior" },
-  { id: "recurring", title: "Recorrentes", description: "Despesas e receitas que repetem todo mês" },
-  { id: "budgets", title: "Orçamentos", description: "Tetos por categoria com progresso" },
-  { id: "goals", title: "Metas", description: "Objetivos financeiros com aporte" },
-  { id: "insights", title: "Insights", description: "Insights do período" },
-  { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
-  { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
-  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
-  ...(OPEN_FINANCE_ENABLED
-    ? ([
-        { id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" },
-        { id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" },
-        { id: "bank-transactions", title: "Movimentações Bancárias", description: "Transações importadas dos bancos" },
-      ] as PageSection[])
-    : []),
-];
+type TFn = (key: string) => string;
 
-const FINANCE_LEFT_SECTIONS: PageSection[] = [
-  { id: "balance-chart", title: "Padrão Financeiro", description: "Efeito acumulado de receitas vs despesas" },
-  { id: "income-expense-chart", title: "Entrou vs Saiu", description: "O que entrou vs o que saiu, período a período" },
-  ...(OPEN_FINANCE_ENABLED
-    ? ([{ id: "bank-connections", title: "Contas Conectadas", description: "Gerenciar bancos via Open Finance" }] as PageSection[])
-    : []),
-];
+function buildFinanceSections(t: TFn): PageSection[] {
+  return [
+    { id: "summary-cards", title: t("sections.summaryTitle"), description: t("sections.summaryDesc") },
+    { id: "recent-transactions", title: t("sections.recentTitle"), description: t("sections.recentDesc") },
+    { id: "alerts", title: t("sections.alertsTitle"), description: t("sections.alertsDesc") },
+    { id: "recurring", title: t("sections.recurringTitle"), description: t("sections.recurringDesc") },
+    { id: "budgets", title: t("sections.budgetsTitle"), description: t("sections.budgetsDesc") },
+    { id: "goals", title: t("sections.goalsTitle"), description: t("sections.goalsDesc") },
+    { id: "month-over-month", title: t("sections.monthOverMonthTitle"), description: t("sections.monthOverMonthDesc") },
+    { id: "insights", title: t("sections.insightsTitle"), description: t("sections.insightsDesc") },
+    { id: "category-breakdown", title: t("sections.categoryBreakdownTitle"), description: t("sections.categoryBreakdownDesc") },
+    { id: "income-category-breakdown", title: t("sections.incomeCategoryBreakdownTitle"), description: t("sections.categoryBreakdownDesc") },
+    { id: "income-expense-chart", title: t("sections.incomeExpenseChartTitle"), description: t("sections.incomeExpenseChartDesc") },
+    { id: "balance-chart", title: t("sections.balanceChartTitle"), description: t("sections.balanceChartDesc") },
+    ...(OPEN_FINANCE_ENABLED
+      ? ([
+          { id: "credit-cards", title: t("sections.creditCardsTitle"), description: t("sections.creditCardsDesc") },
+          { id: "bank-connections", title: t("sections.bankConnectionsTitle"), description: t("sections.bankConnectionsDesc") },
+          { id: "bank-transactions", title: t("sections.bankTransactionsTitle"), description: t("sections.bankTransactionsDesc") },
+        ] as PageSection[])
+      : []),
+  ];
+}
 
-const FINANCE_RIGHT_SECTIONS: PageSection[] = [
-  { id: "category-breakdown", title: "Despesas por Categoria", description: "Breakdown por categoria" },
-  ...(OPEN_FINANCE_ENABLED
-    ? ([{ id: "credit-cards", title: "Fatura do Cartão", description: "Fatura e limite dos cartões" }] as PageSection[])
-    : []),
-];
+function buildFinanceLeftSections(t: TFn): PageSection[] {
+  return [
+    { id: "balance-chart", title: t("sections.balanceChartTitle"), description: t("sections.balanceChartDesc") },
+    { id: "income-expense-chart", title: t("sections.incomeExpenseChartTitle"), description: t("sections.incomeExpenseChartDesc") },
+    ...(OPEN_FINANCE_ENABLED
+      ? ([{ id: "bank-connections", title: t("sections.bankConnectionsTitle"), description: t("sections.bankConnectionsDesc") }] as PageSection[])
+      : []),
+  ];
+}
+
+function buildFinanceRightSections(t: TFn): PageSection[] {
+  return [
+    { id: "category-breakdown", title: t("sections.categoryBreakdownTitle"), description: t("sections.categoryBreakdownDesc") },
+    { id: "income-category-breakdown", title: t("sections.incomeCategoryBreakdownTitle"), description: t("sections.categoryBreakdownDesc") },
+    ...(OPEN_FINANCE_ENABLED
+      ? ([{ id: "credit-cards", title: t("sections.creditCardsTitle"), description: t("sections.creditCardsDesc") }] as PageSection[])
+      : []),
+  ];
+}
+
+function buildFinanceTopSections(t: TFn): PageSection[] {
+  return [
+    { id: "summary-cards", title: t("sections.summaryTitle"), description: t("sections.summaryDesc") },
+    { id: "recent-transactions", title: t("sections.recentTitle"), description: t("sections.recentDesc") },
+    { id: "alerts", title: t("sections.alertsTitle"), description: t("sections.alertsDesc") },
+    { id: "recurring", title: t("sections.recurringTitle"), description: t("sections.recurringDesc") },
+    { id: "budgets", title: t("sections.budgetsTitle"), description: t("sections.budgetsDesc") },
+    { id: "goals", title: t("sections.goalsTitle"), description: t("sections.goalsDesc") },
+    { id: "month-over-month", title: t("sections.monthOverMonthTitle"), description: t("sections.monthOverMonthDesc") },
+    { id: "insights", title: t("sections.insightsTitle"), description: t("sections.insightsDesc") },
+  ];
+}
 
 type PeriodType = "today" | "day" | "week" | "thismonth" | "month" | "year" | "custom";
 
@@ -183,11 +220,14 @@ interface PluggyFinanceSummaryData {
 }
 
 export default function FinancePage() {
+  const t = useTranslations("finance");
+  const dfLocale = useDateLocale();
   const [stats, setStats] = useState<UserStats | null>(null);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [categoryData, setCategoryData] = useState<CategoryData[]>([]);
   const [groupData, setGroupData] = useState<GroupData[]>([]);
+  const [incomeCategoryData, setIncomeCategoryData] = useState<CategoryData[]>([]);
   const [pluggyData, setPluggyData] = useState<PluggyFinanceSummaryData | null>(null);
   const [period, setPeriod] = useState<PeriodType>("week");
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -205,17 +245,27 @@ export default function FinancePage() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
+  const [isTxFormOpen, setIsTxFormOpen] = useState(false);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
+  const [txFormMode, setTxFormMode] = useState<"single" | "recurring">("single");
+  const [showBusinessFinances, setShowBusinessFinances] = useState(false);
+  const [scope, setScope] = useState<Scope>("all");
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [customizing, setCustomizing] = useState(false);
   const [valuesHidden, setValuesHidden] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
   const [userImage, setUserImage] = useState<string | null>(null);
-  const [drillDownCategory, setDrillDownCategory] = useState<{ name: string; emoji: string; color: string; groupId?: string } | null>(null);
+  const [drillDownCategory, setDrillDownCategory] = useState<{ name: string; emoji: string; color: string; groupId?: string; txType?: "income" | "expense" } | null>(null);
   const [detailType, setDetailType] = useState<"income" | "expense" | "result" | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   const handleCategoryClick = useCallback((name: string, emoji: string, color: string, groupId?: string) => {
-    setDrillDownCategory({ name, emoji, color, groupId });
+    setDrillDownCategory({ name, emoji, color, groupId, txType: "expense" });
+  }, []);
+
+  const handleIncomeCategoryClick = useCallback((name: string, emoji: string, color: string, groupId?: string) => {
+    setDrillDownCategory({ name, emoji, color, groupId, txType: "income" });
   }, []);
 
   // Sync client-side state after hydration to avoid React #418 mismatch
@@ -258,6 +308,19 @@ export default function FinancePage() {
     fetch("/api/recurring-transactions/generate", { method: "POST" }).catch(() => {});
   }, []);
 
+  // Carrega flag PF/PJ do user; se desligado, força scope = "all"
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (s && typeof s.showBusinessFinances === "boolean") {
+          setShowBusinessFinances(s.showBusinessFinances);
+          if (!s.showBusinessFinances) setScope("all");
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
       let params = `period=${period}`;
@@ -266,6 +329,7 @@ export default function FinancePage() {
       } else if (period === "custom" && customStart && customEnd) {
         params += `&startDate=${customStart}&endDate=${customEnd}`;
       }
+      if (scope !== "all") params += `&scope=${scope}`;
       const summaryUrl = `/api/finance/summary?${params}`;
       const chartUrl = `/api/finance/chart-data?${params}`;
       const dateRange = getDateRange(period, selectedMonth, customStart, customEnd);
@@ -288,6 +352,7 @@ export default function FinancePage() {
       setChartData(chartResData.chartData || []);
       setCategoryData(chartResData.categoryBreakdown || []);
       setGroupData(chartResData.groupBreakdown || []);
+      setIncomeCategoryData(chartResData.incomeCategoryBreakdown || []);
       setPluggyData(pluggySummaryData);
       setRefreshKey((k) => k + 1);
     } catch (error) {
@@ -295,7 +360,7 @@ export default function FinancePage() {
     } finally {
       setLoading(false);
     }
-  }, [period, selectedMonth, customStart, customEnd]);
+  }, [period, selectedMonth, customStart, customEnd, scope]);
 
   // Auto-refresh when Pluggy data changes (connect/sync/delete)
   useEffect(() => {
@@ -347,6 +412,11 @@ export default function FinancePage() {
     }).format(value);
   };
 
+  const FINANCE_SECTIONS = buildFinanceSections(t);
+  const FINANCE_LEFT_SECTIONS = buildFinanceLeftSections(t);
+  const FINANCE_RIGHT_SECTIONS = buildFinanceRightSections(t);
+  const FINANCE_TOP_SECTIONS = buildFinanceTopSections(t);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -360,6 +430,7 @@ export default function FinancePage() {
   }
 
   const totalExpenses = categoryData.reduce((sum, c) => sum + c.amount, 0);
+  const totalIncomesByCategory = incomeCategoryData.reduce((sum, c) => sum + c.amount, 0);
 
   const currentMonth = (() => {
     const now = new Date();
@@ -376,7 +447,7 @@ export default function FinancePage() {
 
   const monthLabel = (() => {
     try {
-      return format(new Date(selectedMonth + "-15"), "MMM yyyy", { locale: ptBR });
+      return format(new Date(selectedMonth + "-15"), "MMM yyyy", { locale: dfLocale });
     } catch { return selectedMonth; }
   })();
 
@@ -385,13 +456,13 @@ export default function FinancePage() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { value: "today" as const, label: "Hoje" },
-          { value: "day" as const, label: "7 dias" },
-          { value: "week" as const, label: "30 dias" },
-          { value: "thismonth" as const, label: "Este mês" },
-          { value: "month" as const, label: "6 meses" },
-          { value: "year" as const, label: "12 meses" },
-          { value: "custom" as const, label: "Personalizado" },
+          { value: "today" as const, label: t("period.today") },
+          { value: "day" as const, label: t("period.day") },
+          { value: "week" as const, label: t("period.week") },
+          { value: "thismonth" as const, label: t("period.thismonth") },
+          { value: "month" as const, label: t("period.month") },
+          { value: "year" as const, label: t("period.year") },
+          { value: "custom" as const, label: t("period.custom") },
         ].map((p) => (
           <Button
             key={p.value}
@@ -429,7 +500,7 @@ export default function FinancePage() {
               onClick={() => setSelectedMonth(currentMonth)}
               className="text-xs text-primary-400 hover:text-primary-300"
             >
-              Mês atual
+              {t("period.currentMonth")}
             </button>
           )}
         </div>
@@ -438,7 +509,7 @@ export default function FinancePage() {
       {/* Custom date range */}
       {period === "custom" && (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-zinc-400">De</label>
+          <label className="text-xs text-zinc-400">{t("period.from")}</label>
           <input
             type="date"
             value={customStart}
@@ -446,7 +517,7 @@ export default function FinancePage() {
             max={customEnd || new Date().toISOString().split("T")[0]}
             className="h-11 px-3 text-sm rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:[color-scheme:dark]"
           />
-          <label className="text-xs text-zinc-400">Até</label>
+          <label className="text-xs text-zinc-400">{t("period.to")}</label>
           <input
             type="date"
             value={customEnd}
@@ -464,6 +535,65 @@ export default function FinancePage() {
   const pBal = summary?.periodBalance ?? 0;
   const cBal = summary?.currentBalance ?? 0;
 
+  // Quick-actions bar — atalhos visíveis pra ações financeiras frequentes
+  const quickActions = (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <button
+        type="button"
+        onClick={() => setIsTransferOpen(true)}
+        className="group flex items-center gap-2.5 rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-2.5 text-left transition hover:border-violet-500/60 hover:bg-violet-500/10"
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300 transition group-hover:bg-violet-500/25">
+          <ArrowLeftRight className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-zinc-100">{t("quickActions.transfer")}</div>
+          <div className="truncate text-[10px] text-zinc-500">{t("quickActions.transferHint")}</div>
+        </div>
+      </button>
+
+      <Link
+        href="/finance/contas"
+        className="group flex items-center gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-2.5 text-left transition hover:border-cyan-500/60 hover:bg-cyan-500/10"
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300 transition group-hover:bg-cyan-500/25">
+          <Wallet className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-zinc-100">{t("quickActions.accounts")}</div>
+          <div className="truncate text-[10px] text-zinc-500">{t("quickActions.accountsHint")}</div>
+        </div>
+      </Link>
+
+      <Link
+        href="/finance/cartoes"
+        className="group flex items-center gap-2.5 rounded-xl border border-pink-500/30 bg-pink-500/5 px-3 py-2.5 text-left transition hover:border-pink-500/60 hover:bg-pink-500/10"
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pink-500/15 text-pink-300 transition group-hover:bg-pink-500/25">
+          <CreditCard className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-zinc-100">{t("quickActions.cards")}</div>
+          <div className="truncate text-[10px] text-zinc-500">{t("quickActions.cardsHint")}</div>
+        </div>
+      </Link>
+
+      <button
+        type="button"
+        onClick={() => setIsAdjustOpen(true)}
+        className="group flex items-center gap-2.5 rounded-xl border border-zinc-700/60 bg-zinc-800/30 px-3 py-2.5 text-left transition hover:border-zinc-600 hover:bg-zinc-800/60"
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-700/40 text-zinc-300 transition group-hover:bg-zinc-700/60">
+          <Sliders className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-zinc-100">{t("quickActions.adjustBalance")}</div>
+          <div className="truncate text-[10px] text-zinc-500">{t("quickActions.adjustBalanceHint")}</div>
+        </div>
+      </button>
+    </div>
+  );
+
   const summaryCards = (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Card
@@ -472,7 +602,7 @@ export default function FinancePage() {
         }`}
       >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Saldo Atual</span>
+          <span className="text-xs text-zinc-400">{t("summary.currentBalance")}</span>
           <DollarSign
             className={`w-4 h-4 ${
               cBal >= 0 ? "text-green-500" : "text-red-500"
@@ -486,43 +616,57 @@ export default function FinancePage() {
         >
           {formatCurrency(animCBal)}
         </p>
-        <button
-          type="button"
-          onClick={() => setIsAdjustOpen(true)}
-          className="mt-2 text-[11px] text-violet-300 hover:text-violet-200 underline-offset-2 hover:underline"
-        >
-          Ajustar saldo →
-        </button>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("income")}>
+      <Card
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDetailType("income")}
+        className="group p-4 border-l-4 border-l-green-500/50 cursor-pointer hover:border-l-green-500 hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors"
+        onClick={() => setDetailType("income")}
+      >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Total que entrou</span>
+          <span className="text-xs text-zinc-400">{t("summary.totalIncome")}</span>
           <ArrowUpRight className="w-4 h-4 text-green-500" />
         </div>
         <p className="text-lg lg:text-xl font-bold text-green-400">
           {formatCurrency(animIncome)}
         </p>
+        <p className="mt-1 text-[10px] text-green-400/60 group-hover:text-green-300 flex items-center gap-0.5">
+          {t("summary.seeDetails")} <ArrowUpRight className="w-2.5 h-2.5" />
+        </p>
       </Card>
 
-      <Card className="p-4 border-l-4 border-l-red-500/50 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors" onClick={() => setDetailType("expense")}>
+      <Card
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDetailType("expense")}
+        className="group p-4 border-l-4 border-l-red-500/50 cursor-pointer hover:border-l-red-500 hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors"
+        onClick={() => setDetailType("expense")}
+      >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Total que saiu</span>
+          <span className="text-xs text-zinc-400">{t("summary.totalExpense")}</span>
           <ArrowDownRight className="w-4 h-4 text-red-500" />
         </div>
         <p className="text-lg lg:text-xl font-bold text-red-400">
           {formatCurrency(animExpense)}
         </p>
+        <p className="mt-1 text-[10px] text-red-400/60 group-hover:text-red-300 flex items-center gap-0.5">
+          {t("summary.seeDetails")} <ArrowUpRight className="w-2.5 h-2.5" />
+        </p>
       </Card>
 
       <Card
-        className={`p-4 border-l-4 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors ${
-          pBal >= 0 ? "border-l-blue-500" : "border-l-orange-500"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDetailType("result")}
+        className={`group p-4 border-l-4 cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/50 transition-colors ${
+          pBal >= 0 ? "border-l-blue-500/50 hover:border-l-blue-500" : "border-l-orange-500/50 hover:border-l-orange-500"
         }`}
         onClick={() => setDetailType("result")}
       >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-zinc-400">Diferença no período</span>
+          <span className="text-xs text-zinc-400">{t("summary.periodDifference")}</span>
           {pBal >= 0 ? (
             <TrendingUp className="w-4 h-4 text-blue-500" />
           ) : (
@@ -538,8 +682,8 @@ export default function FinancePage() {
         </p>
         <p className="text-[10px] mt-1 text-zinc-500 leading-tight">
           {pBal >= 0
-            ? `Você ganhou ${formatCurrency(Math.abs(pBal))} a mais do que gastou`
-            : `Você gastou ${formatCurrency(Math.abs(pBal))} a mais do que ganhou`}
+            ? t("summary.earnedMore", { amount: formatCurrency(Math.abs(pBal)) })
+            : t("summary.spentMore", { amount: formatCurrency(Math.abs(pBal)) })}
         </p>
       </Card>
     </div>
@@ -550,15 +694,15 @@ export default function FinancePage() {
       <div className="flex items-center gap-2 mb-1">
         <TrendingUp className="w-5 h-5 text-primary-500" />
         <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-          Evolução do seu padrão financeiro
+          {t("charts.balanceTitle")}
         </h2>
       </div>
       <p className="text-xs text-zinc-500 mb-4 leading-relaxed">
-        Mostra se você está gastando mais ou ganhando mais ao longo do tempo. Valores negativos não são dívidas — apenas indicam que os gastos superaram os ganhos no período.
+        {t("charts.balanceDesc")}
       </p>
       <BalanceLineChart data={chartData.map((d) => ({ date: d.date, balance: d.balance }))} valuesHidden={valuesHidden} />
       <p className="text-[10px] text-zinc-600 mt-3 text-center">
-        Enquanto o gráfico abaixo mostra mês a mês, este mostra o efeito acumulado do seu padrão financeiro.
+        {t("charts.balanceFooter")}
       </p>
     </Card>
   );
@@ -568,11 +712,11 @@ export default function FinancePage() {
       <div className="flex items-center gap-2 mb-1">
         <TrendingDown className="w-5 h-5 text-orange-500" />
         <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-          O que entrou vs o que saiu
+          {t("charts.incomeExpenseTitle")}
         </h2>
       </div>
       <p className="text-xs text-zinc-500 mb-4">
-        Comparativo período a período entre o que você recebeu e o que gastou.
+        {t("charts.incomeExpenseDesc")}
       </p>
       <IncomeExpenseBarChart data={chartData} valuesHidden={valuesHidden} />
     </Card>
@@ -583,10 +727,28 @@ export default function FinancePage() {
       <div className="flex items-center gap-2 mb-4">
         <PieChart className="w-5 h-5 text-purple-500" />
         <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-          Despesas por Categoria
+          {t("charts.expensesByCategory")}
         </h2>
       </div>
       <CategoryDonutChart data={categoryData} groups={groupData} total={totalExpenses} onCategoryClick={handleCategoryClick} valuesHidden={valuesHidden} />
+    </Card>
+  );
+
+  const incomeCategoryBreakdown = (
+    <Card className="p-5">
+      <div className="flex items-center gap-2 mb-4">
+        <PieChart className="w-5 h-5 text-green-500" />
+        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+          {t("charts.incomeByCategory")}
+        </h2>
+      </div>
+      <CategoryDonutChart
+        data={incomeCategoryData}
+        total={totalIncomesByCategory}
+        onCategoryClick={handleIncomeCategoryClick}
+        valuesHidden={valuesHidden}
+        emptyLabel={t("charts.noIncomeRegistered")}
+      />
     </Card>
   );
 
@@ -596,26 +758,26 @@ export default function FinancePage() {
         <Calendar className="w-5 h-5 text-primary-400 mt-0.5" />
         <div>
           <h3 className="font-semibold text-primary-100 mb-1 text-sm">
-            Insights do Período
+            {t("insights.title")}
           </h3>
           <ul className="space-y-1 text-sm text-primary-300">
             <li>
-              Gasto hoje: <strong>{formatCurrency(animTodayExpense)}</strong>
+              {t("insights.spentToday")} <strong>{formatCurrency(animTodayExpense)}</strong>
             </li>
             {categoryData.length > 0 && (
               <li>
-                Maior categoria: <strong>{categoryData[0].emoji} {categoryData[0].name}</strong> (
+                {t("insights.largestCategory")} <strong>{categoryData[0].emoji} {categoryData[0].name}</strong> (
                 {formatCurrency(categoryData[0].amount)})
               </li>
             )}
             {summary && summary.periodBalance >= 0 && (
               <li className="text-green-400">
-                Entrou mais do que saiu neste período. Continue assim!
+                {t("insights.positivePeriod")}
               </li>
             )}
             {summary && summary.periodBalance < 0 && (
               <li className="text-orange-400">
-                Saiu mais do que entrou neste período. Fique atento!
+                {t("insights.negativePeriod")}
               </li>
             )}
           </ul>
@@ -642,24 +804,50 @@ export default function FinancePage() {
       hideValues={valuesHidden}
       limit={4}
       variant="preview"
+      refreshKey={refreshKey}
     />
   );
 
   const goalsSection = (
-    <GoalsSection hideValues={valuesHidden} limit={3} variant="preview" />
+    <GoalsSection hideValues={valuesHidden} limit={3} variant="preview" refreshKey={refreshKey} />
   );
 
-  const alertsFeedSection = <AlertsFeed limit={5} />;
+  const alertsFeedSection = <AlertsFeed limit={5} refreshKey={refreshKey} />;
 
-  const monthOverMonthSection = <MonthOverMonthCard hideValues={valuesHidden} />;
+  const monthOverMonthSection = <MonthOverMonthCard hideValues={valuesHidden} refreshKey={refreshKey} />;
 
   const recurringSection = (
-    <RecurringSection hideValues={valuesHidden} limit={4} variant="preview" />
+    <RecurringSection
+      hideValues={valuesHidden}
+      limit={4}
+      variant="preview"
+      refreshKey={refreshKey}
+      onCreateRequest={() => {
+        setTxFormMode("recurring");
+        setIsTxFormOpen(true);
+      }}
+    />
+  );
+
+  const recentTransactionsSection = (
+    <RecentTransactionsCard
+      hideValues={valuesHidden}
+      limit={8}
+      refreshKey={refreshKey}
+      onSeeAll={() => setIsFormOpen(true)}
+      onChanged={() => loadData()}
+    />
   );
 
   // Section widgets — each is independent and self-hiding when empty
   const sectionWidgets: Record<string, React.ReactNode> = {
-    "summary-cards": summaryCards,
+    "summary-cards": (
+      <div className="space-y-3">
+        {quickActions}
+        {summaryCards}
+      </div>
+    ),
+    "recent-transactions": recentTransactionsSection,
     "alerts": alertsFeedSection,
     "month-over-month": monthOverMonthSection,
     "recurring": recurringSection,
@@ -669,6 +857,7 @@ export default function FinancePage() {
     "balance-chart": balanceChart,
     "income-expense-chart": incomeExpenseChart,
     "category-breakdown": categoryBreakdown,
+    "income-category-breakdown": incomeCategoryBreakdown,
     "bank-connections": bankConnections,
     "bank-transactions": bankTransactions,
     "insights": insights,
@@ -680,7 +869,10 @@ export default function FinancePage() {
       <TransactionManagementModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        onRefresh={() => loadData()}
+        onRefresh={() => {
+          loadData();
+          setRefreshKey((k) => k + 1);
+        }}
       />
       <AiAnalysisModal
         isOpen={isAiAnalysisOpen}
@@ -695,12 +887,34 @@ export default function FinancePage() {
         open={isAdjustOpen}
         currentBalance={cBal}
         onClose={() => setIsAdjustOpen(false)}
-        onSaved={() => loadData()}
+        onSaved={() => {
+          loadData();
+          setRefreshKey((k) => k + 1);
+        }}
       />
       <CategoryManagerModal
         open={isCategoryManagerOpen}
         onClose={() => setIsCategoryManagerOpen(false)}
         onChanged={() => loadData()}
+      />
+      <TransactionForm
+        isOpen={isTxFormOpen}
+        defaultMode={txFormMode}
+        onClose={() => setIsTxFormOpen(false)}
+        onSuccess={() => {
+          setRefreshKey((k) => k + 1);
+        }}
+        onRefresh={() => {
+          loadData();
+        }}
+      />
+      <TransferForm
+        isOpen={isTransferOpen}
+        onClose={() => setIsTransferOpen(false)}
+        onSuccess={() => {
+          loadData();
+          setRefreshKey((k) => k + 1);
+        }}
       />
       {drillDownCategory && (
         <CategoryTransactionsModal
@@ -711,6 +925,7 @@ export default function FinancePage() {
           categoryEmoji={drillDownCategory.emoji}
           categoryColor={drillDownCategory.color}
           groupId={drillDownCategory.groupId}
+          txType={drillDownCategory.txType}
           month={selectedMonth}
           period={period}
           startDate={period === "custom" ? customStart : undefined}
@@ -734,23 +949,26 @@ export default function FinancePage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Finanças</h1>
+            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{t("title")}</h1>
             <p className="text-sm text-zinc-500">
-              {period === "today" ? "Hoje" :
-               period === "day" ? "Últimos 7 dias" :
-               period === "week" ? "Últimos 30 dias" :
-               period === "thismonth" ? format(new Date(selectedMonth + "-15"), "MMMM yyyy", { locale: ptBR }) :
-               period === "month" ? "Últimos 6 meses" :
-               period === "year" ? "Últimos 12 meses" :
+              {period === "today" ? t("period.today") :
+               period === "day" ? t("period.rangeLast7") :
+               period === "week" ? t("period.rangeLast30") :
+               period === "thismonth" ? format(new Date(selectedMonth + "-15"), "MMMM yyyy", { locale: dfLocale }) :
+               period === "month" ? t("period.rangeLast6Months") :
+               period === "year" ? t("period.rangeLast12Months") :
                period === "custom" && customStart && customEnd ? `${customStart.split("-").reverse().join("/")} — ${customEnd.split("-").reverse().join("/")}` :
                "—"}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {showBusinessFinances && (
+              <ScopeToggle value={scope} onChange={setScope} className="hidden sm:inline-flex" />
+            )}
             <button
               onClick={() => setIsAiAnalysisOpen(true)}
               className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors group"
-              title="Análise por IA"
+              title={t("aiAnalysisTitle")}
             >
               <Sparkles className="w-5 h-5 text-primary-400 group-hover:text-primary-300" />
             </button>
@@ -759,7 +977,7 @@ export default function FinancePage() {
                 onClick={handleSyncAll}
                 disabled={syncing}
                 className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
-                title="Sincronizar dados bancários"
+                title={t("syncBankData")}
               >
                 <RefreshCw className={`w-5 h-5 text-zinc-400 ${syncing ? "animate-spin text-primary-400" : ""}`} />
               </button>
@@ -771,7 +989,7 @@ export default function FinancePage() {
             <button
               onClick={toggleHidden}
               className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-              title={valuesHidden ? "Mostrar valores" : "Ocultar valores"}
+              title={valuesHidden ? t("showValues") : t("hideValues")}
             >
               {valuesHidden ? (
                 <EyeOff className="w-5 h-5 text-zinc-400" />
@@ -780,20 +998,62 @@ export default function FinancePage() {
               )}
             </button>
             <button
+              onClick={() => setCustomizing((v) => !v)}
+              className={`p-2 rounded-lg transition-colors ${
+                customizing
+                  ? "bg-primary-500/20 text-primary-300"
+                  : "hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"
+              }`}
+              title={customizing ? t("finishCustomize") : t("customizeSections")}
+            >
+              {customizing ? <Check className="w-5 h-5" /> : <LayoutGrid className="w-5 h-5" />}
+            </button>
+            <button
               type="button"
               onClick={() => setIsCategoryManagerOpen(true)}
               className="hidden sm:flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-violet-500/40 hover:text-violet-300"
-              title="Gerenciar categorias"
+              title={t("manageCategories")}
             >
               <Tags className="w-3.5 h-3.5" />
-              Categorias
+              {t("manageCategories")}
             </button>
-            <Button onClick={() => setIsFormOpen(true)} className="gap-2">
-              <Settings2 className="w-4 h-4" />
-              Gerenciar
+            <button
+              type="button"
+              onClick={() => setIsFormOpen(true)}
+              className="hidden sm:flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-violet-500/40 hover:text-violet-300"
+              title={t("viewEditAllTransactions")}
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              {t("transactions")}
+            </button>
+            <Button
+              onClick={() => {
+                setTxFormMode("single");
+                setIsTxFormOpen(true);
+              }}
+              className="gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              {t("addTransaction")}
             </Button>
           </div>
         </div>
+
+        {/* Banner do modo personalização */}
+        {customizing && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-primary-500/30 bg-primary-500/10 px-4 py-2.5">
+            <p className="text-xs text-primary-200">
+              {t("customizeBanner")}
+            </p>
+            <button
+              onClick={() => setCustomizing(false)}
+              className="flex shrink-0 items-center gap-1 rounded-lg bg-primary-500 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-primary-400"
+            >
+              <Check className="w-3.5 h-3.5" />
+              {t("finish")}
+            </button>
+          </div>
+        )}
 
         {/* Open Finance pausado — banner informativo dismissible */}
         {!OPEN_FINANCE_ENABLED && (
@@ -802,39 +1062,37 @@ export default function FinancePage() {
           </div>
         )}
 
+        {/* ScopeToggle mobile (sm:hidden) — desktop fica no header */}
+        {showBusinessFinances && (
+          <div className="mb-4 flex justify-end sm:hidden">
+            <ScopeToggle value={scope} onChange={setScope} compact />
+          </div>
+        )}
+
         {/* Period selector */}
         <div className="mb-6">
           {periodSelector}
         </div>
 
-        {/* Desktop: full-width sections + 2-column grid */}
+        {/* Desktop: full-width sections (reordenáveis) + 2-column grid.
+            O modo "Personalizar" (header) controla os dois blocos de uma vez. */}
         <div className="hidden lg:block space-y-4">
-          {/* Full-width: Summary Cards */}
-          {sectionWidgets["summary-cards"]}
-
-          {/* Full-width: Alerts (auto-hide if empty) */}
-          {sectionWidgets["alerts"]}
-
-          {/* Full-width: Month-over-Month */}
-          {sectionWidgets["month-over-month"]}
-
-          {/* Full-width: Recurring transactions */}
-          {sectionWidgets["recurring"]}
-
-          {/* Full-width: Budgets preview */}
-          {sectionWidgets["budgets"]}
-
-          {/* Full-width: Goals preview */}
-          {sectionWidgets["goals"]}
-
-          {/* Full-width: Insights */}
-          {sectionWidgets["insights"]}
+          <SortablePageSections
+            storageKey="lumeon-finance-top-v1"
+            sections={FINANCE_TOP_SECTIONS}
+            externalEditMode={customizing}
+            hideToggle
+          >
+            {sectionWidgets}
+          </SortablePageSections>
 
           {/* 2-column grid for analysis cards */}
           <SortablePageGrid
             storageKey="lumeon-finance-grid-v3"
             defaultLeft={FINANCE_LEFT_SECTIONS}
             defaultRight={FINANCE_RIGHT_SECTIONS}
+            externalEditMode={customizing}
+            hideToggle
           >
             {sectionWidgets}
           </SortablePageGrid>
@@ -848,6 +1106,8 @@ export default function FinancePage() {
           <SortablePageSections
             storageKey="lumeon-finance-layout-v3"
             sections={FINANCE_SECTIONS}
+            externalEditMode={customizing}
+            hideToggle
           >
             {sectionWidgets}
           </SortablePageSections>

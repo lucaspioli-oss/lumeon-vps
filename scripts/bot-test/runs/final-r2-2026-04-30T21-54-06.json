@@ -1,0 +1,230 @@
+{
+  "startedAt": "2026-04-30T21:52:53.356Z",
+  "endedAt": "2026-04-30T21:54:06.827Z",
+  "totalCases": 155,
+  "passStrict": 152,
+  "passLoose": 154,
+  "byCategory": {
+    "expense-basic": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "expense-mais": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "income-basic": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-custom-cat": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "recurring": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "balance": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "delete-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "edit-explicit": {
+      "total": 5,
+      "passStrict": 4,
+      "passLoose": 5
+    },
+    "query-finance": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-registra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-combustivel": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-date": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-cat-hint": {
+      "total": 15,
+      "passStrict": 14,
+      "passLoose": 15
+    },
+    "recurring-extra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "query-finance-extra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "balance-extra": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-not-delete": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    }
+  },
+  "byIntent": {
+    "expense": {
+      "expected": 73,
+      "matched": 72
+    },
+    "income": {
+      "expected": 18,
+      "matched": 18
+    },
+    "chat": {
+      "expected": 14,
+      "matched": 14
+    },
+    "recurring_transaction": {
+      "expected": 18,
+      "matched": 18
+    },
+    "query_finance": {
+      "expected": 11,
+      "matched": 11
+    },
+    "delete_transaction": {
+      "expected": 6,
+      "matched": 6
+    },
+    "adjust_balance": {
+      "expected": 9,
+      "matched": 9
+    },
+    "edit_transaction": {
+      "expected": 5,
+      "matched": 5
+    },
+    "task": {
+      "expected": 1,
+      "matched": 1
+    },
+    "list_today": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "mais-06",
+      "category": "expense-mais",
+      "input": "mais uma vez 22 no padaria",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 22
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "delete_transaction",
+          "transactionNote": "padaria",
+          "transactionAmount": 22
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [delete_transaction]"
+      ],
+      "latencyMs": 900,
+      "promptTokens": 14234,
+      "completionTokens": 38
+    },
+    {
+      "caseId": "edit-05",
+      "category": "edit-explicit",
+      "input": "altera o valor da última pra 80",
+      "expected": [
+        {
+          "type": "edit_transaction",
+          "must": {
+            "newAmount": 80
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "edit_transaction",
+          "transactionNote": "última",
+          "transactionAmount": 80,
+          "newAmount": null,
+          "note": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "edit_transaction.newAmount: esperado 80, recebido null"
+      ],
+      "latencyMs": 827,
+      "promptTokens": 14235,
+      "completionTokens": 41
+    },
+    {
+      "caseId": "x-cat-10",
+      "category": "expense-cat-hint",
+      "input": "estacionamento 15",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 15,
+            "categoryHint": "Transporte"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "expense",
+          "amount": 15,
+          "note": "estacionamento",
+          "date": null,
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "expense.categoryHint: esperado \"Transporte\", recebido \"Outros\""
+      ],
+      "latencyMs": 919,
+      "promptTokens": 14231,
+      "completionTokens": 42
+    }
+  ],
+  "totalCostCents": 22.338920000000012,
+  "p50Ms": 1157,
+  "p95Ms": 5132
+}

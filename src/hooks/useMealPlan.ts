@@ -72,7 +72,7 @@ export function useMealPlan(): UseMealPlanReturn {
       setError(null);
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 90_000); // 90s timeout
+      const timeout = setTimeout(() => controller.abort(), 240_000); // 4 min — backend pode levar até esse tempo gerando 16k+ tokens
 
       const res = await fetch("/api/meals/plan/generate", {
         method: "POST",
@@ -95,6 +95,23 @@ export function useMealPlan(): UseMealPlanReturn {
     } catch (err) {
       console.error("[useMealPlan] generate error:", err);
       const isAbort = err instanceof DOMException && err.name === "AbortError";
+
+      // Em caso de abort, o backend pode ter completado mesmo assim — checa silenciosamente.
+      if (isAbort) {
+        try {
+          const check = await fetch("/api/meals/plan");
+          if (check.ok) {
+            const data = await check.json();
+            if (data?.hasPlan) {
+              await fetchPlan(); // sincroniza o estado do hook
+              return data.plan as MealPlanJson;
+            }
+          }
+        } catch {
+          // se o check falhar, segue para o fluxo de erro normal
+        }
+      }
+
       const msg = isAbort
         ? "A geração demorou demais. O plano pode ter sido salvo — recarregue a página."
         : err instanceof Error ? err.message : "Erro ao gerar plano";

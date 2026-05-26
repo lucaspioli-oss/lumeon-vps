@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { TrendingUp, TrendingDown, Sparkle } from "lucide-react";
 
 interface Projection {
@@ -32,14 +34,16 @@ const fmt = (v: number, hide?: boolean) =>
         minimumFractionDigits: 2,
       }).format(v);
 
-const monthLabel = (ym: string) => {
+const monthLabel = (ym: string, intlLocale: string) => {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("pt-BR", {
+  return new Date(y, m - 1, 1).toLocaleDateString(intlLocale, {
     month: "short",
   });
 };
 
 export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
+  const t = useTranslations("finance");
+  const intlLocale = useIntlLocale();
   const [projection, setProjection] = useState<Projection | null>(null);
   const [forecast, setForecast] = useState<ForecastPoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,7 +92,7 @@ export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
           <div>
             <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
               <Sparkle size={11} className="text-violet-400" />
-              Saldo previsto fim do mês
+              {t("projected.endOfMonthBalance")}
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span
@@ -104,10 +108,9 @@ export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
               )}
             </div>
             <p className="mt-1 text-[11px] text-zinc-500">
-              Restam {projection.daysUntilMonthEnd} dia
-              {projection.daysUntilMonthEnd === 1 ? "" : "s"} ·
-              <span className="ml-1 capitalize">
-                confiança {projection.confidence === "low" ? "baixa" : projection.confidence === "high" ? "alta" : "média"}
+              {t("projected.daysLeft", { count: projection.daysUntilMonthEnd })} ·
+              <span className="ml-1">
+                {t("projected.confidenceLabel", { level: projection.confidence === "low" ? t("projected.confidenceLow") : projection.confidence === "high" ? t("projected.confidenceHigh") : t("projected.confidenceMedium") })}
               </span>
             </p>
           </div>
@@ -115,14 +118,14 @@ export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
           <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-2">
-            <div className="text-zinc-500">Realizado</div>
+            <div className="text-zinc-500">{t("projected.realized")}</div>
             <div className="text-zinc-200">
               <span className="text-emerald-400">+{fmt(projection.earnedSoFar, hideValues)}</span>{" "}
               <span className="text-rose-400">−{fmt(projection.spentSoFar, hideValues)}</span>
             </div>
           </div>
           <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-2">
-            <div className="text-zinc-500">Esperado até fim do mês</div>
+            <div className="text-zinc-500">{t("projected.expectedUntilEnd")}</div>
             <div className="text-zinc-200">
               <span className="text-emerald-400">+{fmt(projection.expectedAdditionalIncome, hideValues)}</span>{" "}
               <span className="text-rose-400">−{fmt(projection.expectedAdditionalExpense, hideValues)}</span>
@@ -133,7 +136,7 @@ export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
         {forecast.length > 0 && (
           <div className="mt-3 border-t border-zinc-800/60 pt-3">
             <div className="mb-2 text-[11px] uppercase tracking-wider text-zinc-500">
-              Próximos meses (estimativa)
+              {t("projected.nextMonths")}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {forecast.map((f) => {
@@ -144,7 +147,7 @@ export function ProjectedBalanceCard({ hideValues }: { hideValues?: boolean }) {
                     className="rounded-lg border border-zinc-800/60 bg-zinc-900/30 p-2 text-center"
                   >
                     <div className="text-[10px] uppercase text-zinc-500">
-                      {monthLabel(f.month)}
+                      {monthLabel(f.month, intlLocale)}
                     </div>
                     <div
                       className={`mt-1 text-xs font-semibold tabular-nums ${

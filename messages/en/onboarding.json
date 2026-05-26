@@ -1,0 +1,142 @@
+{
+  "progress": {
+    "step": "Step {current} of {total}"
+  },
+  "welcome": {
+    "title": "Welcome to Lumeon, {name}!",
+    "subtitle": "Your personal hub to organize your day, track goals and grow. Let's set everything up in just a few steps.",
+    "cta": "Let's get started"
+  },
+  "features": {
+    "title": "What do you want to track?",
+    "subtitle": "Turn on whatever makes sense for you. You can change this later in settings.",
+    "macros": {
+      "title": "Macros & Calories",
+      "description": "Track protein, carbs, fat and calories"
+    },
+    "mealPlan": {
+      "title": "AI Meal Plan",
+      "description": "Generate a personalized meal plan with artificial intelligence"
+    },
+    "openFinance": {
+      "title": "Open Finance",
+      "description": "Connect your bank accounts to import transactions"
+    }
+  },
+  "goals": {
+    "title": "Set your goals",
+    "subtitle": "Optional — you can skip and set this up later.",
+    "macrosLabel": "Daily macros",
+    "calories": "Calories (kcal)",
+    "protein": "Protein (g)",
+    "carbs": "Carbs (g)",
+    "fat": "Fat (g)",
+    "waterLabel": "Water goal",
+    "waterGoal": "Daily goal (ml)"
+  },
+  "ready": {
+    "title": "All set!",
+    "subtitle": "Your Lumeon is configured. Start by logging your habits, meals and tasks for the day.",
+    "macrosEnabled": "Macros & Calories enabled",
+    "mealPlanEnabled": "Meal Plan enabled",
+    "openFinanceEnabled": "Open Finance enabled",
+    "basicSetup": "Basic setup — enable more features in Settings",
+    "goToDashboard": "Go to Dashboard"
+  },
+  "account": {
+    "title": "Welcome to Lumeon!",
+    "subtitle": "Set up your account to get started.",
+    "emailLabel": "Your email",
+    "emailPlaceholder": "new@email.com",
+    "nameLabel": "Your name",
+    "namePlaceholder": "What should we call you?",
+    "passwordLabel": "Create your password",
+    "passwordPlaceholder": "At least 8 characters",
+    "confirmPasswordLabel": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat the password",
+    "errorName": "Enter your name",
+    "errorPasswordLength": "Password must be at least 8 characters",
+    "errorPasswordMatch": "Passwords don't match",
+    "errorSaveAccount": "Error saving account",
+    "errorAccountCreated": "Account created! Please log in manually.",
+    "errorSaveRetry": "Error saving. Please try again.",
+    "errorLoadData": "Error loading data"
+  },
+  "profile": {
+    "titleWithName": "What brought you to Lumeon, {name}?",
+    "title": "What brought you to Lumeon?",
+    "subtitle": "I'll personalize your app based on this. You can change everything anytime.",
+    "modulesActive": "{count, plural, one {# active module} other {# active modules}}",
+    "youChoose": "You choose",
+    "coreNote": "Habits and Room are always included in the Lumeon core"
+  },
+  "modules": {
+    "title": "Your Lumeon will have:",
+    "subtitle": "Check the selected modules and adjust if you like. You can add or remove any module later.",
+    "alwaysOn": "Lumeon core — always on",
+    "changedMind": "Changed your mind?",
+    "changedMindHint": "Add or remove modules anytime in",
+    "settingsPath": "Settings → My Modules"
+  },
+  "whatsapp": {
+    "title": "WhatsApp reminders",
+    "subtitle": "Get your daily check-in, day summary, habit reminders and events straight to WhatsApp.",
+    "phoneLabel": "Your WhatsApp number",
+    "phonePlaceholder": "11999999999",
+    "sendCode": "Send verification code",
+    "configureLater": "Set up later",
+    "errorSendCode": "Error sending code",
+    "errorVerify": "Verification error",
+    "errorVerifyCode": "Error verifying code",
+    "codeSent": "Code sent to {phone}",
+    "codeLabel": "Enter the 6-digit code",
+    "codePlaceholder": "000000",
+    "verify": "Verify",
+    "resendOrChange": "Resend code / Change number",
+    "verified": "WhatsApp verified!",
+    "chooseReminders": "Now choose which reminders you want to receive.",
+    "configureNotifications": "Set up notifications",
+    "notificationsIntro": "Turn each reminder type on or off. You can change this later in settings.",
+    "saveAndContinue": "Save and continue",
+    "notif": {
+      "checkInLabel": "Daily check-in",
+      "checkInDesc": "Reminder to start your day in the app",
+      "checkOutLabel": "Daily check-out",
+      "checkOutDesc": "Reminder to wrap up your day",
+      "habitReminderLabel": "Habit reminders",
+      "habitReminderDesc": "Notifications to complete your habits",
+      "streakRiskLabel": "Streak at risk",
+      "streakRiskDesc": "Alert when your streak is in danger",
+      "dailySummaryLabel": "Daily summary",
+      "dailySummaryDesc": "A recap of your achievements for the day"
+    }
+  },
+  "theme": {
+    "title": "Choose your style",
+    "subtitle": "Set the theme and palette. You can change it anytime in Settings → Appearance.",
+    "paletteLabel": "Color palette",
+    "liveNote": "Your choices apply in real time. Continue to finish.",
+    "palette": {
+      "violet": "Violet",
+      "blue": "Blue",
+      "green": "Green",
+      "rose": "Rose",
+      "amber": "Amber"
+    }
+  },
+  "done": {
+    "titleWithName": "All set, {name}!",
+    "title": "All set!",
+    "subtitleProfile": "Your Lumeon has been personalized for \"{profile}\". Enjoy 💜",
+    "subtitle": "Your Lumeon is configured and ready to use. Enjoy 💜",
+    "accountCreated": "Account created",
+    "modulesActive": "{count, plural, one {# active module} other {# active modules}}",
+    "whatsappConfigured": "WhatsApp configured",
+    "paletteSummary": "{palette} palette",
+    "charactersDelivered": "Elizabeth and Mark characters + Teen Room delivered",
+    "startUsing": "Start using Lumeon"
+  },
+  "errors": {
+    "savePreferences": "Failed to save preferences"
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Dumbbell, Sparkles, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 interface EmptyTrainingStateProps {
@@ -12,6 +13,7 @@ export function EmptyTrainingState({
   onCreateManual,
   onGenerateAI,
 }: EmptyTrainingStateProps) {
+  const t = useTranslations("training");
   return (
     <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
       <div className="w-20 h-20 rounded-2xl bg-primary-500/10 border border-primary-500/20 flex items-center justify-center mb-6">
@@ -19,11 +21,10 @@ export function EmptyTrainingState({
       </div>
 
       <h2 className="text-xl font-bold text-zinc-100 mb-2">
-        Comece seus treinos
+        {t("empty.title")}
       </h2>
       <p className="text-sm text-zinc-400 max-w-sm mb-8">
-        Crie fichas de treino ou deixe a IA montar um plano personalizado para
-        você
+        {t("empty.subtitle")}
       </p>
 
       <div className="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
@@ -36,7 +37,7 @@ export function EmptyTrainingState({
           )}
         >
           <Plus className="w-4 h-4" />
-          Criar ficha manual
+          {t("empty.createManual")}
         </button>
 
         <button
@@ -49,7 +50,7 @@ export function EmptyTrainingState({
           )}
         >
           <Sparkles className="w-4 h-4" />
-          Gerar com IA
+          {t("empty.generateAI")}
         </button>
       </div>
     </div>

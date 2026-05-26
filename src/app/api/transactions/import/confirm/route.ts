@@ -5,6 +5,8 @@ import { DEFAULT_CATEGORIES, REWARDS } from "@/lib/constants";
 import { calculateLevel } from "@/lib/levels";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { getDefaultBankAccountId } from "@/lib/finance-engine";
+import { getServerDate } from "@/lib/server-date";
 
 const MAX_TRANSACTIONS = 500;
 
@@ -24,7 +26,7 @@ export async function POST(req: Request) {
 
   const userId = session.user.id;
 
-  let body: { transactions: ImportTransaction[] };
+  let body: { transactions: ImportTransaction[]; bankAccountId?: string };
   try {
     body = await req.json();
   } catch {
@@ -74,11 +76,58 @@ export async function POST(req: Request) {
   }
 
   try {
-    // Bulk create — substitui categoryId inválido/vazio pelo fallback.
-    const result = await prisma.transaction.createMany({
-      data: transactions.map((t) => {
+    // Conta de destino: a escolhida pelo usuário (se pertencer a ele) ou a default.
+    // Sem conta, BankAccount.balance não reflete os lançamentos importados.
+    let defaultBankAccountId = await getDefaultBankAccountId(prisma, userId);
+    if (body.bankAccountId) {
+      const owned = await prisma.bankAccount.findFirst({
+        where: { id: body.bankAccountId, userId },
+        select: { id: true },
+      });
+      if (owned) defaultBankAccountId = owned.id;
+    }
+
+    // Dedupe server-side: ignora lançamentos que já existem (mesma data+valor+nota)
+    // e duplicatas dentro do próprio lote. Não confiar só na seleção do cliente,
+    // senão dá pra duplicar lançamentos e inflar o saldo.
+    const fp = (d: string, a: number, n: string | null) =>
+      `${d}|${a.toFixed(2)}|${(n ?? "").trim().toLowerCase()}`;
+
+    const importDates = transactions.map((t) => t.date).filter(Boolean).sort();
+    let existingFps = new Set<string>();
+    if (importDates.length > 0) {
+      const existing = await prisma.transaction.findMany({
+        where: { userId, date: { gte: importDates[0], lte: importDates[importDates.length - 1] } },
+        select: { date: true, amount: true, note: true },
+      });
+      existingFps = new Set(existing.map((e) => fp(e.date, e.amount, e.note)));
+    }
+
+    const today = getServerDate();
+    const seen = new Set<string>();
+    let skipped = 0;
+
+    // Delta líquido (income - expense) a aplicar no saldo da conta default.
+    let netDelta = 0;
+    const dataToInsert = transactions
+      .filter((t) => {
+        if (!t.date || t.date > today) {
+          skipped++;
+          return false; // ignora datas inválidas/futuras
+        }
+        const key = fp(t.date, t.amount, t.description);
+        if (existingFps.has(key) || seen.has(key)) {
+          skipped++;
+          return false; // já existe ou repetida no lote
+        }
+        seen.add(key);
+        return true;
+      })
+      .map((t) => {
         const categoryId =
           t.categoryId && validCategoryIds.has(t.categoryId) ? t.categoryId : fallbackCategory.id;
+        if (t.type === "income") netDelta += t.amount;
+        else if (t.type === "expense") netDelta -= t.amount;
         return {
           type: t.type,
           amount: t.amount,
@@ -86,8 +135,26 @@ export async function POST(req: Request) {
           note: t.description,
           categoryId,
           userId,
+          bankAccountId: defaultBankAccountId,
+          source: "import" as const,
         };
-      }),
+      });
+
+    if (dataToInsert.length === 0) {
+      return NextResponse.json({ imported: 0, skipped, xp: 0, newBadges: [] });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const created = await tx.transaction.createMany({ data: dataToInsert });
+
+      if (defaultBankAccountId && netDelta !== 0) {
+        await tx.bankAccount.update({
+          where: { id: defaultBankAccountId },
+          data: { balance: { increment: netDelta } },
+        });
+      }
+
+      return created;
     });
 
     // Award XP: 2 per transaction, capped at 20
@@ -124,6 +191,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       imported: result.count,
+      skipped,
       xp: totalXp,
       newBadges: newBadges.map((u) => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });

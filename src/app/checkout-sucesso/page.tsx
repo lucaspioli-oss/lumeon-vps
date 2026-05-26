@@ -3,19 +3,42 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { CheckCircle2, ArrowRight, Mail } from "lucide-react";
 
 export default function CheckoutSucessoPage() {
+  const t = useTranslations("subscription.checkoutSuccess");
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
-    fetch("/api/stripe/status")
-      .then((r) => {
-        setIsLoggedIn(r.status !== 401);
-      })
-      .catch(() => setIsLoggedIn(false));
-  }, []);
+    let cancelled = false;
+    (async () => {
+      try {
+        const statusRes = await fetch("/api/stripe/status");
+        if (cancelled) return;
+        if (statusRes.status === 401) {
+          setIsLoggedIn(false);
+          return;
+        }
+        setIsLoggedIn(true);
+        // Se logado mas não completou onboarding, redireciona automaticamente
+        const modulesRes = await fetch("/api/user/modules");
+        if (!modulesRes.ok) return;
+        const data = await modulesRes.json();
+        if (!data.onboardingCompleted) {
+          router.replace("/bem-vindo");
+        }
+      } catch {
+        if (!cancelled) setIsLoggedIn(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-surface-base text-white flex items-center justify-center px-4">
@@ -32,9 +55,9 @@ export default function CheckoutSucessoPage() {
           <CheckCircle2 className="w-10 h-10 text-green-400" />
         </div>
 
-        <h1 className="text-2xl font-bold mb-3">Pagamento confirmado!</h1>
+        <h1 className="text-2xl font-bold mb-3">{t("title")}</h1>
         <p className="text-[#8A8F98] mb-8">
-          Sua assinatura do Lumeon Pro está ativa. Agora é hora de organizar sua vida.
+          {t("subtitle")}
         </p>
 
         {isLoggedIn === null ? (
@@ -48,7 +71,7 @@ export default function CheckoutSucessoPage() {
               "px-6 py-3.5 text-base active:scale-[0.98]",
             )}
           >
-            Ir para o Dashboard
+            {t("goToDashboard")}
             <ArrowRight size={18} />
           </Link>
         ) : (
@@ -56,7 +79,7 @@ export default function CheckoutSucessoPage() {
             <div className="p-4 rounded-xl bg-primary-500/5 border border-primary-500/20">
               <Mail className="w-6 h-6 text-primary-400 mx-auto mb-2" />
               <p className="text-sm text-[#8A8F98]">
-                Enviamos um email para você definir sua senha e acessar o Lumeon. Verifique sua caixa de entrada.
+                {t("checkEmail")}
               </p>
             </div>
             <Link
@@ -67,11 +90,11 @@ export default function CheckoutSucessoPage() {
                 "px-6 py-3.5 text-base active:scale-[0.98]",
               )}
             >
-              Fazer login
+              {t("login")}
               <ArrowRight size={18} />
             </Link>
             <p className="text-xs text-[#8A8F98]">
-              Se é seu primeiro acesso, use &quot;Esqueci minha senha&quot; na tela de login para definir sua senha.
+              {t("firstAccessHint")}
             </p>
           </div>
         )}

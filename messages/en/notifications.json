@@ -1,0 +1,10 @@
+{
+  "reactivate": {
+    "title": "Welcome back! 🎉",
+    "description": "Your WhatsApp notifications were paused due to inactivity. Want to turn them back on?",
+    "reactivate": "Turn notifications on",
+    "reactivating": "Turning on...",
+    "keepPaused": "Keep paused",
+    "footer": "You can turn them back on anytime in <strong>Settings → Notifications</strong>."
+  }
+}

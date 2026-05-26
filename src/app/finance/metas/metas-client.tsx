@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { GoalsSection } from "@/components/finance/goals-section";
 
 export function MetasClient() {
+  const t = useTranslations("finance");
   const [hideValues, setHideValues] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"active" | "all">("active");
 
@@ -23,16 +25,16 @@ export function MetasClient() {
           <Link
             href="/finance"
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/40 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
-            aria-label="Voltar"
+            aria-label={t("goals.pageTitle")}
           >
             <ArrowLeft size={16} />
           </Link>
           <div>
             <h1 className="text-lg font-bold text-zinc-100 sm:text-xl">
-              Metas financeiras
+              {t("goals.pageTitle")}
             </h1>
             <p className="text-xs text-zinc-500">
-              Defina objetivos, acompanhe a evolução e desbloqueie conquistas.
+              {t("goals.pageSubtitle")}
             </p>
           </div>
         </div>
@@ -46,7 +48,7 @@ export function MetasClient() {
                 : "border border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700"
             }`}
           >
-            Ativas
+            {t("goals.filterActive")}
           </button>
           <button
             onClick={() => setStatusFilter("all")}
@@ -56,7 +58,7 @@ export function MetasClient() {
                 : "border border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700"
             }`}
           >
-            Todas
+            {t("goals.filterAll")}
           </button>
         </div>
 

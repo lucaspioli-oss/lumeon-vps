@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { format, isToday, addDays } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import { Plus, CalendarDays, ExternalLink } from "lucide-react";
 import { EventBlock } from "./event-block";
 import { calculateEventPosition } from "@/lib/events";
@@ -50,6 +51,8 @@ function AllDayChip({ event, onClick }: { event: EventOccurrence; onClick: (e: E
 }
 
 export function WeekCalendar({ weekStart, occurrences, onCreateEvent, onEditEvent }: WeekCalendarProps) {
+  const t = useTranslations("agenda");
+  const dfLocale = useDateLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
@@ -130,7 +133,7 @@ export function WeekCalendar({ weekStart, occurrences, onCreateEvent, onEditEven
                       }`}
                     >
                       <span className={`text-[10px] uppercase tracking-wider ${today ? "text-primary-400 font-semibold" : "text-zinc-400"}`}>
-                        {format(day, "EEE", { locale: ptBR })}
+                        {format(day, "EEE", { locale: dfLocale })}
                       </span>
                       <div className="flex flex-col items-center gap-0.5">
                         {today ? (
@@ -164,7 +167,7 @@ export function WeekCalendar({ weekStart, occurrences, onCreateEvent, onEditEven
             {hasAllDay && (
               <div className="flex border-b border-zinc-700/40 bg-surface-elevated/50">
                 <div className="w-14 flex-shrink-0 flex items-center justify-end pr-2">
-                  <span className="text-[9px] text-zinc-500 font-medium uppercase">Dia</span>
+                  <span className="text-[9px] text-zinc-500 font-medium uppercase">{t("calendar.allDayShort")}</span>
                 </div>
                 <div className="flex-1 grid grid-cols-7">
                   {days.map((day) => {
@@ -187,7 +190,7 @@ export function WeekCalendar({ weekStart, occurrences, onCreateEvent, onEditEven
           {!hasEvents && (
             <div className="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
               <CalendarDays className="w-10 h-10 text-zinc-700 mb-2" />
-              <p className="text-sm text-zinc-600">Sem eventos esta semana</p>
+              <p className="text-sm text-zinc-600">{t("calendar.noEventsWeek")}</p>
             </div>
           )}
 
@@ -306,6 +309,8 @@ function MobileDayView({
   onCreateEvent: (date: string, time: string) => void;
   onEditEvent: (event: EventOccurrence) => void;
 }) {
+  const t = useTranslations("agenda");
+  const dfLocale = useDateLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayIndex = days.findIndex((d) => isToday(d));
   const [selectedDay, setSelectedDay] = useState(todayIndex >= 0 ? todayIndex : 0);
@@ -363,7 +368,7 @@ function MobileDayView({
               }`}
             >
               <span className="text-[10px] uppercase tracking-wider font-medium">
-                {format(day, "EEE", { locale: ptBR })}
+                {format(day, "EEE", { locale: dfLocale })}
               </span>
               <span className="text-sm font-bold">{format(day, "d")}</span>
               {eventCount > 0 && !active && (
@@ -399,7 +404,7 @@ function MobileDayView({
           {dayAllOccs.length === 0 && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <CalendarDays className="w-8 h-8 text-zinc-700 mb-1.5" />
-              <p className="text-sm text-zinc-600">Sem eventos hoje</p>
+              <p className="text-sm text-zinc-600">{t("calendar.noEventsToday")}</p>
             </div>
           )}
 

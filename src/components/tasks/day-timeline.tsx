@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Check, Clock, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { expandEventsInRange } from "@/lib/events";
@@ -21,6 +22,7 @@ const GRID_END_HOUR = 23;
 const HOURS = Array.from({ length: GRID_END_HOUR - GRID_START_HOUR }, (_, i) => GRID_START_HOUR + i);
 
 export function DayTimeline({ tasks, date, onToggleTask, onDeleteTask, onAddTask, disabled }: DayTimelineProps) {
+  const t = useTranslations("tasks");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [events, setEvents] = useState<EventOccurrence[]>([]);
 
@@ -60,7 +62,7 @@ export function DayTimeline({ tasks, date, onToggleTask, onDeleteTask, onAddTask
       {/* Unscheduled tasks */}
       {unscheduledTasks.length > 0 && (
         <div className="p-3 rounded-xl bg-surface-elevated/50 border border-zinc-800/30">
-          <p className="text-[10px] text-zinc-500 uppercase font-medium mb-2">Sem horário</p>
+          <p className="text-[10px] text-zinc-500 uppercase font-medium mb-2">{t("timeline.noTime")}</p>
           <div className="space-y-1.5">
             {unscheduledTasks.map((task) => (
               <TimelineTaskItem

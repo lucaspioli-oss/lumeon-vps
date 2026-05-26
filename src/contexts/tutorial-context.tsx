@@ -8,6 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { buildTutorialSteps, type TutorialStep } from "@/lib/tutorial-steps";
 
 interface TutorialContextValue {
@@ -57,8 +58,21 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
 
         if (cancelled) return;
 
-        // Only start tutorial if onboarding is done and tutorial is not completed
-        if (data.onboardingCompleted && !data.tutorialCompleted) {
+        // Restart explícito via ?restartTutorial=1 (vindo de Configurações).
+        // Tem precedência sobre tutorialCompleted — força reinício mesmo
+        // se o user já fez antes. Limpa o query param da URL após.
+        const url = new URL(window.location.href);
+        const forceRestart = url.searchParams.get("restartTutorial") === "1";
+        if (forceRestart) {
+          url.searchParams.delete("restartTutorial");
+          window.history.replaceState({}, "", url.toString());
+        }
+
+        const shouldStart =
+          data.onboardingCompleted &&
+          (forceRestart || !data.tutorialCompleted);
+
+        if (shouldStart) {
           const userSteps = buildTutorialSteps(data.selectedFeatures || []);
           if (userSteps.length > 0) {
             setSteps(userSteps);
@@ -124,12 +138,30 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
       if (userSteps.length > 0) {
         setSteps(userSteps);
         setCurrentStepIndex(0);
-        setIsTutorialActive(true);
+        // Espera o DOM da página de destino montar antes de ativar — o
+        // measureTarget precisa dos elementos #tutorial-* renderizados.
+        setTimeout(() => {
+          setIsTutorialActive(true);
+        }, 400);
       }
     } catch {
       // non-critical
     }
   }, []);
+
+  // Detecta ?restartTutorial=1 vindo de outras páginas (ex: Configurações).
+  // O check inicial cobre o primeiro mount; este useEffect cobre navegações
+  // posteriores (quando hasChecked já é true).
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!hasChecked) return; // primeiro mount já tratou
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("restartTutorial") !== "1") return;
+    url.searchParams.delete("restartTutorial");
+    window.history.replaceState({}, "", url.toString());
+    restartTutorial();
+  }, [pathname, hasChecked, restartTutorial]);
 
   const currentStep =
     isTutorialActive && steps.length > 0 ? steps[currentStepIndex] ?? null : null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Trophy, Sparkles, Shield, X } from "lucide-react";
 import { Button } from "./button";
@@ -17,6 +18,7 @@ interface LevelUpModalProps {
 }
 
 export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProps) {
+  const t = useTranslations("ui");
   const [show, setShow] = useState(false);
   const { playRewardSound } = useRewardSound();
   const confettiRef = useRef<HTMLDivElement>(null);
@@ -154,7 +156,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
 
         {/* Title */}
         <h2 className="text-3xl font-bold text-center text-white mb-2">
-          Level Up!
+          {t("levelUp.title")}
         </h2>
 
         {/* Level Badge */}
@@ -167,7 +169,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
 
         {/* New Title */}
         <div className="text-center mb-6">
-          <p className="text-zinc-400 text-sm mb-1">Novo título desbloqueado:</p>
+          <p className="text-zinc-400 text-sm mb-1">{t("levelUp.newTitleUnlocked")}</p>
           <p className="text-xl lg:text-2xl font-bold text-primary-300 break-words px-2">{title}</p>
         </div>
 
@@ -180,7 +182,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
 
         {/* Message */}
         <p className="text-center text-zinc-300 mb-6 leading-relaxed break-words px-2">
-          Você está evoluindo! Continue sua jornada rumo à grandeza.
+          {t("levelUp.message")}
         </p>
 
         {/* Button */}
@@ -188,7 +190,7 @@ export function LevelUpModal({ isOpen, level, title, onClose }: LevelUpModalProp
           onClick={onClose}
           className="w-full bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white font-semibold py-3 glow-sm"
         >
-          Continuar Jornada
+          {t("levelUp.continueJourney")}
         </Button>
       </div>
     </div>

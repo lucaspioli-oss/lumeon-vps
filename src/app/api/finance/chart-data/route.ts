@@ -94,6 +94,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 1. Manual transactions (include category para evitar query separada)
+    // Exclui transfers — não são receita nem despesa real.
     const transactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
@@ -101,6 +102,7 @@ export async function GET(request: NextRequest) {
           gte: startDateStr,
           ...(endDate ? { lte: endDate } : {}),
         },
+        type: { in: ["income", "expense"] },
       },
       include: {
         category: { select: { id: true, name: true, emoji: true, color: true } },
@@ -146,6 +148,8 @@ export async function GET(request: NextRequest) {
 
     // Add manual transactions (category já vem inclusa na query)
     for (const t of transactions) {
+      // Ajustes manuais de saldo não são fluxo de caixa — fora dos gráficos.
+      if (t.sourceRef === "balance-adjustment") continue;
       const cat = t.category;
       allTransactions.push({
         date: t.date,
@@ -281,32 +285,41 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    // Category breakdown (expenses only, merged, case-insensitive keys)
-    const categoryMap = new Map<string, { name: string; emoji: string; amount: number; color: string }>();
-
-    for (const t of allTransactions) {
-      if (t.type !== "expense") continue;
-      const catName = t.categoryName || "Outros";
-      const key = catName.toLowerCase();
-      const existing = categoryMap.get(key) || {
-        name: catName,
-        emoji: t.categoryEmoji || "📦",
-        amount: 0,
-        color: t.categoryColor || "#6366f1",
+    // Helper: agrega transações por categoria (case-insensitive) e gera breakdown ordenado.
+    const buildCategoryBreakdown = (txType: "expense" | "income") => {
+      const map = new Map<string, { name: string; emoji: string; amount: number; color: string }>();
+      for (const t of allTransactions) {
+        if (t.type !== txType) continue;
+        const catName = t.categoryName || "Outros";
+        const key = catName.toLowerCase();
+        const existing = map.get(key) || {
+          name: catName,
+          emoji: t.categoryEmoji || "📦",
+          amount: 0,
+          color: t.categoryColor || "#6366f1",
+        };
+        existing.amount += t.amount;
+        map.set(key, existing);
+      }
+      const data = Array.from(map.values())
+        .filter((c) => c.amount > 0) // exclui categorias zeradas/refund-only
+        .sort((a, b) => b.amount - a.amount);
+      const total = data.reduce((sum, c) => sum + c.amount, 0);
+      return {
+        data,
+        total,
+        breakdown: data.map((c) => ({
+          ...c,
+          percentage: total > 0 ? (c.amount / total) * 100 : 0,
+        })),
       };
-      existing.amount += t.amount;
-      categoryMap.set(key, existing);
-    }
+    };
 
-    const categoryData = Array.from(categoryMap.values())
-      .filter((c) => c.amount > 0) // Exclude refund-only or zero categories
-      .sort((a, b) => b.amount - a.amount);
-
-    const totalExpense = categoryData.reduce((sum, c) => sum + c.amount, 0);
-    const categoryBreakdown = categoryData.map((c) => ({
-      ...c,
-      percentage: totalExpense > 0 ? (c.amount / totalExpense) * 100 : 0,
-    }));
+    const expense = buildCategoryBreakdown("expense");
+    const income = buildCategoryBreakdown("income");
+    const totalExpense = expense.total;
+    const categoryBreakdown = expense.breakdown;
+    const incomeCategoryBreakdown = income.breakdown;
 
     // Group breakdown (macro categories)
     const { getCategoryGroup } = await import("@/lib/category-groups");
@@ -364,6 +377,7 @@ export async function GET(request: NextRequest) {
       chartData,
       categoryBreakdown,
       groupBreakdown,
+      incomeCategoryBreakdown,
     });
   } catch (error) {
     console.error("Error fetching chart data:", error);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Plus, Save, Loader2, Tags, Pencil, Trash2 } from "lucide-react";
 
@@ -54,6 +55,8 @@ export function CategoryManagerModal({
   onClose,
   onChanged,
 }: CategoryManagerModalProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -109,7 +112,7 @@ export function CategoryManagerModal({
   const handleSave = async () => {
     const name = draftName.trim();
     if (!name) {
-      setError("Informe um nome");
+      setError(t("categoryManager.errorName"));
       return;
     }
     setSaving(true);
@@ -130,20 +133,20 @@ export function CategoryManagerModal({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Falha ao salvar");
+        throw new Error(json?.error ?? t("categoryManager.errorSave"));
       }
       await fetch_();
       setEditingId(null);
       onChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      setError(err instanceof Error ? err.message : t("categoryManager.errorSave"));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Excluir esta categoria? Só funciona se ela não estiver em uso.")) return;
+    if (!confirm(t("categoryManager.deleteConfirm"))) return;
     setError(null);
     const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
     if (res.ok) {
@@ -153,9 +156,9 @@ export function CategoryManagerModal({
       const json = await res.json().catch(() => ({}));
       const details = json?.details;
       const detailsLine = details
-        ? ` (${details.transactions ?? 0} transações, ${details.recurring ?? 0} recorrências, ${details.budgets ?? 0} orçamentos)`
+        ? ` ${t("categoryManager.deleteDetails", { transactions: details.transactions ?? 0, recurring: details.recurring ?? 0, budgets: details.budgets ?? 0 })}`
         : "";
-      setError(`${json?.error ?? "Não consegui excluir"}${detailsLine}. ${json?.hint ?? ""}`);
+      setError(`${json?.error ?? t("categoryManager.deleteFailed")}${detailsLine}. ${json?.hint ?? ""}`);
     }
   };
 
@@ -173,17 +176,17 @@ export function CategoryManagerModal({
             </div>
             <div>
               <h2 className="text-base font-semibold text-zinc-100">
-                Gerenciar categorias
+                {t("categoryManager.title")}
               </h2>
               <p className="text-[11px] text-zinc-500">
-                Crie, edite ou remova categorias de receitas e despesas
+                {t("categoryManager.subtitle")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200"
-            aria-label="Fechar"
+            aria-label={tc("close")}
           >
             <X size={18} />
           </button>
@@ -204,7 +207,7 @@ export function CategoryManagerModal({
                   type="text"
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value)}
-                  placeholder="Nome da categoria"
+                  placeholder={t("categoryManager.namePlaceholder")}
                   maxLength={40}
                   autoFocus
                   className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
@@ -242,7 +245,7 @@ export function CategoryManagerModal({
                       draftColor === color ? "border-zinc-200 scale-110" : "border-transparent"
                     }`}
                     style={{ backgroundColor: color }}
-                    aria-label={`Cor ${color}`}
+                    aria-label={t("categoryManager.colorAria", { color })}
                   />
                 ))}
               </div>
@@ -252,7 +255,7 @@ export function CategoryManagerModal({
                   onClick={() => setEditingId(null)}
                   className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-600"
                 >
-                  Cancelar
+                  {tc("cancel")}
                 </button>
                 <button
                   type="button"
@@ -261,7 +264,7 @@ export function CategoryManagerModal({
                   className="flex items-center gap-1.5 rounded-lg bg-violet-500 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-400 disabled:opacity-60"
                 >
                   {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-                  Salvar
+                  {tc("save")}
                 </button>
               </div>
             </div>
@@ -274,7 +277,7 @@ export function CategoryManagerModal({
               onClick={startNew}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 px-3 py-2 text-xs text-zinc-400 transition hover:border-violet-500 hover:text-violet-300"
             >
-              <Plus size={14} /> Nova categoria
+              <Plus size={14} /> {t("categoryManager.newCategory")}
             </button>
           )}
 
@@ -301,21 +304,21 @@ export function CategoryManagerModal({
                   <div className="min-w-0 flex-1">
                     <div className="text-sm text-zinc-200">{c.name}</div>
                     {c.isDefault && (
-                      <div className="text-[10px] text-zinc-500">padrão</div>
+                      <div className="text-[10px] text-zinc-500">{t("categoryManager.defaultLabel")}</div>
                     )}
                   </div>
                   <div className="flex shrink-0 gap-0.5 opacity-0 transition group-hover:opacity-100">
                     <button
                       onClick={() => startEdit(c)}
                       className="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-                      aria-label="Editar"
+                      aria-label={tc("edit")}
                     >
                       <Pencil size={13} />
                     </button>
                     <button
                       onClick={() => handleDelete(c.id)}
                       className="rounded-md p-1 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
-                      aria-label="Excluir"
+                      aria-label={tc("delete")}
                     >
                       <Trash2 size={13} />
                     </button>

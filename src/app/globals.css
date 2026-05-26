@@ -1072,3 +1072,85 @@ input[type="radio"]:active {
 .onboarding-step-enter {
   animation: onboardingSlideIn 0.35s ease-out both;
 }
+
+/* ==================== COMUNIDADE ==================== */
+/*
+ * Animações premium para identidade visual de membros por rank/título.
+ * Spec: docs/COMUNIDADE-FEATURE.md
+ */
+
+/* Rank 5: borda rotacionando lentamente (conic-gradient) */
+@keyframes community-border-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Rank 5: nome com shimmer holográfico */
+@keyframes community-name-shimmer {
+  0%   { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+
+/* Títulos especiais: sparkle ao redor do badge */
+@keyframes community-sparkle-pulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* Glow pulse para títulos especiais */
+@keyframes community-title-pulse {
+  0%, 100% { filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor); }
+  50%      { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor); }
+}
+
+@layer utilities {
+  .community-rank5-border {
+    position: relative;
+  }
+  .community-rank5-border::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    padding: 3px;
+    background: conic-gradient(from 0deg, #FBBF24, #FF2E9F, #00E5FF, #8B5CF6, #FBBF24);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    animation: community-border-spin 6s linear infinite;
+    z-index: 0;
+  }
+
+  .community-name-shimmer {
+    background: linear-gradient(
+      90deg,
+      #FBBF24 0%,
+      #FFFFFF 25%,
+      #FBBF24 50%,
+      #FFFFFF 75%,
+      #FBBF24 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+            background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: community-name-shimmer 3s linear infinite;
+  }
+
+  .community-title-pulse {
+    animation: community-title-pulse 2.4s ease-in-out infinite;
+  }
+
+  .community-sparkle {
+    animation: community-sparkle-pulse 1.8s ease-in-out infinite;
+  }
+}

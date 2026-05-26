@@ -17,13 +17,19 @@ import { DailyScoreCard } from "@/components/dashboard/daily-score-card";
 import { UpcomingEventsCard } from "@/components/dashboard/upcoming-events-card";
 import { RoomWidget } from "@/components/dashboard/room-widget";
 import { TrainingWidget } from "@/components/dashboard/training-widget";
+import { EstudosWidget } from "@/components/dashboard/estudos-widget";
 import { WeeklyPulseBanner } from "@/components/habits/weekly-pulse-banner";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { DayTimeline } from "@/components/tasks/day-timeline";
 import { Plus, CheckSquare, Target, List, Clock, MessageSquare, X, Settings } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { DashboardState } from "@/hooks/use-dashboard";
+import { useEnabledModules } from "@/lib/hooks/use-enabled-modules";
 
 export function DashboardMobile({ d }: { d: DashboardState }) {
+  const { isEnabled } = useEnabledModules();
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   return (
     <div className="lg:hidden">
       <PullToRefresh onRefresh={d.loadData}>
@@ -47,14 +53,14 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
               <div className="flex items-center gap-2.5">
                 <CheckSquare className="w-5 h-5 text-orange-400 flex-shrink-0" />
                 <span className="text-sm font-semibold text-orange-300">
-                  {d.tasksYesterday.length} tarefa{d.tasksYesterday.length > 1 ? 's' : ''} pendente{d.tasksYesterday.length > 1 ? 's' : ''} de antes
+                  {t("tasks.yesterdayPending", { count: d.tasksYesterday.length })}
                 </span>
               </div>
               {d.tasksYesterday.map(task => (
                 <div key={task.id} className="flex items-center gap-2 pl-7">
                   <span className="text-sm text-zinc-600 dark:text-zinc-300 truncate flex-1">{task.title}</span>
                   <Button size="sm" variant="ghost" onClick={() => d.handleAddYesterdayTask(task)} className="text-xs text-orange-400 hover:text-orange-300 px-3 h-8 flex-shrink-0">
-                    Adicionar
+                    {tc("add")}
                   </Button>
                   <button onClick={() => d.handleDismissYesterdayTask(task.id)} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 p-2.5 flex-shrink-0">
                     ✕
@@ -70,21 +76,13 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             </div>
           )}
 
-          {/* Daily Score - Mobile */}
-          <DailyScoreCard
-            habits={d.habits}
-            tasks={d.tasksToday}
-            completionsToday={d.completionsToday}
-            day={d.day}
-            waterRefreshKey={d.waterRefreshKey}
-            mealRefreshKey={d.mealRefreshKey}
+          {/* Lembretes - Mobile */}
+          <ReminderCard
+            onAdd={() => d.setIsReminderFormOpen(true)}
+            onResolveWithAmount={d.handleReminderResolveWithAmount}
+            onXpGain={d.handleReminderXpGain}
+            refreshKey={d.reminderRefreshKey}
           />
-
-          {/* Room Preview - Mobile */}
-          <RoomWidget prefetchedRoom={d.roomData} prefetchedHasRoom={d.roomLoaded ? d.hasRoom : undefined} />
-
-          {/* Training Widget - Mobile */}
-          <TrainingWidget onNavigate={() => d.setActiveTab("training")} />
 
           {/* Habits Section */}
           <div id="tutorial-habits" className="space-y-3">
@@ -92,7 +90,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-lg">🎯</span>
-                <h3 className="text-base font-bold text-zinc-100">Hábitos</h3>
+                <h3 className="text-base font-bold text-zinc-100">{t("sections.habits")}</h3>
                 <span className="px-2 py-0.5 rounded-full bg-primary-900/30 text-xs font-semibold text-primary-400">
                   {d.completedCount}/{d.totalCount}
                 </span>
@@ -101,14 +99,14 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                 <button
                   onClick={() => d.setIsHabitManagementOpen(true)}
                   className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                  title="Gerenciar hábitos"
+                  title={t("habits.manageTitle")}
                 >
                   <Settings className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => d.setIsHabitFormOpen(true)}
                   className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                  title="Novo hábito"
+                  title={t("habits.newHabit")}
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -118,10 +116,10 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             {d.totalCount === 0 ? (
               <Card className="p-8 text-center">
                 <Target className="w-14 h-14 text-zinc-300 dark:text-zinc-700 mx-auto mb-4" />
-                <p className="text-zinc-500 mb-5 text-base">Nenhum hábito criado ainda</p>
+                <p className="text-zinc-500 mb-5 text-base">{t("habits.empty")}</p>
                 <Button variant="secondary" size="lg" className="gap-2" onClick={() => d.setIsHabitFormOpen(true)}>
                   <Plus className="w-5 h-5" />
-                  Criar Primeiro Hábito
+                  {t("habits.createFirst")}
                 </Button>
               </Card>
             ) : (
@@ -153,7 +151,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">💊</span>
-                  <h3 className="text-base font-bold text-zinc-100">Remédios</h3>
+                  <h3 className="text-base font-bold text-zinc-100">{t("sections.medicines")}</h3>
                   <span className="px-2 py-0.5 rounded-full bg-blue-900/30 text-xs font-semibold text-blue-400">
                     {d.medicineHabits.filter(m => m.completedToday).length}/{d.medicineHabits.length}
                   </span>
@@ -161,7 +159,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                 <button
                   onClick={() => { d.setDefaultHabitCategory("medicine"); d.setIsHabitFormOpen(true); }}
                   className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                  title="Novo remédio"
+                  title={t("medicines.newMedicine")}
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -186,7 +184,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-lg">☑️</span>
-                <h3 className="text-base font-bold text-zinc-100">Tarefas</h3>
+                <h3 className="text-base font-bold text-zinc-100">{t("sections.tasks")}</h3>
                 {d.tasksToday.length > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-primary-900/30 text-xs font-semibold text-primary-400">
                     {d.tasksToday.filter(t => t.completed).length}/{d.tasksToday.length}
@@ -197,10 +195,10 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
             {/* Filtro de data - Mobile */}
             <div className="flex items-center gap-1">
               {[
-                { label: "Ontem", offset: -1 },
-                { label: "Hoje", offset: 0 },
-                { label: "Amanhã", offset: 1 },
-                { label: "+2d", offset: 2 },
+                { label: t("tasks.filterYesterday"), offset: -1 },
+                { label: t("tasks.filterToday"), offset: 0 },
+                { label: t("tasks.filterTomorrow"), offset: 1 },
+                { label: t("tasks.filterPlus2d"), offset: 2 },
               ].map(({ label, offset }) => {
                 const target = new Date();
                 target.setDate(target.getDate() + offset);
@@ -208,7 +206,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                 const isActive = offset === 0 ? !d.taskDateFilter : d.taskDateFilter === targetStr;
                 return (
                   <button
-                    key={label}
+                    key={offset}
                     onClick={() => d.setTaskDateFilter(offset === 0 ? null : targetStr)}
                     className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors ${
                       isActive
@@ -228,14 +226,14 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                     <button
                       onClick={() => d.setTaskViewMode("list")}
                       className={`p-2 rounded-lg transition-colors ${d.taskViewMode === "list" ? "bg-primary-950/30 text-primary-400" : "text-zinc-500 hover:text-zinc-300"}`}
-                      title="Lista"
+                      title={t("tasks.listView")}
                     >
                       <List className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => d.setTaskViewMode("timeline")}
                       className={`p-2 rounded-lg transition-colors ${d.taskViewMode === "timeline" ? "bg-primary-950/30 text-primary-400" : "text-zinc-500 hover:text-zinc-300"}`}
-                      title="Timeline"
+                      title={t("tasks.timelineView")}
                     >
                       <Clock className="w-4 h-4" />
                     </button>
@@ -244,7 +242,7 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
                 <button
                   onClick={() => d.setIsTaskFormOpen(true)}
                   className="p-2.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                  title="Nova tarefa"
+                  title={t("tasks.newTask")}
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -290,56 +288,66 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
               </div>
             ) : (
               <Card className="p-6 text-center">
-                <p className="text-sm text-zinc-500 mb-3">Nenhuma tarefa para hoje</p>
+                <p className="text-sm text-zinc-500 mb-3">{t("tasks.empty")}</p>
                 <Button variant="secondary" size="sm" className="gap-2" onClick={() => d.setIsTaskFormOpen(true)}>
                   <Plus className="w-4 h-4" />
-                  Criar Tarefa
+                  {t("tasks.createTask")}
                 </Button>
               </Card>
             )}
           </div>
 
-          {/* Upcoming Events - Mobile */}
-          <UpcomingEventsCard onNavigate={() => d.setActiveTab("agenda")} refreshKey={d.eventRefreshKey} />
+          {/* Upcoming Events - Mobile (módulo: agenda) */}
+          {isEnabled("agenda") && (
+            <UpcomingEventsCard onNavigate={() => d.setActiveTab("agenda")} refreshKey={d.eventRefreshKey} />
+          )}
 
-          {/* Macros & Calorias - Mobile */}
-          <MacrosQuickCard
-            refreshKey={d.macrosRefreshKey}
-            onOpenMealPlan={() => d.setActiveTab("meals")}
-          />
-
-          {/* Água - Mobile */}
-          <WaterCard
-            onRefresh={d.handleWaterRefresh}
-            refreshKey={d.waterRefreshKey}
-            onNavigate={() => d.setActiveTab("meals")}
-            onXpGain={(xp, coins) => {
-              d.playRewardSound();
-              d.addToast("Água registrada!", xp, coins);
-            }}
-          />
-
-          {/* Finanças - Mobile */}
-          <div id="tutorial-finance">
-            <FinanceQuickCard
-              onAddTransaction={() => d.setIsTransactionFormOpen(true)}
-              refreshKey={d.financeRefreshKey}
-              onCategoryClick={(name, emoji, color) => d.setFinanceDrillDown({ name, emoji, color })}
-              onNavigate={() => d.setActiveTab("finance")}
+          {/* Água - Mobile (módulo: refeicao) */}
+          {isEnabled("refeicao") && (
+            <WaterCard
+              onRefresh={d.handleWaterRefresh}
+              refreshKey={d.waterRefreshKey}
+              onNavigate={() => d.setActiveTab("meals")}
+              onXpGain={(xp, coins) => {
+                d.playRewardSound();
+                d.addToast(t("toasts.waterLogged"), xp, coins);
+              }}
             />
-          </div>
+          )}
 
-          {/* Lembretes - Mobile */}
-          <ReminderCard
-            onAdd={() => d.setIsReminderFormOpen(true)}
-            onResolveWithAmount={d.handleReminderResolveWithAmount}
-            onXpGain={d.handleReminderXpGain}
-            refreshKey={d.reminderRefreshKey}
+          {/* Macros & Calorias - Mobile (módulo: refeicao) */}
+          {isEnabled("refeicao") && (
+            <MacrosQuickCard
+              refreshKey={d.macrosRefreshKey}
+              onOpenMealPlan={() => d.setActiveTab("meals")}
+            />
+          )}
+
+          {/* Finanças - Mobile (módulo: financeiro) */}
+          {isEnabled("financeiro") && (
+            <div id="tutorial-finance">
+              <FinanceQuickCard
+                onAddTransaction={() => d.setIsTransactionFormOpen(true)}
+                refreshKey={d.financeRefreshKey}
+                onCategoryClick={(name, emoji, color) => d.setFinanceDrillDown({ name, emoji, color })}
+                onNavigate={() => d.setActiveTab("finance")}
+              />
+            </div>
+          )}
+
+          {/* Daily Score - Mobile */}
+          <DailyScoreCard
+            habits={d.habits}
+            tasks={d.tasksToday}
+            completionsToday={d.completionsToday}
+            day={d.day}
+            waterRefreshKey={d.waterRefreshKey}
+            mealRefreshKey={d.mealRefreshKey}
           />
 
           {/* AI Insights - Mobile */}
           <AiInsightCard
-            title="Insights Gerais"
+            title={t("aiInsight.generalTitle")}
             apiEndpoint="/api/dashboard/ai-insights"
             accentColor="primary"
             onViewDetails={(analysis) => {
@@ -347,6 +355,19 @@ export function DashboardMobile({ d }: { d: DashboardState }) {
               d.setIsDashboardAiModalOpen(true);
             }}
           />
+
+          {/* Training Widget - Mobile (módulo: treino) */}
+          {isEnabled("treino") && (
+            <TrainingWidget onNavigate={() => d.setActiveTab("training")} />
+          )}
+
+          {/* Estudos Widget - Mobile (módulo: estudos) */}
+          {isEnabled("estudos") && (
+            <EstudosWidget onNavigate={() => d.setActiveTab("estudos")} />
+          )}
+
+          {/* Room Preview - Mobile */}
+          <RoomWidget prefetchedRoom={d.roomData} prefetchedHasRoom={d.roomLoaded ? d.hasRoom : undefined} />
         </div>
       </PullToRefresh>
     </div>

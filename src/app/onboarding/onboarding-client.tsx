@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,8 @@ interface OnboardingClientProps {
 
 export default function OnboardingClient({ userName }: OnboardingClientProps) {
   const router = useRouter();
+  const t = useTranslations("onboarding");
+  const tCommon = useTranslations("common");
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [saving, setSaving] = useState(false);
@@ -119,7 +122,7 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
         {/* Progress bar */}
         <div className="mb-2">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-[#8A8F98]">Passo {step + 1} de {totalSteps}</span>
+            <span className="text-xs font-medium text-[#8A8F98]">{t("progress.step", { current: step + 1, total: totalSteps })}</span>
             <span className="text-xs text-[#8A8F98]">{Math.round(((step + 1) / totalSteps) * 100)}%</span>
           </div>
           <div className="flex gap-2 mb-6">
@@ -145,18 +148,17 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-[#EDEDED] mb-2">
-                Bem-vindo ao Lumeon, {userName}!
+                {t("welcome.title", { name: userName })}
               </h1>
               <p className="text-[#8A8F98] text-sm leading-relaxed">
-                Seu hub pessoal para organizar o dia, acompanhar metas e evoluir.
-                Vamos configurar tudo em poucos passos.
+                {t("welcome.subtitle")}
               </p>
             </div>
             <Button
               onClick={handleNext}
               className="w-full gap-2"
             >
-              Vamos começar <ChevronRight className="w-4 h-4" />
+              {t("welcome.cta")} <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
         )}
@@ -166,33 +168,33 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
           <div className="space-y-6 onboarding-step-enter">
             <div className="text-center">
               <h2 className="text-xl font-bold text-[#EDEDED] mb-1">
-                O que você quer acompanhar?
+                {t("features.title")}
               </h2>
               <p className="text-[#8A8F98] text-sm">
-                Ative o que faz sentido pra você. Pode mudar depois nas configurações.
+                {t("features.subtitle")}
               </p>
             </div>
 
             <div className="space-y-3">
               <FeatureToggle
                 icon={<Flame className="w-5 h-5" />}
-                title="Macros & Calorias"
-                description="Acompanhe proteína, carboidratos, gordura e calorias"
+                title={t("features.macros.title")}
+                description={t("features.macros.description")}
                 enabled={macrosEnabled}
                 onToggle={() => setMacrosEnabled(!macrosEnabled)}
               />
               <FeatureToggle
                 icon={<Utensils className="w-5 h-5" />}
-                title="Plano Alimentar com IA"
-                description="Gere um plano alimentar personalizado com inteligência artificial"
+                title={t("features.mealPlan.title")}
+                description={t("features.mealPlan.description")}
                 enabled={mealPlanEnabled}
                 onToggle={() => setMealPlanEnabled(!mealPlanEnabled)}
               />
               {OPEN_FINANCE_ENABLED && (
                 <FeatureToggle
                   icon={<Landmark className="w-5 h-5" />}
-                  title="Open Finance"
-                  description="Conecte suas contas bancárias para importar transações"
+                  title={t("features.openFinance.title")}
+                  description={t("features.openFinance.description")}
                   enabled={openFinanceEnabled}
                   onToggle={() => setOpenFinanceEnabled(!openFinanceEnabled)}
                 />
@@ -201,10 +203,10 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
 
             <div className="flex gap-3">
               <Button variant="outline" onClick={handleBack} className="flex-1 gap-2">
-                <ChevronLeft className="w-4 h-4" /> Voltar
+                <ChevronLeft className="w-4 h-4" /> {tCommon("back")}
               </Button>
               <Button onClick={handleNext} className="flex-1 gap-2">
-                Continuar <ChevronRight className="w-4 h-4" />
+                {tCommon("continue")} <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -215,21 +217,21 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
           <div className="space-y-6 onboarding-step-enter">
             <div className="text-center">
               <h2 className="text-xl font-bold text-[#EDEDED] mb-1">
-                Defina suas metas
+                {t("goals.title")}
               </h2>
               <p className="text-[#8A8F98] text-sm">
-                Opcional — você pode pular e configurar depois.
+                {t("goals.subtitle")}
               </p>
             </div>
 
             <Card className="p-4 space-y-4">
               <div className="flex items-center gap-2 mb-1">
                 <Flame className="w-4 h-4 text-orange-400" />
-                <span className="text-sm font-medium text-[#EDEDED]">Macros diários</span>
+                <span className="text-sm font-medium text-[#EDEDED]">{t("goals.macrosLabel")}</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-[#8A8F98] mb-1 block">Calorias (kcal)</label>
+                  <label className="text-xs text-[#8A8F98] mb-1 block">{t("goals.calories")}</label>
                   <Input
                     type="number"
                     placeholder="2000"
@@ -238,7 +240,7 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8A8F98] mb-1 block">Proteína (g)</label>
+                  <label className="text-xs text-[#8A8F98] mb-1 block">{t("goals.protein")}</label>
                   <Input
                     type="number"
                     placeholder="150"
@@ -247,7 +249,7 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8A8F98] mb-1 block">Carboidratos (g)</label>
+                  <label className="text-xs text-[#8A8F98] mb-1 block">{t("goals.carbs")}</label>
                   <Input
                     type="number"
                     placeholder="250"
@@ -256,7 +258,7 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8A8F98] mb-1 block">Gordura (g)</label>
+                  <label className="text-xs text-[#8A8F98] mb-1 block">{t("goals.fat")}</label>
                   <Input
                     type="number"
                     placeholder="70"
@@ -270,10 +272,10 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
             <Card className="p-4 space-y-3">
               <div className="flex items-center gap-2 mb-1">
                 <Droplet className="w-4 h-4 text-blue-400" />
-                <span className="text-sm font-medium text-[#EDEDED]">Meta de água</span>
+                <span className="text-sm font-medium text-[#EDEDED]">{t("goals.waterLabel")}</span>
               </div>
               <div>
-                <label className="text-xs text-[#8A8F98] mb-1 block">Meta diária (ml)</label>
+                <label className="text-xs text-[#8A8F98] mb-1 block">{t("goals.waterGoal")}</label>
                 <Input
                   type="number"
                   placeholder="2500"
@@ -285,10 +287,10 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
 
             <div className="flex gap-3">
               <Button variant="outline" onClick={handleBack} className="flex-1 gap-2">
-                <ChevronLeft className="w-4 h-4" /> Voltar
+                <ChevronLeft className="w-4 h-4" /> {tCommon("back")}
               </Button>
               <Button onClick={handleNext} className="flex-1 gap-2">
-                Continuar <ChevronRight className="w-4 h-4" />
+                {tCommon("continue")} <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -302,11 +304,10 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-[#EDEDED] mb-2">
-                Tudo pronto!
+                {t("ready.title")}
               </h2>
               <p className="text-[#8A8F98] text-sm leading-relaxed">
-                Seu Lumeon está configurado. Comece registrando seus hábitos,
-                refeições e tarefas do dia.
+                {t("ready.subtitle")}
               </p>
             </div>
 
@@ -314,32 +315,32 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
               {macrosEnabled && (
                 <div className="flex items-center gap-2 text-sm text-[#8A8F98]">
                   <Check className="w-4 h-4 text-green-400 flex-shrink-0" />
-                  <span>Macros & Calorias ativado</span>
+                  <span>{t("ready.macrosEnabled")}</span>
                 </div>
               )}
               {mealPlanEnabled && (
                 <div className="flex items-center gap-2 text-sm text-[#8A8F98]">
                   <Check className="w-4 h-4 text-green-400 flex-shrink-0" />
-                  <span>Plano Alimentar ativado</span>
+                  <span>{t("ready.mealPlanEnabled")}</span>
                 </div>
               )}
               {openFinanceEnabled && (
                 <div className="flex items-center gap-2 text-sm text-[#8A8F98]">
                   <Check className="w-4 h-4 text-green-400 flex-shrink-0" />
-                  <span>Open Finance ativado</span>
+                  <span>{t("ready.openFinanceEnabled")}</span>
                 </div>
               )}
               {!macrosEnabled && !mealPlanEnabled && !openFinanceEnabled && (
                 <div className="flex items-center gap-2 text-sm text-[#8A8F98]">
                   <Check className="w-4 h-4 text-green-400 flex-shrink-0" />
-                  <span>Configuração básica — ative mais recursos nas Configurações</span>
+                  <span>{t("ready.basicSetup")}</span>
                 </div>
               )}
             </div>
 
             <div className="flex gap-3">
               <Button variant="outline" onClick={handleBack} className="flex-1 gap-2">
-                <ChevronLeft className="w-4 h-4" /> Voltar
+                <ChevronLeft className="w-4 h-4" /> {tCommon("back")}
               </Button>
               <Button
                 onClick={handleComplete}
@@ -352,10 +353,10 @@ export default function OnboardingClient({ userName }: OnboardingClientProps) {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    Salvando...
+                    {tCommon("saving")}
                   </>
                 ) : (
-                  <>Ir para o Dashboard <ChevronRight className="w-4 h-4" /></>
+                  <>{t("ready.goToDashboard")} <ChevronRight className="w-4 h-4" /></>
                 )}
               </Button>
             </div>

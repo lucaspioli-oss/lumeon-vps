@@ -10,18 +10,41 @@ const monthString = z
 
 const cuid = z.string().min(1, "ID inválido");
 
-export const transactionTypeSchema = z.enum(["income", "expense"]);
+export const transactionTypeSchema = z.enum(["income", "expense", "transfer"]);
 
-export const transactionCreateSchema = z.object({
-  type: transactionTypeSchema,
-  amount: z.coerce.number().positive("Valor deve ser positivo").max(99_999_999),
-  date: dateString.optional(),
-  note: z.string().max(500).optional().nullable(),
-  categoryId: cuid,
-  currency: z.string().length(3).default("BRL").optional(),
-  source: z.enum(["manual", "whatsapp", "import", "recurring"]).default("manual").optional(),
-  sourceRef: z.string().max(200).optional().nullable(),
-});
+export const transactionCreateSchema = z
+  .object({
+    type: transactionTypeSchema,
+    amount: z.coerce.number().positive("Valor deve ser positivo").max(99_999_999),
+    date: dateString.optional(),
+    note: z.string().max(500).optional().nullable(),
+    categoryId: cuid.optional(), // opcional para transfer (sistema usa "Transferência")
+    currency: z.string().length(3).default("BRL").optional(),
+    source: z.enum(["manual", "whatsapp", "import", "recurring"]).default("manual").optional(),
+    sourceRef: z.string().max(200).optional().nullable(),
+    bankAccountId: cuid.optional().nullable(),    // origem (transfer) ou conta única
+    toBankAccountId: cuid.optional().nullable(),  // só transfer
+    creditCardId: cuid.optional().nullable(),
+    categoryHint: z.string().min(2).max(30).optional(), // se preenchido, sistema cria/resolve categoria
+  })
+  .superRefine((d, ctx) => {
+    if (d.type === "transfer") {
+      if (!d.bankAccountId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["bankAccountId"], message: "Transferência requer conta de origem" });
+      }
+      if (!d.toBankAccountId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["toBankAccountId"], message: "Transferência requer conta de destino" });
+      }
+      if (d.bankAccountId && d.toBankAccountId && d.bankAccountId === d.toBankAccountId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["toBankAccountId"], message: "Origem e destino não podem ser iguais" });
+      }
+    } else {
+      // income/expense exigem categoryId OU categoryHint
+      if (!d.categoryId && !d.categoryHint) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["categoryId"], message: "Categoria é obrigatória" });
+      }
+    }
+  });
 
 export const transactionUpdateSchema = z.object({
   type: transactionTypeSchema.optional(),
@@ -29,18 +52,67 @@ export const transactionUpdateSchema = z.object({
   date: dateString.optional(),
   note: z.string().max(500).optional().nullable(),
   categoryId: cuid.optional(),
+  bankAccountId: cuid.optional().nullable(),
+  toBankAccountId: cuid.optional().nullable(),
+  creditCardId: cuid.optional().nullable(),
 });
 
-export const recurringCreateSchema = z.object({
-  type: transactionTypeSchema,
-  amount: z.coerce.number().positive().max(99_999_999),
+export const recurringFrequencySchema = z.enum([
+  "daily",
+  "weekly",
+  "biweekly",
+  "monthly",
+  "quarterly",
+  "yearly",
+]);
+
+export const recurringCreateSchema = z
+  .object({
+    type: transactionTypeSchema,
+    amount: z.coerce.number().positive().max(99_999_999),
+    note: z.string().max(500).optional().nullable(),
+    dayOfMonth: z.coerce.number().int().min(1).max(31),
+    categoryId: cuid,
+    active: z.boolean().optional().default(true),
+    frequency: recurringFrequencySchema.optional().default("monthly"),
+    weekDay: z.coerce.number().int().min(0).max(6).optional().nullable(),
+    monthWeek: z.coerce.number().int().min(-1).max(5).optional().nullable(),
+    startDate: dateString.optional().nullable(),
+    endDate: dateString.optional().nullable(),
+  })
+  .superRefine((d, ctx) => {
+    // weekly/biweekly exigem weekDay
+    if ((d.frequency === "weekly" || d.frequency === "biweekly") && (d.weekDay === null || d.weekDay === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weekDay"],
+        message: "Frequência semanal exige weekDay (0-6)",
+      });
+    }
+    // endDate >= startDate quando ambos presentes
+    if (d.startDate && d.endDate && d.endDate < d.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "endDate deve ser igual ou posterior ao startDate",
+      });
+    }
+  });
+
+// .partial() não funciona em ZodEffects; expomos a versão "loose" para PUT.
+export const recurringUpdateSchema = z.object({
+  type: transactionTypeSchema.optional(),
+  amount: z.coerce.number().positive().max(99_999_999).optional(),
   note: z.string().max(500).optional().nullable(),
-  dayOfMonth: z.coerce.number().int().min(1).max(31),
-  categoryId: cuid,
-  active: z.boolean().optional().default(true),
+  dayOfMonth: z.coerce.number().int().min(1).max(31).optional(),
+  categoryId: cuid.optional(),
+  active: z.boolean().optional(),
+  frequency: recurringFrequencySchema.optional(),
+  weekDay: z.coerce.number().int().min(0).max(6).optional().nullable(),
+  monthWeek: z.coerce.number().int().min(-1).max(5).optional().nullable(),
+  startDate: dateString.optional().nullable(),
+  endDate: dateString.optional().nullable(),
 });
-
-export const recurringUpdateSchema = recurringCreateSchema.partial();
 
 export const summaryQuerySchema = z.object({
   period: z

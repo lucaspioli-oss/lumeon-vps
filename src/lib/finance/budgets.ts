@@ -36,21 +36,33 @@ export interface BudgetWithProgress {
 function resolvePeriodRange(
   period: string,
   monthYear: string,
+  vigencia?: { startMonth: string; endMonth: string | null },
 ): { start: string; end: string } {
   const [y, m] = monthYear.split("-").map(Number);
   if (period === "yearly") {
-    return {
-      start: `${y}-01-01`,
-      end: `${y}-12-31`,
-    };
+    let start = `${y}-01-01`;
+    let end = `${y}-12-31`;
+    // Clampa à vigência: não soma meses fora do período de validade do orçamento.
+    if (vigencia?.startMonth && vigencia.startMonth >= `${y}-01` && vigencia.startMonth <= `${y}-12`) {
+      start = `${vigencia.startMonth}-01`;
+    }
+    if (vigencia?.endMonth && vigencia.endMonth >= `${y}-01` && vigencia.endMonth <= `${y}-12`) {
+      const [ey, em] = vigencia.endMonth.split("-").map(Number);
+      const lastDay = new Date(ey, em, 0).getDate();
+      end = `${vigencia.endMonth}-${String(lastDay).padStart(2, "0")}`;
+    }
+    return { start, end };
   }
   if (period === "weekly") {
-    // Para semanal, pegamos a semana corrente do mês de referência (segunda a domingo).
-    const today = new Date();
-    const dow = today.getDay();
+    // Mês corrente → semana atual; outro mês → semana do último dia daquele mês,
+    // para o gasto semanal ficar coerente com o mês que está sendo visualizado.
+    const now = new Date();
+    const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const ref = monthYear === currentYM ? now : new Date(y, m, 0);
+    const dow = ref.getDay();
     const offsetToMonday = dow === 0 ? -6 : 1 - dow;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() + offsetToMonday);
+    const monday = new Date(ref);
+    monday.setDate(ref.getDate() + offsetToMonday);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
     const fmt = (d: Date) =>
@@ -96,6 +108,8 @@ async function sumExpensesInRange(
       type: "expense",
       date: { gte: start, lte: end },
       ...(categoryId ? { categoryId } : {}),
+      // Ajustes manuais de saldo não são gasto real — fora do orçamento.
+      NOT: { sourceRef: "balance-adjustment" },
     },
     select: { amount: true },
   });
@@ -140,7 +154,10 @@ export async function listBudgetsWithProgress(
 
   const results: BudgetWithProgress[] = [];
   for (const budget of visible) {
-    const { start, end } = resolvePeriodRange(budget.period, monthYear);
+    const { start, end } = resolvePeriodRange(budget.period, monthYear, {
+      startMonth: budget.startMonth,
+      endMonth: budget.endMonth,
+    });
     const spent = await sumExpensesInRange(userId, start, end, budget.categoryId);
     const remaining = budget.amount - spent;
     const percentage = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
@@ -182,7 +199,10 @@ export async function computeBudgetSpent(
   });
   if (!budget) return 0;
   if (!isActiveForMonth(budget, monthYear)) return 0;
-  const { start, end } = resolvePeriodRange(budget.period, monthYear);
+  const { start, end } = resolvePeriodRange(budget.period, monthYear, {
+    startMonth: budget.startMonth,
+    endMonth: budget.endMonth,
+  });
   return sumExpensesInRange(budget.userId, start, end, budget.categoryId);
 }
 

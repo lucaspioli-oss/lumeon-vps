@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,16 +26,19 @@ interface BankConnectionCardProps {
 
 const STATUS_CONFIG: Record<
   string,
-  { label: string; variant: "success" | "warning" | "danger" | "info" | "default" }
+  { labelKey: string; variant: "success" | "warning" | "danger" | "info" | "default" }
 > = {
-  CONNECTED: { label: "Conectado", variant: "success" },
-  UPDATING: { label: "Atualizando", variant: "warning" },
-  CONNECTING: { label: "Conectando", variant: "info" },
-  ERROR: { label: "Erro", variant: "danger" },
-  DISCONNECTED: { label: "Desconectado", variant: "default" },
+  CONNECTED: { labelKey: "bankConnection.statusConnected", variant: "success" },
+  UPDATING: { labelKey: "bankConnection.statusUpdating", variant: "warning" },
+  CONNECTING: { labelKey: "bankConnection.statusConnecting", variant: "info" },
+  ERROR: { labelKey: "bankConnection.statusError", variant: "danger" },
+  DISCONNECTED: { labelKey: "bankConnection.statusDisconnected", variant: "default" },
 };
 
 export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCardProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
+  const intlLocale = useIntlLocale();
   const [syncing, setSyncing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -44,9 +49,9 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
     new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
   const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "Nunca";
+    if (!dateStr) return t("bankConnection.neverSynced");
     const date = new Date(dateStr);
-    return date.toLocaleDateString("pt-BR", {
+    return date.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",
@@ -92,10 +97,10 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
           </div>
           <div className="min-w-0">
             <h4 className="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-              {item.connectorName || "Instituição"}
+              {item.connectorName || t("bankConnection.institution")}
             </h4>
             <div className="flex items-center gap-2 mt-0.5">
-              <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+              <Badge variant={statusInfo.variant}>{t(statusInfo.labelKey)}</Badge>
             </div>
           </div>
         </div>
@@ -104,7 +109,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
             onClick={handleSync}
             disabled={syncing || item.status === "UPDATING"}
             className="p-2 rounded-lg hover:bg-zinc-800 transition-colors disabled:opacity-50"
-            title="Sincronizar"
+            title={t("bankConnection.sync")}
           >
             <RefreshCw
               className={cn(
@@ -116,7 +121,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
           <button
             onClick={() => setConfirmDelete(true)}
             className="p-2 rounded-lg hover:bg-red-900/30 transition-colors"
-            title="Desconectar"
+            title={t("bankConnection.disconnect")}
           >
             <Trash2 className="w-4 h-4 text-zinc-500 hover:text-red-400" />
           </button>
@@ -147,11 +152,11 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
                 <>
                   <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{bankAccounts[0].name}</p>
                   <p className="text-xs text-zinc-500">
-                    {bankAccounts[0].subtype === "SAVINGS_ACCOUNT" ? "Poupança" : "Corrente"}
+                    {bankAccounts[0].subtype === "SAVINGS_ACCOUNT" ? t("bankConnection.savings") : t("bankConnection.checking")}
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-zinc-500">Conta bancária não conectada</p>
+                <p className="text-sm text-zinc-500">{t("bankConnection.noBankAccount")}</p>
               )}
             </div>
           </div>
@@ -186,11 +191,11 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
                 <>
                   <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{creditAccounts[0].name}</p>
                   <p className="text-xs text-zinc-500">
-                    Limite: {formatCurrency(creditAccounts[0].creditLimit ?? 0)}
+                    {t("bankConnection.limit", { amount: formatCurrency(creditAccounts[0].creditLimit ?? 0) })}
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-zinc-500">Cartão de crédito ainda não conectado</p>
+                <p className="text-sm text-zinc-500">{t("bankConnection.noCreditCard")}</p>
               )}
             </div>
           </div>
@@ -217,7 +222,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
               <div className="min-w-0">
                 <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{account.name}</p>
                 <p className="text-xs text-zinc-500">
-                  {account.subtype === "SAVINGS_ACCOUNT" ? "Poupança" : "Corrente"}
+                  {account.subtype === "SAVINGS_ACCOUNT" ? t("bankConnection.savings") : t("bankConnection.checking")}
                 </p>
               </div>
             </div>
@@ -243,7 +248,7 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
               <div className="min-w-0">
                 <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">{account.name}</p>
                 <p className="text-xs text-zinc-500">
-                  Limite: {formatCurrency(account.creditLimit ?? 0)}
+                  {t("bankConnection.limit", { amount: formatCurrency(account.creditLimit ?? 0) })}
                 </p>
               </div>
             </div>
@@ -257,14 +262,14 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
       {/* Last sync */}
       <div className="flex items-center gap-1.5 text-xs text-zinc-500">
         <Clock className="w-3 h-3" />
-        <span>Última sincronização: {formatDate(item.lastSyncAt)}</span>
+        <span>{t("bankConnection.lastSync", { date: formatDate(item.lastSyncAt) })}</span>
       </div>
 
       {/* Delete confirmation */}
       {confirmDelete && (
         <div className="mt-3 p-3 rounded-lg bg-red-900/20 border border-red-800/50">
           <p className="text-sm text-red-300 mb-2">
-            Desconectar {item.connectorName || "este banco"}? Todas as transações importadas serão removidas.
+            {t("bankConnection.deleteConfirm", { bank: item.connectorName || t("bankConnection.thisBank") })}
           </p>
           <div className="flex gap-2">
             <button
@@ -272,13 +277,13 @@ export function BankConnectionCard({ item, onSync, onDelete }: BankConnectionCar
               disabled={deleting}
               className="px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
             >
-              {deleting ? "Removendo..." : "Confirmar"}
+              {deleting ? t("bankConnection.removing") : t("bankConnection.confirm")}
             </button>
             <button
               onClick={() => setConfirmDelete(false)}
               className="px-3 py-1.5 text-sm rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition-colors"
             >
-              Cancelar
+              {tc("cancel")}
             </button>
           </div>
         </div>

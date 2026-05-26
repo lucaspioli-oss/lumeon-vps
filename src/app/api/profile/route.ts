@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { compare, hash } from "bcryptjs";
 import { checkBadges } from "@/lib/badges";
 import { usernameSchema, isUsernameReserved } from "@/lib/validations/social";
+import { getEffectivePlan } from "@/lib/plan/effective-plan";
 
 export async function GET() {
   const session = await auth();
@@ -13,14 +14,32 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, email: true, image: true, username: true, profilePublic: true, plan: true, planStatus: true, planExpiresAt: true, canceledRenewal: true },
+    select: {
+      name: true, email: true, image: true, username: true, profilePublic: true,
+      canceledRenewal: true,
+      plan: true, planStatus: true, planExpiresAt: true,
+      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true,
+    },
   });
 
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  return NextResponse.json(user);
+  const effective = getEffectivePlan(user);
+
+  return NextResponse.json({
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    username: user.username,
+    profilePublic: user.profilePublic,
+    canceledRenewal: user.canceledRenewal,
+    plan: effective.plan,
+    planStatus: effective.status,
+    planExpiresAt: effective.expiresAt,
+    subscriptionSource: effective.source,
+  });
 }
 
 export async function PATCH(request: Request) {

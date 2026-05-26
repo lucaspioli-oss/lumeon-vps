@@ -13,6 +13,7 @@ import {
   Square,
   ArrowLeftRight,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { WorkoutSetRow } from "./workout-set-row";
 import { RestTimer } from "./rest-timer";
@@ -37,6 +38,7 @@ interface ActiveWorkoutProps {
   sessionId: string;
   templateId?: string;
   templateName?: string;
+  startedAt: string;
   exercises: ActiveWorkoutExercise[];
   onFinish: (summary: {
     xp: number;
@@ -65,10 +67,13 @@ export function ActiveWorkout({
   sessionId,
   templateId,
   templateName,
+  startedAt,
   exercises,
   onFinish,
   onAbandon,
 }: ActiveWorkoutProps) {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
   // Sets state: keyed by workoutExerciseId
   const [setsMap, setSetsMap] = useState<Map<string, LocalSet[]>>(() => {
     const map = new Map<string, LocalSet[]>();
@@ -109,14 +114,34 @@ export function ActiveWorkout({
 
   const elapsedRef = useRef(0);
   const touchStartX = useRef(0);
+  const startedAtMs = useRef(new Date(startedAt).getTime());
 
-  // Elapsed time counter
   useEffect(() => {
-    const interval = setInterval(() => {
-      elapsedRef.current += 1;
-      setElapsed(elapsedRef.current);
-    }, 1000);
-    return () => clearInterval(interval);
+    startedAtMs.current = new Date(startedAt).getTime();
+  }, [startedAt]);
+
+  // Elapsed time — derived from wall-clock so it stays correct across tab throttling,
+  // screen lock, and device sleep (setInterval gets paused/throttled in background).
+  useEffect(() => {
+    const tick = () => {
+      const sec = Math.max(0, Math.floor((Date.now() - startedAtMs.current) / 1000));
+      elapsedRef.current = sec;
+      setElapsed(sec);
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("pageshow", tick);
+    };
   }, []);
 
   // Fetch PRs for all exercises
@@ -350,13 +375,13 @@ export function ActiveWorkout({
             </button>
             <div>
               <h2 className="text-sm font-bold text-zinc-100">
-                {templateName || "Treino Livre"}
+                {templateName || t("freeWorkout")}
               </h2>
               <div className="flex items-center gap-2 text-xs text-zinc-500">
                 <Clock className="w-3 h-3" />
                 <span className="tabular-nums">{formatElapsed(elapsed)}</span>
                 <span>|</span>
-                <span>{totalCompletedSets} séries</span>
+                <span>{t("activeWorkout.setsCount", { count: totalCompletedSets })}</span>
               </div>
             </div>
           </div>
@@ -420,8 +445,9 @@ export function ActiveWorkout({
                             {exercise.exerciseName}
                           </span>
                           <span className="text-[10px] font-semibold text-primary-400 bg-primary-500/10 border border-primary-500/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                            {MUSCLE_GROUP_LABELS[exercise.muscleGroup] ||
-                              exercise.muscleGroup}
+                            {MUSCLE_GROUP_LABELS[exercise.muscleGroup]
+                              ? t(`muscleGroups.${exercise.muscleGroup}`)
+                              : exercise.muscleGroup}
                           </span>
                         </div>
                         <span className="text-xs text-zinc-500">
@@ -440,7 +466,7 @@ export function ActiveWorkout({
                         setSwapExercise(exercise);
                       }}
                       className="p-1.5 rounded-lg text-zinc-600 hover:text-primary-400 hover:bg-zinc-800 transition-colors flex-shrink-0"
-                      title="Substituir exercício"
+                      title={t("activeWorkout.swapTitle")}
                     >
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                     </button>
@@ -451,10 +477,10 @@ export function ActiveWorkout({
                     <div className="px-3 pb-3 space-y-1">
                       {/* Column headers */}
                       <div className="flex items-center gap-2 px-2 py-1 text-[10px] font-bold text-zinc-600 uppercase">
-                        <span className="w-8 text-center">Série</span>
-                        <span className="w-16 text-center">Anterior</span>
-                        <span className="w-16 text-center">Reps</span>
-                        <span className="w-[4.5rem] text-center">Peso</span>
+                        <span className="w-8 text-center">{t("activeWorkout.colSet")}</span>
+                        <span className="w-16 text-center">{t("activeWorkout.colPrevious")}</span>
+                        <span className="w-16 text-center">{t("activeWorkout.colReps")}</span>
+                        <span className="w-[4.5rem] text-center">{t("activeWorkout.colWeight")}</span>
                         <span className="w-9" />
                       </div>
 
@@ -493,7 +519,7 @@ export function ActiveWorkout({
                         className="w-full flex items-center justify-center gap-1 py-2 text-xs font-medium text-zinc-500 hover:text-primary-400 transition-colors"
                       >
                         <Plus className="w-3 h-3" />
-                        Adicionar Série
+                        {t("activeWorkout.addSet")}
                       </button>
 
                       {/* Notes */}
@@ -533,8 +559,9 @@ export function ActiveWorkout({
                 {focusExercise.exerciseName}
               </h3>
               <span className="text-xs font-semibold text-primary-400 bg-primary-500/10 border border-primary-500/20 px-2 py-0.5 rounded-full">
-                {MUSCLE_GROUP_LABELS[focusExercise.muscleGroup] ||
-                  focusExercise.muscleGroup}
+                {MUSCLE_GROUP_LABELS[focusExercise.muscleGroup]
+                  ? t(`muscleGroups.${focusExercise.muscleGroup}`)
+                  : focusExercise.muscleGroup}
               </span>
 
               {/* History button */}
@@ -546,7 +573,7 @@ export function ActiveWorkout({
                 className="ml-3 text-xs text-zinc-500 hover:text-zinc-300 transition-colors underline"
               >
                 <Clock className="w-3 h-3 inline mr-1" />
-                Histórico
+                {t("activeWorkout.history")}
               </button>
 
               {/* Swap button */}
@@ -555,7 +582,7 @@ export function ActiveWorkout({
                 className="ml-3 text-xs text-zinc-500 hover:text-primary-400 transition-colors underline"
               >
                 <ArrowLeftRight className="w-3 h-3 inline mr-1" />
-                Substituir
+                {t("activeWorkout.swap")}
               </button>
 
               {focusExercise.notes && (
@@ -569,10 +596,10 @@ export function ActiveWorkout({
             <div className="bg-surface-card rounded-xl border border-zinc-800 p-3 space-y-1">
               {/* Column headers */}
               <div className="flex items-center gap-2 px-2 py-1 text-[10px] font-bold text-zinc-600 uppercase">
-                <span className="w-8 text-center">Série</span>
-                <span className="w-16 text-center">Anterior</span>
-                <span className="w-16 text-center">Reps</span>
-                <span className="w-[4.5rem] text-center">Peso</span>
+                <span className="w-8 text-center">{t("activeWorkout.colSet")}</span>
+                <span className="w-16 text-center">{t("activeWorkout.colPrevious")}</span>
+                <span className="w-16 text-center">{t("activeWorkout.colReps")}</span>
+                <span className="w-[4.5rem] text-center">{t("activeWorkout.colWeight")}</span>
                 <span className="w-9" />
               </div>
 
@@ -610,7 +637,7 @@ export function ActiveWorkout({
                 className="w-full flex items-center justify-center gap-1 py-2 text-xs font-medium text-zinc-500 hover:text-primary-400 transition-colors"
               >
                 <Plus className="w-3 h-3" />
-                Adicionar Série
+                {t("activeWorkout.addSet")}
               </button>
             </div>
 
@@ -629,7 +656,7 @@ export function ActiveWorkout({
                 )}
               >
                 <ChevronLeft className="w-4 h-4" />
-                Anterior
+                {tCommon("previous")}
               </button>
 
               <span className="text-xs text-zinc-500">
@@ -650,7 +677,7 @@ export function ActiveWorkout({
                     : "text-zinc-300 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98]"
                 )}
               >
-                Próximo
+                {tCommon("next")}
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -677,7 +704,7 @@ export function ActiveWorkout({
               "disabled:opacity-50 disabled:cursor-not-allowed"
             )}
           >
-            {finishing ? "Finalizando..." : "Finalizar Treino"}
+            {finishing ? t("activeWorkout.finishing") : t("activeWorkout.finish")}
           </button>
         </div>
       </div>
@@ -720,23 +747,23 @@ export function ActiveWorkout({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-card rounded-2xl p-6 w-full max-w-sm border border-zinc-800">
             <h3 className="text-lg font-bold text-zinc-100 mb-2">
-              Abandonar treino?
+              {t("activeWorkout.abandonTitle")}
             </h3>
             <p className="text-sm text-zinc-400 mb-6">
-              Seu progresso nesta sessão será perdido. Tem certeza?
+              {t("activeWorkout.abandonBody")}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowAbandonConfirm(false)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition-colors"
               >
-                Continuar
+                {tCommon("continue")}
               </button>
               <button
                 onClick={handleAbandon}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
               >
-                Abandonar
+                {t("activeWorkout.abandon")}
               </button>
             </div>
           </div>

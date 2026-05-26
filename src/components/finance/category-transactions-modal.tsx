@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import {
   X,
@@ -47,6 +48,7 @@ interface CategoryTransactionsModalProps {
   period: string;
   startDate?: string;
   endDate?: string;
+  txType?: "income" | "expense";
 }
 
 const formatCurrency = (v: number) =>
@@ -69,7 +71,10 @@ export function CategoryTransactionsModal({
   period,
   startDate,
   endDate,
+  txType,
 }: CategoryTransactionsModalProps) {
+  const tt = useTranslations("finance");
+  const tc = useTranslations("common");
   const [transactions, setTransactions] = useState<CategoryTransaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,6 +91,7 @@ export function CategoryTransactionsModal({
       if (period === "custom" && startDate) params.set("startDate", startDate);
       if (period === "custom" && endDate) params.set("endDate", endDate);
       if (groupId) params.set("groupId", groupId);
+      if (txType) params.set("txType", txType);
       const [txRes, catRes] = await Promise.all([
         fetch(`/api/finance/category-transactions?${params}`),
         fetch("/api/categories"),
@@ -101,7 +107,7 @@ export function CategoryTransactionsModal({
     } finally {
       setLoading(false);
     }
-  }, [categoryName, groupId, period, month, startDate, endDate]);
+  }, [categoryName, groupId, period, month, startDate, endDate, txType]);
 
   useEffect(() => {
     if (isOpen) loadData();
@@ -187,8 +193,8 @@ export function CategoryTransactionsModal({
             <div className="min-w-0">
               <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100 truncate">{categoryName}</h2>
               <p className="text-xs text-zinc-500">
-                {transactions.length} transaç{transactions.length === 1 ? "ão" : "ões"}
-                {pluggyCount > 0 && ` · ${manualCount} manual · ${pluggyCount} banco`}
+                {tt("categoryTransactions.count", { count: transactions.length })}
+                {pluggyCount > 0 && ` ${tt("categoryTransactions.sourceCount", { manual: manualCount, pluggy: pluggyCount })}`}
               </p>
             </div>
           </div>
@@ -203,7 +209,7 @@ export function CategoryTransactionsModal({
         {/* Total */}
         <div className="px-5 py-3 border-b border-zinc-800 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-zinc-400">Total no período</span>
+            <span className="text-sm text-zinc-400">{tt("categoryTransactions.totalPeriod")}</span>
             <span className={`text-lg font-bold ${total > 0 ? "text-red-400" : "text-green-400"}`}>{formatCurrency(Math.abs(total))}</span>
           </div>
         </div>
@@ -219,7 +225,7 @@ export function CategoryTransactionsModal({
           ) : transactions.length === 0 ? (
             <div className="text-center py-12">
               <Receipt className="w-10 h-10 text-zinc-700 mx-auto mb-2" />
-              <p className="text-sm text-zinc-500">Nenhuma transação nesta categoria</p>
+              <p className="text-sm text-zinc-500">{tt("categoryTransactions.empty")}</p>
             </div>
           ) : (
             <div className="space-y-1">

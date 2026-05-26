@@ -1,0 +1,73 @@
+{
+  "errorAlert": {
+    "defaultMessage": "Falha ao carregar dados",
+    "retry": "Tentar novamente"
+  },
+  "aiInsight": {
+    "insufficientData": "Dados insuficientes.",
+    "rateLimited": "Limite atingido este mês.",
+    "generateError": "Erro ao gerar análise.",
+    "connectionError": "Erro de conexão.",
+    "refresh": "Atualizar análise",
+    "viewFull": "Ver análise completa",
+    "subtitle": "Análise inteligente dos seus dados com IA",
+    "remaining": " ({remaining}/{limit} restantes este mês)",
+    "analyzing": "Analisando...",
+    "generate": "Gerar Insights com IA"
+  },
+  "upgradeConfirm": {
+    "title": "Confirmar troca de plano",
+    "subtitle": "Revise os detalhes antes de confirmar.",
+    "current": "Atual",
+    "new": "Novo",
+    "willBeCharged": "Você será cobrado",
+    "chargeDate": "Data da cobrança",
+    "autoChargeOn": "Cobrança automática no {card}",
+    "registeredCard": "cartão cadastrado",
+    "cardFormat": "{brand} final {last4}",
+    "warning": "Você pode cancelar este agendamento a qualquer momento antes da renovação no menu do seu perfil. Te avisaremos por WhatsApp 48h antes da cobrança.",
+    "confirmCheckbox": "Entendi que serei cobrado <strong>{price}</strong> em <strong>{date}</strong> no meu cartão cadastrado.",
+    "scheduling": "Agendando...",
+    "confirmUpgrade": "Confirmar upgrade",
+    "cancel": "Cancelar",
+    "planMonthly": "Mensal",
+    "planQuarterly": "Trimestral",
+    "planAnnual": "Anual",
+    "intervalMonthly": "por mês",
+    "intervalQuarterly": "a cada 3 meses",
+    "intervalAnnual": "por ano"
+  },
+  "badgeUnlock": {
+    "title": "Conquista Desbloqueada!",
+    "continue": "Continuar"
+  },
+  "levelUp": {
+    "title": "Level Up!",
+    "newTitleUnlocked": "Novo título desbloqueado:",
+    "message": "Você está evoluindo! Continue sua jornada rumo à grandeza.",
+    "continueJourney": "Continuar Jornada"
+  },
+  "checkInPrompt": {
+    "title": "Check-in Necessário",
+    "message": "Você ainda não iniciou sua missão de hoje. Faça o check-in para começar a registrar seus hábitos e tarefas.",
+    "startMission": "Iniciar Missão",
+    "notNow": "Agora não"
+  },
+  "missionCard": {
+    "titlePending": "Bora pra mais um dia?",
+    "titleActive": "Seu dia está ativo",
+    "titleCompleted": "Dia concluído!",
+    "streak": "Sequência",
+    "todayProgress": "Progresso de hoje",
+    "habitsProgress": "{completed} de {total} hábitos",
+    "allHabitsDone": "Todos os hábitos completados! 🎉",
+    "dayDone": "Dia concluído!",
+    "youRocked": "Você arrasou hoje! 🚀",
+    "readyToStart": "Pronto para começar?",
+    "habitsWaiting": "{count, plural, one {# hábito aguardando você hoje} other {# hábitos aguardando você hoje}}",
+    "startDay": "Iniciar o dia",
+    "finishDay": "Finalizar o dia",
+    "cancelCheckIn": "Cancelar Check-in",
+    "notFinishedYet": "Ainda não terminei o dia"
+  }
+}

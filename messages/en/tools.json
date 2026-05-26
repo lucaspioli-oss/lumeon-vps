@@ -1,0 +1,45 @@
+{
+  "title": "Tools",
+  "mode": {
+    "pomodoro": "Pomodoro",
+    "stopwatch": "Timer"
+  },
+  "pomodoro": {
+    "phase": {
+      "work": "FOCUS",
+      "shortBreak": "SHORT BREAK",
+      "longBreak": "LONG BREAK"
+    },
+    "reset": "Reset",
+    "skip": "Skip phase",
+    "completedToday": "{count, plural, one {# pomodoro completed today} other {# pomodoros completed today}}",
+    "settings": "Settings",
+    "minutes": "min",
+    "setting": {
+      "work": "Focus",
+      "shortBreak": "Short break",
+      "longBreak": "Long break",
+      "cycles": "Cycles"
+    }
+  },
+  "work": {
+    "mode": {
+      "work": "WORK",
+      "rest": "BREAK",
+      "idle": "TIMER"
+    },
+    "fullHours": "{count, plural, one {# h done} other {# h done}}",
+    "restLabel": "Break: {duration}",
+    "workLabel": "Work: {duration}",
+    "endShift": "End shift",
+    "endShiftConfirm": "Click again to confirm",
+    "endShiftConfirmText": "Click again to end the shift",
+    "history": "Shift history",
+    "noSessions": "No shifts recorded",
+    "sessionsCount": "{count, plural, one {# shift} other {# shifts}}",
+    "deleteSession": "Delete shift",
+    "deleteConfirm": "Click again to confirm",
+    "dateToday": "Today",
+    "dateYesterday": "Yesterday"
+  }
+}

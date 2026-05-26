@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Flame, Trophy } from "lucide-react";
 import { format, subDays, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 
 interface MiniStreakHeatmapProps {
   streak: number;
@@ -12,6 +13,8 @@ interface MiniStreakHeatmapProps {
 }
 
 export function MiniStreakHeatmap({ streak, bestStreak }: MiniStreakHeatmapProps) {
+  const t = useTranslations("dashboard");
+  const dfLocale = useDateLocale();
   const [completionDays, setCompletionDays] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
@@ -64,11 +67,11 @@ export function MiniStreakHeatmap({ streak, bestStreak }: MiniStreakHeatmapProps
       const d = subDays(today, i);
       result.push({
         date: format(d, "yyyy-MM-dd"),
-        label: format(d, "d MMM", { locale: ptBR }),
+        label: format(d, "d MMM", { locale: dfLocale }),
       });
     }
     return result;
-  }, []);
+  }, [dfLocale]);
 
   // Week labels for axis
   const weekLabels = useMemo(() => {
@@ -102,7 +105,7 @@ export function MiniStreakHeatmap({ streak, bestStreak }: MiniStreakHeatmapProps
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Flame className="w-5 h-5 text-orange-500" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Mapa de Streak</h3>
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("streakHeatmap.title")}</h3>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
@@ -139,11 +142,11 @@ export function MiniStreakHeatmap({ streak, bestStreak }: MiniStreakHeatmapProps
 
       {/* Legend */}
       <div className="flex items-center justify-end gap-2 mt-2">
-        <span className="text-[10px] text-zinc-500 dark:text-zinc-500">Menos</span>
+        <span className="text-[10px] text-zinc-500 dark:text-zinc-500">{t("streakHeatmap.less")}</span>
         <div className="w-3 h-3 rounded-sm bg-zinc-200 dark:bg-zinc-800" />
         <div className="w-3 h-3 rounded-sm bg-green-500/50" />
         <div className="w-3 h-3 rounded-sm bg-green-500" />
-        <span className="text-[10px] text-zinc-500 dark:text-zinc-500">Mais</span>
+        <span className="text-[10px] text-zinc-500 dark:text-zinc-500">{t("streakHeatmap.more")}</span>
       </div>
     </Card>
   );

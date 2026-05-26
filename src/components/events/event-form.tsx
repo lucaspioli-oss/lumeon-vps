@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, Repeat, Trash2, ExternalLink, Copy } from "lucide-react";
@@ -22,15 +23,28 @@ interface EventFormProps {
 type RecurrenceScope = "single" | "following" | "all";
 
 const RECURRENCE_OPTIONS = [
-  { value: "", label: "Nenhuma" },
-  { value: "daily", label: "Diário" },
-  { value: "weekly", label: "Semanal" },
-  { value: "biweekly", label: "Quinzenal (15 em 15 dias)" },
-  { value: "monthly", label: "Mensal" },
-  { value: "yearly", label: "Anual" },
+  { value: "", key: "none" },
+  { value: "daily", key: "daily" },
+  { value: "weekly", key: "weekly" },
+  { value: "biweekly", key: "biweekly" },
+  { value: "monthly", key: "monthly" },
+  { value: "yearly", key: "yearly" },
 ] as const;
 
+// Maps EVENT_COLORS hex values to translation keys (labels come from constants in pt-BR)
+const COLOR_LABEL_KEYS: Record<string, string> = {
+  "#3B82F6": "blue",
+  "#8B5CF6": "violet",
+  "#EC4899": "pink",
+  "#10B981": "emerald",
+  "#F59E0B": "amber",
+  "#EF4444": "red",
+  "#06B6D4": "cyan",
+};
+
 export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDate, defaultTime, duplicatingFrom }: EventFormProps) {
+  const t = useTranslations("agenda");
+  const tCommon = useTranslations("common");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -207,12 +221,12 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
         handleClose();
       } else {
         const data = await res.json().catch(() => ({}));
-        setDeleteError(data.error || "Erro ao excluir evento");
+        setDeleteError(data.error || t("form.deleteError"));
         setShowScopeDialog("delete");
       }
     } catch (error) {
       console.error("Error deleting event:", error);
-      setDeleteError("Erro ao excluir evento");
+      setDeleteError(t("form.deleteError"));
       setShowScopeDialog("delete");
     } finally {
       setLoading(false);
@@ -242,12 +256,12 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
         handleClose();
       } else {
         const data = await res.json().catch(() => ({}));
-        setDeleteError(data.error || "Erro ao excluir evento");
+        setDeleteError(data.error || t("form.deleteError"));
         setShowDeleteConfirm(false);
       }
     } catch (error) {
       console.error("Error deleting event:", error);
-      setDeleteError("Erro ao excluir evento");
+      setDeleteError(t("form.deleteError"));
       setShowDeleteConfirm(false);
     } finally {
       setLoading(false);
@@ -298,10 +312,10 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
         {showScopeDialog && (
           <div className="mb-6">
             <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1">
-              {showScopeDialog === "edit" ? "Editar evento recorrente" : "Excluir evento recorrente"}
+              {showScopeDialog === "edit" ? t("scope.editTitle") : t("scope.deleteTitle")}
             </h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
-              Este evento faz parte de uma série. O que deseja fazer?
+              {t("scope.prompt")}
             </p>
             <div className="flex flex-col gap-2">
               <button
@@ -309,32 +323,32 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                 disabled={loading}
                 className="w-full py-3 px-4 rounded-xl text-left text-sm font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-50"
               >
-                Este evento
+                {t("scope.single")}
               </button>
               <button
                 onClick={() => showScopeDialog === "edit" ? executeEdit("following") : executeDelete("following")}
                 disabled={loading}
                 className="w-full py-3 px-4 rounded-xl text-left text-sm font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-50"
               >
-                Este e os seguintes
+                {t("scope.following")}
               </button>
               <button
                 onClick={() => showScopeDialog === "edit" ? executeEdit("all") : executeDelete("all")}
                 disabled={loading}
                 className="w-full py-3 px-4 rounded-xl text-left text-sm font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-50"
               >
-                Todos os eventos
+                {t("scope.all")}
               </button>
               <button
                 onClick={() => setShowScopeDialog(null)}
                 disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
               >
-                Cancelar
+                {tCommon("cancel")}
               </button>
             </div>
             {loading && (
-              <p className="text-xs text-zinc-400 text-center mt-3 animate-pulse">Processando...</p>
+              <p className="text-xs text-zinc-400 text-center mt-3 animate-pulse">{t("scope.processing")}</p>
             )}
             {deleteError && (
               <p className="text-xs text-red-400 text-center mt-2">{deleteError}</p>
@@ -347,7 +361,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
           <>
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-                {editingEvent ? "Editar Evento" : duplicatingFrom ? "Duplicar Evento" : "Novo Evento"}
+                {editingEvent ? t("form.editTitle") : duplicatingFrom ? t("form.duplicateTitle") : t("form.newTitle")}
               </h2>
               <button
                 onClick={handleClose}
@@ -361,7 +375,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               <div className="flex items-center gap-2 mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
                 <Repeat className="w-4 h-4 text-amber-500 flex-shrink-0" />
                 <p className="text-xs text-amber-400">
-                  Alterações serão aplicadas a todas as ocorrências deste evento.
+                  {t("form.localRecurringNotice")}
                 </p>
               </div>
             )}
@@ -370,7 +384,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               <div className="flex items-center gap-2 mb-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
                 <Repeat className="w-4 h-4 text-blue-400 flex-shrink-0" />
                 <p className="text-xs text-blue-400">
-                  Evento recorrente do Google Agenda. Ao salvar ou excluir, você poderá escolher o escopo.
+                  {t("form.googleRecurringNotice")}
                 </p>
               </div>
             )}
@@ -379,13 +393,13 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               {/* Title */}
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Título
+                  {t("form.title")}
                 </label>
                 <Input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex: Reunião com equipe, Consulta..."
+                  placeholder={t("form.titlePlaceholder")}
                   required
                 />
               </div>
@@ -393,12 +407,12 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               {/* Description */}
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Descrição
+                  {t("form.description")}
                 </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Detalhes do evento (opcional)"
+                  placeholder={t("form.descriptionPlaceholder")}
                   rows={2}
                   className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-surface-elevated text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                 />
@@ -407,7 +421,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               {/* All day toggle */}
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Dia inteiro
+                  {t("form.allDay")}
                 </label>
                 <button
                   type="button"
@@ -428,7 +442,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               <div className={cn("grid gap-3", allDay ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                    {allDay ? "Data" : "Início"}
+                    {allDay ? t("form.date") : t("form.start")}
                   </label>
                   <input
                     type="date"
@@ -444,7 +458,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                 {!allDay && (
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                      Hora início
+                      {t("form.startTime")}
                     </label>
                     <Input
                       type="time"
@@ -461,7 +475,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                      Fim
+                      {t("form.end")}
                     </label>
                     <input
                       type="date"
@@ -474,7 +488,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                      Hora fim
+                      {t("form.endTime")}
                     </label>
                     <Input
                       type="time"
@@ -489,7 +503,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               {/* Color */}
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Cor
+                  {t("form.color")}
                 </label>
                 <div className="flex gap-2">
                   {EVENT_COLORS.map((c) => (
@@ -502,7 +516,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                         color === c.value ? "ring-2 ring-offset-2 ring-offset-surface-card scale-110" : "hover:scale-105"
                       )}
                       style={{ backgroundColor: c.value, ringColor: c.value }}
-                      title={c.label}
+                      title={COLOR_LABEL_KEYS[c.value] ? t(`colors.${COLOR_LABEL_KEYS[c.value]}`) : c.label}
                     />
                   ))}
                 </div>
@@ -512,7 +526,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
               {!editingEvent?.isGoogleEvent && (
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                    Categoria
+                    {t("form.category")}
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {EVENT_CATEGORIES.map((cat) => (
@@ -527,7 +541,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                             : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
                         )}
                       >
-                        {cat.emoji} {cat.label}
+                        {cat.emoji} {t(`categories.${cat.value}`)}
                       </button>
                     ))}
                   </div>
@@ -540,7 +554,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                       <Repeat className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
-                      Repetir
+                      {t("form.repeat")}
                     </label>
                     <select
                       value={recurrence}
@@ -548,7 +562,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                       className="w-full h-10 px-3 text-sm rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
                     >
                       {RECURRENCE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        <option key={opt.value} value={opt.value}>{t(`recurrence.${opt.key}`)}</option>
                       ))}
                     </select>
                   </div>
@@ -556,18 +570,18 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   {recurrence === "weekly" && (
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Dias da semana
-                        <span className="ml-1 text-xs text-zinc-500 font-normal">(opcional — padrão: mesmo dia do evento)</span>
+                        {t("form.weekdaysLabel")}
+                        <span className="ml-1 text-xs text-zinc-500 font-normal">{t("form.weekdaysHint")}</span>
                       </label>
                       <div className="flex gap-1.5">
                         {[
-                          { d: 0, label: "Dom" },
-                          { d: 1, label: "Seg" },
-                          { d: 2, label: "Ter" },
-                          { d: 3, label: "Qua" },
-                          { d: 4, label: "Qui" },
-                          { d: 5, label: "Sex" },
-                          { d: 6, label: "Sáb" },
+                          { d: 0, label: t("weekdays.sun") },
+                          { d: 1, label: t("weekdays.mon") },
+                          { d: 2, label: t("weekdays.tue") },
+                          { d: 3, label: t("weekdays.wed") },
+                          { d: 4, label: t("weekdays.thu") },
+                          { d: 5, label: t("weekdays.fri") },
+                          { d: 6, label: t("weekdays.sat") },
                         ].map(({ d, label }) => (
                           <button
                             key={d}
@@ -592,7 +606,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   {recurrence && (
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Repetir até
+                        {t("form.repeatUntil")}
                       </label>
                       <input
                         type="date"
@@ -601,7 +615,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                         min={startDate}
                         className="w-full h-10 px-3 text-sm rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
-                      <p className="text-[10px] text-zinc-500 mt-1">Deixe vazio para repetir indefinidamente</p>
+                      <p className="text-[10px] text-zinc-500 mt-1">{t("form.repeatUntilHint")}</p>
                     </div>
                   )}
                 </>
@@ -616,7 +630,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  Abrir no Google Agenda
+                  {t("google.openInGoogle")}
                 </a>
               )}
 
@@ -635,7 +649,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                       disabled={loading}
                       className="flex-shrink-0"
                     >
-                      Confirmar
+                      {t("form.confirm")}
                     </Button>
                   ) : (
                     <>
@@ -643,7 +657,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                         type="button"
                         onClick={() => setShowDeleteConfirm(true)}
                         className="p-2.5 rounded-xl text-red-500 hover:bg-red-500/10 transition-colors flex-shrink-0"
-                        title="Excluir evento"
+                        title={t("form.deleteEvent")}
                       >
                         <Trash2 className="w-5 h-5" />
                       </button>
@@ -652,7 +666,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                         onClick={handleDuplicate}
                         disabled={loading}
                         className="p-2.5 rounded-xl text-zinc-400 hover:text-primary-400 hover:bg-primary-500/10 transition-colors flex-shrink-0"
-                        title="Duplicar evento"
+                        title={t("form.duplicateEvent")}
                       >
                         <Copy className="w-5 h-5" />
                       </button>
@@ -660,7 +674,7 @@ export function EventForm({ isOpen, onClose, onSuccess, editingEvent, defaultDat
                   )
                 )}
                 <Button type="submit" className="w-full" disabled={loading || !title}>
-                  {loading ? "Salvando..." : editingEvent ? "Salvar" : "Criar Evento"}
+                  {loading ? t("form.saving") : editingEvent ? t("form.save") : t("form.createEvent")}
                 </Button>
               </div>
             </form>

@@ -1,0 +1,81 @@
+{
+  "startedAt": "2026-04-30T21:23:15.151Z",
+  "endedAt": "2026-04-30T21:23:18.027Z",
+  "totalCases": 5,
+  "passStrict": 4,
+  "passLoose": 5,
+  "byCategory": {
+    "delete-explicit": {
+      "total": 1,
+      "passStrict": 0,
+      "passLoose": 1
+    },
+    "expense-cat-hint": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "expense-custom-cat": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "income-basic": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    },
+    "expense-basic": {
+      "total": 1,
+      "passStrict": 1,
+      "passLoose": 1
+    }
+  },
+  "byIntent": {
+    "delete_transaction": {
+      "expected": 1,
+      "matched": 1
+    },
+    "expense": {
+      "expected": 3,
+      "matched": 3
+    },
+    "income": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "del-02",
+      "category": "delete-explicit",
+      "input": "apaga a receita de 200",
+      "expected": [
+        {
+          "type": "delete_transaction",
+          "must": {
+            "transactionAmount": 200
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "delete_transaction",
+          "transactionNote": "receita de 200",
+          "transactionAmount": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "delete_transaction.transactionAmount: esperado 200, recebido null"
+      ],
+      "latencyMs": 1512,
+      "promptTokens": 11632,
+      "completionTokens": 32
+    }
+  ],
+  "totalCostCents": 0.5891299999999999,
+  "p50Ms": 1512,
+  "p95Ms": 1821
+}

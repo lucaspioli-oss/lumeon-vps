@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Save, Loader2 } from "lucide-react";
 
@@ -11,6 +12,14 @@ interface Category {
   color: string;
 }
 
+export type RecurringFrequency =
+  | "daily"
+  | "weekly"
+  | "biweekly"
+  | "monthly"
+  | "quarterly"
+  | "yearly";
+
 export interface RecurringFormData {
   id?: string;
   type: "income" | "expense";
@@ -19,7 +28,31 @@ export interface RecurringFormData {
   dayOfMonth: number;
   categoryId: string;
   active: boolean;
+  frequency: RecurringFrequency;
+  weekDay: number | null;
+  monthWeek: number | null;
+  startDate: string | null;
+  endDate: string | null;
 }
+
+const FREQUENCY_KEYS: Record<RecurringFrequency, string> = {
+  daily: "recurringForm.freqDaily",
+  weekly: "recurringForm.freqWeekly",
+  biweekly: "recurringForm.freqBiweekly",
+  monthly: "recurringForm.freqMonthly",
+  quarterly: "recurringForm.freqQuarterly",
+  yearly: "recurringForm.freqYearly",
+};
+
+const WEEKDAY_KEYS = [
+  "recurringForm.weekdays.sunday",
+  "recurringForm.weekdays.monday",
+  "recurringForm.weekdays.tuesday",
+  "recurringForm.weekdays.wednesday",
+  "recurringForm.weekdays.thursday",
+  "recurringForm.weekdays.friday",
+  "recurringForm.weekdays.saturday",
+];
 
 interface RecurringFormModalProps {
   open: boolean;
@@ -36,6 +69,8 @@ export function RecurringFormModal({
   onClose,
   onSaved,
 }: RecurringFormModalProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [form, setForm] = useState<RecurringFormData>({
     type: "expense",
     amount: 0,
@@ -43,6 +78,11 @@ export function RecurringFormModal({
     dayOfMonth: 1,
     categoryId: "",
     active: true,
+    frequency: "monthly",
+    weekDay: null,
+    monthWeek: null,
+    startDate: null,
+    endDate: null,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +97,11 @@ export function RecurringFormModal({
       dayOfMonth: initialData?.dayOfMonth ?? 1,
       categoryId: initialData?.categoryId ?? categories[0]?.id ?? "",
       active: initialData?.active ?? true,
+      frequency: initialData?.frequency ?? "monthly",
+      weekDay: initialData?.weekDay ?? null,
+      monthWeek: initialData?.monthWeek ?? null,
+      startDate: initialData?.startDate ?? null,
+      endDate: initialData?.endDate ?? null,
     });
   }, [open, initialData, categories]);
 
@@ -68,11 +113,19 @@ export function RecurringFormModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (form.amount <= 0) {
-      setError("Informe um valor maior que zero");
+      setError(t("recurringForm.errorAmount"));
       return;
     }
     if (!form.categoryId) {
-      setError("Escolha uma categoria");
+      setError(t("recurringForm.errorCategory"));
+      return;
+    }
+    if ((form.frequency === "weekly" || form.frequency === "biweekly") && form.weekDay === null) {
+      setError(t("recurringForm.errorWeekDay"));
+      return;
+    }
+    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+      setError(t("recurringForm.errorEndDate"));
       return;
     }
     setSaving(true);
@@ -85,6 +138,11 @@ export function RecurringFormModal({
         dayOfMonth: form.dayOfMonth,
         categoryId: form.categoryId,
         active: form.active,
+        frequency: form.frequency,
+        weekDay: form.weekDay,
+        monthWeek: form.monthWeek,
+        startDate: form.startDate,
+        endDate: form.endDate,
         ...(isEdit ? { id: initialData!.id } : {}),
       };
       const res = await fetch("/api/recurring-transactions", {
@@ -94,12 +152,12 @@ export function RecurringFormModal({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Falha ao salvar");
+        throw new Error(json?.error ?? t("recurringForm.errorSave"));
       }
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      setError(err instanceof Error ? err.message : t("recurringForm.errorSave"));
     } finally {
       setSaving(false);
     }
@@ -114,12 +172,12 @@ export function RecurringFormModal({
         />
         <div className="relative flex items-center justify-between border-b border-zinc-800/70 p-4">
           <h2 className="text-base font-semibold text-zinc-100">
-            {isEdit ? "Editar recorrência" : "Nova despesa recorrente"}
+            {isEdit ? t("recurringForm.editTitle") : t("recurringForm.newTitle")}
           </h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200"
-            aria-label="Fechar"
+            aria-label={tc("close")}
           >
             <X size={18} />
           </button>
@@ -136,7 +194,7 @@ export function RecurringFormModal({
                   : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700"
               }`}
             >
-              📤 Despesa fixa
+              {t("recurringForm.fixedExpense")}
             </button>
             <button
               type="button"
@@ -147,14 +205,14 @@ export function RecurringFormModal({
                   : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700"
               }`}
             >
-              📥 Receita fixa
+              {t("recurringForm.fixedIncome")}
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Valor (R$)
+                {t("recurringForm.amount")}
               </label>
               <input
                 type="number"
@@ -170,7 +228,64 @@ export function RecurringFormModal({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Dia do mês
+                {t("recurringForm.frequency")}
+              </label>
+              <select
+                value={form.frequency}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    frequency: e.target.value as RecurringFrequency,
+                    // reset campos não relevantes
+                    weekDay:
+                      e.target.value === "weekly" || e.target.value === "biweekly"
+                        ? form.weekDay ?? new Date().getDay()
+                        : null,
+                  })
+                }
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
+              >
+                {(Object.keys(FREQUENCY_KEYS) as RecurringFrequency[]).map((f) => (
+                  <option key={f} value={f}>
+                    {t(FREQUENCY_KEYS[f])}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {(form.frequency === "weekly" || form.frequency === "biweekly") && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t("recurringForm.weekDay")}
+              </label>
+              <select
+                value={form.weekDay ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    weekDay: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
+                required
+              >
+                <option value="">{t("recurringForm.choose")}</option>
+                {WEEKDAY_KEYS.map((key, idx) => (
+                  <option key={idx} value={idx}>
+                    {t(key)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {(form.frequency === "monthly" ||
+            form.frequency === "quarterly" ||
+            form.frequency === "yearly") && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t("recurringForm.dayOfMonth")}
               </label>
               <input
                 type="number"
@@ -187,11 +302,41 @@ export function RecurringFormModal({
                 required
               />
             </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t("recurringForm.startOptional")}
+              </label>
+              <input
+                type="date"
+                value={form.startDate ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, startDate: e.target.value || null })
+                }
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-400">
+                {t("recurringForm.endOptional")}
+              </label>
+              <input
+                type="date"
+                value={form.endDate ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, endDate: e.target.value || null })
+                }
+                min={form.startDate ?? undefined}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Categoria
+              {t("recurringForm.category")}
             </label>
             <select
               value={form.categoryId}
@@ -199,7 +344,7 @@ export function RecurringFormModal({
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
               required
             >
-              <option value="">Escolha uma categoria...</option>
+              <option value="">{t("recurringForm.chooseCategory")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.emoji} {c.name}
@@ -210,7 +355,7 @@ export function RecurringFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Descrição (opcional)
+              {t("recurringForm.descriptionOptional")}
             </label>
             <input
               type="text"
@@ -218,7 +363,7 @@ export function RecurringFormModal({
               onChange={(e) =>
                 setForm({ ...form, note: e.target.value || null })
               }
-              placeholder="Aluguel, Netflix, Salário..."
+              placeholder={t("recurringForm.descriptionPlaceholder")}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500 focus:outline-none"
               maxLength={500}
             />
@@ -233,7 +378,7 @@ export function RecurringFormModal({
               }
               className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-violet-500 focus:ring-violet-500"
             />
-            Ativa (gera transação todo mês no dia escolhido)
+            {t("recurringForm.activeHint")}
           </label>
 
           {error && (
@@ -248,7 +393,7 @@ export function RecurringFormModal({
               onClick={onClose}
               className="rounded-xl border border-zinc-700 bg-zinc-900/40 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-600"
             >
-              Cancelar
+              {tc("cancel")}
             </button>
             <button
               type="submit"
@@ -260,7 +405,7 @@ export function RecurringFormModal({
               ) : (
                 <Save size={14} />
               )}
-              {isEdit ? "Salvar" : "Criar"}
+              {isEdit ? tc("save") : tc("create")}
             </button>
           </div>
         </form>

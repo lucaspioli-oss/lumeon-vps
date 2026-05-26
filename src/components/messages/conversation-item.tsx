@@ -1,7 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { cn } from "@/lib/utils";
 import { getOnlineStatus } from "@/lib/online-status";
+import { usePresence } from "@/contexts/presence-context";
 import type { ConversationPreview } from "@/app/messages/messages-client";
 
 interface ConversationItemProps {
@@ -10,7 +13,11 @@ interface ConversationItemProps {
   onSelect: (id: string) => void;
 }
 
-function formatRelativeTime(dateStr: string): string {
+function formatRelativeTime(
+  dateStr: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+  intlLocale: string,
+): string {
   const now = Date.now();
   const date = new Date(dateStr).getTime();
   const diffMs = now - date;
@@ -18,22 +25,26 @@ function formatRelativeTime(dateStr: string): string {
   const diffHr = Math.floor(diffMs / 3600000);
   const diffDay = Math.floor(diffMs / 86400000);
 
-  if (diffMin < 1) return "agora";
-  if (diffMin < 60) return `${diffMin}min`;
-  if (diffHr < 24) return `${diffHr}h`;
-  if (diffDay === 1) return "ontem";
-  if (diffDay < 7) return `${diffDay}d`;
-  return new Date(dateStr).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  if (diffMin < 1) return t("relativeTime.now");
+  if (diffMin < 60) return t("relativeTime.minutes", { count: diffMin });
+  if (diffHr < 24) return t("relativeTime.hours", { count: diffHr });
+  if (diffDay === 1) return t("relativeTime.yesterday");
+  if (diffDay < 7) return t("relativeTime.days", { count: diffDay });
+  return new Date(dateStr).toLocaleDateString(intlLocale, { day: "2-digit", month: "2-digit" });
 }
 
 export function ConversationItem({ conversation, active, onSelect }: ConversationItemProps) {
+  const t = useTranslations("messages");
+  const intlLocale = useIntlLocale();
   const { friend, lastMessage, unreadCount } = conversation;
-  const status = getOnlineStatus(friend.lastSeenAt);
+  const { isOnline } = usePresence();
+  // Presença realtime tem prioridade; lastSeenAt é fallback ("recente").
+  const status = isOnline(friend.id) ? "online" : getOnlineStatus(friend.lastSeenAt);
 
   let preview = "";
   if (lastMessage) {
     if (lastMessage.type === "image") {
-      preview = lastMessage.content ? `📷 ${lastMessage.content}` : "📷 Imagem";
+      preview = lastMessage.content ? `📷 ${lastMessage.content}` : t("preview.image");
     } else {
       preview = lastMessage.content || "";
     }
@@ -75,11 +86,11 @@ export function ConversationItem({ conversation, active, onSelect }: Conversatio
               ? "font-bold text-zinc-800 dark:text-zinc-100"
               : "font-medium text-zinc-700 dark:text-zinc-200"
           )}>
-            {friend.name || "Usuário"}
+            {friend.name || t("userFallback")}
           </p>
           {lastMessage && (
             <span className="text-[10px] text-zinc-400 flex-shrink-0">
-              {formatRelativeTime(lastMessage.createdAt)}
+              {formatRelativeTime(lastMessage.createdAt, t, intlLocale)}
             </span>
           )}
         </div>
@@ -90,7 +101,7 @@ export function ConversationItem({ conversation, active, onSelect }: Conversatio
               ? "text-zinc-600 dark:text-zinc-300 font-medium"
               : "text-zinc-500"
           )}>
-            {preview || "Nenhuma mensagem"}
+            {preview || t("preview.noMessage")}
           </p>
           {unreadCount > 0 && (
             <span className="flex-shrink-0 min-w-[18px] h-[18px] rounded-full bg-primary-500 text-white text-[10px] font-bold flex items-center justify-center px-1">

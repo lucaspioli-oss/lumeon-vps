@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import type { Reminder } from "@/types";
@@ -13,6 +14,8 @@ interface ReminderFormProps {
 }
 
 export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: ReminderFormProps) {
+  const t = useTranslations("reminders");
+  const tCommon = useTranslations("common");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -81,12 +84,17 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
       onClick={handleClose}
     >
       <div
-        className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-6 animate-in slide-in-from-bottom duration-300 max-h-[92vh] sm:max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-t-2xl sm:rounded-2xl w-full max-w-md p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 animate-in slide-in-from-bottom duration-300 max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-zinc-800 dark:text-[#EDEDED]">
-            {isEditing ? "Editar Lembrete" : "Novo Lembrete"}
+        {/* Drag handle (mobile bottom sheet) */}
+        <div className="sm:hidden flex justify-center -mt-1 mb-3">
+          <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+        </div>
+
+        <div className="flex items-center justify-between mb-5 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-800 dark:text-[#EDEDED]">
+            {isEditing ? t("editTitle") : t("newTitle")}
           </h2>
           <button
             onClick={handleClose}
@@ -100,13 +108,13 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
           {/* Titulo */}
           <div>
             <label className="block text-sm font-medium text-zinc-500 dark:text-[#8A8F98] mb-1.5">
-              O que precisa lembrar?
+              {t("titleQuestion")}
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Pagar conta de luz"
+              placeholder={t("titlePlaceholder")}
               className="w-full px-4 py-3 rounded-xl bg-zinc-50 dark:bg-surface-skeleton border border-zinc-300 dark:border-zinc-800 text-zinc-800 dark:text-[#EDEDED] placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
               autoFocus
               maxLength={100}
@@ -116,7 +124,7 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
           {/* Data limite */}
           <div>
             <label className="block text-sm font-medium text-zinc-500 dark:text-[#8A8F98] mb-1.5">
-              Data limite (opcional)
+              {t("dueDateLabel")}
             </label>
             <div className="relative">
               <input
@@ -141,7 +149,7 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
           {/* Valor */}
           <div>
             <label className="block text-sm font-medium text-zinc-500 dark:text-[#8A8F98] mb-1.5">
-              Valor (opcional)
+              {t("amountLabel")}
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 font-medium">
@@ -151,7 +159,7 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="0,00"
+                placeholder={t("amountPlaceholder")}
                 step="0.01"
                 min="0"
                 className="w-full pl-12 pr-4 py-3 rounded-xl bg-zinc-50 dark:bg-surface-skeleton border border-zinc-300 dark:border-zinc-800 text-zinc-800 dark:text-[#EDEDED] placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all"
@@ -162,12 +170,12 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
           {/* Observacao */}
           <div>
             <label className="block text-sm font-medium text-zinc-500 dark:text-[#8A8F98] mb-1.5">
-              Observacao (opcional)
+              {t("noteLabel")}
             </label>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Detalhes adicionais..."
+              placeholder={t("notePlaceholder")}
               rows={2}
               maxLength={300}
               className="w-full px-4 py-3 rounded-xl bg-zinc-50 dark:bg-surface-skeleton border border-zinc-300 dark:border-zinc-800 text-zinc-800 dark:text-[#EDEDED] placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all resize-none"
@@ -179,7 +187,7 @@ export function ReminderForm({ isOpen, onClose, onSuccess, editReminder }: Remin
             className="w-full"
             disabled={loading || !title.trim()}
           >
-            {loading ? "Salvando..." : isEditing ? "Salvar" : "Criar Lembrete"}
+            {loading ? tCommon("saving") : isEditing ? tCommon("save") : t("createReminderButton")}
           </Button>
         </form>
       </div>

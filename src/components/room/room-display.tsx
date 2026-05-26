@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import type { RoomRarity } from "@/types";
@@ -39,6 +40,7 @@ export function RoomDisplay({
   showBadge = true,
   className,
 }: RoomDisplayProps) {
+  const tData = useTranslations("data");
   const config = ROOM_RARITY_CONFIG[rarity];
   const urlPath = previewUrl.split("?")[0];
   const isAnimated = urlPath.endsWith(".html");
@@ -118,7 +120,7 @@ export function RoomDisplay({
             config.colors.badge
           )}
         >
-          {config.label}
+          {tData(`roomRarity.${rarity}`)}
         </span>
       )}
     </div>

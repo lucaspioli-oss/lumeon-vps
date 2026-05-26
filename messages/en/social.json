@@ -1,0 +1,88 @@
+{
+  "pageTitle": "Social",
+  "fallbackUser": "User",
+
+  "friends": {
+    "title": "Friends",
+    "tabFriends": "Friends",
+    "tabRequests": "Requests",
+    "search": "Search",
+    "searchFriends": "Find friends",
+    "copyLink": "Copy link",
+    "linkCopied": "Copied!",
+    "loading": "Loading...",
+    "empty": "No friends yet",
+    "received": "Received ({count})",
+    "sent": "Sent ({count})",
+    "noRequests": "No pending requests"
+  },
+
+  "friendCard": {
+    "level": "Level {level}",
+    "online": "online",
+    "sendMessage": "Send message",
+    "removeFriend": "Remove friend",
+    "confirmRemove": "Confirm removal"
+  },
+
+  "requestCard": {
+    "level": "Level {level}",
+    "accept": "Accept",
+    "reject": "Decline",
+    "cancel": "Cancel"
+  },
+
+  "searchModal": {
+    "title": "Find Friend",
+    "placeholder": "Type the username...",
+    "noResults": "No user found",
+    "prompt": "Type a username to search",
+    "level": "Level {level}",
+    "add": "Add",
+    "pending": "Pending",
+    "accept": "Accept",
+    "friends": "Friends"
+  },
+
+  "usernameModal": {
+    "title": "Set Your Username",
+    "subtitle": "Choose a unique username so friends can find you",
+    "placeholder": "your_username",
+    "rules": "3-20 characters, lowercase letters, numbers and _",
+    "taken": "This username is already taken",
+    "saveError": "Error saving username",
+    "connectionError": "Connection error",
+    "saving": "Saving...",
+    "submit": "Set Username"
+  },
+
+  "publicProfile": {
+    "fallbackTitle": "Beginner",
+    "level": "Level {level}",
+    "editProfile": "Edit profile",
+    "addFriend": "Add friend",
+    "requestSent": "Request sent",
+    "acceptRequest": "Accept request",
+    "friends": "Friends",
+    "removeFriend": "Remove friend",
+    "statStreak": "Streak",
+    "statBestStreak": "Best Streak",
+    "statPerfectDays": "Perfect Days",
+    "communities": "Communities",
+    "exclusiveTitles": "Exclusive titles",
+    "pointsSuffix": "pts",
+    "privateTitle": "Private profile",
+    "privateSubtitle": "This user keeps their profile private. Add them as a friend to see more details."
+  },
+
+  "links": {
+    "rankingTitle": "Ranking",
+    "rankingSubtitle": "See your position among all users",
+    "messagesTitle": "Messages",
+    "messagesSubtitle": "Chat with your friends"
+  },
+
+  "presence": {
+    "onlineNow": "online now"
+  }
+}

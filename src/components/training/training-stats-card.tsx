@@ -1,6 +1,7 @@
 "use client";
 
 import { Flame, TrendingUp, Weight, Star } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 interface TrainingStatsCardProps {
@@ -25,6 +26,7 @@ export function TrainingStatsCard({
   totalVolume,
   bestExercise,
 }: TrainingStatsCardProps) {
+  const t = useTranslations("training");
   const progress = weekGoal > 0 ? Math.min(weekSessions / weekGoal, 1) : 0;
   const isGoalMet = weekSessions >= weekGoal;
 
@@ -34,7 +36,7 @@ export function TrainingStatsCard({
       <div className="mb-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-zinc-400">
-            Esta semana
+            {t("stats.thisWeek")}
           </span>
           <span
             className={cn(
@@ -42,7 +44,7 @@ export function TrainingStatsCard({
               isGoalMet ? "text-green-400" : "text-zinc-100"
             )}
           >
-            {weekSessions}/{weekGoal} treinos
+            {t("stats.workoutsCount", { count: weekSessions, goal: weekGoal })}
           </span>
         </div>
 
@@ -77,7 +79,7 @@ export function TrainingStatsCard({
           <div>
             <p className="text-sm font-bold text-zinc-100">{currentStreak}</p>
             <p className="text-[10px] text-zinc-500">
-              {currentStreak === 1 ? "semana" : "semanas"}
+              {currentStreak === 1 ? t("stats.week") : t("stats.weeks")}
             </p>
           </div>
         </div>
@@ -93,7 +95,7 @@ export function TrainingStatsCard({
           <div>
             <p className="text-sm font-bold text-zinc-100">{totalSessions}</p>
             <p className="text-[10px] text-zinc-500">
-              {totalSessions === 1 ? "sessão total" : "sessões totais"}
+              {totalSessions === 1 ? t("stats.totalSession") : t("stats.totalSessions")}
             </p>
           </div>
         </div>
@@ -111,7 +113,7 @@ export function TrainingStatsCard({
                 <p className="text-sm font-bold text-zinc-100">
                   {formatVolume(totalVolume)}
                 </p>
-                <p className="text-[10px] text-zinc-500">volume semanal</p>
+                <p className="text-[10px] text-zinc-500">{t("stats.weeklyVolume")}</p>
               </div>
             </div>
           )}
@@ -129,7 +131,7 @@ export function TrainingStatsCard({
                 <p className="text-sm font-bold text-zinc-100 truncate">
                   {bestExercise}
                 </p>
-                <p className="text-[10px] text-zinc-500">mais treinado</p>
+                <p className="text-[10px] text-zinc-500">{t("stats.mostTrained")}</p>
               </div>
             </div>
           )}

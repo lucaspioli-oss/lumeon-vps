@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -117,6 +118,7 @@ function MealSection({
   swappingKey?: string | null;
   swapRemaining?: number;
 }) {
+  const t = useTranslations("meals");
   const [isOpen, setIsOpen] = useState(false);
   const Icon = MEAL_ICONS[meal.type] || Utensils;
   const color = MEAL_COLORS[meal.type] || "text-primary-500";
@@ -141,7 +143,7 @@ function MealSection({
               {meal.label}
             </h4>
             <p className="text-xs text-zinc-500">
-              {meal.options.length} opções
+              {t("planCard.optionsCount", { count: meal.options.length })}
             </p>
           </div>
         </div>
@@ -187,7 +189,7 @@ function MealSection({
                           onSwapOption(meal.type, idx);
                         }}
                         disabled={!!swappingKey}
-                        title="Trocar por outra opção"
+                        title={t("planCard.swapOption")}
                         className={cn(
                           "w-7 h-7 rounded-lg flex items-center justify-center transition-all",
                           "bg-zinc-200 dark:bg-zinc-700/50 hover:bg-zinc-300 dark:hover:bg-zinc-600/50 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200",
@@ -218,7 +220,7 @@ function MealSection({
                           });
                         }}
                         disabled={!!quickAddLoading}
-                        title="Registrar refeição"
+                        title={t("planCard.logMeal")}
                         className={cn(
                           "w-7 h-7 rounded-lg flex items-center justify-center transition-all",
                           "bg-primary-500/10 hover:bg-primary-500/20 text-primary-500",
@@ -329,6 +331,8 @@ function DeleteConfirmModal({
   onConfirm: (keepGoals?: boolean) => void;
   hasGoals: boolean;
 }) {
+  const t = useTranslations("meals");
+  const tCommon = useTranslations("common");
   if (!isOpen) return null;
 
   return (
@@ -345,11 +349,11 @@ function DeleteConfirmModal({
             <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
           </div>
           <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-            Excluir plano?
+            {t("planCard.deleteTitle")}
           </h3>
         </div>
         <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
-          Tem certeza que deseja excluir o seu plano alimentar?
+          {t("planCard.deleteConfirm")}
         </p>
         {hasGoals ? (
           <div className="space-y-2">
@@ -357,28 +361,28 @@ function DeleteConfirmModal({
               onClick={() => onConfirm(true)}
               className="w-full py-2.5 px-4 rounded-xl bg-red-500/10 border border-red-500/30 text-sm font-medium text-red-400 hover:bg-red-500/20 transition-colors"
             >
-              Excluir plano, manter metas de macros
+              {t("planCard.deleteKeepGoals")}
             </button>
             <button
               onClick={() => onConfirm(false)}
               className="w-full py-2.5 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm font-medium text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
             >
-              Excluir tudo (plano + metas)
+              {t("planCard.deleteAll")}
             </button>
             <button
               onClick={onClose}
               className="w-full py-2 text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
             >
-              Cancelar
+              {tCommon("cancel")}
             </button>
           </div>
         ) : (
           <div className="flex gap-3">
             <Button variant="secondary" onClick={onClose} className="flex-1">
-              Cancelar
+              {tCommon("cancel")}
             </Button>
             <Button variant="danger" onClick={() => onConfirm(false)} className="flex-1">
-              Excluir
+              {t("planCard.deleteSimple")}
             </Button>
           </div>
         )}
@@ -410,6 +414,7 @@ export function MealPlanCard({
   swappingKey,
   onDismiss,
 }: MealPlanCardProps) {
+  const t = useTranslations("meals");
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const canUseAi = monthlyRemaining > 0;
@@ -436,7 +441,7 @@ export function MealPlanCard({
         {onDismiss && (
           <button
             onClick={onDismiss}
-            title="Ocultar planejamento alimentar"
+            title={t("planCard.hidePlanning")}
             className="absolute top-3 right-3 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <X className="w-4 h-4" />
@@ -447,14 +452,14 @@ export function MealPlanCard({
             <Sparkles className="w-7 h-7 text-primary-500" />
           </div>
           <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-2">
-            Planejamento Alimentar Inteligente
+            {t("planCard.emptyTitle")}
           </h3>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6 max-w-sm mx-auto">
-            Gere um plano simples de refeições baseado nos seus objetivos e preferências.
+            {t("planCard.emptyDesc")}
           </p>
           <Button onClick={onCreatePlan} className="gap-2 glow-sm">
             <Sparkles className="w-4 h-4" />
-            Criar plano alimentar
+            {t("planCard.createPlan")}
           </Button>
         </div>
       </Card>
@@ -480,14 +485,14 @@ export function MealPlanCard({
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary-500" />
             <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-              Seu Plano Alimentar
+              {t("planCard.yourPlan")}
             </h3>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={onAdjust}
               disabled={!canUseAi}
-              title={canUseAi ? "Ajustar" : `Limite mensal atingido (${monthlyUsed}/${monthlyLimit})`}
+              title={canUseAi ? t("planCard.adjust") : t("planCard.monthlyLimitReached", { used: monthlyUsed, limit: monthlyLimit })}
               className={cn(
                 "p-2 rounded-lg transition-colors",
                 canUseAi
@@ -500,7 +505,7 @@ export function MealPlanCard({
             <button
               onClick={onRegenerate}
               disabled={!canUseAi}
-              title={canUseAi ? "Regerar" : `Limite mensal atingido (${monthlyUsed}/${monthlyLimit})`}
+              title={canUseAi ? t("planCard.regenerate") : t("planCard.monthlyLimitReached", { used: monthlyUsed, limit: monthlyLimit })}
               className={cn(
                 "p-2 rounded-lg transition-colors",
                 canUseAi
@@ -512,7 +517,7 @@ export function MealPlanCard({
             </button>
             <button
               onClick={() => setShowDeleteModal(true)}
-              title="Excluir"
+              title={t("planCard.delete")}
               className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
             >
               <Trash2 className="w-4 h-4 text-zinc-500 hover:text-red-500" />
@@ -524,12 +529,12 @@ export function MealPlanCard({
         <div className="bg-zinc-50 dark:bg-zinc-800/50 rounded-xl p-3 mb-3">
           <div className="flex items-center gap-4 text-sm flex-wrap">
             <span className="text-zinc-600 dark:text-zinc-400">
-              <span className="font-medium text-zinc-900 dark:text-zinc-200">Objetivo:</span>{" "}
+              <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("planCard.objective")}</span>{" "}
               {plan.meta.objectiveLabel}
             </span>
             <span className="text-zinc-600 dark:text-zinc-400">
-              <span className="font-medium text-zinc-900 dark:text-zinc-200">Refeições:</span>{" "}
-              {plan.meta.mealsPerDay}/dia
+              <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("planCard.meals")}</span>{" "}
+              {t("planCard.mealsPerDay", { count: plan.meta.mealsPerDay })}
             </span>
           </div>
         </div>
@@ -537,20 +542,20 @@ export function MealPlanCard({
         {/* Daily macro target */}
         {dailyCalories != null && dailyCalories > 0 && (
           <div className="bg-primary-500/5 border border-primary-500/10 rounded-xl p-3 mb-3">
-            <p className="text-xs font-medium text-primary-400 mb-1">Meta Diária Calculada</p>
+            <p className="text-xs font-medium text-primary-400 mb-1">{t("planCard.dailyTargetCalculated")}</p>
             <div className="flex items-center gap-3 text-sm flex-wrap">
               <span className="font-semibold text-zinc-800 dark:text-zinc-100">
                 <Flame className="w-3.5 h-3.5 inline text-orange-400 mr-0.5" />
                 {dailyCalories} kcal
               </span>
               {dailyProteinG != null && (
-                <span className="text-zinc-400">{Math.round(dailyProteinG)}g prot</span>
+                <span className="text-zinc-400">{t("planCard.proteinShort", { grams: Math.round(dailyProteinG) })}</span>
               )}
               {dailyCarbsG != null && (
-                <span className="text-zinc-400">{Math.round(dailyCarbsG)}g carb</span>
+                <span className="text-zinc-400">{t("planCard.carbsShort", { grams: Math.round(dailyCarbsG) })}</span>
               )}
               {dailyFatG != null && (
-                <span className="text-zinc-400">{Math.round(dailyFatG)}g fat</span>
+                <span className="text-zinc-400">{t("planCard.fatShort", { grams: Math.round(dailyFatG) })}</span>
               )}
             </div>
           </div>
@@ -560,15 +565,15 @@ export function MealPlanCard({
         <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
           <Sparkles className="w-3.5 h-3.5 text-primary-500" />
           <span>
-            IA este mês: <span className="font-medium text-zinc-600 dark:text-zinc-300">{monthlyUsed}/{monthlyLimit}</span>
+            {t("planCard.aiThisMonth")} <span className="font-medium text-zinc-600 dark:text-zinc-300">{monthlyUsed}/{monthlyLimit}</span>
           </span>
           {monthlyRemaining <= 2 && monthlyRemaining > 0 && (
             <span className="text-amber-400 font-medium">
-              ({monthlyRemaining} restante{monthlyRemaining !== 1 ? "s" : ""})
+              {t("planCard.remaining", { count: monthlyRemaining })}
             </span>
           )}
           {monthlyRemaining === 0 && (
-            <span className="text-red-400 font-medium">Limite atingido</span>
+            <span className="text-red-400 font-medium">{t("planCard.limitReached")}</span>
           )}
         </div>
 
@@ -591,12 +596,12 @@ export function MealPlanCard({
         {/* Extra sections */}
         <div className="space-y-2">
           <CollapsibleList
-            title="Dicas e Orientações"
+            title={t("planCard.tips")}
             icon={Lightbulb}
             items={plan.guidelines}
           />
           <CollapsibleList
-            title="Substituições"
+            title={t("planCard.substitutions")}
             icon={BookOpen}
             items={plan.substitutions}
           />
@@ -609,7 +614,7 @@ export function MealPlanCard({
               />
             ) : (
               <CollapsibleList
-                title="Lista de Compras"
+                title={t("planCard.shoppingList")}
                 icon={Lightbulb}
                 items={(plan.shoppingList as unknown as string[])}
               />

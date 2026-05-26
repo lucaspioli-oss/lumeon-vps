@@ -1,0 +1,88 @@
+{
+  "pageTitle": "Social",
+  "fallbackUser": "Usuario",
+
+  "friends": {
+    "title": "Amigos",
+    "tabFriends": "Amigos",
+    "tabRequests": "Solicitudes",
+    "search": "Buscar",
+    "searchFriends": "Buscar amigos",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "¡Copiado!",
+    "loading": "Cargando...",
+    "empty": "Aún no tienes amigos",
+    "received": "Recibidas ({count})",
+    "sent": "Enviadas ({count})",
+    "noRequests": "No hay solicitudes pendientes"
+  },
+
+  "friendCard": {
+    "level": "Nivel {level}",
+    "online": "en línea",
+    "sendMessage": "Enviar mensaje",
+    "removeFriend": "Eliminar amigo",
+    "confirmRemove": "Confirmar eliminación"
+  },
+
+  "requestCard": {
+    "level": "Nivel {level}",
+    "accept": "Aceptar",
+    "reject": "Rechazar",
+    "cancel": "Cancelar"
+  },
+
+  "searchModal": {
+    "title": "Buscar Amigo",
+    "placeholder": "Escribe el nombre de usuario...",
+    "noResults": "No se encontró ningún usuario",
+    "prompt": "Escribe un nombre de usuario para buscar",
+    "level": "Nivel {level}",
+    "add": "Agregar",
+    "pending": "Pendiente",
+    "accept": "Aceptar",
+    "friends": "Amigos"
+  },
+
+  "usernameModal": {
+    "title": "Define tu Nombre de Usuario",
+    "subtitle": "Elige un nombre de usuario único para que tus amigos puedan encontrarte",
+    "placeholder": "tu_usuario",
+    "rules": "3-20 caracteres, letras minúsculas, números y _",
+    "taken": "Este nombre de usuario ya está en uso",
+    "saveError": "Error al guardar el nombre de usuario",
+    "connectionError": "Error de conexión",
+    "saving": "Guardando...",
+    "submit": "Definir Nombre de Usuario"
+  },
+
+  "publicProfile": {
+    "fallbackTitle": "Principiante",
+    "level": "Nivel {level}",
+    "editProfile": "Editar perfil",
+    "addFriend": "Agregar amigo",
+    "requestSent": "Solicitud enviada",
+    "acceptRequest": "Aceptar solicitud",
+    "friends": "Amigos",
+    "removeFriend": "Eliminar amigo",
+    "statStreak": "Racha",
+    "statBestStreak": "Mejor Racha",
+    "statPerfectDays": "Días Perfectos",
+    "communities": "Comunidades",
+    "exclusiveTitles": "Títulos exclusivos",
+    "pointsSuffix": "pts",
+    "privateTitle": "Perfil privado",
+    "privateSubtitle": "Este usuario mantiene su perfil privado. Agrégalo como amigo para ver más detalles."
+  },
+
+  "links": {
+    "rankingTitle": "Clasificación",
+    "rankingSubtitle": "Mira tu posición entre todos los usuarios",
+    "messagesTitle": "Mensajes",
+    "messagesSubtitle": "Conversa con tus amigos"
+  },
+
+  "presence": {
+    "onlineNow": "en línea ahora"
+  }
+}

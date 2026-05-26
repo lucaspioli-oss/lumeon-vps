@@ -1,0 +1,45 @@
+{
+  "title": "Herramientas",
+  "mode": {
+    "pomodoro": "Pomodoro",
+    "stopwatch": "Temporizador"
+  },
+  "pomodoro": {
+    "phase": {
+      "work": "ENFOQUE",
+      "shortBreak": "DESCANSO CORTO",
+      "longBreak": "DESCANSO LARGO"
+    },
+    "reset": "Reiniciar",
+    "skip": "Saltar fase",
+    "completedToday": "{count, plural, one {# pomodoro completado hoy} other {# pomodoros completados hoy}}",
+    "settings": "Ajustes",
+    "minutes": "min",
+    "setting": {
+      "work": "Enfoque",
+      "shortBreak": "Descanso corto",
+      "longBreak": "Descanso largo",
+      "cycles": "Ciclos"
+    }
+  },
+  "work": {
+    "mode": {
+      "work": "TRABAJO",
+      "rest": "DESCANSO",
+      "idle": "TEMPORIZADOR"
+    },
+    "fullHours": "{count, plural, one {# h completada} other {# h completadas}}",
+    "restLabel": "Descanso: {duration}",
+    "workLabel": "Trabajo: {duration}",
+    "endShift": "Terminar turno",
+    "endShiftConfirm": "Haz clic de nuevo para confirmar",
+    "endShiftConfirmText": "Haz clic de nuevo para terminar el turno",
+    "history": "Historial de turnos",
+    "noSessions": "Ningún turno registrado",
+    "sessionsCount": "{count, plural, one {# turno} other {# turnos}}",
+    "deleteSession": "Eliminar turno",
+    "deleteConfirm": "Haz clic de nuevo para confirmar",
+    "dateToday": "Hoy",
+    "dateYesterday": "Ayer"
+  }
+}

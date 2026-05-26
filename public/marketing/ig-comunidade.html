@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Lumeon · Comunidades · Post IG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0F1A;
+    --violet: #8B5CF6;
+    --violet-bright: #A78BFA;
+    --cyan: #00E5FF;
+    --magenta: #FF2E9F;
+    --text: #F4F4F5;
+    --muted: #71717A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #050810;
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  /* Container 1080x1350 (4:5 IG) */
+  .post {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    background:
+      radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.22), transparent 50%),
+      radial-gradient(circle at 88% 88%, rgba(0, 229, 255, 0.14), transparent 45%),
+      radial-gradient(circle at 80% 20%, rgba(255, 46, 159, 0.08), transparent 50%),
+      linear-gradient(180deg, #0B0F1A 0%, #060912 100%);
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 50px 100px rgba(0,0,0,0.6);
+  }
+
+  /* Grid de fundo cyberpunk */
+  .grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(139, 92, 246, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
+  }
+
+  /* Linha multicolor no topo (release line) */
+  .scan-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, transparent, var(--violet) 25%, var(--cyan) 50%, var(--magenta) 75%, transparent);
+  }
+  .scan-bottom {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--violet), transparent);
+    opacity: 0.6;
+  }
+
+  /* Brackets cyberpunk nos cantos */
+  .bracket {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border: 2px solid var(--violet);
+    opacity: 0.5;
+  }
+  .bracket.tl { top: 48px; left: 48px; border-right: none; border-bottom: none; }
+  .bracket.tr { top: 48px; right: 48px; border-left: none; border-bottom: none; }
+  .bracket.bl { bottom: 48px; left: 48px; border-right: none; border-top: none; }
+  .bracket.br { bottom: 48px; right: 48px; border-left: none; border-top: none; }
+
+  /* Conteúdo */
+  .content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 110px 100px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top: tag + brand */
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 120px;
+  }
+  .release-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 22px;
+    background: rgba(139, 92, 246, 0.1);
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--violet-bright);
+    letter-spacing: 0.12em;
+  }
+  .release-tag .dot {
+    width: 7px;
+    height: 7px;
+    background: var(--cyan);
+    border-radius: 50%;
+    box-shadow: 0 0 10px var(--cyan);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .brand {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    background: linear-gradient(135deg, var(--violet), var(--cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Hero */
+  .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    color: var(--cyan);
+    letter-spacing: 0.3em;
+    margin-bottom: 32px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .label::before {
+    content: "▸  ";
+  }
+  .headline {
+    font-size: 144px;
+    font-weight: 900;
+    line-height: 0.88;
+    letter-spacing: -0.05em;
+    margin-bottom: 24px;
+    color: white;
+  }
+  .headline-sub {
+    font-size: 64px;
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    padding-bottom: 0.08em;
+    margin-bottom: 40px;
+    background: linear-gradient(135deg, var(--violet-bright) 0%, var(--magenta) 60%, var(--cyan) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 0 60px rgba(139, 92, 246, 0.4);
+  }
+  .description {
+    font-size: 28px;
+    color: #D4D4D8;
+    line-height: 1.45;
+    font-weight: 500;
+    max-width: 760px;
+    margin-bottom: 60px;
+  }
+
+  /* Bullets */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--violet), transparent);
+    margin-bottom: 40px;
+    opacity: 0.4;
+  }
+  .features {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 50px;
+  }
+  .feat {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 24px;
+    font-weight: 600;
+    color: white;
+  }
+  .feat .arrow {
+    color: var(--cyan);
+    font-weight: 900;
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.6);
+  }
+
+  /* Bottom CTA */
+  .bottom {
+    margin-top: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding-top: 36px;
+    border-top: 1px solid rgba(139, 92, 246, 0.2);
+  }
+  .cta-block .small {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .cta-block .big {
+    font-size: 36px;
+    font-weight: 800;
+    color: white;
+    letter-spacing: -0.02em;
+  }
+  .cta-block .big .arrow {
+    color: var(--cyan);
+    margin-left: 8px;
+  }
+  .url-chip {
+    padding: 16px 26px;
+    border: 1.5px solid var(--violet);
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.12);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    letter-spacing: 0.05em;
+    box-shadow: 0 0 28px rgba(139, 92, 246, 0.35);
+  }
+
+  /* Toolbar (não aparece no screenshot/print) */
+  .toolbar {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+    font-family: 'Inter', sans-serif;
+  }
+  .toolbar button {
+    padding: 10px 16px;
+    background: var(--violet);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+  }
+  .toolbar button:hover { background: #7C3AED; }
+  .toolbar .info {
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.6);
+    color: #ccc;
+    border-radius: 8px;
+    font-size: 12px;
+    backdrop-filter: blur(8px);
+  }
+  @media print {
+    .toolbar { display: none; }
+    body { padding: 0; background: white; }
+    .post { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="info">1080 × 1350 · Pronto pra IG</span>
+  <a href="ig-comunidade.png" download="lumeon-comunidades-ig.png"><button>📥 Baixar PNG</button></a>
+</div>
+
+<div class="post" id="post">
+  <div class="grid-bg"></div>
+  <div class="scan-top"></div>
+  <div class="scan-bottom"></div>
+  <div class="bracket tl"></div>
+  <div class="bracket tr"></div>
+  <div class="bracket bl"></div>
+  <div class="bracket br"></div>
+
+  <div class="content">
+    <!-- Top -->
+    <div class="top-row">
+      <div class="release-tag">
+        <span class="dot"></span>
+        <span>UPDATE 05.2026</span>
+      </div>
+    </div>
+
+    <!-- Hero -->
+    <div class="label">Nova feature</div>
+    <h1 class="headline">Comunidades</h1>
+    <div class="headline-sub">Agora no Lumeon.</div>
+    <p class="description">
+      Conecte com pessoas que estão focadas no mesmo objetivo que você.
+      Físico, dinheiro, disciplina, foco.
+    </p>
+
+    <div class="divider"></div>
+
+    <!-- Features -->
+    <div class="features">
+      <div class="feat"><span class="arrow">▸</span><span>Poste seus progressos</span></div>
+      <div class="feat"><span class="arrow">▸</span><span>Ganhe reputação</span></div>
+      <div class="feat"><span class="arrow">▸</span><span>Compartilhe aprendizados</span></div>
+      <div class="feat"><span class="arrow">▸</span><span>Receba insights</span></div>
+      <div class="feat"><span class="arrow">▸</span><span>Suba de rank</span></div>
+      <div class="feat"><span class="arrow">▸</span><span>Evolua junto</span></div>
+    </div>
+
+    <!-- Bottom -->
+    <div class="bottom">
+      <div class="cta-block">
+        <div class="small">Disponível agora</div>
+        <div class="big">Abra o app<span class="arrow">→</span></div>
+      </div>
+      <div class="url-chip">lumeonapp.com</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  async function downloadPng() {
+    if (!window.html2canvas) {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+      document.head.appendChild(s);
+      await new Promise(r => s.onload = r);
+    }
+    const node = document.getElementById('post');
+    const canvas = await html2canvas(node, {
+      width: 1080,
+      height: 1350,
+      scale: 2,
+      backgroundColor: '#050810',
+      useCORS: true,
+    });
+    const link = document.createElement('a');
+    link.download = 'lumeon-comunidades-ig.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+</script>
+
+</body>
+</html>

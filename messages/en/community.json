@@ -1,0 +1,311 @@
+{
+  "home": {
+    "title": "Your Community",
+    "subtitle": "What's happening in the communities you're part of.",
+    "explore": "Explore",
+    "create": "Create"
+  },
+  "explore": {
+    "title": "Explore",
+    "subtitle": "Discover communities by topic, official or created by people.",
+    "propose": "Propose subcommunity",
+    "trendingThisWeek": "Trending this week",
+    "noResults": "No communities found with these filters.",
+    "officialCommunities": "Official communities",
+    "userCreatedCommunities": "Created by the community",
+    "official": "Official",
+    "member": "Member",
+    "join": "Join"
+  },
+  "filters": {
+    "searchPlaceholder": "Search communities...",
+    "clearSearch": "Clear search",
+    "allThemes": "All themes",
+    "official": "✨ Official",
+    "userCreated": "👥 Created by users",
+    "modules": {
+      "treino": "Fitness",
+      "financeiro": "Money",
+      "habitos": "Discipline",
+      "refeicao": "Health",
+      "ferramentas": "Productivity"
+    }
+  },
+  "sidebar": {
+    "home": "Community home",
+    "explore": "Explore communities",
+    "propose": "Propose subcommunity"
+  },
+  "card": {
+    "members": "members",
+    "posts": "posts"
+  },
+  "feed": {
+    "tabHot": "Hot",
+    "tabTrending": "Trending 48h",
+    "tabRecent": "Recent",
+    "fallbackTitle": "You're not part of any community yet.",
+    "fallbackBody": "We're showing you posts from official communities. Join one to personalize your feed.",
+    "loadMore": "Load more",
+    "reachedEnd": "· You've reached the end ·",
+    "emptyTitle": "No posts yet",
+    "emptyBody": "When someone posts in the communities you're part of, it'll show up here.",
+    "onboardingTitle": "Start your journey",
+    "onboardingBody": "You're not part of any community yet. Explore the topics, join the ones that fit you, and your feed will come to life.",
+    "onboardingCta": "Explore communities"
+  },
+  "trending": {
+    "topThisWeek": "Trending this week",
+    "topContributors": "Top contributors",
+    "growing": "Growing",
+    "membersCount": "{count, plural, one {# member} other {# members}}",
+    "newThisWeek": "+{count} this week",
+    "points": "{count} pts"
+  },
+  "whatsappBanner": {
+    "label": "WhatsApp group",
+    "title": "Join the Lumeon group",
+    "subtitle": "Updates, previews and direct chat with the team.",
+    "join": "Join"
+  },
+  "announcement": {
+    "dismiss": "Don't show again",
+    "newFeature": "New feature",
+    "title": "🌐 Community is here!",
+    "body": "Find your Community: Fitness, Money, Discipline, Health, Productivity, Learning, Mind, Entrepreneurship. Share, help other users and climb exclusive ranks.",
+    "ctaCommunities": "Explore the Communities",
+    "ctaWhatsapp": "WhatsApp group",
+    "dismissHint": "Tap × to stop showing this."
+  },
+  "banned": {
+    "title": "Access blocked",
+    "body": "You've been banned from the communities. If you think this is a mistake, please contact support."
+  },
+  "header": {
+    "official": "Official",
+    "member": "Member",
+    "members": "members",
+    "posts": "posts",
+    "banned": "Banned",
+    "leave": "Leave",
+    "join": "Join",
+    "tabs": {
+      "feed": "Feed",
+      "trending": "Hot",
+      "ranking": "Ranking",
+      "about": "About"
+    }
+  },
+  "detail": {
+    "topMembers": "Top members",
+    "seeAll": "See all →",
+    "subcommunities": "Subcommunities",
+    "anonymous": "Anonymous",
+    "memberFallback": "member"
+  },
+  "communityFeed": {
+    "composerPlaceholder": "Share something with {name}...",
+    "cancel": "Cancel",
+    "post": "Post",
+    "joinPromptTitle": "Join the conversation",
+    "joinPromptBody": "Join the community to post, comment and earn reputation.",
+    "emptyTitle": "No posts yet",
+    "emptyBodyCanPost": "Be the first to post.",
+    "emptyBodyReadOnly": "When someone posts, it'll show up here.",
+    "loadMore": "Load more",
+    "postError": "Failed to post"
+  },
+  "postCard": {
+    "pinned": "Pinned",
+    "anonymous": "Anonymous",
+    "moreOptions": "More options",
+    "seeAllComments": "See all {count} comments"
+  },
+  "composer": {
+    "title": "New post",
+    "close": "Close",
+    "needCommunity": "You need to join a community before posting.",
+    "explore": "Explore",
+    "postingIn": "Posting in ·",
+    "cancel": "Cancel",
+    "post": "Post",
+    "postError": "Failed to post",
+    "placeholders": [
+      "What's happening on your journey?",
+      "Tell us about your win of the day...",
+      "Got a question? Ask everyone.",
+      "Share your progress.",
+      "Chat with your community.",
+      "What did you learn today?"
+    ]
+  },
+  "floatingButton": {
+    "label": "Create post"
+  },
+  "chat": {
+    "online": "online",
+    "communityChat": "Community chat",
+    "loadOlder": "View earlier messages",
+    "loading": "Loading...",
+    "emptyTitle": "No messages yet.",
+    "emptyCanPost": "Send the first one! 👋",
+    "emptyReadOnly": "Join the community to chat.",
+    "newMessages": "{count, plural, one {# new} other {# new}}",
+    "typingOne": "{name} is typing...",
+    "typingMany": "{count} people typing...",
+    "inputPlaceholder": "Message... use @ to mention",
+    "send": "Send",
+    "sendError": "Failed to send",
+    "joinToChat": "Join the community to take part in the chat.",
+    "anonymous": "Anonymous",
+    "memberFallback": "member"
+  },
+  "chatMobileCard": {
+    "live": "Live chat",
+    "subtitle": "Chat with the community in real time"
+  },
+  "comments": {
+    "composerPlaceholder": "Add a comment... use @ to mention",
+    "replyPlaceholder": "Write a reply... use @ to mention",
+    "inlineReplyPlaceholder": "Reply... use @ to mention",
+    "shortComposerPlaceholder": "Comment... use @ to mention",
+    "cancel": "Cancel",
+    "comment": "Comment",
+    "reply": "Reply",
+    "loadingHeader": "Loading comments...",
+    "countHeader": "{count, plural, one {# comment} other {# comments}}",
+    "emptyCanPost": "No comments yet. Be the first.",
+    "empty": "No comments yet.",
+    "loading": "Loading...",
+    "hideReplies": "Hide replies",
+    "showReplies": "{count, plural, one {View # reply} other {View # replies}}",
+    "loadMoreReplies": "View more replies",
+    "loadMoreComments": "View more comments",
+    "commentError": "Failed to comment",
+    "replyError": "Failed to reply",
+    "anonymous": "Anonymous",
+    "sendComment": "Send comment",
+    "sendReply": "Send reply"
+  },
+  "endorse": {
+    "endorse": "Endorse",
+    "endorsed": "Endorsed",
+    "alreadyEndorsed": "You already endorsed",
+    "modalTitle": "Endorse {name}",
+    "modalBody": "Endorsements are worth +10 reputation points. You can endorse each person only once per community.",
+    "close": "Close",
+    "messagePlaceholder": "Message (optional). E.g.: 'Helped me a lot with bulking tips!'",
+    "cancel": "Cancel",
+    "error": "Failed to endorse"
+  },
+  "propose": {
+    "back": "Back to Explore",
+    "title": "Propose a subcommunity",
+    "subtitle": "Your proposal goes through manual approval before going public. Put care into the description — the clearer it is, the faster we approve it.",
+    "nameLabel": "Community name",
+    "namePlaceholder": "E.g.: Bulking 2026, FIRE Brasil, Freelance Devs",
+    "emojiLabel": "Emoji",
+    "emojiOptional": "(optional)",
+    "emojiPlaceholder": "🚀",
+    "themeLabel": "Theme (parent official community)",
+    "themeHint": "Your subcommunity will be listed inside the matching official community.",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "What is this community about? Who should join? What will be discussed?",
+    "descriptionCounter": "{count}/500 (min. 20)",
+    "submitting": "Sending...",
+    "submit": "Submit proposal",
+    "footer": "Your proposal will be reviewed manually. You'll be notified when it's approved.",
+    "successTitle": "Proposal sent!",
+    "successDefault": "Proposal sent! Wait for admin approval.",
+    "errorNameShort": "Name too short (minimum 3 characters)",
+    "errorDescriptionShort": "Description too short (minimum 20 characters)",
+    "errorSubmit": "Failed to submit proposal",
+    "errorNetwork": "Network error. Please try again.",
+    "modules": {
+      "treino": "🏋️ Fitness",
+      "financeiro": "💰 Money",
+      "habitos": "🧠 Discipline",
+      "refeicao": "🥗 Health & Nutrition",
+      "ferramentas": "🎯 Productivity",
+      "agenda": "📅 Calendar",
+      "quarto": "🏰 Room",
+      "custom": "🌐 Other / Custom"
+    }
+  },
+  "ranking": {
+    "title": "Ranking",
+    "subtitle": "Top {count} members by reputation",
+    "emptyBody": "There are no members in this community yet.",
+    "you": "You",
+    "anonymous": "Anonymous",
+    "points": "{count} pts",
+    "memberFallback": "member"
+  },
+  "about": {
+    "title": "About",
+    "subtitle": "Details of this community.",
+    "descriptionTitle": "Description",
+    "members": "Members",
+    "posts": "Posts",
+    "ranksTitle": "Rank system",
+    "ranksBody": "As you post, get likes and endorsements, you climb ranks within this community. Each rank has its own custom title:",
+    "rankInitial": "Starter",
+    "rankPoints": "{points} points",
+    "rulesTitle": "Rules",
+    "rules": [
+      "Respect all members. Zero tolerance for offense.",
+      "Share progress, questions and learnings relevant to the topic.",
+      "Spam, excessive self-promotion or off-topic content may result in a ban.",
+      "Endorse those who helped you. Reputation is built through genuine contribution."
+    ],
+    "infoTitle": "Information",
+    "typeLabel": "Type",
+    "typeOfficial": "✨ Official",
+    "typeUserCreated": "👥 Created by user",
+    "belongsTo": "Belongs to",
+    "createdOn": "Created on",
+    "createdBy": "By",
+    "teamFallback": "Lumeon Team"
+  },
+  "mentions": {
+    "noResults": "No users found"
+  },
+  "detailClient": {
+    "bannedTitle": "You've been banned from this community",
+    "bannedBody": "You can't join, post or comment here.",
+    "joinTitle": "Join the community to post and like",
+    "joinBody": "Climb ranks by earning likes from the community.",
+    "joining": "Joining...",
+    "join": "Join the community",
+    "composerPlaceholder": "Share something with the community...",
+    "leave": "Leave",
+    "leaveTitle": "Leave the community",
+    "ownerCantLeave": "Owner can't leave",
+    "posting": "Posting...",
+    "post": "Post",
+    "emptyTitle": "No posts yet",
+    "emptyBodyMember": "Be the first to share something!",
+    "emptyBodyReadOnly": "Join the community to start the conversation.",
+    "loadMore": "Load more",
+    "loading": "Loading...",
+    "pinned": "Pinned",
+    "pin": "Pin to top",
+    "unpin": "Unpin",
+    "remove": "Remove",
+    "options": "Options",
+    "confirmLeave": "Leave this community?",
+    "confirmDelete": "Remove this post? This action can't be undone.",
+    "postError": "Failed to post",
+    "genericError": "Error"
+  },
+  "relativeTime": {
+    "now": "now",
+    "minutes": "{count}min",
+    "hours": "{count}h",
+    "days": "{count}d"
+  },
+  "userBadge": {
+    "anonymous": "Anonymous",
+    "avatarAlt": "avatar"
+  }
+}

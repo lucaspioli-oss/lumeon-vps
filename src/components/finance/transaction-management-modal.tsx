@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TransactionForm } from "./transaction-form";
@@ -12,6 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEscapeKey } from "@/hooks/use-escape-key";
 
 interface Transaction {
   id: string;
@@ -36,6 +38,7 @@ export function TransactionManagementModal({
   onClose,
   onRefresh,
 }: TransactionManagementModalProps) {
+  const t = useTranslations("finance");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -64,6 +67,8 @@ export function TransactionManagementModal({
   useEffect(() => {
     if (isOpen) loadTransactions();
   }, [isOpen, loadTransactions]);
+
+  useEscapeKey(onClose, isOpen);
 
   const handleDelete = async (id: string) => {
     setDeletingId(id);
@@ -116,16 +121,16 @@ export function TransactionManagementModal({
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-zinc-800 flex-shrink-0">
             <div>
-              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Gerenciar Transações</h2>
+              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{t("transactionManagement.title")}</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                {transactions.length} transações
+                {t("transactionManagement.count", { count: transactions.length })}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsFormOpen(true)}
                 className="p-2 rounded-lg bg-primary-600 hover:bg-primary-700 transition-colors"
-                title="Nova Transação"
+                title={t("transactionManagement.newTransaction")}
               >
                 <Plus className="w-4 h-4 text-white" />
               </button>
@@ -153,7 +158,7 @@ export function TransactionManagementModal({
                   onClick={() => setSelectedMonth(currentMonth)}
                   className="text-xs text-primary-400 hover:text-primary-300 whitespace-nowrap"
                 >
-                  Mês atual
+                  {t("transactionManagement.currentMonth")}
                 </button>
               )}
             </div>
@@ -186,27 +191,27 @@ export function TransactionManagementModal({
             ) : transactions.length === 0 ? (
               <div className="text-center py-12">
                 <Receipt className="w-10 h-10 text-zinc-700 mx-auto mb-2" />
-                <p className="text-sm text-zinc-500">Nenhuma transação neste mês</p>
+                <p className="text-sm text-zinc-500">{t("transactionManagement.empty")}</p>
               </div>
             ) : (
               <div className="space-y-1">
-                {transactions.map((t) => (
+                {transactions.map((tx) => (
                   <div
-                    key={t.id}
+                    key={tx.id}
                     className="flex items-center gap-3 p-3 rounded-lg hover:bg-zinc-800/50 transition-colors group"
                   >
                     {/* Emoji */}
                     <span className="text-lg flex-shrink-0">
-                      {t.category?.emoji || (t.type === "income" ? "💰" : "💸")}
+                      {tx.category?.emoji || (tx.type === "income" ? "💰" : "💸")}
                     </span>
 
                     {/* Info */}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-zinc-700 dark:text-zinc-200 truncate">
-                        {t.note || t.category?.name || (t.type === "income" ? "Receita" : "Despesa")}
+                        {tx.note || tx.category?.name || (tx.type === "income" ? t("transactionManagement.income") : t("transactionManagement.expense"))}
                       </p>
                       <p className="text-xs text-zinc-500">
-                        {formatDate(t.date)} · {t.category?.name || "Sem categoria"}
+                        {formatDate(tx.date)} · {tx.category?.name || t("transactionManagement.noCategory")}
                       </p>
                     </div>
 
@@ -214,22 +219,22 @@ export function TransactionManagementModal({
                     <span
                       className={cn(
                         "text-sm font-semibold whitespace-nowrap",
-                        t.type === "income" ? "text-green-400" : "text-red-400"
+                        tx.type === "income" ? "text-green-400" : "text-red-400"
                       )}
                     >
-                      {t.type === "income" ? "+" : "-"}{formatCurrency(t.amount)}
+                      {tx.type === "income" ? "+" : "-"}{formatCurrency(tx.amount)}
                     </span>
 
                     {/* Delete */}
-                    {confirmDeleteId === t.id ? (
+                    {confirmDeleteId === tx.id ? (
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button
-                          onClick={() => handleDelete(t.id)}
-                          disabled={deletingId === t.id}
+                          onClick={() => handleDelete(tx.id)}
+                          disabled={deletingId === tx.id}
                           className="p-1.5 rounded bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-50"
-                          title="Confirmar exclusão"
+                          title={t("transactionManagement.confirmDelete")}
                         >
-                          {deletingId === t.id ? (
+                          {deletingId === tx.id ? (
                             <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                           ) : (
                             <AlertTriangle className="w-3.5 h-3.5 text-white" />
@@ -244,9 +249,9 @@ export function TransactionManagementModal({
                       </div>
                     ) : (
                       <button
-                        onClick={() => setConfirmDeleteId(t.id)}
+                        onClick={() => setConfirmDeleteId(tx.id)}
                         className="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-red-900/30 transition-all flex-shrink-0"
-                        title="Excluir"
+                        title={t("transactionManagement.delete")}
                       >
                         <Trash2 className="w-4 h-4 text-zinc-500 hover:text-red-400" />
                       </button>

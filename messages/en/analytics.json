@@ -1,0 +1,10 @@
+{
+  "title": "Analytics",
+  "monthOverview": "{month} - Overview",
+  "completed": "Completed",
+  "totalDone": "Total Done",
+  "bestStreak": "Best Streak",
+  "dailyCompletions": "Daily Completions",
+  "habitsAtRisk": "Habits at Risk",
+  "onTrack": "On Track"
+}

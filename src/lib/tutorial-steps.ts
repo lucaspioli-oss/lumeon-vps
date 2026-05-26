@@ -1,136 +1,165 @@
+import type { ModuleId } from "@/lib/modules";
+
 export type TutorialStep = {
   id: string;
-  feature: string; // "intro" | "outro" | feature key from selectedFeatures
-  targetId: string; // DOM element ID to highlight
+  /** "intro" | "outro" | "core" (sempre exibido) | ModuleId */
+  feature: "intro" | "outro" | "core" | ModuleId;
+  /** ID do elemento no DOM que deve ser destacado. */
+  targetId: string;
   title: string;
   description: string;
   position?: "top" | "bottom" | "left" | "right";
 };
 
-/**
- * All available tutorial steps, keyed by feature.
- * "intro" and "outro" are always shown.
- * Others are only shown if the user selected that feature during onboarding.
- */
 const ALL_STEPS: TutorialStep[] = [
-  // --- Intro (always shown) ---
   {
     id: "intro-welcome",
     feature: "intro",
     targetId: "tutorial-header",
     title: "Bem-vindo ao Lumeon!",
     description:
-      "Este é seu dashboard. Aqui você acompanha tudo do seu dia — hábitos, tarefas, finanças e mais.",
+      "Aqui você acompanha tudo do seu dia em um só lugar — hábitos, agenda, refeições, finanças e mais. Bora dar uma volta rápida?",
     position: "bottom",
   },
 
-  // --- Hábitos ---
   {
     id: "habitos-section",
     feature: "habitos",
     targetId: "tutorial-habits",
     title: "Seus Hábitos",
     description:
-      "Aqui ficam seus hábitos diários. Toque em um hábito para marcar como feito e ganhar XP.",
+      "Toque em um hábito para marcar como feito e ganhar XP. Manter a sequência te dá bônus e sobe seu nível.",
     position: "top",
   },
   {
     id: "habitos-streak",
     feature: "habitos",
     targetId: "tutorial-stats",
-    title: "Streak e XP",
+    title: "Streak, XP e Nível",
     description:
-      "Cada hábito feito te dá XP. Mantenha sua sequência para ganhar bônus e subir de nível!",
+      "Cada hábito, tarefa ou refeição registrados rendem XP e moedas. Use as moedas no Quarto para personalizar seu espaço.",
     position: "bottom",
   },
 
-  // --- Nutrição ---
   {
-    id: "nutricao-section",
-    feature: "nutricao",
+    id: "refeicao-section",
+    feature: "refeicao",
     targetId: "tutorial-nav-meals",
-    title: "Nutrição",
+    title: "Refeições com IA",
     description:
-      "Registre suas refeições com IA. Foto, texto ou código de barras — a IA calcula as calorias e macros.",
+      "Registre o que comeu por foto, texto ou código de barras — a IA calcula calorias e macros automaticamente.",
     position: "top",
   },
 
-  // --- Treino ---
   {
     id: "treino-section",
     feature: "treino",
     targetId: "tutorial-nav-training",
     title: "Treino",
     description:
-      "Crie fichas de treino personalizadas com inteligência artificial e acompanhe sua evolução.",
+      "Monte fichas personalizadas, acompanhe seus PRs e veja sua evolução por exercício ao longo do tempo.",
     position: "top",
   },
 
-  // --- Finanças ---
   {
-    id: "financas-section",
-    feature: "financas",
+    id: "financeiro-section",
+    feature: "financeiro",
     targetId: "tutorial-nav-finance",
     title: "Finanças",
     description:
-      "Controle seus gastos e receitas. Conecte seu banco para importar transações automaticamente.",
+      "Controle gastos e receitas. Conecte seu banco pelo Open Finance e as transações vêm sozinhas.",
     position: "top",
   },
 
-  // --- Agenda ---
   {
     id: "agenda-section",
     feature: "agenda",
     targetId: "tutorial-nav-agenda",
     title: "Agenda",
     description:
-      "Seus eventos e compromissos em um só lugar. Conecte o Google Calendar para sincronizar tudo.",
+      "Seus eventos em um lugar só. Conecte o Google Calendar para sincronizar tudo automaticamente.",
     position: "top",
   },
 
-  // --- Produtividade ---
   {
-    id: "produtividade-section",
-    feature: "produtividade",
+    id: "ferramentas-section",
+    feature: "ferramentas",
     targetId: "tutorial-nav-tools",
-    title: "Produtividade",
+    title: "Ferramentas de Foco",
     description:
-      "Timer Pomodoro e cronômetro de trabalho para manter o foco e registrar seu tempo produtivo.",
+      "Pomodoro, cronômetro de trabalho e mais — registre tempo focado e veja onde sua energia foi.",
     position: "top",
   },
 
-  // --- Remédios ---
   {
-    id: "remedios-section",
-    feature: "remedios",
-    targetId: "tutorial-habits",
-    title: "Remédios",
+    id: "quarto-section",
+    feature: "quarto",
+    targetId: "tutorial-nav-room",
+    title: "Seu Quarto",
     description:
-      "Adicione seus medicamentos como hábitos na categoria remédios. Você receberá lembretes no horário certo.",
+      "Cada moeda que você ganha pode virar itens novos no seu quarto 3D. É o seu cantinho dentro do app.",
     position: "top",
   },
 
-  // --- Outro (always shown) ---
+  {
+    id: "core-add-module",
+    feature: "core",
+    targetId: "tutorial-add-module",
+    title: "Quer mais funcionalidades?",
+    description:
+      "Toque no \"+\" para ativar qualquer módulo que você não escolheu — finanças, treino, agenda, o que faltar. Pode ligar e desligar quando quiser, seus dados nunca somem.",
+    position: "top",
+  },
+
+  {
+    id: "core-community-intro",
+    feature: "core",
+    targetId: "tutorial-nav-communities",
+    title: "Comunidade",
+    description:
+      "Aqui você encontra suas Comunidades — Físico, Dinheiro, Disciplina, Saúde, Produtividade e mais. Pessoas que querem evoluir junto com você. Compartilhe progressos e tire dúvidas.",
+    position: "top",
+  },
+  {
+    id: "core-community-ranks",
+    feature: "core",
+    targetId: "tutorial-nav-communities",
+    title: "Ranks e títulos exclusivos",
+    description:
+      "Cada Comunidade tem 5 ranks com nomes próprios. Receba likes e endossos de outros membros pra subir. Rank 5 vem com animação holográfica — e admins podem te dar títulos especiais quando você se destaca.",
+    position: "top",
+  },
+
   {
     id: "outro-done",
     feature: "outro",
     targetId: "tutorial-header",
     title: "Tudo pronto!",
     description:
-      "Explore cada seção no seu ritmo. Você pode acessar este tutorial novamente nas configurações.",
+      "Explore no seu ritmo. Em Configurações → Meus Módulos você ajusta o app a qualquer momento — e pode rever este tour por lá também.",
     position: "bottom",
   },
 ];
 
 /**
- * Build the tutorial steps for a user, based on their selected features.
- * Intro and outro are always included.
+ * Monta os passos do tutorial conforme os módulos ativos do usuário.
+ * "intro" e "outro" são sempre incluídos. Steps "core" só aparecem
+ * quando faz sentido (ex.: o step de "adicionar módulo" some se o
+ * usuário já tem todos os 7 módulos ativos).
  */
-export function buildTutorialSteps(selectedFeatures: string[]): TutorialStep[] {
+export function buildTutorialSteps(
+  selectedFeatures: string[],
+): TutorialStep[] {
   const featureSet = new Set(selectedFeatures);
+  const allModulesActive = featureSet.size >= 7;
 
   return ALL_STEPS.filter((step) => {
     if (step.feature === "intro" || step.feature === "outro") return true;
+    if (step.feature === "core") {
+      // O step de adicionar módulo só faz sentido se ainda houver algo pra ativar.
+      if (step.id === "core-add-module" && allModulesActive) return false;
+      return true;
+    }
     return featureSet.has(step.feature);
   });
 }

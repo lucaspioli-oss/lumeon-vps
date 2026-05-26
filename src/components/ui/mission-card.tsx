@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Card } from "./card";
 import { Button } from "./button";
 import { Play, Square, CheckCircle2, Target, Flame, TrendingUp, Undo2 } from "lucide-react";
@@ -28,6 +29,7 @@ export function MissionCard({
   onCancelCheckIn,
   todayDisplay,
 }: MissionCardProps) {
+  const t = useTranslations("ui");
   const percentage = totalHabits > 0 ? (completedHabits / totalHabits) * 100 : 0;
   const isPending = status === "pending";
   const isActive = status === "active";
@@ -59,9 +61,9 @@ export function MissionCard({
                 isPending && "text-zinc-400"
               )} />
               <h2 className="text-2xl lg:text-xl font-bold text-zinc-900 dark:text-zinc-100">
-                {isPending && "Bora pra mais um dia?"}
-                {isActive && "Seu dia esta ativo"}
-                {isCompleted && "Dia concluido!"}
+                {isPending && t("missionCard.titlePending")}
+                {isActive && t("missionCard.titleActive")}
+                {isCompleted && t("missionCard.titleCompleted")}
               </h2>
             </div>
             <p className="text-base lg:text-sm text-zinc-500 ml-10 lg:ml-0">{todayDisplay}</p>
@@ -71,7 +73,7 @@ export function MissionCard({
             <div className="flex items-center gap-2.5 px-4 py-2 lg:px-3 lg:py-1.5 bg-orange-100 dark:bg-orange-900/30 rounded-full flex-shrink-0">
               <Flame className="w-6 h-6 lg:w-5 lg:h-5 text-orange-500 flex-shrink-0" />
               <div className="text-right">
-                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium whitespace-nowrap">Sequência</p>
+                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium whitespace-nowrap">{t("missionCard.streak")}</p>
                 <p className="text-xl lg:text-lg font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap">{globalStreak}</p>
               </div>
             </div>
@@ -83,9 +85,9 @@ export function MissionCard({
           {isActive && (
             <>
               <div className="flex items-center justify-between text-base lg:text-sm gap-3">
-                <span className="text-zinc-600 dark:text-zinc-400 whitespace-nowrap">Progresso de hoje</span>
+                <span className="text-zinc-600 dark:text-zinc-400 whitespace-nowrap">{t("missionCard.todayProgress")}</span>
                 <span className="font-bold lg:font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap text-lg lg:text-base">
-                  {completedHabits} de {totalHabits} hábitos
+                  {t("missionCard.habitsProgress", { completed: completedHabits, total: totalHabits })}
                 </span>
               </div>
               <div className="relative h-3.5 lg:h-3 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
@@ -102,7 +104,7 @@ export function MissionCard({
               {percentage === 100 && (
                 <div className="flex items-center gap-2.5 text-green-600 dark:text-green-400 p-3 lg:p-0 bg-green-50 dark:bg-green-900/20 lg:bg-transparent rounded-lg">
                   <CheckCircle2 className="w-5 h-5 lg:w-4 lg:h-4 flex-shrink-0" />
-                  <span className="text-base lg:text-sm font-medium break-words">Todos os hábitos completados! 🎉</span>
+                  <span className="text-base lg:text-sm font-medium break-words">{t("missionCard.allHabitsDone")}</span>
                 </div>
               )}
             </>
@@ -112,8 +114,8 @@ export function MissionCard({
             <div className="flex items-center gap-4 p-4 lg:p-3 border-2 border-green-500 rounded-xl lg:rounded-lg">
               <CheckCircle2 className="w-7 h-7 lg:w-6 lg:h-6 text-green-600 dark:text-green-400 flex-shrink-0" />
               <div className="min-w-0">
-                <p className="font-bold lg:font-semibold text-green-700 dark:text-green-300 text-base lg:text-sm">Dia concluído!</p>
-                <p className="text-base lg:text-sm text-green-600 dark:text-green-400 leading-relaxed lg:leading-snug">Você arrasou hoje! 🚀</p>
+                <p className="font-bold lg:font-semibold text-green-700 dark:text-green-300 text-base lg:text-sm">{t("missionCard.dayDone")}</p>
+                <p className="text-base lg:text-sm text-green-600 dark:text-green-400 leading-relaxed lg:leading-snug">{t("missionCard.youRocked")}</p>
               </div>
             </div>
           )}
@@ -122,9 +124,9 @@ export function MissionCard({
             <div className="flex items-center gap-4 p-4 lg:p-3 bg-zinc-100 dark:bg-zinc-800 rounded-xl lg:rounded-lg">
               <TrendingUp className="w-7 h-7 lg:w-6 lg:h-6 text-zinc-500 flex-shrink-0" />
               <div>
-                <p className="font-bold lg:font-semibold text-zinc-700 dark:text-zinc-300 text-base lg:text-sm">Pronto para começar?</p>
+                <p className="font-bold lg:font-semibold text-zinc-700 dark:text-zinc-300 text-base lg:text-sm">{t("missionCard.readyToStart")}</p>
                 <p className="text-base lg:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed lg:leading-snug">
-                  {totalHabits} hábitos aguardando você hoje
+                  {t("missionCard.habitsWaiting", { count: totalHabits })}
                 </p>
               </div>
             </div>
@@ -136,7 +138,7 @@ export function MissionCard({
           {isPending && (
             <Button onClick={onCheckIn} size="lg" className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0">
               <Play className="w-6 h-6 lg:w-5 lg:h-5" />
-              Iniciar o dia
+              {t("missionCard.startDay")}
             </Button>
           )}
 
@@ -149,7 +151,7 @@ export function MissionCard({
                 className="w-full gap-3 text-lg lg:text-base font-semibold shadow-lg py-4 lg:py-3 min-h-[56px] lg:min-h-0"
               >
                 <Square className="w-6 h-6 lg:w-5 lg:h-5" />
-                Finalizar o dia
+                {t("missionCard.finishDay")}
               </Button>
               {onCancelCheckIn && (
                 <Button
@@ -159,7 +161,7 @@ export function MissionCard({
                   className="w-full gap-2 text-sm text-zinc-500 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400"
                 >
                   <Undo2 className="w-4 h-4" />
-                  Cancelar Check-in
+                  {t("missionCard.cancelCheckIn")}
                 </Button>
               )}
             </div>
@@ -173,7 +175,7 @@ export function MissionCard({
               className="w-full gap-3 text-lg lg:text-base font-medium border-2 border-dashed border-zinc-300 dark:border-zinc-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 py-4 lg:py-3 min-h-[56px] lg:min-h-0"
             >
               <Play className="w-6 h-6 lg:w-5 lg:h-5" />
-              Ainda não terminei o dia
+              {t("missionCard.notFinishedYet")}
             </Button>
           )}
         </div>

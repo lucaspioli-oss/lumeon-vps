@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Plus, Target, ArrowUpRight } from "lucide-react";
 import { BudgetCard } from "./budget-card";
@@ -36,6 +37,8 @@ interface BudgetsSectionProps {
   /** Quantos cards mostrar antes do "ver todos". 0 = todos */
   limit?: number;
   variant?: "preview" | "full";
+  /** Mudança força refetch (parent sinaliza dados financeiros alterados). */
+  refreshKey?: number;
 }
 
 export function BudgetsSection({
@@ -43,7 +46,9 @@ export function BudgetsSection({
   hideValues,
   limit = 3,
   variant = "preview",
+  refreshKey,
 }: BudgetsSectionProps) {
+  const t = useTranslations("finance");
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,14 +86,14 @@ export function BudgetsSection({
   useEffect(() => {
     fetchBudgets();
     fetchCategories();
-  }, [fetchBudgets, fetchCategories]);
+  }, [fetchBudgets, fetchCategories, refreshKey]);
 
   const editingBudget = editingId
     ? budgets.find((b) => b.id === editingId)
     : null;
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Excluir este orçamento?")) return;
+    if (!confirm(t("budgets.deleteConfirm"))) return;
     const res = await fetch(`/api/finance/budgets/${id}`, { method: "DELETE" });
     if (res.ok) fetchBudgets();
   };
@@ -111,11 +116,11 @@ export function BudgetsSection({
             <Target size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100">Orçamentos</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">{t("budgets.title")}</h3>
             <p className="text-[11px] text-zinc-500">
               {budgets.length === 0
-                ? "Nenhum orçamento ativo"
-                : `${budgets.length} ativo${budgets.length === 1 ? "" : "s"} no período`}
+                ? t("budgets.noneActive")
+                : t("budgets.activeCount", { count: budgets.length })}
             </p>
           </div>
         </div>
@@ -125,7 +130,7 @@ export function BudgetsSection({
               href="/finance/orcamentos"
               className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
             >
-              Ver todos <ArrowUpRight size={12} />
+              {t("budgets.seeAll")} <ArrowUpRight size={12} />
             </Link>
           )}
           <button
@@ -135,7 +140,7 @@ export function BudgetsSection({
             }}
             className="flex items-center gap-1 rounded-lg bg-violet-500 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-violet-400"
           >
-            <Plus size={12} /> Novo
+            <Plus size={12} /> {t("budgets.new")}
           </button>
         </div>
       </div>
@@ -153,7 +158,7 @@ export function BudgetsSection({
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-800/60 bg-zinc-900/20 py-8 text-center">
           <Target size={20} className="text-zinc-600" />
           <p className="text-sm text-zinc-400">
-            Sem orçamentos ainda. Crie um para acompanhar seus tetos por categoria.
+            {t("budgets.emptyState")}
           </p>
           <button
             onClick={() => {
@@ -162,7 +167,7 @@ export function BudgetsSection({
             }}
             className="mt-1 rounded-lg bg-violet-500 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-400"
           >
-            Criar primeiro orçamento
+            {t("budgets.createFirst")}
           </button>
         </div>
       ) : (
@@ -194,7 +199,6 @@ export function BudgetsSection({
                 period: editingBudget.period as "monthly" | "weekly" | "yearly",
                 startMonth: editingBudget.startMonth,
                 endMonth: editingBudget.endMonth,
-                rolloverEnabled: editingBudget.rolloverEnabled,
                 active: editingBudget.active,
               }
             : undefined

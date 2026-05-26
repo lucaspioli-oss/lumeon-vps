@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {} from "lucide-react";
+import { useTranslations } from "next-intl";
 import { CardioStatsCard } from "./cardio-stats-card";
 import { StravaConnectCard } from "./strava-connect-card";
 import { ManualCardioForm } from "./manual-cardio-form";
@@ -10,6 +11,7 @@ import type { CardioSession, CardioStats, StravaStatus } from "@/types/training"
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
 export function CardioView() {
+  const t = useTranslations("training");
   const [sessions, setSessions] = useState<CardioSession[]>([]);
   const [stats, setStats] = useState<CardioStats | null>(null);
   const [stravaStatus, setStravaStatus] = useState<StravaStatus | null>(null);
@@ -111,7 +113,7 @@ export function CardioView() {
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-zinc-700 text-zinc-400 text-sm hover:bg-zinc-800/50 transition-colors"
       >
         <span className="text-base">🏃</span>
-        Registrar corrida manual
+        {t("cardio.logManualRun")}
       </button>
 
       {/* Session History */}
@@ -123,10 +125,10 @@ export function CardioView() {
         <div className="text-center py-12">
           <p className="text-4xl mb-3">🏃</p>
           <p className="text-zinc-400 text-sm">
-            Nenhuma atividade registrada ainda.
+            {t("cardio.noActivities")}
           </p>
           <p className="text-zinc-500 text-xs mt-1">
-            Conecte o Strava ou registre manualmente.
+            {t("cardio.connectOrLog")}
           </p>
         </div>
       )}

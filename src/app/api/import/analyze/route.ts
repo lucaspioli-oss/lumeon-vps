@@ -11,8 +11,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const planCheck = await requireActivePlan(session.user.id);
-    if (planCheck) return planCheck;
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
@@ -28,11 +28,11 @@ export async function POST(request: NextRequest) {
       if (buffer.length > 10 * 1024 * 1024) {
         return NextResponse.json({ error: "Arquivo muito grande (max 10MB)" }, { status: 400 });
       }
-      parsed = parseFile(buffer, file.name);
+      parsed = await parseFile(buffer, file.name);
     } else {
       // Texto colado (Notion, Google Sheets)
       const buffer = Buffer.from(pastedText!, "utf-8");
-      parsed = parseFile(buffer, "pasted.txt");
+      parsed = await parseFile(buffer, "pasted.txt");
     }
 
     if (parsed.sheets.length === 0 || parsed.sheets.every(s => s.rows.length === 0)) {

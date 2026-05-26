@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { CheckSquare, Plus, Circle, CheckCircle2 } from "lucide-react";
@@ -19,13 +20,14 @@ interface TaskQuickCardProps {
   refreshKey?: number;
 }
 
-const PRIORITY_BADGE: Record<string, { label: string; className: string }> = {
-  high: { label: "Alta", className: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400" },
-  medium: { label: "Média", className: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400" },
-  low: { label: "Baixa", className: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400" },
+const PRIORITY_CLASS: Record<string, string> = {
+  high: "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400",
+  medium: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400",
+  low: "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400",
 };
 
 export function TaskQuickCard({ tasks, onAddTask, onToggleTask }: TaskQuickCardProps) {
+  const t = useTranslations("tasks");
   const { pending, completed, total } = useMemo(() => {
     if (!tasks) return { pending: [], completed: [], total: 0 };
     const completedTasks = tasks.filter((t) => t.completed);
@@ -41,7 +43,7 @@ export function TaskQuickCard({ tasks, onAddTask, onToggleTask }: TaskQuickCardP
       <div className="flex items-center justify-between mb-3 gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <CheckSquare className="w-5 h-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">Tarefas</h3>
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">{t("quick.title")}</h3>
           <span className="text-xs text-zinc-500 dark:text-zinc-400 flex-shrink-0">
             {completed.length}/{total}
           </span>
@@ -58,17 +60,17 @@ export function TaskQuickCard({ tasks, onAddTask, onToggleTask }: TaskQuickCardP
 
       {total === 0 ? (
         <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center py-2">
-          Nenhuma tarefa para hoje
+          {t("quick.empty")}
         </p>
       ) : pending.length === 0 ? (
         <div className="flex items-center gap-2 py-2">
           <CheckCircle2 className="w-4 h-4 text-green-500" />
-          <span className="text-sm text-green-600 dark:text-green-400 font-medium">Todas concluídas!</span>
+          <span className="text-sm text-green-600 dark:text-green-400 font-medium">{t("quick.allDone")}</span>
         </div>
       ) : (
         <div className="space-y-1.5">
           {displayTasks.map((task) => {
-            const badge = PRIORITY_BADGE[task.priority];
+            const badgeClass = PRIORITY_CLASS[task.priority];
             return (
               <div
                 key={task.id}
@@ -83,9 +85,9 @@ export function TaskQuickCard({ tasks, onAddTask, onToggleTask }: TaskQuickCardP
                 <span className="text-sm text-zinc-700 dark:text-zinc-300 truncate flex-1">
                   {task.title}
                 </span>
-                {badge && (
-                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${badge.className} flex-shrink-0`}>
-                    {badge.label}
+                {badgeClass && (
+                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${badgeClass} flex-shrink-0`}>
+                    {t(`priority.${task.priority}`)}
                   </span>
                 )}
               </div>
@@ -93,7 +95,7 @@ export function TaskQuickCard({ tasks, onAddTask, onToggleTask }: TaskQuickCardP
           })}
           {pending.length > 3 && (
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-6">
-              +{pending.length - 3} pendentes
+              {t("quick.morePending", { count: pending.length - 3 })}
             </p>
           )}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { X, Brain, Zap, Calendar, AlertTriangle, Lightbulb, Target, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,9 @@ interface MonthAiModalProps {
 }
 
 export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
+  const t = useTranslations("habits");
+  const tCommon = useTranslations("common");
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
@@ -29,7 +33,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
         <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary-400" />
-            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">Insights do Mês</h2>
+            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("insightsTitle")}</h2>
           </div>
           <button
             onClick={onClose}
@@ -43,7 +47,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Pontos Fortes */}
           {analysis.pontosFortesDoMes.length > 0 && (
-            <Section icon={<Sparkles className="w-4 h-4 text-green-400" />} title="Pontos Fortes">
+            <Section icon={<Sparkles className="w-4 h-4 text-green-400" />} title={t("sectionStrengths")}>
               <div className="space-y-2">
                 {analysis.pontosFortesDoMes.map((p, i) => (
                   <ItemCard key={i} titulo={p.titulo} descricao={p.descricao} borderColor="border-green-500/20" />
@@ -54,7 +58,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
 
           {/* Pontos de Atenção */}
           {analysis.pontosDeAtencao.length > 0 && (
-            <Section icon={<AlertTriangle className="w-4 h-4 text-amber-400" />} title="Pontos de Atenção">
+            <Section icon={<AlertTriangle className="w-4 h-4 text-amber-400" />} title={t("sectionAttention")}>
               <div className="space-y-2">
                 {analysis.pontosDeAtencao.map((p, i) => (
                   <ItemCard key={i} titulo={p.titulo} descricao={p.descricao} borderColor="border-amber-500/20" />
@@ -64,7 +68,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
           )}
 
           {/* Hábito Destaque */}
-          <Section icon={<Brain className="w-4 h-4 text-purple-400" />} title="Hábito em Destaque">
+          <Section icon={<Brain className="w-4 h-4 text-purple-400" />} title={t("sectionHighlight")}>
             <div className="p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
               <p className="text-xs font-medium text-purple-300 mb-1">{analysis.habitoDestaque.titulo}</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{analysis.habitoDestaque.descricao}</p>
@@ -72,7 +76,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
           </Section>
 
           {/* Padrão Semanal */}
-          <Section icon={<Calendar className="w-4 h-4 text-blue-400" />} title="Padrão Semanal">
+          <Section icon={<Calendar className="w-4 h-4 text-blue-400" />} title={t("sectionWeeklyPattern")}>
             <div className="p-3 rounded-lg bg-blue-500/5 border border-blue-500/20">
               <p className="text-xs font-medium text-blue-300 mb-1">{analysis.padraoSemanal.titulo}</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{analysis.padraoSemanal.descricao}</p>
@@ -80,7 +84,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
           </Section>
 
           {/* Risco de Streak */}
-          <Section icon={<Zap className="w-4 h-4 text-orange-400" />} title="Status do Streak">
+          <Section icon={<Zap className="w-4 h-4 text-orange-400" />} title={t("sectionStreakStatus")}>
             <div className="p-3 rounded-lg bg-orange-500/5 border border-orange-500/20">
               <p className="text-xs font-medium text-orange-300 mb-1">{analysis.riscoDeStreak.titulo}</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{analysis.riscoDeStreak.descricao}</p>
@@ -88,7 +92,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
           </Section>
 
           {/* Dica Personalizada */}
-          <Section icon={<Target className="w-4 h-4 text-primary-400" />} title="Dica Personalizada">
+          <Section icon={<Target className="w-4 h-4 text-primary-400" />} title={t("sectionTip")}>
             <div className="p-3 rounded-lg bg-primary-500/5 border-2 border-primary-500/30">
               <p className="text-xs font-semibold text-primary-300 mb-1">{analysis.dicaPersonalizada.titulo}</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{analysis.dicaPersonalizada.descricao}</p>
@@ -101,7 +105,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
               &ldquo;{analysis.resumoEmUmaFrase}&rdquo;
             </p>
             <p className="text-[10px] text-zinc-700 text-center">
-              Gerado por IA — análise baseada nos seus dados de hábitos
+              {t("aiGeneratedNote")}
             </p>
           </div>
 
@@ -110,7 +114,7 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
             onClick={onClose}
             className="w-full py-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
           >
-            Fechar
+            {tCommon("close")}
           </button>
         </div>
       </div>

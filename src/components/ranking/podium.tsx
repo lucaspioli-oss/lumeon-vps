@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { formatXp, getLevelInfo } from "@/lib/levels";
 import { Sparkles } from "lucide-react";
@@ -23,6 +24,7 @@ function PodiumPosition({
   position: 1 | 2 | 3;
   currentUserId: string;
 }) {
+  const t = useTranslations("ranking");
   if (!entry) {
     // Empty placeholder
     return (
@@ -84,7 +86,7 @@ function PodiumPosition({
         position === 1 ? "text-sm" : "text-xs",
         isCurrentUser ? "text-primary-400" : "text-zinc-800 dark:text-zinc-100"
       )}>
-        {entry.name || "Usuário"}
+        {entry.name || t("fallbackUser")}
       </p>
 
       {/* Username */}
@@ -93,7 +95,7 @@ function PodiumPosition({
       )}
 
       {/* Level */}
-      <p className="text-[10px] text-zinc-500 mt-0.5">Nv. {entry.level} · {entry.title}</p>
+      <p className="text-[10px] text-zinc-500 mt-0.5">{t("podiumLevel", { level: entry.level, title: entry.title })}</p>
 
       {/* XP */}
       <div className="flex items-center gap-1 mt-1">

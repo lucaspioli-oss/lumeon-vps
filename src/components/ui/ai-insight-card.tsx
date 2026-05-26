@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Sparkles, ChevronRight, RefreshCw } from "lucide-react";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export function AiInsightCard({
   accentColor = "primary",
   icon,
 }: AiInsightCardProps) {
+  const t = useTranslations("ui");
   const [status, setStatus] = useState<CacheStatus | null>(null);
   const [analysis, setAnalysis] = useState<{ data: unknown; summary: string; cached: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,11 +77,11 @@ export function AiInsightCard({
 
       if (!res.ok) {
         if (data.error === "insufficient_data") {
-          setError(data.message || "Dados insuficientes.");
+          setError(data.message || t("aiInsight.insufficientData"));
         } else if (data.error === "rate_limited") {
-          setError(data.message || "Limite atingido este mês.");
+          setError(data.message || t("aiInsight.rateLimited"));
         } else {
-          setError("Erro ao gerar análise.");
+          setError(t("aiInsight.generateError"));
         }
         return;
       }
@@ -92,7 +94,7 @@ export function AiInsightCard({
       // Refresh status
       checkStatus();
     } catch {
-      setError("Erro de conexão.");
+      setError(t("aiInsight.connectionError"));
     } finally {
       setLoading(false);
     }
@@ -118,7 +120,7 @@ export function AiInsightCard({
             onClick={generate}
             disabled={loading}
             className={cn("p-1.5 rounded-lg transition-colors", accent.glow)}
-            title="Atualizar análise"
+            title={t("aiInsight.refresh")}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", accent.text, loading && "animate-spin")} />
           </button>
@@ -135,7 +137,7 @@ export function AiInsightCard({
             accent.bg, accent.text, accent.glow
           )}
         >
-          Ver análise completa
+          {t("aiInsight.viewFull")}
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -156,8 +158,8 @@ export function AiInsightCard({
 
       {!error && (
         <p className="text-xs text-zinc-500 mb-3">
-          Análise inteligente dos seus dados com IA
-          {status && ` (${status.remaining}/${status.limit} restantes este mês)`}
+          {t("aiInsight.subtitle")}
+          {status && t("aiInsight.remaining", { remaining: status.remaining, limit: status.limit })}
         </p>
       )}
 
@@ -174,12 +176,12 @@ export function AiInsightCard({
         {loading ? (
           <>
             <DotSpinner size="sm" />
-            Analisando...
+            {t("aiInsight.analyzing")}
           </>
         ) : (
           <>
             <Sparkles className="w-4 h-4" />
-            Gerar Insights com IA
+            {t("aiInsight.generate")}
           </>
         )}
       </button>

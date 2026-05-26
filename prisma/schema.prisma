@@ -57,6 +57,7 @@ model User {
   characterPurchases        UserCharacterPurchase[]
   inAppNotifications        InAppNotification[]        @relation("InAppNotificationUser")
   inAppNotificationsActor   InAppNotification[]        @relation("InAppNotificationActor")
+  deviceTokens              DeviceToken[]
   auditLogs                 AuditLog[]
   workoutTemplates          WorkoutTemplate[]
   workoutSessions           WorkoutSession[]
@@ -77,14 +78,61 @@ model User {
   financeTags               FinanceTag[]
 
   // Stripe billing
-  plan             String? // "monthly" | "quarterly" | "annual"
-  planStatus       String? // "active" | "trialing" | "past_due" | "canceled" | "expired" | "refunded" | "disputed"
-  planExpiresAt    DateTime?
-  trialEnd         DateTime? // data de fim do trial (se em trialing)
-  stripeCustomerId String?   @unique
-  stripeSubId      String?   @unique
-  pendingPlan      String? // upgrade agendado para próxima renovação
-  canceledRenewal  Boolean   @default(false) // trial com cancel_at_period_end=true no Stripe
+  plan              String? // "monthly" | "quarterly" | "annual"
+  planStatus        String? // "active" | "trialing" | "past_due" | "canceled" | "expired" | "refunded" | "disputed"
+  planExpiresAt     DateTime?
+  trialEnd          DateTime? // data de fim do trial (se em trialing)
+  stripeCustomerId  String?   @unique
+  stripeSubId       String?   @unique
+  pendingPlan       String? // upgrade agendado para próxima renovação
+  upgradeRemindedAt DateTime? // marcado pelo cron quando o aviso 48h antes da troca foi enviado
+  canceledRenewal   Boolean   @default(false) // trial com cancel_at_period_end=true no Stripe
+
+  planChangeLogs PlanChangeLog[]
+
+  // Apple In-App Purchase (paralelo ao Stripe; getEffectivePlan(user) reconcilia)
+  iapPlan                  String? // "monthly" | "annual"
+  iapPlanStatus            String? // "active" | "expired" | "refunded" | "in_grace" | "in_billing_retry" | "revoked"
+  iapPlanExpiresAt         DateTime?
+  iapAutoRenewStatus       Boolean? // auto-renewal habilitado pelo usuário
+  iapGracePeriodExpiresAt  DateTime?
+  iapOriginalTransactionId String?   @unique
+  iapTransactionId         String?
+  iapEnvironment           String? // "Sandbox" | "Production"
+  iapProductId             String?
+  iapLastNotificationAt    DateTime?
+  iapAppAccountToken       String?   @unique // UUID v4 enviado pelo app no PurchaseParam (ponte webhook→User)
+
+  iapNotifications IapNotification[]
+  mobileEvents     MobileEvent[]
+
+  // Módulo Estudos
+  studyPlans    StudyPlan[]
+  studySessions StudySession[]
+  studyReviews  StudyReview[]
+
+  // Comunidade (Comunidades)
+  dismissedCommunityAnnouncement Boolean                @default(false)
+  communityMemberships           CommunityMember[]
+  authoredPosts                  CommunityPost[]        @relation("AuthoredCommunityPosts")
+  authoredComments               CommunityComment[]     @relation("AuthoredCommunityComments")
+  communityLikes                 CommunityLike[]
+  givenEndorsements              CommunityEndorsement[] @relation("GivenEndorsements")
+  receivedEndorsements           CommunityEndorsement[] @relation("ReceivedEndorsements")
+  createdCommunities             Community[]            @relation("CreatedCommunities")
+  approvedCommunities            Community[]            @relation("ApprovedCommunities")
+  rejectedCommunities            Community[]            @relation("RejectedCommunities")
+  createdSpecialTitles           SpecialTitle[]
+  specialTitles                  UserSpecialTitle[]     @relation("UserSpecialTitles")
+  assignedSpecialTitles          UserSpecialTitle[]     @relation("AssignedSpecialTitles")
+  revokedSpecialTitles           UserSpecialTitle[]     @relation("RevokedSpecialTitles")
+  communityBans                  CommunityMemberBan[]   @relation("BannedFromCommunity")
+  issuedCommunityBans            CommunityMemberBan[]   @relation("IssuedCommunityBans")
+  globalCommunityBan             CommunityGlobalBan?    @relation("GlobalCommunityBan")
+  issuedGlobalCommunityBans      CommunityGlobalBan[]   @relation("IssuedGlobalCommunityBans")
+  deletedCommunityPosts          CommunityPost[]        @relation("DeletedCommunityPosts")
+  deletedCommunityComments       CommunityComment[]     @relation("DeletedCommunityComments")
+  authoredCommunityChatMessages  CommunityChatMessage[] @relation("AuthoredCommunityChatMessages")
 
   // Onboarding
   onboardingCompleted Boolean @default(false)
@@ -126,6 +174,60 @@ model User {
   @@index([planStatus])
   @@index([planStatus, stripeCustomerId])
   @@index([createdAt, trialEnd])
+  @@index([iapOriginalTransactionId])
+  @@index([iapPlanStatus])
+  @@index([iapAppAccountToken])
+}
+
+model PlanChangeLog {
+  id                   String    @id @default(cuid())
+  userId               String
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action               String // Stripe: "schedule_upgrade" | "cancel_upgrade" | "execute_upgrade" | "cancel_subscription"
+  // IAP:    "iap_status_change" | "iap_expires_change" | "iap_reconcile"
+  fromPlan             String?
+  toPlan               String?
+  amountCents          Int? // Stripe: valor que será cobrado (snapshot no momento da ação)
+  confirmedAmountCents Int? // Stripe: valor que o usuário confirmou ter visto no modal
+  scheduledFor         DateTime? // Stripe: data prevista da cobrança (snapshot do current_period_end)
+  confirmedRenewsAt    DateTime? // Stripe: data que o usuário confirmou ter visto no modal
+  stripeSubId          String?
+  ip                   String?
+  userAgent            String?
+  createdAt            DateTime  @default(now())
+
+  // Source/contexto — distingue origem das mutações de plano.
+  // "stripe" | "iap_webhook" | "iap_verify" | "iap_cron"
+  source String?
+
+  // IAP — identificação da assinatura Apple.
+  iapOriginalTxId     String?
+  // ASN v2 — tipo do evento ("DID_RENEW", "EXPIRED", "REFUND", ...).
+  iapNotificationType String?
+  // ASN v2 — UUID único da notificação. Unique evita logs duplicados se
+  // Apple retransmitir o mesmo webhook (idempotência defensiva, alinhada
+  // com IapNotification.notificationUUID).
+  iapNotificationUuid String? @unique
+
+  // Snapshot de transição — preenchido em todas as mutações IAP. fromStatus
+  // pode ser null quando é a primeira observação (usuário recém-criado).
+  fromStatus      String?
+  toStatus        String?
+  expiresAtBefore DateTime?
+  expiresAtAfter  DateTime?
+
+  // Cron de reconciliação — true quando o cron detectou drift entre
+  // o estado persistido e o que a Apple Subscription Status API reporta
+  // (sinaliza webhook ASN v2 perdido).
+  divergenceDetected Boolean? @default(false)
+  // Detalhes estruturados das diffs (campo: {before, after}). Json pra
+  // permitir queries analíticas no Postgres.
+  divergenceDetails  Json?
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([source, createdAt])
+  @@index([iapOriginalTxId])
 }
 
 model Habit {
@@ -254,6 +356,9 @@ model Settings {
   notifBudgetAlert   Boolean @default(true)
   notifUnusualSpend  Boolean @default(true)
   notifFinanceWeekly Boolean @default(false)
+
+  // Push notifications (FCM via firebase-admin)
+  pushEnabled Boolean @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -464,20 +569,21 @@ model BudgetAlert {
 // Serão habilitados quando reativarmos rastreamento manual de bancos/cartões.
 
 model BankAccount {
-  id             String   @id @default(cuid())
-  userId         String
-  name           String
-  type           String   @default("checking")
-  scope          String   @default("personal") // personal | business
-  balance        Float    @default(0)
-  initialBalance Float    @default(0)
-  currency       String   @default("BRL")
-  color          String   @default("#8B5CF6")
-  emoji          String?
-  isDefault      Boolean  @default(false)
-  archived       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String   @id @default(cuid())
+  userId           String
+  name             String
+  type             String   @default("checking")
+  scope            String   @default("personal") // personal | business
+  balance          Float    @default(0)
+  initialBalance   Float    @default(0)
+  adjustmentOffset Float    @default(0) // ajustes manuais de saldo — isolados do initialBalance (não são fluxo)
+  currency         String   @default("BRL")
+  color            String   @default("#8B5CF6")
+  emoji            String?
+  isDefault        Boolean  @default(false)
+  archived         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions          Transaction[]          @relation("TxFromAccount")
@@ -1075,6 +1181,8 @@ enum AiUsageType {
   training_plan_adjust
   training_exercise_tips
   month_habits_analysis
+  study_plan_generate
+  study_plan_adjust
 }
 
 // ==================== SISTEMA SOCIAL ====================
@@ -1740,6 +1848,23 @@ model AdminConfig {
   updatedAt DateTime @updatedAt
 }
 
+// Razão da sociedade Lucas (50-50): registra TODAS as movimentações
+// que afetam o acerto de contas entre os sócios.
+// Tipos: expense_owner | expense_partner | transfer_o_to_p | transfer_p_to_o
+model PartnershipLedger {
+  id            String   @id @default(cuid())
+  type          String
+  amountCents   Int
+  date          String // YYYY-MM-DD
+  description   String?
+  category      String? // infra | ads | ai | marketing | outros (livre)
+  paymentMethod String? // cartao | pix | dinheiro | transferencia (livre)
+  createdAt     DateTime @default(now())
+
+  @@index([date])
+  @@index([type])
+}
+
 // ==================== CONVITES ====================
 
 model InviteToken {
@@ -1805,4 +1930,516 @@ model UserGift {
 
   @@index([userId])
   @@index([claimedAt])
+}
+
+// ==================== APPLE IN-APP PURCHASE ====================
+
+model IapNotification {
+  id                    String    @id @default(cuid())
+  notificationUUID      String    @unique // dedup do webhook Apple
+  notificationType      String // SUBSCRIBED, DID_RENEW, EXPIRED, REFUND, etc
+  subtype               String?
+  bundleId              String?
+  environment           String? // Sandbox | Production
+  appAccountToken       String?
+  productId             String?
+  originalTransactionId String?
+  transactionId         String?
+  signedPayload         String // JWS bruto (replay/audit)
+  decodedPayload        Json
+  signedDate            DateTime?
+  receivedAt            DateTime  @default(now())
+  processedAt           DateTime?
+  processError          String?
+  userId                String?
+  user                  User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([originalTransactionId])
+  @@index([notificationType, receivedAt])
+  @@index([userId])
+  @@index([processedAt])
+}
+
+// ==================== MOBILE ANALYTICS MIRROR ====================
+//
+// Espelho seletivo do funil mobile (Flutter app) — paridade com o LpEvent
+// para a landing page web. Recebe POST /api/analytics/mobile com whitelist
+// estreita (paywall_viewed, iap_buy_clicked, iap_purchase_completed,
+// iap_purchase_failed, iap_verification_failed, onboarding_completed,
+// account_delete_confirmed, ai_meal_quota_exceeded, plan_gate_blocked).
+//
+// NÃO é substituto do Firebase Analytics — só persiste eventos críticos
+// que alimentam dashboards admin / queries SQL ad-hoc / análise de receita.
+// Eventos GA4-only (engagement, screen views) NÃO passam por aqui.
+
+model MobileEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  sessionId  String
+  event      String
+  appVersion String?
+  platform   String   @default("ios")
+  locale     String?
+  properties Json?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([event, createdAt])
+  @@index([userId, createdAt])
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+// ==================== COMUNIDADE ====================
+//
+// Sistema de Comunidades: 8 oficiais (criadas via seed) + subcomunidades criadas
+// por usuários (precisam aprovação admin). Reputação contextual por
+// comunidade — usuário sobe ranks 1-5 via likes recebidos + endorsements.
+// Títulos especiais atribuídos manualmente por admins.
+//
+// Spec completo: docs/COMUNIDADE-FEATURE.md
+
+enum CommunityModule {
+  HABITOS
+  AGENDA
+  FINANCEIRO
+  REFEICAO
+  FERRAMENTAS
+  TREINO
+  QUARTO
+  CUSTOM
+}
+
+enum CommunityType {
+  OFFICIAL
+  USER_CREATED
+}
+
+enum CommunityStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum CommunityMemberRole {
+  MEMBER
+  MODERATOR
+  OWNER
+}
+
+enum SpecialTitleAnimation {
+  NONE
+  PULSE
+  SHIMMER
+  HOLOGRAPHIC
+  FIRE
+  ICE
+  ELECTRIC
+}
+
+enum SpecialTitleRarity {
+  SPECIAL
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+model Community {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  description String  @db.Text
+  coverImage  String?
+  iconEmoji   String?
+  themeColor  String  @default("#8B5CF6")
+  glowColor   String  @default("#8B5CF6")
+
+  moduleType CommunityModule
+  type       CommunityType   @default(USER_CREATED)
+  status     CommunityStatus @default(PENDING)
+
+  parentId String?
+  parent   Community?  @relation("SubCommunities", fields: [parentId], references: [id])
+  children Community[] @relation("SubCommunities")
+
+  createdById    String?
+  createdBy      User?     @relation("CreatedCommunities", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById   String?
+  approvedBy     User?     @relation("ApprovedCommunities", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt     DateTime?
+  rejectedById   String?
+  rejectedBy     User?     @relation("RejectedCommunities", fields: [rejectedById], references: [id], onDelete: SetNull)
+  rejectedAt     DateTime?
+  rejectedReason String?
+
+  // [{level:1, name:"Iniciante", color:"#94a3b8", glow:"subtle", animated:false}, ...]
+  rankConfig Json
+
+  memberCount Int @default(0)
+  postCount   Int @default(0)
+
+  members       CommunityMember[]
+  posts         CommunityPost[]
+  chatMessages  CommunityChatMessage[]
+  endorsements  CommunityEndorsement[]
+  specialTitles SpecialTitle[]
+  userTitles    UserSpecialTitle[]
+  bans          CommunityMemberBan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, type])
+  @@index([moduleType, status])
+  @@index([parentId])
+}
+
+model CommunityMember {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role             CommunityMemberRole @default(MEMBER)
+  reputationPoints Int                 @default(0)
+  currentRank      Int                 @default(1)
+
+  // Última vez que o membro abriu o chat da comunidade (badge de não-lidas)
+  chatLastReadAt DateTime?
+
+  joinedAt DateTime @default(now())
+
+  @@unique([communityId, userId])
+  @@index([userId])
+  @@index([communityId, reputationPoints(sort: Desc)])
+}
+
+model CommunityPost {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation("AuthoredCommunityPosts", fields: [authorId], references: [id], onDelete: Cascade)
+
+  content  String  @db.Text
+  imageUrl String?
+
+  likeCount    Int @default(0)
+  commentCount Int @default(0)
+
+  pinned      Boolean   @default(false)
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   User?     @relation("DeletedCommunityPosts", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  comments CommunityComment[]
+  likes    CommunityLike[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([communityId, pinned, createdAt(sort: Desc)])
+  @@index([authorId, createdAt])
+}
+
+/// Chat em tempo real da comunidade (sala única por comunidade). A entrega
+/// realtime é feita via Supabase Realtime broadcast; aqui fica a persistência
+/// para histórico.
+model CommunityChatMessage {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation("AuthoredCommunityChatMessages", fields: [authorId], references: [id], onDelete: Cascade)
+
+  content   String    @db.Text
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([communityId, createdAt])
+}
+
+model CommunityComment {
+  id       String        @id @default(cuid())
+  postId   String
+  post     CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId String
+  author   User          @relation("AuthoredCommunityComments", fields: [authorId], references: [id], onDelete: Cascade)
+
+  // Threading de 1 nível: replies apontam para o comentário top-level (root).
+  // Respostas a respostas são achatadas no mesmo thread (parentId = root).
+  parentId String?
+  parent   CommunityComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  CommunityComment[] @relation("CommentReplies")
+
+  content    String @db.Text
+  likeCount  Int    @default(0)
+  replyCount Int    @default(0)
+
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   User?     @relation("DeletedCommunityComments", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  likes CommunityLike[]
+
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+  @@index([parentId, createdAt])
+}
+
+model CommunityLike {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  postId    String?
+  post      CommunityPost?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId String?
+  comment   CommunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([userId])
+}
+
+model CommunityEndorsement {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  fromUserId  String
+  fromUser    User      @relation("GivenEndorsements", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUserId    String
+  toUser      User      @relation("ReceivedEndorsements", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  message String? @db.VarChar(280)
+
+  createdAt DateTime @default(now())
+
+  @@unique([communityId, fromUserId, toUserId])
+  @@index([toUserId])
+  @@index([communityId, toUserId])
+}
+
+model SpecialTitle {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  iconEmoji   String?
+
+  // null = título global (vale em qualquer comunidade)
+  communityId String?
+  community   Community? @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  color         String                @default("#FFD700")
+  glowColor     String                @default("#FFD700")
+  animationType SpecialTitleAnimation @default(NONE)
+  rarity        SpecialTitleRarity    @default(SPECIAL)
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  userTitles UserSpecialTitle[]
+
+  createdAt DateTime @default(now())
+
+  @@index([communityId])
+}
+
+model UserSpecialTitle {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation("UserSpecialTitles", fields: [userId], references: [id], onDelete: Cascade)
+  titleId     String
+  title       SpecialTitle @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  // contexto da atribuição (pode coincidir com title.communityId, ou
+  // override quando título é global mas atribuído numa comunidade específica)
+  communityId String?
+  community   Community?   @relation(fields: [communityId], references: [id], onDelete: SetNull)
+
+  assignedById String
+  assignedBy   User      @relation("AssignedSpecialTitles", fields: [assignedById], references: [id])
+  assignedAt   DateTime  @default(now())
+  revokedAt    DateTime?
+  revokedById  String?
+  revokedBy    User?     @relation("RevokedSpecialTitles", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, revokedAt])
+  @@index([communityId])
+}
+
+model CommunityMemberBan {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation("BannedFromCommunity", fields: [userId], references: [id], onDelete: Cascade)
+
+  bannedById String
+  bannedBy   User      @relation("IssuedCommunityBans", fields: [bannedById], references: [id])
+  reason     String?
+  bannedAt   DateTime  @default(now())
+  expiresAt  DateTime?
+
+  @@unique([communityId, userId])
+  @@index([userId])
+}
+
+model CommunityGlobalBan {
+  id         String    @id @default(cuid())
+  userId     String    @unique
+  user       User      @relation("GlobalCommunityBan", fields: [userId], references: [id], onDelete: Cascade)
+  bannedById String
+  bannedBy   User      @relation("IssuedGlobalCommunityBans", fields: [bannedById], references: [id])
+  reason     String?
+  bannedAt   DateTime  @default(now())
+  expiresAt  DateTime?
+
+  @@index([expiresAt])
+}
+
+model DeviceToken {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String
+  platform   String
+  deviceId   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+  @@index([userId])
+  @@index([token])
+}
+
+// ------------------------------------------------------------------
+//  MÓDULO ESTUDOS
+// ------------------------------------------------------------------
+
+model StudyPlan {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title        String // ex: "ENEM 2026"
+  studentType  String    @default("livre") // "vestibular" | "concurso" | "faculdade" | "escola" | "livre"
+  goal         String? // objetivo em texto livre
+  targetDate   DateTime? // data da prova/objetivo
+  organization String    @default("cycle") // "cycle" | "weekly"
+  origin       String    @default("manual") // "manual" | "ai"
+  weeklyHours  Float? // horas disponíveis por semana
+  studyDays    String? // JSON array de dias ["mon","tue",...]
+  level        String? // "scratch" | "reviewing" | "final_stretch"
+  status       String    @default("active") // "active" | "archived" | "completed"
+  strategy     String?   @db.Text // estratégia textual (gerada por IA)
+
+  aiGenerationCount Int @default(0)
+  aiAdjustmentCount Int @default(0)
+
+  subjects StudySubject[]
+  sessions StudySession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model StudySubject {
+  id     String    @id @default(cuid())
+  planId String
+  plan   StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  name       String
+  color      String?
+  weight     Int     @default(3) // 1-5 prioridade/peso
+  difficulty Int     @default(3) // 1-5 dificuldade percebida
+  position   Int     @default(0) // ordem (também define a ordem do ciclo)
+
+  topics   StudyTopic[]
+  sessions StudySession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+}
+
+model StudyTopic {
+  id        String       @id @default(cuid())
+  subjectId String
+  subject   StudySubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  name     String
+  status   String  @default("todo") // "todo" | "studying" | "done" | "mastered"
+  position Int     @default(0)
+  notes    String? @db.Text
+
+  sessions StudySession[]
+  reviews  StudyReview[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subjectId])
+}
+
+model StudySession {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  planId    String?
+  plan      StudyPlan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  subjectId String?
+  subject   StudySubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topicId   String?
+  topic     StudyTopic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  date        DateTime  @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  durationSec Int       @default(0)
+  kind        String    @default("theory") // "theory" | "exercises" | "review" | "simulation"
+
+  questionsTotal   Int? // questões resolvidas
+  questionsCorrect Int? // acertos
+  notes            String? @db.Text
+  status           String  @default("completed") // "active" | "completed" | "abandoned"
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([planId])
+  @@index([subjectId])
+  @@index([topicId])
+}
+
+model StudyReview {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  topicId String
+  topic   StudyTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  scheduledFor DateTime // quando revisar
+  intervalDays Int // 1, 7, 30...
+  stage        Int       @default(0) // etapa da revisão espaçada
+  status       String    @default("pending") // "pending" | "done" | "skipped"
+  completedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([topicId])
+  @@index([scheduledFor])
 }

@@ -1,3 +1,5 @@
+import type { ModuleId } from '@/lib/modules';
+
 export type WidgetId =
   | 'ai-insights'
   | 'stats-insight'
@@ -19,7 +21,41 @@ export type WidgetId =
   | 'activity-feed'
   | 'focus-score'
   | 'room-preview'
-  | 'training';
+  | 'training'
+  | 'estudos';
+
+/**
+ * Mapeia cada widget ao módulo a que pertence. Widgets de módulos
+ * desativados não são renderizados (mas continuam no layout salvo, então
+ * voltam à mesma posição quando o módulo é reativado).
+ *
+ * Widgets transversais (gamification, score, voz, atalhos) ficam ligados
+ * a `habitos` por ser parte do núcleo (alwaysOn).
+ */
+export const WIDGET_TO_MODULE: Record<WidgetId, ModuleId> = {
+  'ai-insights': 'habitos',
+  'stats-insight': 'habitos',
+  'habits-insight': 'habitos',
+  'mission': 'habitos',
+  'habits-list': 'habitos',
+  'finance-dashboard': 'financeiro',
+  'quick-actions': 'habitos',
+  'tasks-quick': 'habitos',
+  'meals-quick': 'refeicao',
+  'macros': 'refeicao',
+  'water': 'refeicao',
+  'reminders': 'habitos',
+  'work-timer': 'ferramentas',
+  'voice-command': 'habitos',
+  'daily-score': 'habitos',
+  'upcoming-events': 'agenda',
+  'streak-heatmap': 'habitos',
+  'activity-feed': 'habitos',
+  'focus-score': 'ferramentas',
+  'room-preview': 'quarto',
+  'training': 'treino',
+  'estudos': 'estudos',
+};
 
 export type ColumnType = 'left' | 'center' | 'right';
 
@@ -52,6 +88,7 @@ export const WIDGET_METADATA: Record<WidgetId, Widget> = {
   'focus-score': { id: 'focus-score', title: 'Foco & Produtividade', description: 'Tempo de trabalho e pomodoros' },
   'room-preview': { id: 'room-preview', title: 'Meu Quarto', description: 'Visualize e personalize seu quarto' },
   'training': { id: 'training', title: 'Treino', description: 'Progresso semanal e iniciar treino' },
+  'estudos': { id: 'estudos', title: 'Estudos', description: 'Horas da semana, revisões e iniciar estudo' },
 };
 
 // Layout V2: colunas livres (legado)
@@ -363,6 +400,30 @@ export function resetWidgetHeights(): void {
   } catch (error) {
     console.error('Failed to reset widget heights:', error);
   }
+}
+
+/**
+ * Filtra um layout removendo widgets cujos módulos estão desativados.
+ * NÃO altera o layout salvo — apenas o que é renderizado. Quando o módulo
+ * é reativado, o widget volta automaticamente para a posição original.
+ */
+export function filterLayoutByEnabledModules(
+  layout: DashboardLayoutV3,
+  enabledModules: readonly ModuleId[],
+): DashboardLayoutV3 {
+  const enabledSet = new Set<ModuleId>(enabledModules);
+  const isWidgetVisible = (widgetId: WidgetId) =>
+    enabledSet.has(WIDGET_TO_MODULE[widgetId]);
+
+  return {
+    layoutVersion: 3,
+    columns: {
+      left: layout.columns.left.filter(isWidgetVisible),
+      center: layout.columns.center.filter(isWidgetVisible),
+      right: layout.columns.right.filter(isWidgetVisible),
+    },
+    hidden: layout.hidden.filter(isWidgetVisible),
+  };
 }
 
 // Encontra em qual container um widget está

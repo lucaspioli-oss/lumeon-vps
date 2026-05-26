@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Castle, Coins, Users, AlertTriangle, RefreshCw, Sparkles, Clock } from "lucide-react";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 import { cn } from "@/lib/utils";
@@ -61,43 +62,46 @@ interface ActiveRoom {
   renderStatus: string | null;
 }
 
-const STAGE_CONFIG: Record<string, { label: string; pct: number }> = {
-  gpu_starting:    { label: "Iniciando GPU...",         pct: 5 },
-  installing_deps: { label: "Preparando ambiente...",   pct: 15 },
-  uploading:       { label: "Enviando arquivos...",     pct: 25 },
-  rendering:       { label: "Renderizando cena...",     pct: 30 }, // 30-90% based on frames
-  encoding:        { label: "Codificando vídeo...",     pct: 92 },
-  downloading:     { label: "Baixando resultado...",    pct: 96 },
+type RoomTranslator = ReturnType<typeof useTranslations<"room">>;
+
+const STAGE_CONFIG: Record<string, { labelKey: string; pct: number }> = {
+  gpu_starting:    { labelKey: "render.stageGpuStarting",    pct: 5 },
+  installing_deps: { labelKey: "render.stageInstallingDeps", pct: 15 },
+  uploading:       { labelKey: "render.stageUploading",      pct: 25 },
+  rendering:       { labelKey: "render.stageRendering",      pct: 30 }, // 30-90% based on frames
+  encoding:        { labelKey: "render.stageEncoding",       pct: 92 },
+  downloading:     { labelKey: "render.stageDownloading",    pct: 96 },
 };
 
-function getStageProgress(stage: string | null, currentFrame: number, totalFrames: number): { label: string; pct: number } {
-  if (!stage) return { label: "Iniciando...", pct: 2 };
+function getStageProgress(t: RoomTranslator, stage: string | null, currentFrame: number, totalFrames: number): { label: string; pct: number } {
+  if (!stage) return { label: t("render.starting"), pct: 2 };
 
   const config = STAGE_CONFIG[stage];
-  if (!config) return { label: "Processando...", pct: 50 };
+  if (!config) return { label: t("render.processing"), pct: 50 };
 
   if (stage === "rendering" && totalFrames > 0 && currentFrame > 0) {
     const renderPct = 30 + (currentFrame / totalFrames) * 60; // 30% to 90%
-    return { label: `Frame ${currentFrame}/${totalFrames}`, pct: Math.min(90, renderPct) };
+    return { label: t("render.frame", { current: currentFrame, total: totalFrames }), pct: Math.min(90, renderPct) };
   }
 
-  return config;
+  return { label: t(config.labelKey), pct: config.pct };
 }
 
-function formatTimeRemaining(progress: { currentFrame: number; totalFrames: number; estimatedDurationSec: number }): string {
+function formatTimeRemaining(t: RoomTranslator, progress: { currentFrame: number; totalFrames: number; estimatedDurationSec: number }): string {
   if (!progress.totalFrames) return "";
   if (!progress.currentFrame || progress.currentFrame === 0) {
     const totalMin = Math.ceil(progress.estimatedDurationSec / 60);
-    return `~${totalMin} min`;
+    return t("render.timeMinutes", { minutes: totalMin });
   }
   const framesLeft = progress.totalFrames - progress.currentFrame;
   const secPerFrame = progress.estimatedDurationSec / progress.totalFrames;
   const secsLeft = Math.ceil(framesLeft * secPerFrame);
-  if (secsLeft < 60) return `~${secsLeft}s`;
-  return `~${Math.ceil(secsLeft / 60)} min`;
+  if (secsLeft < 60) return t("render.timeSeconds", { seconds: secsLeft });
+  return t("render.timeMinutes", { minutes: Math.ceil(secsLeft / 60) });
 }
 
 export default function RoomClient() {
+  const t = useTranslations("room");
   const [loading, setLoading] = useState(true);
   const [hasRoom, setHasRoom] = useState(false);
   const [hasCharacter, setHasCharacter] = useState(false);
@@ -376,13 +380,13 @@ export default function RoomClient() {
         }
       } else {
         console.error(`[Render] Erro ao disparar render:`, data.error);
-        setRenderError(data.error || "Erro ao iniciar render");
+        setRenderError(data.error || t("render.startError"));
         // Clear error after 5s
         setTimeout(() => setRenderError(null), 5000);
       }
     } catch (err) {
       console.error("[Render] Erro de rede ao disparar render:", err);
-      setRenderError("Erro de conexão — tente novamente");
+      setRenderError(t("render.connectionError"));
       setTimeout(() => setRenderError(null), 5000);
     }
   };
@@ -493,8 +497,8 @@ export default function RoomClient() {
             {/* Render progress overlay */}
             {isRendering && (() => {
               const stageInfo = renderProgress
-                ? getStageProgress(renderProgress.stage, renderProgress.currentFrame, renderProgress.totalFrames)
-                : { label: "Iniciando...", pct: 2 };
+                ? getStageProgress(t, renderProgress.stage, renderProgress.currentFrame, renderProgress.totalFrames)
+                : { label: t("render.starting"), pct: 2 };
 
               return (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px] z-10">
@@ -515,7 +519,7 @@ export default function RoomClient() {
                       {renderProgress && renderProgress.estimatedDurationSec > 0 && (
                         <span className="flex items-center gap-1">
                           <Clock className="w-2.5 h-2.5" />
-                          {formatTimeRemaining(renderProgress)}
+                          {formatTimeRemaining(t, renderProgress)}
                         </span>
                       )}
                     </div>
@@ -525,7 +529,7 @@ export default function RoomClient() {
                       className="mt-1 flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300 transition-colors"
                     >
                       <RefreshCw className="w-3 h-3" />
-                      Forçar novo render
+                      {t("render.forceNewRender")}
                     </button>
                   </div>
                 </div>
@@ -538,15 +542,15 @@ export default function RoomClient() {
                 <div className="flex flex-col items-center gap-3 p-5 rounded-xl bg-black/60 backdrop-blur-md border border-red-500/20">
                   <AlertTriangle className="w-6 h-6 text-red-400" />
                   <div className="text-center">
-                    <p className="text-sm font-semibold text-zinc-200">Falha no render</p>
-                    <p className="text-xs text-zinc-400 mt-0.5">O servidor de GPU não está disponível</p>
+                    <p className="text-sm font-semibold text-zinc-200">{t("render.failedTitle")}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{t("render.failedSubtitle")}</p>
                   </div>
                   <button
                     onClick={handleRetryRender}
                     className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-500 text-white transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    Tentar novamente
+                    {t("render.retry")}
                   </button>
                 </div>
               </div>
@@ -565,7 +569,7 @@ export default function RoomClient() {
                   className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full bg-primary-600/90 hover:bg-primary-500 text-white backdrop-blur-md border border-primary-400/30 transition-all shadow-lg shadow-primary-500/20"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Atualizar cena
+                  {t("render.updateScene")}
                 </button>
               </div>
             )}
@@ -609,8 +613,8 @@ export default function RoomClient() {
               <div className="w-16 h-16 rounded-2xl bg-primary-500/10 border border-primary-500/20 flex items-center justify-center">
                 <Castle className="w-8 h-8 text-primary-400" />
               </div>
-              <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Seu Quarto</p>
-              <p className="text-sm text-zinc-500">Selecione um personagem e um quarto para visualizar</p>
+              <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{t("myRoom")}</p>
+              <p className="text-sm text-zinc-500">{t("selectPrompt")}</p>
             </div>
             <div className="absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/70 dark:bg-black/40 backdrop-blur-md border border-zinc-200/50 dark:border-white/10 z-10 lg:hidden">
               <Coins className="w-3.5 h-3.5 text-amber-400" />
@@ -627,9 +631,9 @@ export default function RoomClient() {
             <div className="flex items-center border-b border-zinc-200 dark:border-zinc-800/50 bg-white/80 dark:bg-[#0B0F1A]/80 backdrop-blur-sm">
               <div className="flex flex-1">
                 {([
-                  { key: "mine" as const, label: "Meu Espaço", icon: <Castle className="w-3.5 h-3.5" />, count: ownedCharacters.length + ownedTemplates.length },
-                  { key: "characters" as const, label: "Personagens", icon: <Users className="w-3.5 h-3.5" />, count: characters.filter((c) => !c.owned).length },
-                  { key: "rooms" as const, label: "Quartos", icon: <Sparkles className="w-3.5 h-3.5" />, count: templates.filter((t) => !t.owned).length },
+                  { key: "mine" as const, label: t("shop.tabMine"), icon: <Castle className="w-3.5 h-3.5" />, count: ownedCharacters.length + ownedTemplates.length },
+                  { key: "characters" as const, label: t("shop.tabCharacters"), icon: <Users className="w-3.5 h-3.5" />, count: characters.filter((c) => !c.owned).length },
+                  { key: "rooms" as const, label: t("shop.tabRooms"), icon: <Sparkles className="w-3.5 h-3.5" />, count: templates.filter((tpl) => !tpl.owned).length },
                 ]).map((tab) => (
                   <button
                     key={tab.key}
@@ -677,8 +681,8 @@ export default function RoomClient() {
                     <section>
                       <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-3 flex items-center gap-2">
                         <Users className="w-3 h-3 text-primary-400" />
-                        Meus Personagens
-                        <span className="text-[10px] text-zinc-600 font-normal normal-case tracking-normal">({ownedCharacters.length})</span>
+                        {t("shop.myCharacters")}
+                        <span className="text-[10px] text-zinc-600 font-normal normal-case tracking-normal">{t("shop.count", { count: ownedCharacters.length })}</span>
                       </h2>
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
                         {ownedCharacters.map((c) => (
@@ -700,8 +704,8 @@ export default function RoomClient() {
                     <section>
                       <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-3 flex items-center gap-2">
                         <Castle className="w-3 h-3 text-primary-400" />
-                        Meus Quartos
-                        <span className="text-[10px] text-zinc-600 font-normal normal-case tracking-normal">({ownedTemplates.length})</span>
+                        {t("shop.myRooms")}
+                        <span className="text-[10px] text-zinc-600 font-normal normal-case tracking-normal">{t("shop.count", { count: ownedTemplates.length })}</span>
                       </h2>
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
                         {ownedTemplates.map((t) => (
@@ -725,13 +729,13 @@ export default function RoomClient() {
                       <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50 flex items-center justify-center mb-4">
                         <Castle className="w-7 h-7 text-zinc-600" />
                       </div>
-                      <p className="text-sm font-semibold text-zinc-400">Nenhum item ainda</p>
-                      <p className="text-xs text-zinc-600 mt-1">Explore a loja para adquirir personagens e quartos!</p>
+                      <p className="text-sm font-semibold text-zinc-400">{t("shop.emptyTitle")}</p>
+                      <p className="text-xs text-zinc-600 mt-1">{t("shop.emptySubtitle")}</p>
                       <button
                         onClick={() => setShopTab("characters")}
                         className="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-500 text-white transition-colors"
                       >
-                        Explorar loja
+                        {t("shop.exploreShop")}
                       </button>
                     </div>
                   )}
@@ -752,7 +756,7 @@ export default function RoomClient() {
                             <div className="flex items-center gap-2 mb-3">
                               <div className={cn("w-1.5 h-1.5 rounded-full", config.colors.dot || config.colors.text.replace("text-", "bg-"))} />
                               <span className={cn("text-xs font-bold uppercase tracking-wider", config.colors.text)}>{config.label}</span>
-                              <span className="text-[10px] text-zinc-600">({items.length})</span>
+                              <span className="text-[10px] text-zinc-600">{t("shop.count", { count: items.length })}</span>
                               <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800/60" />
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
@@ -777,8 +781,8 @@ export default function RoomClient() {
                       <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50 flex items-center justify-center mb-4">
                         <Users className="w-7 h-7 text-zinc-600" />
                       </div>
-                      <p className="text-sm font-semibold text-zinc-400">Todos os personagens já são seus!</p>
-                      <p className="text-xs text-zinc-600 mt-1">Novos personagens em breve.</p>
+                      <p className="text-sm font-semibold text-zinc-400">{t("shop.allCharactersOwnedTitle")}</p>
+                      <p className="text-xs text-zinc-600 mt-1">{t("shop.allCharactersOwnedSubtitle")}</p>
                     </div>
                   )}
                 </>
@@ -798,19 +802,19 @@ export default function RoomClient() {
                             <div className="flex items-center gap-2 mb-3">
                               <div className={cn("w-1.5 h-1.5 rounded-full", config.colors.dot || config.colors.text.replace("text-", "bg-"))} />
                               <span className={cn("text-xs font-bold uppercase tracking-wider", config.colors.text)}>{config.label}</span>
-                              <span className="text-[10px] text-zinc-600">({items.length})</span>
+                              <span className="text-[10px] text-zinc-600">{t("shop.count", { count: items.length })}</span>
                               <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800/60" />
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
-                              {items.map((t) => (
+                              {items.map((tpl) => (
                                 <RoomTemplateCard
-                                  key={t.id}
-                                  template={t}
+                                  key={tpl.id}
+                                  template={tpl}
                                   owned={false}
                                   isActive={false}
                                   userCoins={coins}
                                   userLevel={userLevel}
-                                  onPress={() => setDetailTarget(t)}
+                                  onPress={() => setDetailTarget(tpl)}
                                   onSelect={() => {}}
                                 />
                               ))}
@@ -824,8 +828,8 @@ export default function RoomClient() {
                       <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50 flex items-center justify-center mb-4">
                         <Castle className="w-7 h-7 text-zinc-600" />
                       </div>
-                      <p className="text-sm font-semibold text-zinc-400">Todos os quartos já são seus!</p>
-                      <p className="text-xs text-zinc-600 mt-1">Novos quartos em breve.</p>
+                      <p className="text-sm font-semibold text-zinc-400">{t("shop.allRoomsOwnedTitle")}</p>
+                      <p className="text-xs text-zinc-600 mt-1">{t("shop.allRoomsOwnedSubtitle")}</p>
                     </div>
                   )}
 
@@ -833,12 +837,12 @@ export default function RoomClient() {
                   <section className="pt-3">
                     <div className="flex items-center gap-2 mb-3">
                       <div className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
-                      <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Em Breve</span>
+                      <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">{t("shop.comingSoon")}</span>
                       <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800/60" />
                     </div>
                     <div className="space-y-2.5">
-                      <ComingSoonCard icon="🐾" title="Pets" description="Adote companheiros para o seu quarto" />
-                      <ComingSoonCard icon="🎨" title="Decorações" description="Personalize cada detalhe do seu ambiente" />
+                      <ComingSoonCard icon="🐾" title={t("shop.comingSoonPets")} description={t("shop.comingSoonPetsDesc")} />
+                      <ComingSoonCard icon="🎨" title={t("shop.comingSoonDecorations")} description={t("shop.comingSoonDecorationsDesc")} />
                     </div>
                   </section>
                 </>

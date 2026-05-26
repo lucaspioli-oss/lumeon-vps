@@ -63,14 +63,25 @@ function normalizeAmount(raw: string): number | null {
   return isNaN(n) ? null : n;
 }
 
+// Placeholders que a IA as vezes retorna para campos nao mapeados — devem ser ignorados
+const UNMAPPED_PLACEHOLDERS = new Set([
+  "unmapped", "unclassified", "n/a", "na", "none", "null", "undefined", "-", "",
+]);
+
+function isUnmapped(colName: string | undefined | null): boolean {
+  if (!colName) return true;
+  return UNMAPPED_PLACEHOLDERS.has(colName.toLowerCase().trim());
+}
+
 function getCol(row: string[], headers: string[], colName: string): string {
+  if (isUnmapped(colName)) return "";
   const idx = headers.findIndex(h => h.toLowerCase().trim() === colName.toLowerCase().trim());
   return idx >= 0 ? (row[idx] || "") : "";
 }
 
 function getColMapped(row: string[], headers: string[], mapping: Record<string, string>, field: string): string {
   const colName = mapping[field];
-  if (!colName) return "";
+  if (isUnmapped(colName)) return "";
   return getCol(row, headers, colName);
 }
 
@@ -81,8 +92,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const planCheck = await requireActivePlan(session.user.id);
-    if (planCheck) return planCheck;
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
 
     const body = await request.json();
     const { groups, sheets, selectedModules } = body as {
@@ -102,6 +113,8 @@ export async function POST(request: NextRequest) {
       if (!sheet) continue;
 
       const mapping = group.columnMapping || {};
+      const dateFormat =
+        (group as { dateFormat?: string }).dateFormat || mapping.dateFormat;
       let imported = 0;
       let skipped = 0;
       let errors = 0;
@@ -124,8 +137,11 @@ export async function POST(request: NextRequest) {
 
           for (const row of sheet.rows) {
             try {
-              const dateRaw = getColMapped(row, sheet.headers, mapping, "date");
-              const date = normalizeDate(dateRaw, mapping.dateFormat);
+              const dateRaw =
+                getColMapped(row, sheet.headers, mapping, "date") ||
+                getColMapped(row, sheet.headers, mapping, "transaction_date") ||
+                getColMapped(row, sheet.headers, mapping, "posted_date");
+              const date = normalizeDate(dateRaw, dateFormat);
               if (!date) { skipped++; continue; }
 
               const description = getColMapped(row, sheet.headers, mapping, "description");
@@ -156,10 +172,17 @@ export async function POST(request: NextRequest) {
 
         case "habitos": {
           // Habitos: cria o habito e insere completions
-          const habitNameCol = mapping.name || mapping.habit || mapping.title;
-          const datesCols = Object.entries(mapping).filter(([k]) => k.startsWith("completion_date") || k === "dates");
+          const pickMapped = (...keys: string[]) => keys.map(k => mapping[k]).find(v => !isUnmapped(v));
+          const habitNameCol = pickMapped("name", "habit", "title");
+          // Multi-date wide format requer >=2 colunas de data distintas (ex: completion_date_1, completion_date_2).
+          // Uma unica completion_date significa formato narrow (cada linha = 1 completion).
+          const wideDatesCols = Object.entries(mapping).filter(
+            ([k, v]) => /^completion_date_\d+$/.test(k) && !isUnmapped(v)
+          );
+          const useWideFormat = !!habitNameCol && wideDatesCols.length >= 2;
+          const datesCols = wideDatesCols;
 
-          if (habitNameCol) {
+          if (useWideFormat) {
             // Formato: cada linha e um habito com datas de conclusao
             for (const row of sheet.rows) {
               try {
@@ -177,7 +200,7 @@ export async function POST(request: NextRequest) {
                 // Insere completions se houver datas
                 for (const [, colName] of datesCols) {
                   const dateRaw = getCol(row, sheet.headers, colName);
-                  const date = normalizeDate(dateRaw);
+                  const date = normalizeDate(dateRaw, dateFormat);
                   if (date) {
                     await prisma.completion.create({
                       data: { habitId: habit.id, userId, date },
@@ -189,8 +212,8 @@ export async function POST(request: NextRequest) {
             }
           } else {
             // Formato: linhas com habito + data (cada linha = 1 completion)
-            const nameCol = mapping.habit_name || mapping.name || sheet.headers[0];
-            const dateCol = mapping.date || sheet.headers[1];
+            const nameCol = pickMapped("habit_name", "name", "habit", "title") ?? sheet.headers[0];
+            const dateCol = pickMapped("date", "completion_date", "completed_at", "completed_on") ?? sheet.headers[1];
             const habitCache = new Map<string, string>();
 
             for (const row of sheet.rows) {
@@ -199,7 +222,7 @@ export async function POST(request: NextRequest) {
                 const dateRaw = getCol(row, sheet.headers, dateCol);
                 if (!name.trim() || !dateRaw) { skipped++; continue; }
 
-                const date = normalizeDate(dateRaw);
+                const date = normalizeDate(dateRaw, dateFormat);
                 if (!date) { skipped++; continue; }
 
                 let habitId = habitCache.get(name.trim().toLowerCase());
@@ -230,8 +253,12 @@ export async function POST(request: NextRequest) {
               const title = getColMapped(row, sheet.headers, mapping, "title") || getColMapped(row, sheet.headers, mapping, "name");
               if (!title.trim()) { skipped++; continue; }
 
-              const dateRaw = getColMapped(row, sheet.headers, mapping, "date");
-              const date = normalizeDate(dateRaw) || new Date().toISOString().split("T")[0];
+              const dateRaw =
+                getColMapped(row, sheet.headers, mapping, "date") ||
+                getColMapped(row, sheet.headers, mapping, "due_date") ||
+                getColMapped(row, sheet.headers, mapping, "deadline") ||
+                getColMapped(row, sheet.headers, mapping, "due");
+              const date = normalizeDate(dateRaw, dateFormat) || new Date().toISOString().split("T")[0];
 
               const completedRaw = (getColMapped(row, sheet.headers, mapping, "completed") || getColMapped(row, sheet.headers, mapping, "status")).toLowerCase();
               const completed = ["true", "1", "sim", "yes", "done", "concluida", "concluido", "x", "✓", "✅"].includes(completedRaw.trim());
@@ -262,7 +289,7 @@ export async function POST(request: NextRequest) {
               if (!description.trim()) { skipped++; continue; }
 
               const dateRaw = getColMapped(row, sheet.headers, mapping, "date");
-              const date = normalizeDate(dateRaw) || new Date().toISOString().split("T")[0];
+              const date = normalizeDate(dateRaw, dateFormat) || new Date().toISOString().split("T")[0];
 
               const typeRaw = (getColMapped(row, sheet.headers, mapping, "type") || getColMapped(row, sheet.headers, mapping, "meal_type") || "almoco").toLowerCase();
               const type = ["cafe", "cafe da manha", "breakfast", "manha"].some(t => typeRaw.includes(t)) ? "breakfast"
@@ -274,6 +301,12 @@ export async function POST(request: NextRequest) {
               const protein = parseFloat(getColMapped(row, sheet.headers, mapping, "protein") || "0") || undefined;
               const carbs = parseFloat(getColMapped(row, sheet.headers, mapping, "carbs") || "0") || undefined;
               const fat = parseFloat(getColMapped(row, sheet.headers, mapping, "fat") || "0") || undefined;
+
+              // Dedup: mesmo usuario + data + tipo + descricao
+              const existing = await prisma.meal.findFirst({
+                where: { userId, date, type, note: description.trim() },
+              });
+              if (existing) { skipped++; continue; }
 
               await prisma.meal.create({
                 data: {
@@ -289,10 +322,13 @@ export async function POST(request: NextRequest) {
         }
 
         case "agua": {
+          // Datas vistas DURANTE esta importacao — primeira ocorrencia sobrescreve
+          // (idempotente vs re-importacao); demais ocorrencias somam (varias linhas/dia)
+          const seenDates = new Set<string>();
           for (const row of sheet.rows) {
             try {
               const dateRaw = getColMapped(row, sheet.headers, mapping, "date");
-              const date = normalizeDate(dateRaw) || new Date().toISOString().split("T")[0];
+              const date = normalizeDate(dateRaw, dateFormat) || new Date().toISOString().split("T")[0];
 
               const mlRaw = getColMapped(row, sheet.headers, mapping, "amount") || getColMapped(row, sheet.headers, mapping, "ml") || getColMapped(row, sheet.headers, mapping, "quantity");
               let ml = parseInt(mlRaw) || 0;
@@ -300,10 +336,12 @@ export async function POST(request: NextRequest) {
 
               if (ml <= 0) { skipped++; continue; }
 
-              // Upsert: WaterIntake e unique por userId+date
+              const firstSeen = !seenDates.has(date);
+              seenDates.add(date);
+
               await prisma.waterIntake.upsert({
                 where: { userId_date: { userId, date } },
-                update: { milliliters: { increment: ml } },
+                update: firstSeen ? { milliliters: ml } : { milliliters: { increment: ml } },
                 create: { userId, date, milliliters: ml },
               });
               imported++;
@@ -319,8 +357,8 @@ export async function POST(request: NextRequest) {
               if (!title.trim()) { skipped++; continue; }
 
               const dateRaw = getColMapped(row, sheet.headers, mapping, "date") || getColMapped(row, sheet.headers, mapping, "start_date");
-              const startDate = normalizeDate(dateRaw) || new Date().toISOString().split("T")[0];
-              const endDate = normalizeDate(getColMapped(row, sheet.headers, mapping, "end_date")) || startDate;
+              const startDate = normalizeDate(dateRaw, dateFormat) || new Date().toISOString().split("T")[0];
+              const endDate = normalizeDate(getColMapped(row, sheet.headers, mapping, "end_date"), dateFormat) || startDate;
 
               const startTime = getColMapped(row, sheet.headers, mapping, "start_time") || getColMapped(row, sheet.headers, mapping, "time") || "09:00";
               const endTime = getColMapped(row, sheet.headers, mapping, "end_time") || "10:00";

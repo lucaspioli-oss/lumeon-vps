@@ -16,8 +16,15 @@ import {
   withValidation,
 } from "@/lib/api-helpers";
 import { rateLimit } from "@/lib/rate-limit";
+import {
+  applyTransactionEffect,
+  ensureTransferCategoryId,
+  getDefaultBankAccountId,
+  resolveOrCreateCategory,
+  validateTransfer,
+} from "@/lib/finance-engine";
 
-// GET /api/transactions - Retorna transações filtradas por data
+// GET /api/transactions
 export async function GET(request: NextRequest) {
   const authed = await requireAuth();
   if (!authed.ok) return authed.response;
@@ -27,10 +34,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const { date, month, limit, offset } = query.data;
-    const whereClause: {
-      userId: string;
-      date?: string | { gte: string; lte: string };
-    } = { userId: authed.session.user.id };
+    const url = new URL(request.url);
+    const scopeParam = url.searchParams.get("scope");
+    const whereClause: Record<string, unknown> = { userId: authed.session.user.id };
 
     if (date) {
       whereClause.date = date;
@@ -42,9 +48,30 @@ export async function GET(request: NextRequest) {
       };
     }
 
+    // Filtro de scope: limita a transações cuja bankAccount tem o scope correspondente.
+    if (scopeParam === "personal" || scopeParam === "business") {
+      const accs = await prisma.bankAccount.findMany({
+        where: { userId: authed.session.user.id, scope: scopeParam },
+        select: { id: true },
+      });
+      const ids = accs.map((a) => a.id);
+      whereClause.bankAccountId = { in: ids };
+    }
+
+    // Oculta ajustes manuais de saldo do histórico (não são transações de fluxo).
+    whereClause.OR = [
+      { sourceRef: null },
+      { sourceRef: { not: "balance-adjustment" } },
+    ];
+
     const transactions = await prisma.transaction.findMany({
       where: whereClause,
-      include: { category: true },
+      include: {
+        category: true,
+        bankAccount: { select: { id: true, name: true, color: true, emoji: true } },
+        toBankAccount: { select: { id: true, name: true, color: true, emoji: true } },
+        creditCard: { select: { id: true, name: true, color: true, emoji: true } },
+      },
       orderBy: { date: "desc" },
       take: limit,
       skip: offset,
@@ -56,7 +83,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/transactions - Cria uma nova transação
+// POST /api/transactions
 export const POST = withValidation(
   transactionCreateSchema,
   async (data, session) => {
@@ -72,81 +99,122 @@ export const POST = withValidation(
 
     try {
       const today = getServerDate();
-      const date =
-        data.date && data.date <= today ? data.date : today;
+      const date = data.date && data.date <= today ? data.date : today;
 
-      const category = await prisma.category.findFirst({
-        where: {
-          id: data.categoryId,
-          OR: [{ userId }, { isDefault: true }],
-        },
-        select: { id: true },
-      });
-      if (!category) {
-        return NextResponse.json(
-          { error: "Categoria não encontrada" },
-          { status: 404 },
-        );
+      // Para transfer, usa categoria "Transferência" automaticamente
+      let categoryId = data.categoryId ?? null;
+      if (data.type === "transfer") {
+        try {
+          validateTransfer({
+            amount: data.amount,
+            bankAccountId: data.bankAccountId ?? null,
+            toBankAccountId: data.toBankAccountId ?? null,
+          });
+        } catch (e) {
+          return NextResponse.json(
+            { error: e instanceof Error ? e.message : "Transferência inválida" },
+            { status: 400 },
+          );
+        }
+        categoryId = await ensureTransferCategoryId(prisma, userId);
+      } else if (categoryId) {
+        const cat = await prisma.category.findFirst({
+          where: { id: categoryId, OR: [{ userId }, { isDefault: true }] },
+          select: { id: true },
+        });
+        if (!cat) {
+          return NextResponse.json({ error: "Categoria não encontrada" }, { status: 404 });
+        }
+      } else if (data.categoryHint) {
+        // Sem categoryId mas com hint → cria/resolve categoria automaticamente.
+        categoryId = await resolveOrCreateCategory(prisma, userId, data.categoryHint);
+      } else {
+        return NextResponse.json({ error: "Categoria é obrigatória" }, { status: 400 });
       }
 
-      const transaction = await prisma.transaction.create({
-        data: {
-          type: data.type,
+      // Resolve bankAccountId: se não foi enviado e for income/expense, usa default
+      let bankAccountId = data.bankAccountId ?? null;
+      if (!bankAccountId && (data.type === "income" || data.type === "expense")) {
+        bankAccountId = await getDefaultBankAccountId(prisma, userId);
+      }
+
+      // Cria transação + atualiza saldos atomicamente
+      const result = await prisma.$transaction(async (tx) => {
+        const created = await tx.transaction.create({
+          data: {
+            type: data.type,
+            amount: data.amount,
+            date,
+            note: data.note ?? null,
+            categoryId: categoryId!,
+            userId,
+            bankAccountId,
+            toBankAccountId: data.toBankAccountId ?? null,
+            creditCardId: data.creditCardId ?? null,
+            ...(data.currency ? { currency: data.currency } : {}),
+            ...(data.source ? { source: data.source } : {}),
+            ...(data.sourceRef ? { sourceRef: data.sourceRef } : {}),
+          },
+          include: {
+            category: true,
+            bankAccount: { select: { id: true, name: true, color: true, emoji: true } },
+            toBankAccount: { select: { id: true, name: true, color: true, emoji: true } },
+          },
+        });
+
+        await applyTransactionEffect(tx, {
+          type: data.type as "income" | "expense" | "transfer",
           amount: data.amount,
-          date,
-          note: data.note ?? null,
-          categoryId: data.categoryId,
+          bankAccountId: bankAccountId ?? null,
+          toBankAccountId: data.toBankAccountId ?? null,
+        });
+
+        return created;
+      });
+
+      // Recompensa por registrar transação (não para transfers — não é nova movimentação real)
+      if (data.type !== "transfer") {
+        const currentStats = await prisma.userStats.findUnique({ where: { userId } });
+        const previousXp = currentStats?.totalXp ?? 0;
+        const newXp = previousXp + REWARDS.TRANSACTION_REGISTER.xp;
+        const { level, title } = calculateLevel(newXp);
+
+        await prisma.userStats.upsert({
+          where: { userId },
+          create: {
+            userId,
+            totalXp: REWARDS.TRANSACTION_REGISTER.xp,
+            totalCoins: REWARDS.TRANSACTION_REGISTER.coins,
+            globalStreak: 0,
+            level,
+            title,
+          },
+          update: {
+            totalXp: { increment: REWARDS.TRANSACTION_REGISTER.xp },
+            totalCoins: { increment: REWARDS.TRANSACTION_REGISTER.coins },
+            level,
+            title,
+          },
+        });
+
+        logAudit({
           userId,
-          ...(data.currency ? { currency: data.currency } : {}),
-          ...(data.source ? { source: data.source } : {}),
-          ...(data.sourceRef ? { sourceRef: data.sourceRef } : {}),
-        },
-        include: { category: true },
-      });
+          action: "xp_earn",
+          amount: REWARDS.TRANSACTION_REGISTER.xp,
+          field: "totalXp",
+          before: previousXp,
+          after: newXp,
+          source: "transaction",
+          detail: `${data.type}: R$${data.amount.toFixed(2)}`,
+        }).catch(() => {});
+      }
 
-      // Recompensa por registrar transação
-      const currentStats = await prisma.userStats.findUnique({
-        where: { userId },
-      });
-      const previousXp = currentStats?.totalXp ?? 0;
-      const newXp = previousXp + REWARDS.TRANSACTION_REGISTER.xp;
-      const { level, title } = calculateLevel(newXp);
-
-      await prisma.userStats.upsert({
-        where: { userId },
-        create: {
-          userId,
-          totalXp: REWARDS.TRANSACTION_REGISTER.xp,
-          totalCoins: REWARDS.TRANSACTION_REGISTER.coins,
-          globalStreak: 0,
-          level,
-          title,
-        },
-        update: {
-          totalXp: { increment: REWARDS.TRANSACTION_REGISTER.xp },
-          totalCoins: { increment: REWARDS.TRANSACTION_REGISTER.coins },
-          level,
-          title,
-        },
-      });
-
-      logAudit({
-        userId,
-        action: "xp_earn",
-        amount: REWARDS.TRANSACTION_REGISTER.xp,
-        field: "totalXp",
-        before: previousXp,
-        after: newXp,
-        source: "transaction",
-        detail: `${data.type}: R$${data.amount.toFixed(2)}`,
-      }).catch(() => {});
-
-      const newBadges = await checkBadges(userId, "finance");
+      const newBadges = data.type !== "transfer" ? await checkBadges(userId, "finance") : [];
 
       return NextResponse.json({
-        transaction,
-        xp: REWARDS.TRANSACTION_REGISTER.xp,
-        coins: REWARDS.TRANSACTION_REGISTER.coins,
+        transaction: result,
+        xp: data.type !== "transfer" ? REWARDS.TRANSACTION_REGISTER.xp : 0,
+        coins: data.type !== "transfer" ? REWARDS.TRANSACTION_REGISTER.coins : 0,
         newBadges: newBadges.map((u) => ({
           ...u.badge,
           unlockedAt: u.unlockedAt.toISOString(),

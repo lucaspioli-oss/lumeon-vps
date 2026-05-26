@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,6 +14,7 @@ import { fbq } from "@/components/analytics/facebook-pixel";
 import { getUtmCookie } from "@/lib/utm";
 
 export function RegisterForm() {
+  const t = useTranslations("auth")
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -91,17 +93,17 @@ export function RegisterForm() {
   return (
     <Card className="w-full max-w-md p-8 bg-surface-card/80 border-slate-700/60">
       <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Crie sua conta</h1>
-        <p className="text-zinc-400">Comece sua jornada de evolução</p>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">{t("registerTitle")}</h1>
+        <p className="text-zinc-400">{t("registerSubtitle")}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Nome"
+          label={t("nameLabel")}
           type="text"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="Seu nome"
+          placeholder={t("namePlaceholder")}
           error={errors.name?.[0]}
           required
         />
@@ -109,11 +111,11 @@ export function RegisterForm() {
         <div>
           <div className="relative">
             <Input
-              label="Username"
+              label={t("usernameLabel")}
               type="text"
               value={formData.username}
               onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })}
-              placeholder="seu_username"
+              placeholder={t("usernamePlaceholder")}
               autoComplete="username"
               error={errors.username?.[0]}
               required
@@ -129,21 +131,21 @@ export function RegisterForm() {
           </div>
           {formData.username && !errors.username?.[0] && (
             <p className={`text-xs mt-1 ${usernameStatus === "available" ? "text-green-400" : usernameStatus === "taken" ? "text-red-400" : "text-zinc-500"}`}>
-              {usernameStatus === "available" && "Username disponível"}
-              {usernameStatus === "taken" && "Username já em uso"}
-              {usernameStatus === "invalid" && "Apenas letras minúsculas, números e _"}
-              {usernameStatus === "checking" && "Verificando..."}
-              {usernameStatus === "idle" && formData.username.length < 3 && "Mínimo 3 caracteres"}
+              {usernameStatus === "available" && t("usernameAvailable")}
+              {usernameStatus === "taken" && t("usernameTaken")}
+              {usernameStatus === "invalid" && t("usernameInvalid")}
+              {usernameStatus === "checking" && t("usernameChecking")}
+              {usernameStatus === "idle" && formData.username.length < 3 && t("usernameMinLength")}
             </p>
           )}
         </div>
 
         <Input
-          label="E-mail"
+          label={t("emailLabel")}
           type="email"
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          placeholder="seu@email.com"
+          placeholder={t("emailPlaceholder")}
           autoComplete="email"
           error={errors.email?.[0]}
           required
@@ -151,11 +153,11 @@ export function RegisterForm() {
 
         <div className="relative">
           <Input
-            label="Senha"
+            label={t("passwordLabel")}
             type={showPassword ? "text" : "password"}
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            placeholder="********"
+            placeholder={t("passwordPlaceholder")}
             autoComplete="new-password"
             error={errors.password?.[0]}
             required
@@ -173,25 +175,25 @@ export function RegisterForm() {
           <div className="space-y-1 text-sm">
             <div className={passwordChecks.minLength ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.minLength ? <Check size={14} /> : <X size={14} />}
-              <span>Mínimo 8 caracteres</span>
+              <span>{t("passwordCheckMinLength")}</span>
             </div>
             <div className={passwordChecks.hasUppercase ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.hasUppercase ? <Check size={14} /> : <X size={14} />}
-              <span>Uma letra maiúscula</span>
+              <span>{t("passwordCheckUppercase")}</span>
             </div>
             <div className={passwordChecks.hasNumber ? "text-green-400 flex items-center gap-2" : "text-zinc-500 flex items-center gap-2"}>
               {passwordChecks.hasNumber ? <Check size={14} /> : <X size={14} />}
-              <span>Um número</span>
+              <span>{t("passwordCheckNumber")}</span>
             </div>
           </div>
         )}
 
         <Input
-          label="Confirmar Senha"
+          label={t("confirmPasswordLabel")}
           type="password"
           value={formData.confirmPassword}
           onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-          placeholder="********"
+          placeholder={t("passwordPlaceholder")}
           error={errors.confirmPassword?.[0]}
           required
         />
@@ -207,14 +209,14 @@ export function RegisterForm() {
           className="w-full"
           disabled={isLoading}
         >
-          {isLoading ? "Criando conta..." : "Criar Conta"}
+          {isLoading ? t("creatingAccount") : t("createAccountSubmit")}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-zinc-400">
-        Já tem conta?{" "}
+        {t("hasAccount")}{" "}
         <Link href="/login" className="text-primary-500 hover:text-primary-400 font-medium">
-          Fazer login
+          {t("doLogin")}
         </Link>
       </p>
     </Card>

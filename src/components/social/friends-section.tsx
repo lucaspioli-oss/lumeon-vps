@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Users, UserPlus, Bell, Search, Link2, Check as CheckIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { FriendCard } from "./friend-card";
 import { FriendRequestCard } from "./friend-request-card";
 import { UserSearchModal } from "./user-search-modal";
@@ -35,6 +36,7 @@ interface FriendsSectionProps {
 }
 
 export function FriendsSection({ username }: FriendsSectionProps) {
+  const t = useTranslations("social");
   const [tab, setTab] = useState<Tab>("friends");
   const [friends, setFriends] = useState<FriendData[]>([]);
   const [sentRequests, setSentRequests] = useState<RequestData[]>([]);
@@ -128,7 +130,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-primary-400" />
             <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
-              Amigos
+              {t("friends.title")}
             </h2>
             <span className="text-sm text-zinc-500">({friends.length})</span>
           </div>
@@ -147,7 +149,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
                 ) : (
                   <Link2 className="w-3.5 h-3.5" />
                 )}
-                {linkCopied ? "Copiado!" : "Copiar link"}
+                {linkCopied ? t("friends.linkCopied") : t("friends.copyLink")}
               </button>
             )}
             <button
@@ -155,7 +157,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-500 text-white hover:bg-primary-600 transition-colors"
             >
               <Search className="w-3.5 h-3.5" />
-              Buscar
+              {t("friends.search")}
             </button>
           </div>
         </div>
@@ -171,7 +173,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
             }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
-            Amigos
+            {t("friends.tabFriends")}
           </button>
           <button
             onClick={() => setTab("requests")}
@@ -182,7 +184,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
             }`}
           >
             <Bell className="w-3.5 h-3.5" />
-            Solicitações
+            {t("friends.tabRequests")}
             {pendingCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-500 text-white min-w-[18px] text-center">
                 {pendingCount}
@@ -193,7 +195,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
 
         {/* Content */}
         {loading ? (
-          <div className="text-center py-8 text-sm text-zinc-500">Carregando...</div>
+          <div className="text-center py-8 text-sm text-zinc-500">{t("friends.loading")}</div>
         ) : (
           <>
             {/* Friends tab */}
@@ -202,12 +204,12 @@ export function FriendsSection({ username }: FriendsSectionProps) {
                 {friends.length === 0 ? (
                   <div className="text-center py-8">
                     <Users className="w-10 h-10 text-zinc-300 dark:text-zinc-600 mx-auto mb-3" />
-                    <p className="text-sm text-zinc-500 mb-3">Nenhum amigo ainda</p>
+                    <p className="text-sm text-zinc-500 mb-3">{t("friends.empty")}</p>
                     <button
                       onClick={() => setIsSearchOpen(true)}
                       className="text-sm text-primary-500 hover:text-primary-400 font-medium"
                     >
-                      Buscar amigos
+                      {t("friends.searchFriends")}
                     </button>
                   </div>
                 ) : (
@@ -224,7 +226,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
                 {receivedRequests.length > 0 && (
                   <div>
                     <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">
-                      Recebidas ({receivedRequests.length})
+                      {t("friends.received", { count: receivedRequests.length })}
                     </h3>
                     <div className="space-y-2">
                       {receivedRequests.map((r) => (
@@ -243,7 +245,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
                 {sentRequests.length > 0 && (
                   <div>
                     <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">
-                      Enviadas ({sentRequests.length})
+                      {t("friends.sent", { count: sentRequests.length })}
                     </h3>
                     <div className="space-y-2">
                       {sentRequests.map((r) => (
@@ -261,7 +263,7 @@ export function FriendsSection({ username }: FriendsSectionProps) {
                 {receivedRequests.length === 0 && sentRequests.length === 0 && (
                   <div className="text-center py-8">
                     <Bell className="w-10 h-10 text-zinc-300 dark:text-zinc-600 mx-auto mb-3" />
-                    <p className="text-sm text-zinc-500">Nenhuma solicitação pendente</p>
+                    <p className="text-sm text-zinc-500">{t("friends.noRequests")}</p>
                   </div>
                 )}
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { X, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type WidgetId, type ColumnType, WIDGET_METADATA } from "./widget-types";
@@ -12,6 +13,8 @@ interface AddWidgetsModalProps {
 }
 
 export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsModalProps) {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   const [selectedColumn, setSelectedColumn] = useState<ColumnType>("center");
 
   const handleAdd = (widgetId: WidgetId) => {
@@ -24,15 +27,15 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
           <div>
-            <h2 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Adicionar Cards</h2>
+            <h2 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{t("addWidgets.title")}</h2>
             <p className="text-sm text-zinc-400 mt-1">
-              Selecione cards ocultos para adicionar de volta ao dashboard
+              {t("addWidgets.subtitle")}
             </p>
           </div>
           <button
             onClick={onClose}
             className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            aria-label="Fechar"
+            aria-label={t("addWidgets.closeAria")}
           >
             <X className="w-5 h-5 text-zinc-400" />
           </button>
@@ -45,9 +48,9 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 mb-4">
                 <Plus className="w-8 h-8 text-zinc-500" />
               </div>
-              <p className="text-zinc-400">Nenhum card oculto</p>
+              <p className="text-zinc-400">{t("addWidgets.noHidden")}</p>
               <p className="text-sm text-zinc-500 mt-1">
-                Todos os cards estão visíveis no dashboard
+                {t("addWidgets.allVisible")}
               </p>
             </div>
           ) : (
@@ -55,7 +58,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
               {/* Seletor de Coluna */}
               <div className="mb-6">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Adicionar na coluna:
+                  {t("addWidgets.addToColumn")}
                 </label>
                 <div className="flex gap-2">
                   <button
@@ -66,7 +69,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
-                    Esquerda
+                    {t("addWidgets.columnLeft")}
                   </button>
                   <button
                     onClick={() => setSelectedColumn("center")}
@@ -76,7 +79,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
-                    Centro
+                    {t("addWidgets.columnCenter")}
                   </button>
                   <button
                     onClick={() => setSelectedColumn("right")}
@@ -86,7 +89,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     }`}
                   >
-                    Direita
+                    {t("addWidgets.columnRight")}
                   </button>
                 </div>
               </div>
@@ -94,17 +97,14 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
               {/* Lista de Widgets Ocultos */}
               <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
                 {hiddenWidgets.map((widgetId) => {
-                  const widget = WIDGET_METADATA[widgetId];
                   return (
                     <div
                       key={widgetId}
                       className="flex items-center justify-between p-4 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                     >
                       <div className="flex-1">
-                        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{widget.title}</h3>
-                        {widget.description && (
-                          <p className="text-sm text-zinc-400 mt-0.5">{widget.description}</p>
-                        )}
+                        <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t(`widgets.${widgetId}.title`)}</h3>
+                        <p className="text-sm text-zinc-400 mt-0.5">{t(`widgets.${widgetId}.description`)}</p>
                       </div>
                       <Button
                         onClick={() => handleAdd(widgetId)}
@@ -112,7 +112,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
                         className="ml-4 gap-1.5"
                       >
                         <Plus className="w-4 h-4" />
-                        Adicionar
+                        {tc("add")}
                       </Button>
                     </div>
                   );
@@ -125,7 +125,7 @@ export function AddWidgetsModal({ hiddenWidgets, onAdd, onClose }: AddWidgetsMod
         {/* Footer */}
         <div className="flex items-center justify-end gap-3 p-6 border-t border-zinc-200 dark:border-zinc-800">
           <Button onClick={onClose} variant="secondary">
-            Fechar
+            {tc("close")}
           </Button>
         </div>
       </div>

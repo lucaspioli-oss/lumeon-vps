@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useTab, type TabId, PATH_TO_TAB } from "@/contexts/tab-context";
-import { useTheme } from "@/contexts/theme-context";
+import { useEnabledModules } from "@/lib/hooks/use-enabled-modules";
 import {
   Home,
   Calendar,
@@ -15,10 +16,10 @@ import {
   Castle,
   Wrench,
   Shield,
-  Sun,
-  Moon,
   Settings,
   Dumbbell,
+  GraduationCap,
+  Users,
 } from "lucide-react";
 
 const TAB_TO_PATH: Record<TabId, string> = {
@@ -30,17 +31,22 @@ const TAB_TO_PATH: Record<TabId, string> = {
   room: "/room",
   tools: "/tools",
   training: "/training",
+  estudos: "/estudos",
 };
 
-const navItems: { tab: TabId; icon: typeof Home; label: string }[] = [
-  { tab: "home", icon: Home, label: "Hoje" },
-  { tab: "month", icon: Calendar, label: "Mês" },
-  { tab: "agenda", icon: CalendarClock, label: "Agenda" },
-  { tab: "finance", icon: DollarSign, label: "Finanças" },
-  { tab: "meals", icon: UtensilsCrossed, label: "Refeições" },
-  { tab: "training", icon: Dumbbell, label: "Treino" },
-  { tab: "room", icon: Castle, label: "Quarto" },
-  { tab: "tools", icon: Wrench, label: "Ferramentas" },
+const navItemsTop: { tab: TabId; icon: typeof Home; key: string }[] = [
+  { tab: "home", icon: Home, key: "home" },
+  { tab: "month", icon: Calendar, key: "month" },
+  { tab: "agenda", icon: CalendarClock, key: "agenda" },
+  { tab: "finance", icon: DollarSign, key: "finance" },
+  { tab: "meals", icon: UtensilsCrossed, key: "meals" },
+  { tab: "training", icon: Dumbbell, key: "training" },
+  { tab: "estudos", icon: GraduationCap, key: "estudos" },
+];
+
+const navItemsBottom: { tab: TabId; icon: typeof Home; key: string }[] = [
+  { tab: "tools", icon: Wrench, key: "tools" },
+  { tab: "room", icon: Castle, key: "room" },
 ];
 
 interface SidebarProps {
@@ -50,10 +56,14 @@ interface SidebarProps {
 export function Sidebar({ isAdmin }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations("nav");
+  const tLayout = useTranslations("layout");
   const tabCtx = useTab();
-  const { colorMode, toggleColorMode } = useTheme();
-  const isDark = colorMode === "dark";
+  const { isNavTabEnabled } = useEnabledModules();
   const [hovered, setHovered] = useState(false);
+
+  const visibleItemsTop = navItemsTop.filter((item) => isNavTabEnabled(item.tab));
+  const visibleItemsBottom = navItemsBottom.filter((item) => isNavTabEnabled(item.tab));
 
   const publicRoutes = ["/welcome", "/login", "/cadastro", "/bem-vindo", "/assinatura", "/checkout-sucesso"];
   if (publicRoutes.includes(pathname) || pathname.startsWith("/quiz") || pathname.startsWith("/lp")) return null;
@@ -82,7 +92,7 @@ export function Sidebar({ isAdmin }: SidebarProps) {
     >
       {/* Nav items */}
       <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
-        {navItems.map((item) => {
+        {visibleItemsTop.map((item) => {
           const isActive = isTabRoute
             ? tabCtx.activeTab === item.tab
             : pathname === TAB_TO_PATH[item.tab];
@@ -90,9 +100,10 @@ export function Sidebar({ isAdmin }: SidebarProps) {
           return (
             <button
               key={item.tab}
+              id={`tutorial-nav-${item.tab}`}
               onClick={() => handleTabClick(item.tab)}
-              title={!expanded ? item.label : undefined}
-              aria-label={item.label}
+              title={!expanded ? t(item.key) : undefined}
+              aria-label={t(item.key)}
               className={cn(
                 "flex items-center gap-3 w-full rounded-xl transition-all duration-200 min-h-[44px]",
                 expanded ? "px-3" : "justify-center px-2",
@@ -103,7 +114,53 @@ export function Sidebar({ isAdmin }: SidebarProps) {
             >
               <item.icon className="w-5 h-5 flex-shrink-0" />
               {expanded && (
-                <span className="text-sm truncate">{item.label}</span>
+                <span className="text-sm truncate">{t(item.key)}</span>
+              )}
+            </button>
+          );
+        })}
+
+        {/* Comunidade — sistema obrigatório (entre Treino e Ferramentas) */}
+        <Link
+          href="/comunidade"
+          id="tutorial-nav-communities"
+          title={!expanded ? t("community") : undefined}
+          aria-label={t("community")}
+          className={cn(
+            "flex items-center gap-3 w-full rounded-xl transition-all duration-200 min-h-[44px]",
+            expanded ? "px-3" : "justify-center px-2",
+            pathname.startsWith("/comunidade") || pathname.startsWith("/communities")
+              ? "bg-primary-100 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold"
+              : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-200"
+          )}
+        >
+          <Users className="w-5 h-5 flex-shrink-0" />
+          {expanded && <span className="text-sm truncate">{t("community")}</span>}
+        </Link>
+
+        {visibleItemsBottom.map((item) => {
+          const isActive = isTabRoute
+            ? tabCtx.activeTab === item.tab
+            : pathname === TAB_TO_PATH[item.tab];
+
+          return (
+            <button
+              key={item.tab}
+              id={`tutorial-nav-${item.tab}`}
+              onClick={() => handleTabClick(item.tab)}
+              title={!expanded ? t(item.key) : undefined}
+              aria-label={t(item.key)}
+              className={cn(
+                "flex items-center gap-3 w-full rounded-xl transition-all duration-200 min-h-[44px]",
+                expanded ? "px-3" : "justify-center px-2",
+                isActive
+                  ? "bg-primary-100 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 font-semibold"
+                  : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-200"
+              )}
+            >
+              <item.icon className="w-5 h-5 flex-shrink-0" />
+              {expanded && (
+                <span className="text-sm truncate">{t(item.key)}</span>
               )}
             </button>
           );
@@ -133,7 +190,7 @@ export function Sidebar({ isAdmin }: SidebarProps) {
         {/* Settings */}
         <Link
           href="/settings"
-          aria-label="Configurações"
+          aria-label={tLayout("settings")}
           className={cn(
             "flex items-center gap-3 w-full rounded-xl transition-all duration-200 min-h-[44px]",
             expanded ? "px-3" : "justify-center px-2",
@@ -143,22 +200,8 @@ export function Sidebar({ isAdmin }: SidebarProps) {
           )}
         >
           <Settings className="w-5 h-5 flex-shrink-0" />
-          {expanded && <span className="text-sm">Configurações</span>}
+          {expanded && <span className="text-sm">{tLayout("settings")}</span>}
         </Link>
-
-        {/* Theme toggle */}
-        <button
-          onClick={(e) => toggleColorMode(e)}
-          aria-label={isDark ? "Modo claro" : "Modo escuro"}
-          className={cn(
-            "flex items-center gap-3 w-full rounded-xl transition-all duration-200 min-h-[44px]",
-            expanded ? "px-3" : "justify-center px-2",
-            "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
-          )}
-        >
-          {isDark ? <Sun className="w-5 h-5 flex-shrink-0" /> : <Moon className="w-5 h-5 flex-shrink-0" />}
-          {expanded && <span className="text-sm">{isDark ? "Modo claro" : "Modo escuro"}</span>}
-        </button>
       </div>
     </aside>
   );

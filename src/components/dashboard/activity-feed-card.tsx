@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Activity, CheckCircle2, LogIn, LogOut, ListChecks, ChevronDown } from "lucide-react";
 import { format } from "date-fns";
@@ -31,6 +32,7 @@ interface FeedItem {
 }
 
 export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, today }: ActivityFeedCardProps) {
+  const t = useTranslations("dashboard");
   const [expanded, setExpanded] = useState(false);
 
   const feedItems = useMemo<FeedItem[]>(() => {
@@ -42,7 +44,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
       items.push({
         id: "checkin",
         icon: <LogIn className="w-3.5 h-3.5" />,
-        text: "Check-in realizado",
+        text: t("activityFeed.checkInDone"),
         time: format(checkInDate, "HH:mm"),
         color: "text-green-400",
         sortTime: checkInDate.getTime(),
@@ -55,7 +57,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
       items.push({
         id: "checkout",
         icon: <LogOut className="w-3.5 h-3.5" />,
-        text: "Check-out realizado",
+        text: t("activityFeed.checkOutDone"),
         time: format(checkOutDate, "HH:mm"),
         color: "text-blue-400",
         sortTime: checkOutDate.getTime(),
@@ -97,7 +99,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
     // Sort by time descending (most recent first)
     items.sort((a, b) => b.sortTime - a.sortTime);
     return items;
-  }, [habits, tasksToday, completionsToday, day]);
+  }, [habits, tasksToday, completionsToday, day, t]);
 
   const displayItems = expanded ? feedItems : feedItems.slice(0, 6);
   const hasMore = feedItems.length > 6;
@@ -106,7 +108,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
     <Card className="p-4">
       <div className="flex items-center gap-2 mb-3">
         <Activity className="w-5 h-5 text-primary-500" />
-        <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Atividade Recente</h3>
+        <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("activityFeed.title")}</h3>
         {feedItems.length > 0 && (
           <span className="text-xs text-zinc-500 dark:text-zinc-400 ml-auto">{feedItems.length}</span>
         )}
@@ -114,7 +116,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
 
       {feedItems.length === 0 ? (
         <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center py-4">
-          Nenhuma atividade registrada hoje
+          {t("activityFeed.empty")}
         </p>
       ) : (
         <>
@@ -142,7 +144,7 @@ export function ActivityFeedCard({ habits, tasksToday, completionsToday, day, to
               onClick={() => setExpanded(!expanded)}
               className="flex items-center gap-1 text-xs text-primary-400 hover:text-primary-300 transition-colors mt-2 mx-auto"
             >
-              {expanded ? "Mostrar menos" : `Mais ${feedItems.length - 6} atividades`}
+              {expanded ? t("activityFeed.showLess") : t("activityFeed.showMore", { count: feedItems.length - 6 })}
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
             </button>
           )}

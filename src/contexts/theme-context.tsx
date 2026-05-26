@@ -21,7 +21,7 @@ function applyThemeToDOM(palette: Palette, mode: ColorMode) {
   const html = document.documentElement;
   html.setAttribute("data-palette", palette);
   html.classList.remove("dark", "light");
-  html.classList.add(mode);
+  html.classList.add(mode === "light" ? "light" : "dark");
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -37,13 +37,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const storedMode = localStorage.getItem(STORAGE_KEY_MODE) as ColorMode | null;
 
     const p = storedPalette || "violet";
-    const m = storedMode || "dark";
+    const m: ColorMode = storedMode || "dark"; // dark é o padrão do brand
 
     setPaletteState(p);
     setColorModeState(m);
     applyThemeToDOM(p, m);
 
-    // Background sync with API
+    // Background sync with API — alinha paleta e colorMode com o servidor
     fetch("/api/settings")
       .then((res) => res.json())
       .then((data) => {
@@ -79,33 +79,45 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const toggleColorMode = useCallback(
     (event?: React.MouseEvent) => {
-      const newMode: ColorMode = colorMode === "dark" ? "light" : "dark";
+      setColorModeState((prev) => {
+        const next: ColorMode = prev === "dark" ? "light" : "dark";
 
-      const x = event ? event.clientX : window.innerWidth / 2;
-      const y = event ? event.clientY : window.innerHeight / 2;
+        const commit = () => {
+          applyThemeToDOM(
+            (localStorage.getItem(STORAGE_KEY_PALETTE) as Palette | null) || "violet",
+            next
+          );
+        };
 
-      document.documentElement.style.setProperty("--toggle-x", `${x}px`);
-      document.documentElement.style.setProperty("--toggle-y", `${y}px`);
+        localStorage.setItem(STORAGE_KEY_MODE, next);
+        fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ colorMode: next }),
+        }).catch(() => {});
 
-      const apply = () => {
-        setColorModeState(newMode);
-        localStorage.setItem(STORAGE_KEY_MODE, newMode);
-        applyThemeToDOM(palette, newMode);
-      };
+        // Animação de revelação em onda a partir do ponto clicado (clip-reveal).
+        const doc = document as Document & {
+          startViewTransition?: (cb: () => void) => void;
+        };
+        const prefersReduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
 
-      if (document.startViewTransition) {
-        document.startViewTransition(apply);
-      } else {
-        apply();
-      }
+        if (doc.startViewTransition && !prefersReduced) {
+          const x = event ? (event.clientX / window.innerWidth) * 100 : 50;
+          const y = event ? (event.clientY / window.innerHeight) * 100 : 50;
+          document.documentElement.style.setProperty("--toggle-x", `${x}%`);
+          document.documentElement.style.setProperty("--toggle-y", `${y}%`);
+          doc.startViewTransition(commit);
+        } else {
+          commit();
+        }
 
-      fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ colorMode: newMode }),
-      }).catch(() => {});
+        return next;
+      });
     },
-    [colorMode, palette]
+    []
   );
 
   return (

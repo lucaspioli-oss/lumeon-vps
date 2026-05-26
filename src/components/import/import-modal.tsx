@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Upload, FileSpreadsheet, CheckCircle, AlertTriangle, Loader2, ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -37,16 +38,18 @@ interface ImportResult {
   totalSkipped: number;
 }
 
-const MODULE_INFO: Record<string, { emoji: string; label: string; color: string }> = {
-  financas: { emoji: "💰", label: "Financas", color: "text-green-400" },
-  habitos: { emoji: "🎯", label: "Habitos", color: "text-primary-400" },
-  tarefas: { emoji: "☑️", label: "Tarefas", color: "text-blue-400" },
-  refeicoes: { emoji: "🍽️", label: "Refeicoes", color: "text-orange-400" },
-  agua: { emoji: "💧", label: "Agua", color: "text-cyan-400" },
-  eventos: { emoji: "📅", label: "Eventos", color: "text-violet-400" },
+const MODULE_INFO: Record<string, { emoji: string; color: string }> = {
+  financas: { emoji: "💰", color: "text-green-400" },
+  habitos: { emoji: "🎯", color: "text-primary-400" },
+  tarefas: { emoji: "☑️", color: "text-blue-400" },
+  refeicoes: { emoji: "🍽️", color: "text-orange-400" },
+  agua: { emoji: "💧", color: "text-cyan-400" },
+  eventos: { emoji: "📅", color: "text-violet-400" },
 };
 
 export function ImportModal({ isOpen, onClose }: ImportModalProps) {
+  const t = useTranslations("import");
+  const tCommon = useTranslations("common");
   const [step, setStep] = useState<"upload" | "analyzing" | "preview" | "importing" | "done" | "error">("upload");
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
@@ -83,15 +86,15 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       formData.append("file", file);
       const res = await fetch("/api/import/analyze", { method: "POST", body: formData });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao analisar");
+      if (!res.ok) throw new Error(data.error || t("error.analyzeFailed"));
       setAnalysis(data);
       setSelectedModules(new Set(data.classification.groups.map((g: ClassifiedGroup) => g.module)));
       setStep("preview");
     } catch (e) {
-      setErrorMessage(e instanceof Error ? e.message : "Erro ao analisar arquivo");
+      setErrorMessage(e instanceof Error ? e.message : t("error.analyzeFileFailed"));
       setStep("error");
     }
-  }, []);
+  }, [t]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -119,14 +122,14 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao importar");
+      if (!res.ok) throw new Error(data.error || t("error.importFailed"));
       setImportResult(data);
       setStep("done");
     } catch (e) {
-      setErrorMessage(e instanceof Error ? e.message : "Erro ao importar dados");
+      setErrorMessage(e instanceof Error ? e.message : t("error.importDataFailed"));
       setStep("error");
     }
-  }, [analysis, selectedModules]);
+  }, [analysis, selectedModules, t]);
 
   const toggleModule = (mod: string) => {
     setSelectedModules(prev => {
@@ -136,6 +139,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       return next;
     });
   };
+
+  const moduleLabel = (mod: string) => (MODULE_INFO[mod] ? t(`modules.${mod}`) : mod);
 
   if (!isOpen || !mounted) return null;
 
@@ -149,7 +154,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
             <div className="w-8 h-8 rounded-lg bg-primary-500/10 border border-primary-500/30 flex items-center justify-center">
               <Upload className="w-4 h-4 text-primary-400" />
             </div>
-            <h2 className="font-semibold text-zinc-100">Importar dados</h2>
+            <h2 className="font-semibold text-zinc-100">{t("title")}</h2>
           </div>
           <button onClick={handleClose} className="text-zinc-500 hover:text-zinc-300 transition-colors">
             <X className="w-5 h-5" />
@@ -162,8 +167,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           {step === "upload" && (
             <div className="space-y-4">
               <p className="text-sm text-zinc-400">
-                Importe dados de planilhas, Notion, ou outros apps. Aceitamos CSV, Excel, JSON e texto.
+                {t("upload.description")}
               </p>
+
               <div
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                 onDragLeave={() => setDragOver(false)}
@@ -175,9 +181,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
                 )}
               >
                 <FileSpreadsheet className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
-                <p className="text-sm text-zinc-300 font-medium">Arraste um arquivo aqui</p>
-                <p className="text-xs text-zinc-500 mt-1">ou clique para selecionar</p>
-                <p className="text-[10px] text-zinc-600 mt-3">CSV, XLSX, JSON, TXT (max 10MB / 5000 linhas)</p>
+                <p className="text-sm text-zinc-300 font-medium">{t("upload.dropHere")}</p>
+                <p className="text-xs text-zinc-500 mt-1">{t("upload.clickToSelect")}</p>
+                <p className="text-[10px] text-zinc-600 mt-3">{t("upload.fileHint")}</p>
                 <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls,.json,.txt,.tsv" className="hidden" onChange={handleFileSelect} />
               </div>
             </div>
@@ -187,8 +193,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           {step === "analyzing" && (
             <div className="flex flex-col items-center gap-4 py-12">
               <Loader2 className="w-10 h-10 text-primary-400 animate-spin" />
-              <p className="text-sm text-zinc-300">Analisando {fileName}...</p>
-              <p className="text-xs text-zinc-500">A IA esta identificando e classificando seus dados</p>
+              <p className="text-sm text-zinc-300">{t("analyzing.title", { fileName })}</p>
+              <p className="text-xs text-zinc-500">{t("analyzing.subtitle")}</p>
             </div>
           )}
 
@@ -197,14 +203,17 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-zinc-300">
-                  Identifiquei <span className="font-bold text-zinc-100">{analysis.classification.totalRows}</span> registros
+                  {t.rich("preview.identified", {
+                    count: analysis.classification.totalRows,
+                    strong: (chunks) => <span className="font-bold text-zinc-100">{chunks}</span>,
+                  })}
                 </p>
                 <span className="text-[10px] text-zinc-500">{fileName}</span>
               </div>
 
               <div className="space-y-2">
                 {analysis.classification.groups.map((group) => {
-                  const info = MODULE_INFO[group.module] || { emoji: "📄", label: group.module, color: "text-zinc-400" };
+                  const info = MODULE_INFO[group.module] || { emoji: "📄", color: "text-zinc-400" };
                   const isSelected = selectedModules.has(group.module);
                   const isExpanded = expandedGroup === group.module;
                   return (
@@ -224,11 +233,11 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
                         </button>
                         <span className="text-lg">{info.emoji}</span>
                         <div className="flex-1 min-w-0">
-                          <p className={cn("text-sm font-semibold", info.color)}>{info.label}</p>
+                          <p className={cn("text-sm font-semibold", info.color)}>{moduleLabel(group.module)}</p>
                           <p className="text-[11px] text-zinc-500">
-                            {group.rowCount} registros
+                            {t("preview.records", { count: group.rowCount })}
                             {group.dateRange ? ` · ${group.dateRange}` : ""}
-                            {group.confidence >= 0.9 ? "" : ` · ${Math.round(group.confidence * 100)}% confianca`}
+                            {group.confidence >= 0.9 ? "" : ` · ${t("preview.confidence", { percent: Math.round(group.confidence * 100) })}`}
                           </p>
                         </div>
                         {group.samplePreview?.length > 0 && (
@@ -239,7 +248,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
                       </div>
                       {isExpanded && group.samplePreview?.length > 0 && (
                         <div className="px-4 pb-3 border-t border-zinc-800 pt-2">
-                          <p className="text-[10px] text-zinc-500 mb-1.5 uppercase tracking-wider">Amostra</p>
+                          <p className="text-[10px] text-zinc-500 mb-1.5 uppercase tracking-wider">{t("preview.sample")}</p>
                           {group.samplePreview.slice(0, 5).map((s, i) => (
                             <p key={i} className="text-xs text-zinc-400 truncate">{s}</p>
                           ))}
@@ -253,7 +262,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
               {analysis.classification.unclassifiedCount > 0 && (
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-yellow-500/5 border border-yellow-500/20">
                   <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0" />
-                  <p className="text-xs text-yellow-400">{analysis.classification.unclassifiedCount} registros nao classificados (serao ignorados)</p>
+                  <p className="text-xs text-yellow-400">{t("preview.unclassified", { count: analysis.classification.unclassifiedCount })}</p>
                 </div>
               )}
             </div>
@@ -263,8 +272,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           {step === "importing" && (
             <div className="flex flex-col items-center gap-4 py-12">
               <Loader2 className="w-10 h-10 text-primary-400 animate-spin" />
-              <p className="text-sm text-zinc-300">Importando dados...</p>
-              <p className="text-xs text-zinc-500">Isso pode levar alguns segundos</p>
+              <p className="text-sm text-zinc-300">{t("importing.title")}</p>
+              <p className="text-xs text-zinc-500">{t("importing.subtitle")}</p>
+
             </div>
           )}
 
@@ -273,24 +283,24 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
             <div className="space-y-4">
               <div className="flex flex-col items-center gap-3 py-4">
                 <CheckCircle className="w-12 h-12 text-green-400" />
-                <p className="text-lg font-bold text-zinc-100">{importResult.totalImported} registros importados!</p>
+                <p className="text-lg font-bold text-zinc-100">{t("done.imported", { count: importResult.totalImported })}</p>
                 {importResult.totalSkipped > 0 && (
-                  <p className="text-xs text-zinc-500">{importResult.totalSkipped} ignorados (duplicados ou incompletos)</p>
+                  <p className="text-xs text-zinc-500">{t("done.skipped", { count: importResult.totalSkipped })}</p>
                 )}
               </div>
               <div className="space-y-1.5">
                 {importResult.results.map((r) => {
-                  const info = MODULE_INFO[r.module] || { emoji: "📄", label: r.module, color: "text-zinc-400" };
+                  const info = MODULE_INFO[r.module] || { emoji: "📄", color: "text-zinc-400" };
                   return (
                     <div key={r.module} className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-800/40">
                       <span className="text-sm">
                         <span className="mr-1.5">{info.emoji}</span>
-                        <span className={info.color}>{info.label}</span>
+                        <span className={info.color}>{moduleLabel(r.module)}</span>
                       </span>
                       <span className="text-xs text-zinc-400">
-                        <span className="text-green-400 font-medium">{r.imported}</span> importados
-                        {r.skipped > 0 && <span className="ml-2 text-zinc-500">{r.skipped} ignorados</span>}
-                        {r.errors > 0 && <span className="ml-2 text-red-400">{r.errors} erros</span>}
+                        <span className="text-green-400 font-medium">{r.imported}</span> {t("done.importedCount")}
+                        {r.skipped > 0 && <span className="ml-2 text-zinc-500">{t("done.skippedCount", { count: r.skipped })}</span>}
+                        {r.errors > 0 && <span className="ml-2 text-red-400">{t("done.errorsCount", { count: r.errors })}</span>}
                       </span>
                     </div>
                   );
@@ -303,7 +313,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           {step === "error" && (
             <div className="flex flex-col items-center gap-3 py-8">
               <AlertTriangle className="w-12 h-12 text-red-400" />
-              <p className="text-sm text-red-300 font-medium">Erro na importacao</p>
+              <p className="text-sm text-red-300 font-medium">{t("error.title")}</p>
               <p className="text-xs text-zinc-400 text-center max-w-xs">{errorMessage}</p>
             </div>
           )}
@@ -318,17 +328,19 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
               className="w-full gap-2"
             >
               <Upload className="w-4 h-4" />
-              Importar {selectedModules.size > 0
-                ? `${analysis?.classification.groups.filter(g => selectedModules.has(g.module)).reduce((s, g) => s + g.rowCount, 0) || 0} registros`
-                : ""}
+              {selectedModules.size > 0
+                ? t("footer.importButtonWithCount", {
+                    count: analysis?.classification.groups.filter(g => selectedModules.has(g.module)).reduce((s, g) => s + g.rowCount, 0) || 0,
+                  })
+                : t("footer.importButton")}
             </Button>
           )}
           {(step === "done" || step === "error") && (
             <div className="flex gap-2">
               {step === "error" && (
-                <Button onClick={reset} variant="secondary" className="flex-1">Tentar novamente</Button>
+                <Button onClick={reset} variant="secondary" className="flex-1">{tCommon("retry")}</Button>
               )}
-              <Button onClick={handleClose} className="flex-1">{step === "done" ? "Concluir" : "Fechar"}</Button>
+              <Button onClick={handleClose} className="flex-1">{step === "done" ? tCommon("finish") : tCommon("close")}</Button>
             </div>
           )}
         </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { formatXp } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import type { RankingEntry } from "@/types";
@@ -17,6 +18,7 @@ function getInitials(name: string): string {
 }
 
 export function RankingRow({ entry }: RankingRowProps) {
+  const t = useTranslations("ranking");
   const content = (
     <div
       className={cn(
@@ -31,7 +33,7 @@ export function RankingRow({ entry }: RankingRowProps) {
         "w-8 text-sm font-bold text-center shrink-0",
         entry.rank <= 10 ? "text-yellow-500" : "text-zinc-500"
       )}>
-        {entry.rank}º
+        {t("rankSuffix", { rank: entry.rank })}
       </span>
 
       {/* Avatar */}
@@ -52,11 +54,11 @@ export function RankingRow({ entry }: RankingRowProps) {
             "text-sm font-medium truncate",
             entry.isCurrentUser ? "text-primary-400" : "text-zinc-800 dark:text-zinc-100"
           )}>
-            {entry.name || "Usuário"}
+            {entry.name || t("fallbackUser")}
           </p>
           {entry.isCurrentUser && (
             <span className="text-[10px] font-bold text-primary-400 bg-primary-500/10 px-1.5 py-0.5 rounded-full shrink-0">
-              Você
+              {t("you")}
             </span>
           )}
         </div>
@@ -67,7 +69,7 @@ export function RankingRow({ entry }: RankingRowProps) {
 
       {/* Level */}
       <span className="text-[10px] font-medium text-zinc-500 shrink-0 hidden sm:block">
-        Nv. {entry.level}
+        {t("levelShort", { level: entry.level })}
       </span>
 
       {/* XP */}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Plus, X, Tag as TagIcon, Loader2 } from "lucide-react";
 
 interface FinanceTag {
@@ -27,6 +28,7 @@ const DEFAULT_COLORS = [
 ];
 
 export function TagSelector({ selected, onChange, maxTags = 8 }: TagSelectorProps) {
+  const t = useTranslations("finance");
   const [tags, setTags] = useState<FinanceTag[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -84,7 +86,7 @@ export function TagSelector({ selected, onChange, maxTags = 8 }: TagSelectorProp
     <div>
       <label className="mb-1 flex items-center gap-1 text-xs font-medium text-zinc-400">
         <TagIcon size={11} />
-        Tags
+        {t("tags.label")}
       </label>
 
       {loading ? (
@@ -124,7 +126,7 @@ export function TagSelector({ selected, onChange, maxTags = 8 }: TagSelectorProp
               onClick={() => setShowCreate(true)}
               className="flex items-center gap-1 rounded-full border border-dashed border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-500 transition hover:border-violet-500 hover:text-violet-300"
             >
-              <Plus size={10} /> nova
+              <Plus size={10} /> {t("tags.new")}
             </button>
           ) : (
             <div className="flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-2 py-0.5">
@@ -142,7 +144,7 @@ export function TagSelector({ selected, onChange, maxTags = 8 }: TagSelectorProp
                     setNewName("");
                   }
                 }}
-                placeholder="Nome..."
+                placeholder={t("tags.namePlaceholder")}
                 autoFocus
                 maxLength={40}
                 className="w-20 bg-transparent text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none"

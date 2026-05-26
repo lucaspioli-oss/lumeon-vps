@@ -99,13 +99,22 @@ export const POST = withValidationAndParams<
       }
     }
 
-    // Auto-completar quando bate 100%
+    // Auto-completar + clamp do currentAmount ao targetAmount quando >= 100%.
+    // O contribution.amount permanece o valor real aportado (histórico íntegro);
+    // só o "currentAmount" agregado é capado pra evitar 120%/150% no UI.
     let completed = false;
     if (newProgress >= 100 && updatedGoal.status === "active") {
-      await prisma.financialGoal.update({
+      const finalGoal = await prisma.financialGoal.update({
         where: { id },
-        data: { status: "completed", completedAt: new Date() },
+        data: {
+          status: "completed",
+          completedAt: new Date(),
+          currentAmount: updatedGoal.targetAmount,
+        },
       });
+      updatedGoal.status = finalGoal.status;
+      updatedGoal.completedAt = finalGoal.completedAt;
+      updatedGoal.currentAmount = finalGoal.currentAmount;
       totalXp += REWARDS.GOAL_COMPLETED.xp;
       totalCoins += REWARDS.GOAL_COMPLETED.coins;
       completed = true;
@@ -150,7 +159,7 @@ export const POST = withValidationAndParams<
 
     return NextResponse.json({
       contribution,
-      goal: { ...updatedGoal, status: completed ? "completed" : updatedGoal.status },
+      goal: updatedGoal,
       xp: totalXp,
       coins: totalCoins,
       milestonesReached,

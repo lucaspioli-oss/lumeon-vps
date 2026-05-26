@@ -55,6 +55,11 @@ interface SortablePageGridProps {
   children: Record<string, React.ReactNode>;
   leftColSpan?: string;
   rightColSpan?: string;
+  /** Quando fornecido, o modo de edição é controlado pelo parent (botão único
+   *  "Personalizar" da página). Usado junto com `hideToggle`. */
+  externalEditMode?: boolean;
+  /** Esconde o botão interno Editar/Salvar (o parent controla via externalEditMode). */
+  hideToggle?: boolean;
 }
 
 // ────────────────────────────────────────────
@@ -316,13 +321,16 @@ export function SortablePageGrid({
   children,
   leftColSpan = "col-span-8",
   rightColSpan = "col-span-4",
+  externalEditMode,
+  hideToggle,
 }: SortablePageGridProps) {
   const defaultLeftIds = defaultLeft.map((s) => s.id);
   const defaultRightIds = defaultRight.map((s) => s.id);
   const allSections = [...defaultLeft, ...defaultRight];
 
   const [layout, setLayout] = useState<ColumnLayout>({ left: defaultLeftIds, right: defaultRightIds, hidden: [] });
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [internalEdit, setInternalEdit] = useState(false);
+  const isEditMode = hideToggle ? !!externalEditMode : internalEdit;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeRect, setActiveRect] = useState<{ width: number; height: number } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -396,7 +404,7 @@ export function SortablePageGrid({
 
   const calculateInsertionIndex = useCallback(
     (columnId: ColumnId, pointerY: number): number => {
-      const items = layout.columns?.[columnId] ?? layout[columnId];
+      const items = layout[columnId];
       if (!items || items.length === 0) return 0;
       for (let i = 0; i < items.length; i++) {
         const el = document.querySelector(`[data-widget-id="${items[i]}"]`);
@@ -531,48 +539,52 @@ export function SortablePageGrid({
   return (
     <div className="relative">
       {/* Edit controls */}
-      <div className="flex justify-end items-center gap-2 mb-4">
-        {isEditMode && (
-          <>
-            <Button
-              onClick={() => setShowAddModal(true)}
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-primary-400 hover:text-primary-300"
-            >
-              <Plus className="w-4 h-4" />
-              Seções ({hiddenSections.length})
-            </Button>
-            <Button
-              onClick={handleReset}
-              variant="ghost"
-              size="sm"
-              className="gap-2 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Resetar
-            </Button>
-          </>
-        )}
-        <Button
-          onClick={() => setIsEditMode(!isEditMode)}
-          variant={isEditMode ? "primary" : "secondary"}
-          size="sm"
-          className="gap-2"
-        >
-          {isEditMode ? (
+      {(isEditMode || !hideToggle) && (
+        <div className="flex justify-end items-center gap-2 mb-4">
+          {isEditMode && (
             <>
-              <Check className="w-4 h-4" />
-              Salvar Layout
-            </>
-          ) : (
-            <>
-              <Edit3 className="w-4 h-4" />
-              Editar Layout
+              <Button
+                onClick={() => setShowAddModal(true)}
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-primary-400 hover:text-primary-300"
+              >
+                <Plus className="w-4 h-4" />
+                Seções ({hiddenSections.length})
+              </Button>
+              <Button
+                onClick={handleReset}
+                variant="ghost"
+                size="sm"
+                className="gap-2 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Resetar
+              </Button>
             </>
           )}
-        </Button>
-      </div>
+          {!hideToggle && (
+            <Button
+              onClick={() => setInternalEdit(!internalEdit)}
+              variant={isEditMode ? "primary" : "secondary"}
+              size="sm"
+              className="gap-2"
+            >
+              {isEditMode ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  Salvar Layout
+                </>
+              ) : (
+                <>
+                  <Edit3 className="w-4 h-4" />
+                  Editar Layout
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      )}
 
       {isEditMode && (
         <div className="mb-4 p-3 bg-primary-500/10 border border-primary-500/30 rounded-lg">

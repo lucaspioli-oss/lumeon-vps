@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { parseSelectedFeatures } from "@/lib/modules";
 
 /**
  * GET /api/tutorial
@@ -28,14 +29,9 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    let selectedFeatures: string[] = [];
-    try {
-      selectedFeatures = user.selectedFeatures
-        ? JSON.parse(user.selectedFeatures)
-        : [];
-    } catch {
-      selectedFeatures = [];
-    }
+    // parseSelectedFeatures mapeia IDs legados (nutricao→refeicao etc)
+    // e garante o núcleo (habitos, quarto) sempre presente.
+    const selectedFeatures = parseSelectedFeatures(user.selectedFeatures);
 
     return NextResponse.json({
       selectedFeatures,

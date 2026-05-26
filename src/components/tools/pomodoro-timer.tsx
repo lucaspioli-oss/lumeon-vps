@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { usePomodoro } from "@/contexts/pomodoro-context";
 import {
   Play,
@@ -24,9 +25,9 @@ function getPhaseConfig() {
   const primary = s?.getPropertyValue("--primary-500").trim() || "139 92 246";
   const primaryRgb = primary.replace(/ /g, ", ");
   return {
-    work: { label: "FOCO", color: "text-primary-400", bg: "bg-primary-500/15", border: "border-primary-500/30", ring: `rgb(${primaryRgb})`, glow: `rgba(${primaryRgb}, 0.3)` },
-    shortBreak: { label: "PAUSA CURTA", color: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", ring: "#10B981", glow: "rgba(16, 185, 129, 0.3)" },
-    longBreak: { label: "PAUSA LONGA", color: "text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", ring: "#3B82F6", glow: "rgba(59, 130, 246, 0.3)" },
+    work: { color: "text-primary-400", bg: "bg-primary-500/15", border: "border-primary-500/30", ring: `rgb(${primaryRgb})`, glow: `rgba(${primaryRgb}, 0.3)` },
+    shortBreak: { color: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30", ring: "#10B981", glow: "rgba(16, 185, 129, 0.3)" },
+    longBreak: { color: "text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30", ring: "#3B82F6", glow: "rgba(59, 130, 246, 0.3)" },
   };
 }
 
@@ -47,6 +48,7 @@ export function PomodoroTimer() {
     updateSettings,
   } = usePomodoro();
 
+  const t = useTranslations("tools");
   const [showSettings, setShowSettings] = useState(false);
   const config = getPhaseConfig()[phase];
 
@@ -67,7 +69,7 @@ export function PomodoroTimer() {
           config.color
         )}
       >
-        {config.label}
+        {t(`pomodoro.phase.${phase}`)}
       </div>
 
       {/* Timer ring */}
@@ -139,7 +141,7 @@ export function PomodoroTimer() {
         <button
           onClick={reset}
           className="p-3 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-          title="Resetar"
+          title={t("pomodoro.reset")}
         >
           <RotateCcw className="w-5 h-5" />
         </button>
@@ -170,7 +172,7 @@ export function PomodoroTimer() {
         <button
           onClick={skip}
           className="p-3 rounded-xl text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-          title="Pular fase"
+          title={t("pomodoro.skip")}
         >
           <SkipForward className="w-5 h-5" />
         </button>
@@ -180,7 +182,7 @@ export function PomodoroTimer() {
       <div className="flex items-center gap-2 text-zinc-400 text-sm">
         <Timer className="w-4 h-4" />
         <span>
-          {completedPomodoros} pomodoro{completedPomodoros !== 1 ? "s" : ""} completo{completedPomodoros !== 1 ? "s" : ""} hoje
+          {t("pomodoro.completedToday", { count: completedPomodoros })}
         </span>
       </div>
 
@@ -190,41 +192,41 @@ export function PomodoroTimer() {
         className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
       >
         {showSettings ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        Configurações
+        {t("pomodoro.settings")}
       </button>
 
       {/* Settings panel */}
       {showSettings && (
         <div className="w-full max-w-xs space-y-5 p-4 rounded-2xl bg-white/80 dark:bg-surface-card/80 border border-zinc-200 dark:border-zinc-800">
           <SettingRow
-            label="Foco"
+            label={t("pomodoro.setting.work")}
             value={settings.workDuration}
             onChange={(v) => updateSettings({ workDuration: v })}
             min={1}
-            suffix="min"
+            suffix={t("pomodoro.minutes")}
             disabled={status !== "idle"}
             presets={[25, 45, 60, 90]}
           />
           <SettingRow
-            label="Pausa curta"
+            label={t("pomodoro.setting.shortBreak")}
             value={settings.shortBreakDuration}
             onChange={(v) => updateSettings({ shortBreakDuration: v })}
             min={1}
-            suffix="min"
+            suffix={t("pomodoro.minutes")}
             disabled={status !== "idle"}
             presets={[5, 10, 15]}
           />
           <SettingRow
-            label="Pausa longa"
+            label={t("pomodoro.setting.longBreak")}
             value={settings.longBreakDuration}
             onChange={(v) => updateSettings({ longBreakDuration: v })}
             min={1}
-            suffix="min"
+            suffix={t("pomodoro.minutes")}
             disabled={status !== "idle"}
             presets={[15, 20, 30]}
           />
           <SettingRow
-            label="Ciclos"
+            label={t("pomodoro.setting.cycles")}
             value={settings.cyclesBeforeLongBreak}
             onChange={(v) => updateSettings({ cyclesBeforeLongBreak: v })}
             min={2}

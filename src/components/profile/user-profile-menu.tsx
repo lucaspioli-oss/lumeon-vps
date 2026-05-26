@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Sparkles, Coins, Flame } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "./user-avatar";
 import { UserProfileDropdown } from "./user-profile-dropdown";
 import { BugReportModal } from "@/components/bug-report/bug-report-modal";
@@ -26,6 +27,7 @@ interface UserProfileMenuProps {
 }
 
 export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
+  const t = useTranslations("profile");
   const [isOpen, setIsOpen] = useState(false);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
             <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-primary-400 transition-colors">
               {user.name}
             </p>
-            <p className="text-xs text-zinc-500">Nível {user.level}</p>
+            <p className="text-xs text-zinc-500">{t("menu.levelShort", { level: user.level })}</p>
           </div>
           <UserAvatar
             name={user.name}
@@ -114,7 +116,7 @@ export function UserProfileMenu({ user, badges = [] }: UserProfileMenuProps) {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="lg:hidden flex items-center gap-2 p-0.5"
-        aria-label="Perfil"
+        aria-label={t("menu.profile")}
       >
         <UserAvatar
           name={user.name}

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getFriendshipStatus } from "@/lib/friendship";
@@ -12,6 +13,7 @@ interface Props {
 
 export default async function UserProfilePage({ params }: Props) {
   const { username } = await params;
+  const t = await getTranslations("social");
 
   const user = await prisma.user.findUnique({
     where: { username: username.toLowerCase() },
@@ -64,7 +66,7 @@ export default async function UserProfilePage({ params }: Props) {
     name: user.name,
     image: user.image,
     level: user.stats?.level ?? 1,
-    title: user.stats?.title ?? "Iniciante",
+    title: user.stats?.title ?? t("publicProfile.fallbackTitle"),
     profilePublic: user.profilePublic,
     friendshipStatus,
     friendshipId,
@@ -107,6 +109,53 @@ export default async function UserProfilePage({ params }: Props) {
       profileData.roomTemplateName = userRoom.template.name;
       profileData.roomRarity = userRoom.template.rarity;
     }
+
+    // Comunidades onde participa (com rank visível)
+    const memberships = await prisma.communityMember.findMany({
+      where: {
+        userId: user.id,
+        community: { status: "APPROVED" },
+      },
+      orderBy: [{ currentRank: "desc" }, { reputationPoints: "desc" }],
+      select: {
+        currentRank: true,
+        reputationPoints: true,
+        role: true,
+        community: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            iconEmoji: true,
+            themeColor: true,
+            glowColor: true,
+            type: true,
+            rankConfig: true,
+          },
+        },
+      },
+    });
+
+    // Special titles ativos
+    const activeTitles = await prisma.userSpecialTitle.findMany({
+      where: { userId: user.id, revokedAt: null },
+      orderBy: { assignedAt: "desc" },
+      include: {
+        title: {
+          select: {
+            name: true,
+            iconEmoji: true,
+            color: true,
+            rarity: true,
+            animationType: true,
+          },
+        },
+        community: { select: { id: true, slug: true, name: true, iconEmoji: true } },
+      },
+    });
+
+    profileData.communityMemberships = memberships;
+    profileData.specialTitles = activeTitles;
   }
 
   return <PublicProfile data={profileData as Parameters<typeof PublicProfile>[0]["data"]} />;

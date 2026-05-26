@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,8 @@ interface HabitManagementModalProps {
 }
 
 export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManagementModalProps) {
+  const t = useTranslations("habits");
+  const tCommon = useTranslations("common");
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -160,7 +163,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
   };
 
   const handleDelete = async (id: string) => {
-    const confirmed = window.confirm("Tem certeza que deseja excluir este hábito?");
+    const confirmed = window.confirm(t("deleteConfirm"));
     if (!confirmed) return;
 
     try {
@@ -205,7 +208,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-800">
           <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-            Gerenciar Hábitos
+            {t("manageTitle")}
           </h2>
           <button
             onClick={handleClose}
@@ -231,7 +234,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
               {!showForm && (
                 <Button onClick={() => setShowForm(true)} className="w-full gap-2">
                   <Plus className="w-5 h-5" />
-                  Adicionar Novo Hábito
+                  {t("addNew")}
                 </Button>
               )}
 
@@ -241,7 +244,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                   <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="flex items-center justify-between">
                       <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {editingId ? "Editar Hábito" : "Novo Hábito"}
+                        {editingId ? t("editTitle") : t("newTitle")}
                       </h3>
                       <button
                         type="button"
@@ -255,7 +258,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     {/* Categoria: Geral / Remédio */}
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Tipo
+                        {t("typeLabel")}
                       </label>
                       <div className="flex gap-2">
                         <button
@@ -268,7 +271,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                               : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                           )}
                         >
-                          🎯 Hábito
+                          🎯 {t("typeHabit")}
                         </button>
                         <button
                           type="button"
@@ -280,23 +283,23 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                               : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                           )}
                         >
-                          💊 Remédio
+                          💊 {t("typeMedicine")}
                         </button>
                       </div>
                     </div>
 
                     <Input
-                      label={formData.category === "medicine" ? "Nome do Remédio" : "Nome do Hábito"}
+                      label={formData.category === "medicine" ? t("nameMedicineLabel") : t("nameHabitLabel")}
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder={formData.category === "medicine" ? "ex.: Vitamina D" : "ex.: Exercício Matinal"}
+                      placeholder={formData.category === "medicine" ? t("nameMedicinePlaceholder") : t("nameHabitPlaceholder")}
                       required
                     />
 
                     {formData.category !== "medicine" && (
                       <div>
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                          Ícone
+                          {t("iconLabel")}
                         </label>
                         <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 p-2">
                           {EMOJI_OPTIONS.map((emoji) => (
@@ -321,12 +324,12 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     {/* Dias da semana */}
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Dias da Semana
+                        {t("weekdaysLabel")}
                       </label>
                       <WeekdaySelector value={formData.weekdays} onChange={handleWeekdaysChange} />
                       {formData.weekdays.length < 7 && (
                         <p className="text-[10px] text-zinc-400 mt-1.5">
-                          Meta mensal estimada: ~{Math.round(formData.weekdays.length * 4.33)} dias
+                          {t("estimatedMonthlyGoal", { days: Math.round(formData.weekdays.length * 4.33) })}
                         </p>
                       )}
                     </div>
@@ -334,7 +337,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                          Meta Mensal
+                          {t("monthlyGoalLabel")}
                         </label>
                         <Input
                           type="number"
@@ -349,7 +352,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                          Vezes por dia
+                          {t("timesPerDayLabel")}
                         </label>
                         <input
                           type="number"
@@ -363,7 +366,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                         />
                         {formData.dailyFrequency > 1 && (
                           <p className="text-[10px] text-zinc-400 mt-1">
-                            Precisa marcar {formData.dailyFrequency}x para completar o dia
+                            {t("timesPerDayHint", { count: formData.dailyFrequency })}
                           </p>
                         )}
                       </div>
@@ -373,9 +376,9 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                         {formData.category === "medicine" ? (
-                          <>Horário <span className="text-red-400">*</span></>
+                          <>{t("timeLabel")} <span className="text-red-400">*</span></>
                         ) : (
-                          <>Horário Preferido <span className="text-zinc-400 font-normal">(opcional)</span></>
+                          <>{t("timePreferredLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span></>
                         )}
                       </label>
                       <input
@@ -390,7 +393,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                       />
                       {formData.category === "medicine" && (
                         <p className="text-[10px] text-zinc-400 mt-1">
-                          Obrigatório para receber lembrete no WhatsApp
+                          {t("timeMedicineHint")}
                         </p>
                       )}
                     </div>
@@ -398,12 +401,12 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     {/* Observações */}
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Observações <span className="text-zinc-400 font-normal">(opcional)</span>
+                        {t("notesLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span>
                       </label>
                       <textarea
                         value={formData.notes}
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                        placeholder={formData.category === "medicine" ? "ex.: Tomar em jejum, 2 comprimidos..." : "ex.: Fazer antes do café..."}
+                        placeholder={formData.category === "medicine" ? t("notesMedicinePlaceholder") : t("notesHabitPlaceholder")}
                         maxLength={500}
                         rows={2}
                         className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
@@ -413,14 +416,14 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                     {/* Tag */}
                     <div>
                       <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                        Categoria <span className="text-zinc-400 font-normal">(opcional)</span>
+                        {t("tagLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span>
                       </label>
                       <TagSelector value={formData.tag} onChange={(tag) => setFormData({ ...formData, tag })} />
                     </div>
 
                     <div className="flex gap-2">
                       <Button type="button" variant="secondary" onClick={resetForm} className="flex-1">
-                        Cancelar
+                        {tCommon("cancel")}
                       </Button>
                       <Button
                         type="submit"
@@ -428,7 +431,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                         disabled={formData.category === "medicine" && !formData.time}
                       >
                         <Check className="w-4 h-4" />
-                        {editingId ? "Atualizar" : "Criar"}
+                        {editingId ? t("update") : tCommon("create")}
                       </Button>
                     </div>
                   </form>
@@ -439,7 +442,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
               <div className="space-y-3">
                 {habits.length === 0 ? (
                   <Card className="p-8 text-center">
-                    <p className="text-zinc-500">Nenhum hábito ainda. Crie seu primeiro hábito!</p>
+                    <p className="text-zinc-500">{t("emptyManageState")}</p>
                   </Card>
                 ) : (
                   habits.map((habit) => {
@@ -470,8 +473,8 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                                   )}
                                 </div>
                                 <p className="text-sm text-zinc-500">
-                                  Meta: {habit.monthlyGoal}/mês
-                                  {(habit.dailyFrequency ?? 1) > 1 ? ` · ${habit.dailyFrequency}x/dia` : ""}
+                                  {t("goalShort", { goal: habit.monthlyGoal })}
+                                  {(habit.dailyFrequency ?? 1) > 1 ? ` · ${t("perDayShort", { count: habit.dailyFrequency ?? 1 })}` : ""}
                                   {habit.category === "medicine" ? " · 💊" : ""}
                                   {habit.time ? ` · ${habit.time}` : ""}
                                 </p>
@@ -516,7 +519,7 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                               <form onSubmit={handleSubmit} className="space-y-4">
                                 <div className="flex items-center justify-between">
                                   <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">
-                                    Editar Hábito
+                                    {t("editTitle")}
                                   </h3>
                                   <button
                                     type="button"
@@ -529,24 +532,24 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
 
                                 {/* Categoria */}
                                 <div>
-                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Tipo</label>
+                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t("typeLabel")}</label>
                                   <div className="flex gap-2">
                                     <button type="button" onClick={() => setFormData({ ...formData, category: "general", icon: formData.category === "medicine" ? "🎯" : formData.icon })}
                                       className={cn("flex-1 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2", formData.category === "general" ? "bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-2 ring-primary-500" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700")}>
-                                      🎯 Hábito
+                                      🎯 {t("typeHabit")}
                                     </button>
                                     <button type="button" onClick={() => setFormData({ ...formData, category: "medicine", icon: "💊" })}
                                       className={cn("flex-1 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2", formData.category === "medicine" ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700")}>
-                                      💊 Remédio
+                                      💊 {t("typeMedicine")}
                                     </button>
                                   </div>
                                 </div>
 
-                                <Input label={formData.category === "medicine" ? "Nome do Remédio" : "Nome do Hábito"} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder={formData.category === "medicine" ? "ex.: Vitamina D" : "ex.: Exercício Matinal"} required />
+                                <Input label={formData.category === "medicine" ? t("nameMedicineLabel") : t("nameHabitLabel")} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder={formData.category === "medicine" ? t("nameMedicinePlaceholder") : t("nameHabitPlaceholder")} required />
 
                                 {formData.category !== "medicine" && (
                                   <div>
-                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Ícone</label>
+                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t("iconLabel")}</label>
                                     <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-700 p-2">
                                       {EMOJI_OPTIONS.map((emoji) => (
                                         <button key={emoji} type="button" onClick={() => setFormData({ ...formData, icon: emoji })}
@@ -559,49 +562,49 @@ export function HabitManagementModal({ isOpen, onClose, onSuccess }: HabitManage
                                 )}
 
                                 <div>
-                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Dias da Semana</label>
+                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t("weekdaysLabel")}</label>
                                   <WeekdaySelector value={formData.weekdays} onChange={handleWeekdaysChange} />
-                                  {formData.weekdays.length < 7 && <p className="text-[10px] text-zinc-400 mt-1.5">Meta mensal estimada: ~{Math.round(formData.weekdays.length * 4.33)} dias</p>}
+                                  {formData.weekdays.length < 7 && <p className="text-[10px] text-zinc-400 mt-1.5">{t("estimatedMonthlyGoal", { days: Math.round(formData.weekdays.length * 4.33) })}</p>}
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Meta Mensal</label>
+                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">{t("monthlyGoalLabel")}</label>
                                     <Input type="number" min={1} max={31} value={formData.monthlyMeta} onChange={(e) => { setFormData({ ...formData, monthlyMeta: parseInt(e.target.value) || 30 }); setManualGoal(true); }} />
                                   </div>
                                   <div>
-                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Vezes por dia</label>
+                                    <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">{t("timesPerDayLabel")}</label>
                                     <input type="number" min={1} max={10} value={formData.dailyFrequency} onChange={(e) => setFormData({ ...formData, dailyFrequency: Math.max(1, Math.min(10, parseInt(e.target.value) || 1)) })}
                                       className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500" />
-                                    {formData.dailyFrequency > 1 && <p className="text-[10px] text-zinc-400 mt-1">Precisa marcar {formData.dailyFrequency}x para completar o dia</p>}
+                                    {formData.dailyFrequency > 1 && <p className="text-[10px] text-zinc-400 mt-1">{t("timesPerDayHint", { count: formData.dailyFrequency })}</p>}
                                   </div>
                                 </div>
 
                                 <div>
                                   <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                                    {formData.category === "medicine" ? (<>Horário <span className="text-red-400">*</span></>) : (<>Horário Preferido <span className="text-zinc-400 font-normal">(opcional)</span></>)}
+                                    {formData.category === "medicine" ? (<>{t("timeLabel")} <span className="text-red-400">*</span></>) : (<>{t("timePreferredLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span></>)}
                                   </label>
                                   <input type="time" value={formData.time} onChange={(e) => setFormData({ ...formData, time: e.target.value })} required={formData.category === "medicine"}
                                     className={cn("w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500", formData.category === "medicine" && !formData.time && "ring-1 ring-red-500/50")} />
-                                  {formData.category === "medicine" && <p className="text-[10px] text-zinc-400 mt-1">Obrigatório para receber lembrete no WhatsApp</p>}
+                                  {formData.category === "medicine" && <p className="text-[10px] text-zinc-400 mt-1">{t("timeMedicineHint")}</p>}
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Observações <span className="text-zinc-400 font-normal">(opcional)</span></label>
-                                  <textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder={formData.category === "medicine" ? "ex.: Tomar em jejum, 2 comprimidos..." : "ex.: Fazer antes do café..."} maxLength={500} rows={2}
+                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t("notesLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span></label>
+                                  <textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder={formData.category === "medicine" ? t("notesMedicinePlaceholder") : t("notesHabitPlaceholder")} maxLength={500} rows={2}
                                     className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none" />
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Categoria <span className="text-zinc-400 font-normal">(opcional)</span></label>
+                                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{t("tagLabel")} <span className="text-zinc-400 font-normal">{t("optionalSuffix")}</span></label>
                                   <TagSelector value={formData.tag} onChange={(tag) => setFormData({ ...formData, tag })} />
                                 </div>
 
                                 <div className="flex gap-2">
-                                  <Button type="button" variant="secondary" onClick={resetForm} className="flex-1">Cancelar</Button>
+                                  <Button type="button" variant="secondary" onClick={resetForm} className="flex-1">{tCommon("cancel")}</Button>
                                   <Button type="submit" className="flex-1 gap-2" disabled={formData.category === "medicine" && !formData.time}>
                                     <Check className="w-4 h-4" />
-                                    Atualizar
+                                    {t("update")}
                                   </Button>
                                 </div>
                               </form>

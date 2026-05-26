@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X, Search, UserPlus, Check, Clock } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface SearchResult {
@@ -24,6 +25,7 @@ interface UserSearchModalProps {
 }
 
 export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptRequest }: UserSearchModalProps) {
+  const t = useTranslations("social");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -101,7 +103,7 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
       <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-md max-h-[80vh] flex flex-col animate-in slide-in-from-bottom duration-300">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
-          <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">Buscar Amigo</h2>
+          <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("searchModal.title")}</h2>
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
@@ -119,7 +121,7 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-              placeholder="Digite o username..."
+              placeholder={t("searchModal.placeholder")}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500/50"
             />
             {loading && (
@@ -132,13 +134,13 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {query.length >= 1 && !loading && results.length === 0 && (
             <p className="text-center text-sm text-zinc-500 py-8">
-              Nenhum usuário encontrado
+              {t("searchModal.noResults")}
             </p>
           )}
 
           {query.length < 1 && (
             <p className="text-center text-sm text-zinc-500 py-8">
-              Digite um username para buscar
+              {t("searchModal.prompt")}
             </p>
           )}
 
@@ -163,10 +165,10 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
 
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">
-                    {user.name || "Usuário"}
+                    {user.name || t("fallbackUser")}
                   </p>
                   <p className="text-xs text-zinc-500">
-                    @{user.username} · Nível {user.level}
+                    @{user.username} · {t("searchModal.level", { level: user.level })}
                   </p>
                 </div>
               </button>
@@ -183,13 +185,13 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
                     ) : (
                       <UserPlus className="w-3 h-3" />
                     )}
-                    Adicionar
+                    {t("searchModal.add")}
                   </button>
                 )}
                 {user.friendshipStatus === "pending_sent" && (
                   <span className="px-4 py-2.5 rounded-lg text-xs font-medium text-zinc-500 bg-zinc-100 dark:bg-zinc-800 flex items-center gap-1.5">
                     <Clock className="w-3 h-3" />
-                    Pendente
+                    {t("searchModal.pending")}
                   </span>
                 )}
                 {user.friendshipStatus === "pending_received" && (
@@ -201,14 +203,14 @@ export function UserSearchModal({ isOpen, onClose, onSendRequest, onAcceptReques
                     {actionLoading === `accept-${idx}` ? (
                       <DotSpinner size="xs" />
                     ) : (
-                      "Aceitar"
+                      t("searchModal.accept")
                     )}
                   </button>
                 )}
                 {user.friendshipStatus === "friends" && (
                   <span className="px-3 py-1.5 rounded-lg text-xs font-medium text-green-600 bg-green-500/10 flex items-center gap-1.5">
                     <Check className="w-3 h-3" />
-                    Amigos
+                    {t("searchModal.friends")}
                   </span>
                 )}
               </div>

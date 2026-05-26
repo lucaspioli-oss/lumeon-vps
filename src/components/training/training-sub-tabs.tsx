@@ -1,6 +1,7 @@
 "use client";
 
 import { Dumbbell } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { TrainingSubTab } from "@/types/training";
 
 interface TrainingSubTabsProps {
@@ -8,12 +9,13 @@ interface TrainingSubTabsProps {
   onTabChange: (tab: TrainingSubTab) => void;
 }
 
-const TABS: Array<{ id: TrainingSubTab; label: string; icon: React.ReactNode }> = [
-  { id: "musculacao", label: "Musculação", icon: <Dumbbell className="w-4 h-4" /> },
-  { id: "cardio", label: "Cardio", icon: <span className="text-sm">🏃</span> },
+const TABS: Array<{ id: TrainingSubTab; labelKey: string; icon: React.ReactNode }> = [
+  { id: "musculacao", labelKey: "subTabs.musculacao", icon: <Dumbbell className="w-4 h-4" /> },
+  { id: "cardio", labelKey: "subTabs.cardio", icon: <span className="text-sm">🏃</span> },
 ];
 
 export function TrainingSubTabs({ activeTab, onTabChange }: TrainingSubTabsProps) {
+  const t = useTranslations("training");
   return (
     <div className="flex gap-1 p-1 rounded-xl bg-zinc-900/80 border border-zinc-800">
       {TABS.map((tab) => {
@@ -29,7 +31,7 @@ export function TrainingSubTabs({ activeTab, onTabChange }: TrainingSubTabsProps
             }`}
           >
             {tab.icon}
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         );
       })}

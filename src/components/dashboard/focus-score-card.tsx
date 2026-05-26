@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Brain, Clock, Timer } from "lucide-react";
 
@@ -12,6 +13,7 @@ interface DailySummary {
 }
 
 export function FocusScoreCard() {
+  const t = useTranslations("dashboard");
   const [dailySummary, setDailySummary] = useState<DailySummary[]>([]);
   const [pomodorosToday, setPomodorosToday] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -96,12 +98,12 @@ export function FocusScoreCard() {
     <Card className="p-4">
       <div className="flex items-center gap-2 mb-3">
         <Brain className="w-5 h-5 text-primary-500" />
-        <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Foco & Produtividade</h3>
+        <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("focusScore.title")}</h3>
       </div>
 
       {!hasAnyData ? (
         <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center py-4">
-          Nenhuma sessão de foco registrada
+          {t("focusScore.empty")}
         </p>
       ) : (
         <>
@@ -111,19 +113,19 @@ export function FocusScoreCard() {
               <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">
                 {formatTime(todayWork)}
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">Hoje</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("focusScore.today")}</p>
             </div>
             <div className="flex items-center gap-3 ml-auto">
               <div className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-blue-400" />
                 <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">{todaySessions}</span>
-                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">sessões</span>
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">{t("focusScore.sessions")}</span>
               </div>
               {pomodorosToday > 0 && (
                 <div className="flex items-center gap-1.5">
                   <Timer className="w-3.5 h-3.5 text-red-400" />
                   <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">{pomodorosToday}</span>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">pomos</span>
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">{t("focusScore.pomos")}</span>
                 </div>
               )}
             </div>
@@ -159,7 +161,7 @@ export function FocusScoreCard() {
 
           {/* Weekly total */}
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Total 7 dias</span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{t("focusScore.total7Days")}</span>
             <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               {formatTime(dailySummary.reduce((sum, d) => sum + d.totalWork, 0))}
             </span>

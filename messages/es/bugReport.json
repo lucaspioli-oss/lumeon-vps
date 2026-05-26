@@ -1,0 +1,53 @@
+{
+  "tabs": {
+    "bug": "Bug",
+    "support": "Soporte"
+  },
+  "header": {
+    "bug": "Reportar un error",
+    "support": "Abrir un ticket"
+  },
+  "success": {
+    "bugTitle": "¡Error reportado!",
+    "supportTitle": "¡Ticket abierto!",
+    "bugMessage": "Gracias por ayudarnos a mejorar Lumeon.",
+    "supportMessage": "Te responderemos lo antes posible."
+  },
+  "fields": {
+    "titleLabelBug": "¿Qué pasó?",
+    "titleLabelSupport": "Asunto",
+    "titlePlaceholderBug": "Ej: El botón de hábito no responde",
+    "titlePlaceholderSupport": "Ej: Duda sobre el plan trimestral",
+    "descriptionLabelBug": "Describe el problema",
+    "descriptionLabelSupport": "Describe tu duda o solicitud",
+    "descriptionPlaceholderBug": "¿Qué estabas haciendo cuando ocurrió el error?",
+    "descriptionPlaceholderSupport": "¿Cómo podemos ayudarte?",
+    "categoryLabel": "Categoría",
+    "severityLabel": "Gravedad"
+  },
+  "bugCategories": {
+    "geral": "General",
+    "visual": "Visual/Interfaz",
+    "funcionalidade": "Funcionalidad",
+    "desempenho": "Rendimiento",
+    "dados": "Datos incorrectos"
+  },
+  "supportCategories": {
+    "conta": "Mi cuenta",
+    "pagamento": "Pago/Suscripción",
+    "funcionalidade": "Cómo usar",
+    "sugestao": "Sugerencia",
+    "outro": "Otro"
+  },
+  "severities": {
+    "baixo": "Bajo",
+    "medio": "Medio",
+    "alto": "Alto",
+    "critico": "Crítico"
+  },
+  "submit": {
+    "sending": "Enviando...",
+    "bug": "Enviar reporte",
+    "support": "Enviar ticket"
+  }
+}

@@ -1936,6 +1936,7 @@ export function LandingClient12() {
             <a href="#faq" className="hover:text-white transition-colors">FAQ</a>
             <Link href="/privacidade" className="hover:text-white transition-colors">Privacidade</Link>
             <Link href="/termos" className="hover:text-white transition-colors">Termos</Link>
+            <Link href="/suporte" className="hover:text-white transition-colors">Suporte</Link>
           </div>
           <p className="text-xs sm:text-sm text-[#8A8F98] flex items-center gap-1">
             2026 Lumeon · Feito com <Heart size={12} className="text-primary-400" /> no Brasil

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ interface HabitCardProps {
 }
 
 export function HabitCard({ habit, onToggle, disabled, serverDate, dragHandleProps }: HabitCardProps) {
+  const t = useTranslations("habits");
   const completed = habit.completedThisMonth ?? 0;
   const progressPercentage = (completed / habit.monthlyGoal) * 100;
   const freq = habit.dailyFrequency ?? 1;
@@ -55,7 +57,7 @@ export function HabitCard({ habit, onToggle, disabled, serverDate, dragHandlePro
                 {...dragHandleProps.listeners}
                 {...dragHandleProps.attributes}
                 className="touch-none cursor-grab active:cursor-grabbing p-2 -ml-1 text-zinc-400 dark:text-zinc-600 hover:text-zinc-600 dark:hover:text-zinc-400 transition-colors flex-shrink-0"
-                aria-label="Arrastar para reordenar"
+                aria-label={t("dragToReorder")}
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
               </button>
@@ -167,7 +169,7 @@ export function HabitCard({ habit, onToggle, disabled, serverDate, dragHandlePro
           className="w-full py-3 px-5 bg-primary-50/50 dark:bg-primary-900/20 border-t border-primary-100 dark:border-primary-800/50 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 hover:bg-primary-100/50 dark:hover:bg-primary-900/30 flex items-center justify-center gap-2 transition-colors whitespace-nowrap font-medium min-h-[48px]"
         >
           <Undo2 className="w-4 h-4 flex-shrink-0" />
-          {isMulti ? `Desfazer (${countToday}/${freq})` : "Desfazer"}
+          {isMulti ? t("undoWithCount", { count: countToday, total: freq }) : t("undo")}
         </button>
       )}
     </Card>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Flame, Settings, ChevronDown, ChevronUp, Check, X, UtensilsCrossed } from "lucide-react";
@@ -32,14 +33,9 @@ interface MacrosQuickCardProps {
   onOpenMealPlan?: () => void;
 }
 
-const mealTypeLabels: Record<string, string> = {
-  breakfast: "Cafe",
-  lunch: "Almoco",
-  dinner: "Jantar",
-  snack: "Lanche",
-};
-
 export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardProps) {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   const [macrosData, setMacrosData] = useState<MacrosSummaryData | null>(null);
   const [goals, setGoals] = useState<MacroGoals | null>(null);
   const [goalsSource, setGoalsSource] = useState<"plan" | "manual" | null>(null);
@@ -183,7 +179,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       <Card className="p-5 border border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2 mb-4">
           <Flame className="w-5 h-5 text-primary-500" />
-          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h3>
+          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("macros.title")}</h3>
         </div>
 
         {hasData ? (
@@ -192,17 +188,17 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               <span className="text-3xl font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
                 {totals.caloriesKcal}
               </span>
-              <span className="text-sm text-zinc-500">kcal hoje</span>
+              <span className="text-sm text-zinc-500">{t("macros.kcalToday")}</span>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <MacroMini label="Prot" value={totals.proteinG} unit="g" color="text-blue-400" />
-              <MacroMini label="Carb" value={totals.carbsG} unit="g" color="text-yellow-400" />
-              <MacroMini label="Gord" value={totals.fatG} unit="g" color="text-orange-400" />
+              <MacroMini label={t("macros.macroProtShort")} value={totals.proteinG} unit="g" color="text-blue-400" />
+              <MacroMini label={t("macros.macroCarbShort")} value={totals.carbsG} unit="g" color="text-yellow-400" />
+              <MacroMini label={t("macros.macroFatShort")} value={totals.fatG} unit="g" color="text-orange-400" />
             </div>
           </div>
         ) : (
           <p className="text-sm text-zinc-500 mb-3">
-            Acompanhe suas calorias e macros diretamente pelo dashboard.
+            {t("macros.trackHint")}
           </p>
         )}
 
@@ -220,7 +216,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
             }}
           >
             <Flame className="w-4 h-4" />
-            Definir metas manualmente
+            {t("macros.setGoalsManually")}
           </Button>
           {onOpenMealPlan && (
             <Button
@@ -230,7 +226,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               onClick={onOpenMealPlan}
             >
               <UtensilsCrossed className="w-4 h-4" />
-              Criar plano alimentar (auto)
+              {t("macros.createMealPlanAuto")}
             </Button>
           )}
         </div>
@@ -246,7 +242,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-primary-500" />
             <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-              {editingGoals ? "Editar Metas" : "Definir Metas"}
+              {editingGoals ? t("macros.editGoals") : t("macros.setGoals")}
             </h3>
           </div>
           <button
@@ -259,18 +255,18 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
 
         <div className="space-y-3">
           <div>
-            <label className="text-xs text-zinc-400 mb-1 block">Calorias diarias (kcal) *</label>
+            <label className="text-xs text-zinc-400 mb-1 block">{t("macros.dailyCalories")}</label>
             <input
               type="number"
               value={formCalories}
               onChange={(e) => setFormCalories(e.target.value)}
-              placeholder="ex: 2000"
+              placeholder={t("macros.caloriesPlaceholder")}
               className="w-full px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm focus:outline-none focus:border-primary-500"
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="text-xs text-zinc-400 mb-1 block">Proteina (g)</label>
+              <label className="text-xs text-zinc-400 mb-1 block">{t("macros.protein")}</label>
               <input
                 type="number"
                 value={formProtein}
@@ -280,7 +276,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               />
             </div>
             <div>
-              <label className="text-xs text-zinc-400 mb-1 block">Carbos (g)</label>
+              <label className="text-xs text-zinc-400 mb-1 block">{t("macros.carbs")}</label>
               <input
                 type="number"
                 value={formCarbs}
@@ -290,7 +286,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               />
             </div>
             <div>
-              <label className="text-xs text-zinc-400 mb-1 block">Gordura (g)</label>
+              <label className="text-xs text-zinc-400 mb-1 block">{t("macros.fat")}</label>
               <input
                 type="number"
                 value={formFat}
@@ -301,7 +297,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
             </div>
           </div>
           <p className="text-[10px] text-zinc-600">
-            Macros sao opcionais. Se nao souber, defina apenas as calorias.
+            {t("macros.macrosOptional")}
           </p>
           <div className="flex gap-2">
             <Button
@@ -311,7 +307,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
               onClick={handleSaveManualGoals}
               disabled={saving || !formCalories || parseInt(formCalories) <= 0}
             >
-              {saving ? "Salvando..." : "Salvar"}
+              {saving ? tc("saving") : tc("save")}
             </Button>
             {editingGoals && goalsSource === "manual" && (
               <Button
@@ -320,7 +316,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
                 onClick={handleClearManualGoals}
                 disabled={saving}
               >
-                Limpar
+                {t("macros.clear")}
               </Button>
             )}
           </div>
@@ -339,11 +335,11 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Flame className="w-5 h-5 text-primary-500" />
-          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h3>
+          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("macros.title")}</h3>
         </div>
         <button
           onClick={openEditGoals}
-          title={goalsSource === "plan" ? "Ajustar metas (via plano alimentar)" : "Editar metas"}
+          title={goalsSource === "plan" ? t("macros.adjustGoalsPlan") : t("macros.editGoalsTitle")}
           className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
         >
           <Settings className="w-4 h-4" />
@@ -372,42 +368,46 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
       {/* Remaining / completed message */}
       {remaining > 0 ? (
         <p className="text-xs text-zinc-500 mb-3">
-          Faltam <span className="text-zinc-700 dark:text-zinc-300 font-medium">{remaining} kcal</span>
+          {t.rich("macros.remaining", {
+            kcal: remaining,
+            amount: (chunks) => <span className="text-zinc-700 dark:text-zinc-300 font-medium">{chunks}</span>,
+          })}
           {goals.protein > 0 && totals && totals.proteinG < goals.protein && (
-            <> e <span className="text-zinc-700 dark:text-zinc-300 font-medium">
-              {Math.round(goals.protein - totals.proteinG)}g de proteina
-            </span></>
+            t.rich("macros.remainingProtein", {
+              grams: Math.round(goals.protein - totals.proteinG),
+              amount: (chunks) => <span className="text-zinc-700 dark:text-zinc-300 font-medium">{chunks}</span>,
+            })
           )}
         </p>
       ) : calOver ? (
         <p className="text-xs text-red-400 mb-3">
-          Excedeu em {Math.abs(remaining)} kcal
+          {t("macros.exceeded", { kcal: Math.abs(remaining) })}
         </p>
       ) : (
         <p className="text-xs text-green-400 flex items-center gap-1 mb-3">
           <Check className="w-3.5 h-3.5" />
-          Meta de calorias atingida!
+          {t("macros.goalReached")}
         </p>
       )}
 
       {/* Macro bars */}
       <div className="grid grid-cols-3 gap-3">
         <MacroBar
-          label="Proteina"
+          label={t("macros.proteinLabel")}
           value={totals?.proteinG ?? 0}
           goal={goals.protein || undefined}
           unit="g"
           color="bg-blue-500"
         />
         <MacroBar
-          label="Carbos"
+          label={t("macros.carbsLabel")}
           value={totals?.carbsG ?? 0}
           goal={goals.carbs || undefined}
           unit="g"
           color="bg-yellow-500"
         />
         <MacroBar
-          label="Gordura"
+          label={t("macros.fatLabel")}
           value={totals?.fatG ?? 0}
           goal={goals.fat || undefined}
           unit="g"
@@ -422,7 +422,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
           className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors mt-3"
         >
           {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          Por refeicao
+          {t("macros.byMeal")}
         </button>
       )}
 
@@ -435,7 +435,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
                 key={type}
                 className="flex items-center justify-between p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 text-sm"
               >
-                <span className="text-zinc-700 dark:text-zinc-300">{mealTypeLabels[type] || type}</span>
+                <span className="text-zinc-700 dark:text-zinc-300">{["breakfast", "lunch", "dinner", "snack"].includes(type) ? t(`macros.mealTypes.${type}`) : type}</span>
                 <div className="text-right text-zinc-500 dark:text-zinc-400">
                   <span className="font-semibold text-zinc-800 dark:text-zinc-200">{data.caloriesKcal} kcal</span>
                   <span className="ml-2 text-xs">
@@ -450,7 +450,7 @@ export function MacrosQuickCard({ refreshKey, onOpenMealPlan }: MacrosQuickCardP
 
       {/* Source indicator */}
       <p className="text-[10px] text-zinc-600 mt-3">
-        {goalsSource === "plan" ? "Metas do plano alimentar" : "Metas manuais"}
+        {goalsSource === "plan" ? t("macros.goalsFromPlan") : t("macros.goalsManual")}
       </p>
     </Card>
   );

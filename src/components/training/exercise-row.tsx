@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, ArrowLeftRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { MUSCLE_GROUP_LABELS } from "@/types/training";
 
@@ -38,10 +39,13 @@ export function ExerciseRow({
   position,
   onSwap,
 }: ExerciseRowProps) {
+  const t = useTranslations("training");
   const muscleColor =
     MUSCLE_COLORS[muscleGroup] ||
     "bg-zinc-500/15 text-zinc-400 border-zinc-500/20";
-  const muscleLabel = MUSCLE_GROUP_LABELS[muscleGroup] || muscleGroup;
+  const muscleLabel = MUSCLE_GROUP_LABELS[muscleGroup]
+    ? t(`muscleGroups.${muscleGroup}`)
+    : muscleGroup;
 
   const formatRest = (sec: number) => {
     if (sec >= 60) {
@@ -94,7 +98,7 @@ export function ExerciseRow({
               onSwap();
             }}
             className="p-1 rounded-md text-zinc-600 hover:text-primary-400 hover:bg-zinc-800 transition-colors flex-shrink-0"
-            title="Substituir exercício"
+            title={t("exerciseRow.swapTitle")}
           >
             <ArrowLeftRight className="w-3 h-3" />
           </button>

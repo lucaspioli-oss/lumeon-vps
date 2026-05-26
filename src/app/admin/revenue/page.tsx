@@ -179,6 +179,12 @@ interface CacData {
   paybackIdeal: number | null;
   ltvScenarios: LtvScenario[];
   history: CacHistoryPoint[];
+  last30Days: {
+    newPayers: number;
+    adSpendBrl: number;
+    cac: number | null;
+    payback: number | null;
+  };
 }
 
 interface TrialByLpOrigin {
@@ -218,6 +224,11 @@ interface MonthlyChurnRow {
   churnedPaid: number;
 }
 
+interface BillingCycleRow {
+  months: number;   // 1..12, ou 13 = 12+ (agrupa 13+)
+  users: number;
+}
+
 interface Data {
   mrr: number; arr: number; arpu: number;
   totalActive: number; totalTrialing: number; totalCanceled: number; totalRefunded: number;
@@ -236,6 +247,7 @@ interface Data {
   cac: CacData;
   trialFunnel: TrialFunnelData;
   monthlyChurn: MonthlyChurnRow[];
+  billingCycles: BillingCycleRow[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -614,12 +626,12 @@ function presetLabel(preset: Preset): string {
 
 export default function RevenuePage() {
   const router = useRouter();
-  const [preset, setPreset] = useState<Preset>("30d");
+  const [preset, setPreset] = useState<Preset>("start");
   const [saving, setSaving] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [customSince, setCustomSince] = useState("");
   const [customUntil, setCustomUntil] = useState("");
-  const [appliedParams, setAppliedParams] = useState<string>(() => presetToParams("30d"));
+  const [appliedParams, setAppliedParams] = useState<string>(() => presetToParams("start"));
 
   // SWR: cache compartilhado entre navegações; mostra dados anteriores instantaneamente
   // enquanto revalida em background. Combinado com SWR backend → quase instantâneo.
@@ -1341,6 +1353,62 @@ export default function RevenuePage() {
             );
           })()}
 
+          {/* ── Retenção por ciclos cobrados ── */}
+          {data.billingCycles && data.billingCycles.length > 0 && (() => {
+            const cycles = data.billingCycles;
+            const totalUsers = cycles.reduce((a, r) => a + r.users, 0);
+            const maxUsers = Math.max(...cycles.map(r => r.users), 1);
+            const usersAtLeast = (n: number) => cycles.filter(r => r.months >= n).reduce((a, r) => a + r.users, 0);
+            const pctAtLeast = (n: number) => totalUsers > 0 ? Math.round((usersAtLeast(n) / totalUsers) * 1000) / 10 : 0;
+            const labelFor = (m: number) => m >= 13 ? "12+ meses" : `${m} ${m === 1 ? "mês" : "meses"}`;
+            return (
+              <SectionCard title="Retenção por ciclos cobrados">
+                <div className="flex items-center gap-2 mb-4 text-[10px] text-[#8A8F98]">
+                  <Tooltip text="Soma os meses pagos efetivamente por cada cliente (descontando refunds proporcionalmente). Trimestral = 3 meses por cobrança, anual = 12 meses. Permite ver quantos clientes 'sobreviveram' até cada marco." />
+                  <span>Cada cobrança vale os meses do plano (mensal=1, trimestral=3, anual=12). Refunds descontam proporcionalmente.</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                  <div className="bg-[#111827] rounded-xl p-3">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">Total pagantes</p>
+                    <p className="text-xl font-bold text-white">{totalUsers}</p>
+                  </div>
+                  <div className="bg-[#111827] rounded-xl p-3">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">≥ 3 meses</p>
+                    <p className="text-xl font-bold text-cyan-400">{usersAtLeast(3)} <span className="text-xs font-normal text-[#8A8F98]">({pctAtLeast(3)}%)</span></p>
+                  </div>
+                  <div className="bg-[#111827] rounded-xl p-3">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">≥ 6 meses</p>
+                    <p className="text-xl font-bold text-violet-400">{usersAtLeast(6)} <span className="text-xs font-normal text-[#8A8F98]">({pctAtLeast(6)}%)</span></p>
+                  </div>
+                  <div className="bg-[#111827] rounded-xl p-3">
+                    <p className="text-[10px] text-[#8A8F98] uppercase tracking-wide mb-1">≥ 12 meses</p>
+                    <p className="text-xl font-bold text-green-400">{usersAtLeast(12)} <span className="text-xs font-normal text-[#8A8F98]">({pctAtLeast(12)}%)</span></p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {cycles.map(row => {
+                    const pct = (row.users / maxUsers) * 100;
+                    const sharePct = totalUsers > 0 ? Math.round((row.users / totalUsers) * 1000) / 10 : 0;
+                    return (
+                      <div key={row.months}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs text-[#8A8F98]">{labelFor(row.months)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-[#8A8F98]">{sharePct}%</span>
+                            <span className="text-xs font-bold text-white tabular-nums">{row.users}</span>
+                          </div>
+                        </div>
+                        <Bar pct={pct} color="bg-primary-500" />
+                      </div>
+                    );
+                  })}
+                </div>
+              </SectionCard>
+            );
+          })()}
+
           {/* ── Reembolsos ── */}
           {(data.refunds?.length ?? 0) > 0 && (
             <SectionCard title={`Reembolsos no período (${data.refunds.length})`}>
@@ -1592,17 +1660,37 @@ export default function RevenuePage() {
               </h2>
 
               {/* KPIs — situação atual */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {/* CAC */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                {/* CAC últimos 30 dias — número mais útil pra decisões diárias */}
+                <div className="bg-[#0F172A] border border-primary-500/40 bg-primary-500/5 rounded-2xl p-5">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] text-primary-300 font-medium uppercase tracking-wide">CAC 30 dias</p>
+                      <Tooltip text="Recorte fixo dos últimos 30 dias — ad spend (com imposto Meta) ÷ novos clientes (1ª charge efetiva). Reflete a realidade atual da sua aquisição, sem o peso de meses antigos. Use este número para decisões de mídia." />
+                    </div>
+                    <Target size={16} className="text-primary-400" />
+                  </div>
+                  <p className="text-2xl font-bold text-primary-400">
+                    {data.cac.last30Days.cac != null ? R(data.cac.last30Days.cac) : "—"}
+                  </p>
+                  <p className="text-[11px] text-[#8A8F98] mt-1">
+                    {data.cac.last30Days.newPayers} novos · {R(data.cac.last30Days.adSpendBrl)} em ads
+                  </p>
+                  {data.cac.last30Days.payback != null && (
+                    <p className="text-[10px] text-cyan-400 mt-1">Payback: {data.cac.last30Days.payback} m</p>
+                  )}
+                </div>
+
+                {/* CAC histórico */}
                 <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-1.5">
                       <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide">CAC histórico</p>
-                      <Tooltip text={`Gasto total em ads ÷ clientes pagantes históricos = ${data.cac.cacAllTime != null ? R(data.cac.cacAllTime) : "—"}. O CAC do período usa apenas ads e clientes DENTRO do intervalo selecionado — pode diferir se houver ad spend fora do período ou clientes que converteram em datas diferentes.`} />
+                      <Tooltip text={`Média acumulada desde o primeiro ad — ${R(data.cac.allTimeAdSpendBrl)} ÷ ${data.cac.allTimePaid} pagantes. Inclui meses antigos quando o CAC era diferente — pode mascarar melhorias recentes. Para decisões diárias use o CAC 30d ao lado.`} />
                     </div>
-                    <Target size={16} className="text-primary-400 opacity-70" />
+                    <Target size={16} className="text-slate-400 opacity-70" />
                   </div>
-                  <p className="text-2xl font-bold text-primary-400">
+                  <p className="text-2xl font-bold text-slate-300">
                     {data.cac.cacAllTime != null ? R(data.cac.cacAllTime) : "—"}
                   </p>
                   <p className="text-[11px] text-[#8A8F98] mt-1">

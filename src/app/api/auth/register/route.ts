@@ -3,6 +3,7 @@ import { hash } from "bcryptjs"
 import { prisma } from "@/lib/db"
 import { registerSchema } from "@/lib/validations/auth"
 import { isUsernameReserved } from "@/lib/validations/social"
+import { sendWelcomeEmail } from "@/lib/email"
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,6 +49,10 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await hash(password, 12)
     await prisma.user.create({
       data: { name, username, email, password: hashedPassword },
+    })
+
+    sendWelcomeEmail(email).catch((err) => {
+      console.error(`[auth/register] sendWelcomeEmail failed for ${email}:`, err)
     })
 
     return NextResponse.json({ success: true }, { status: 201 })

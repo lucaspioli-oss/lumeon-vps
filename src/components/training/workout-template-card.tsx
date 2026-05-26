@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { Play, Pencil, Trash2, Sparkles } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ExerciseRow } from "./exercise-row";
 import { SwapExerciseSheet } from "./swap-exercise-sheet";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import type { WorkoutTemplate, WorkoutTemplateExercise } from "@/types/training";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 
 interface WorkoutTemplateCardProps {
   template: WorkoutTemplate;
@@ -28,6 +29,8 @@ export function WorkoutTemplateCard({
   onDelete,
   onExerciseSwapped,
 }: WorkoutTemplateCardProps) {
+  const t = useTranslations("training");
+  const dfLocale = useDateLocale();
   const sessionCount = template._count?.sessions ?? 0;
   const visibleExercises = template.exercises.slice(0, 5);
   const remainingCount = template.exercises.length - visibleExercises.length;
@@ -77,13 +80,13 @@ export function WorkoutTemplateCard({
             </h3>
             {isTodayTemplate && (
               <span className="text-[10px] font-bold text-green-400 bg-green-500/15 border border-green-500/30 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                Hoje
+                {t("templateCard.today")}
               </span>
             )}
             {template.isAiGenerated && (
               <span className="flex items-center gap-1 text-[10px] font-semibold text-primary-400 bg-primary-500/10 border border-primary-500/20 px-1.5 py-0.5 rounded-full flex-shrink-0">
                 <Sparkles className="w-3 h-3" />
-                IA
+                {t("templateCard.aiBadge")}
               </span>
             )}
           </div>
@@ -98,12 +101,12 @@ export function WorkoutTemplateCard({
         <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
           {sessionCount > 0 && (
             <span className="text-xs font-medium text-zinc-500 bg-zinc-800 px-2 py-1 rounded-lg">
-              {sessionCount} {sessionCount === 1 ? "sessão" : "sessões"}
+              {sessionCount} {sessionCount === 1 ? t("templateCard.session") : t("templateCard.sessions")}
             </span>
           )}
           {lastSessionDate && (
             <span className="text-[10px] text-zinc-600 px-1">
-              Último: {formatDistanceToNowStrict(new Date(lastSessionDate), { locale: ptBR, addSuffix: false })} atrás
+              {t("templateCard.last", { time: formatDistanceToNowStrict(new Date(lastSessionDate), { locale: dfLocale, addSuffix: false }) })}
             </span>
           )}
         </div>
@@ -128,7 +131,9 @@ export function WorkoutTemplateCard({
 
       {remainingCount > 0 && (
         <p className="px-4 py-2 text-xs text-zinc-500">
-          + {remainingCount} {remainingCount === 1 ? "exercício" : "exercícios"}
+          {remainingCount === 1
+            ? t("templateCard.moreExercise", { count: remainingCount })
+            : t("templateCard.moreExercises", { count: remainingCount })}
         </p>
       )}
 
@@ -142,7 +147,7 @@ export function WorkoutTemplateCard({
           )}
         >
           <Play className="w-4 h-4" />
-          Iniciar
+          {t("templateCard.start")}
         </button>
 
         <button

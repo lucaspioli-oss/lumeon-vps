@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,7 @@ import { Eye, EyeOff, ArrowLeft, CheckCircle2, Mail } from "lucide-react"
 type Step = "request" | "sent" | "reset" | "done"
 
 export function ResetPasswordForm() {
+  const t = useTranslations("auth")
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get("token")
@@ -39,13 +41,13 @@ export function ResetPasswordForm() {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || "Erro ao enviar email")
+        setError(data.error || t("sendError"))
         return
       }
 
       setStep("sent")
     } catch {
-      setError("Erro de conexão. Tente novamente.")
+      setError(t("connectionError"))
     } finally {
       setIsLoading(false)
     }
@@ -68,13 +70,13 @@ export function ResetPasswordForm() {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || "Erro ao redefinir senha")
+        setError(data.error || t("resetError"))
         return
       }
 
       setStep("done")
     } catch {
-      setError("Erro de conexão. Tente novamente.")
+      setError(t("connectionError"))
     } finally {
       setIsLoading(false)
     }
@@ -85,17 +87,17 @@ export function ResetPasswordForm() {
     return (
       <Card className="w-full max-w-md p-8 bg-surface-card/80 border-slate-700/60">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Esqueceu sua senha?</h1>
-          <p className="text-zinc-400">Digite seu email e enviaremos um link para redefinir sua senha.</p>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">{t("forgotTitle")}</h1>
+          <p className="text-zinc-400">{t("forgotSubtitle")}</p>
         </div>
 
         <form onSubmit={handleRequestReset} className="space-y-4">
           <Input
-            label="E-mail"
+            label={t("emailLabel")}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="seu@email.com"
+            placeholder={t("emailPlaceholder")}
             autoComplete="email"
             autoFocus
             required
@@ -104,13 +106,13 @@ export function ResetPasswordForm() {
           {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={isLoading}>
-            {isLoading ? "Enviando..." : "Enviar link"}
+            {isLoading ? t("sending") : t("sendLink")}
           </Button>
         </form>
 
         <p className="mt-6 text-center">
           <Link href="/login" className="text-primary-500 hover:text-primary-400 font-medium text-sm inline-flex items-center gap-1.5">
-            <ArrowLeft size={16} /> Voltar para o login
+            <ArrowLeft size={16} /> {t("backToLogin")}
           </Link>
         </p>
       </Card>
@@ -125,18 +127,21 @@ export function ResetPasswordForm() {
           <div className="w-16 h-16 rounded-full bg-primary-500/20 flex items-center justify-center mx-auto">
             <Mail className="w-8 h-8 text-primary-400" />
           </div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Verifique seu email</h1>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">{t("sentTitle")}</h1>
           <p className="text-zinc-400">
-            Se o email <span className="text-zinc-200 font-medium">{email}</span> estiver cadastrado, você receberá um link para redefinir sua senha.
+            {t.rich("sentDescription", {
+              email: email,
+              em: (chunks) => <span className="text-zinc-200 font-medium">{chunks}</span>,
+            })}
           </p>
-          <p className="text-zinc-500 text-sm">O link expira em 1 hora.</p>
+          <p className="text-zinc-500 text-sm">{t("sentExpiry")}</p>
 
           <div className="pt-4 space-y-3">
             <Button variant="secondary" size="lg" className="w-full" onClick={() => { setStep("request"); setError(""); }}>
-              Enviar novamente
+              {t("resend")}
             </Button>
             <Link href="/login" className="block text-center text-primary-500 hover:text-primary-400 font-medium text-sm">
-              Voltar para o login
+              {t("backToLogin")}
             </Link>
           </div>
         </div>
@@ -149,18 +154,18 @@ export function ResetPasswordForm() {
     return (
       <Card className="w-full max-w-md p-8 bg-surface-card/80 border-slate-700/60">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Nova senha</h1>
-          <p className="text-zinc-400">Crie uma nova senha para sua conta.</p>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">{t("resetTitle")}</h1>
+          <p className="text-zinc-400">{t("resetSubtitle")}</p>
         </div>
 
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div className="relative">
             <Input
-              label="Nova senha"
+              label={t("newPasswordLabel")}
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 8 caracteres"
+              placeholder={t("newPasswordPlaceholder")}
               autoFocus
               required
             />
@@ -176,28 +181,28 @@ export function ResetPasswordForm() {
           {password && (
             <div className="flex flex-wrap gap-2">
               <span className={`text-xs px-2 py-0.5 rounded-full ${password.length >= 8 ? "bg-green-500/20 text-green-400" : "bg-zinc-700 text-zinc-400"}`}>
-                8+ caracteres
+                {t("passwordBadgeMinLength")}
               </span>
               <span className={`text-xs px-2 py-0.5 rounded-full ${/[A-Z]/.test(password) ? "bg-green-500/20 text-green-400" : "bg-zinc-700 text-zinc-400"}`}>
-                1 maiúscula
+                {t("passwordBadgeUppercase")}
               </span>
               <span className={`text-xs px-2 py-0.5 rounded-full ${/[0-9]/.test(password) ? "bg-green-500/20 text-green-400" : "bg-zinc-700 text-zinc-400"}`}>
-                1 número
+                {t("passwordBadgeNumber")}
               </span>
             </div>
           )}
 
           <Input
-            label="Confirmar senha"
+            label={t("confirmNewPasswordLabel")}
             type={showPassword ? "text" : "password"}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Repita a nova senha"
+            placeholder={t("confirmNewPasswordPlaceholder")}
             required
           />
 
           {confirmPassword && password !== confirmPassword && (
-            <p className="text-red-400 text-xs">As senhas não conferem</p>
+            <p className="text-red-400 text-xs">{t("passwordsDoNotMatch")}</p>
           )}
 
           {error && <p className="text-red-500 text-sm text-center">{error}</p>}
@@ -209,7 +214,7 @@ export function ResetPasswordForm() {
             className="w-full"
             disabled={isLoading || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || password !== confirmPassword}
           >
-            {isLoading ? "Redefinindo..." : "Redefinir senha"}
+            {isLoading ? t("resetting") : t("resetSubmit")}
           </Button>
         </form>
       </Card>
@@ -223,12 +228,12 @@ export function ResetPasswordForm() {
         <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-8 h-8 text-green-400" />
         </div>
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">Senha redefinida!</h1>
-        <p className="text-zinc-400">Sua senha foi alterada com sucesso. Agora você pode fazer login com sua nova senha.</p>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">{t("doneTitle")}</h1>
+        <p className="text-zinc-400">{t("doneDescription")}</p>
 
         <div className="pt-4">
           <Button variant="primary" size="lg" className="w-full" onClick={() => router.push("/login")}>
-            Ir para o login
+            {t("goToLogin")}
           </Button>
         </div>
       </div>

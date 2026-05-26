@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { ExerciseHistory } from "@/types/training";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface ExerciseHistoryPopoverProps {
   exerciseId: string;
@@ -18,6 +20,8 @@ export function ExerciseHistoryPopover({
   isOpen,
   onClose,
 }: ExerciseHistoryPopoverProps) {
+  const t = useTranslations("training");
+  const intlLocale = useIntlLocale();
   const [history, setHistory] = useState<ExerciseHistory[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -48,7 +52,7 @@ export function ExerciseHistoryPopover({
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString("pt-BR", {
+    return date.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "2-digit",
     });
@@ -91,7 +95,7 @@ export function ExerciseHistoryPopover({
         {/* Empty state */}
         {!loading && history.length === 0 && (
           <p className="text-sm text-zinc-500 text-center py-4">
-            Nenhum histórico
+            {t("exerciseHistory.noHistory")}
           </p>
         )}
 

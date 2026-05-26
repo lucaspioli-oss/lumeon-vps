@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Save, Loader2 } from "lucide-react";
 
@@ -31,12 +32,12 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const typeLabels: Record<GoalType, string> = {
-  savings: "Poupança",
-  debt_payoff: "Quitar dívida",
-  purchase: "Comprar algo",
-  emergency_fund: "Reserva de emergência",
-  other: "Outro",
+const typeKeys: Record<GoalType, string> = {
+  savings: "goalForm.typeSavings",
+  debt_payoff: "goalForm.typeDebtPayoff",
+  purchase: "goalForm.typePurchase",
+  emergency_fund: "goalForm.typeEmergencyFund",
+  other: "goalForm.typeOther",
 };
 
 const typeEmojis: Record<GoalType, string> = {
@@ -48,6 +49,8 @@ const typeEmojis: Record<GoalType, string> = {
 };
 
 export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormModalProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [form, setForm] = useState<GoalFormData>({
     title: "",
     description: null,
@@ -97,11 +100,11 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      setError("Dê um nome para sua meta");
+      setError(t("goalForm.errorName"));
       return;
     }
     if (form.targetAmount <= 0) {
-      setError("Valor alvo deve ser positivo");
+      setError(t("goalForm.errorTarget"));
       return;
     }
     setSaving(true);
@@ -128,12 +131,12 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Falha ao salvar");
+        throw new Error(json?.error ?? t("goalForm.errorSave"));
       }
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      setError(err instanceof Error ? err.message : t("goalForm.errorSave"));
     } finally {
       setSaving(false);
     }
@@ -148,12 +151,12 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
         />
         <div className="relative flex items-center justify-between border-b border-zinc-800/70 p-4">
           <h2 className="text-base font-semibold text-zinc-100">
-            {isEdit ? "Editar meta" : "Nova meta financeira"}
+            {isEdit ? t("goalForm.editTitle") : t("goalForm.newTitle")}
           </h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200"
-            aria-label="Fechar"
+            aria-label={tc("close")}
           >
             <X size={18} />
           </button>
@@ -161,12 +164,12 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
 
         <form onSubmit={handleSubmit} className="space-y-4 p-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">Nome</label>
+            <label className="mb-1 block text-xs font-medium text-zinc-400">{t("goalForm.name")}</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="Ex: Viagem para o Japão"
+              placeholder={t("goalForm.namePlaceholder")}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
               required
               maxLength={120}
@@ -174,21 +177,21 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-zinc-400">Tipo</label>
+            <label className="mb-1 block text-xs font-medium text-zinc-400">{t("goalForm.type")}</label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {(Object.keys(typeLabels) as GoalType[]).map((t) => (
+              {(Object.keys(typeKeys) as GoalType[]).map((gt) => (
                 <button
                   type="button"
-                  key={t}
-                  onClick={() => handleTypeChange(t)}
+                  key={gt}
+                  onClick={() => handleTypeChange(gt)}
                   className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] transition ${
-                    form.type === t
+                    form.type === gt
                       ? "border-violet-500 bg-violet-500/10 text-violet-200"
                       : "border-zinc-800 bg-zinc-900/40 text-zinc-400 hover:border-zinc-700"
                   }`}
                 >
-                  <span>{typeEmojis[t]}</span>
-                  {typeLabels[t]}
+                  <span>{typeEmojis[gt]}</span>
+                  {t(typeKeys[gt])}
                 </button>
               ))}
             </div>
@@ -197,7 +200,7 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Valor alvo (R$)
+                {t("goalForm.targetAmount")}
               </label>
               <input
                 type="number"
@@ -213,7 +216,7 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Já guardado (R$)
+                {t("goalForm.currentAmount")}
               </label>
               <input
                 type="number"
@@ -230,7 +233,7 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Data alvo (opcional)
+              {t("goalForm.targetDate")}
             </label>
             <input
               type="date"
@@ -245,14 +248,14 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Descrição (opcional)
+              {t("goalForm.descriptionOptional")}
             </label>
             <textarea
               value={form.description ?? ""}
               onChange={(e) =>
                 setForm({ ...form, description: e.target.value || null })
               }
-              placeholder="Por que essa meta importa pra você?"
+              placeholder={t("goalForm.descriptionPlaceholder")}
               rows={2}
               className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
               maxLength={500}
@@ -271,7 +274,7 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
               onClick={onClose}
               className="rounded-xl border border-zinc-700 bg-zinc-900/40 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-600"
             >
-              Cancelar
+              {tc("cancel")}
             </button>
             <button
               type="submit"
@@ -279,7 +282,7 @@ export function GoalFormModal({ open, initialData, onClose, onSaved }: GoalFormM
               className="flex items-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-400 disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              {isEdit ? "Salvar" : "Criar meta"}
+              {isEdit ? tc("save") : t("goalForm.create")}
             </button>
           </div>
         </form>

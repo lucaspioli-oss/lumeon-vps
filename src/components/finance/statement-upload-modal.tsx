@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import {
   X,
   Upload,
@@ -50,6 +51,7 @@ const ACCEPTED_MIMES = [
 ];
 
 export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUploadModalProps) {
+  const tr = useTranslations("finance");
   const [step, setStep] = useState<Step>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -61,6 +63,8 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
   const [format, setFormat] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<(ClassifiedTransaction & { selected: boolean })[]>([]);
   const [categories, setCategories] = useState<UserCategory[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string; emoji: string | null; isDefault?: boolean }[]>([]);
+  const [accountId, setAccountId] = useState<string>("");
   const [importedCount, setImportedCount] = useState(0);
   const [earnedXp, setEarnedXp] = useState(0);
 
@@ -72,6 +76,15 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       fetch("/api/categories")
         .then((r) => r.json())
         .then((data) => setCategories(data.categories || data || []))
+        .catch(() => {});
+      fetch("/api/finance/bank-accounts")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const accs = data?.accounts ?? [];
+          setAccounts(accs);
+          const def = accs.find((a: { isDefault?: boolean }) => a.isDefault) ?? accs[0];
+          if (def) setAccountId(def.id);
+        })
         .catch(() => {});
     }
   }, [isOpen]);
@@ -94,16 +107,16 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
   const handleFile = useCallback((f: File) => {
     const ext = f.name.toLowerCase().split(".").pop() || "";
     if (!["csv", "ofx", "qfx", "pdf"].includes(ext)) {
-      setError("Formato não suportado. Use CSV, OFX ou PDF.");
+      setError(tr("statementUpload.errorUnsupportedFormat"));
       return;
     }
     if (f.size > 5 * 1024 * 1024) {
-      setError("Arquivo muito grande (máximo 5MB).");
+      setError(tr("statementUpload.errorTooLarge"));
       return;
     }
     setFile(f);
     setError(null);
-  }, []);
+  }, [tr]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -136,7 +149,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Erro ao processar arquivo");
+        setError(data.error || tr("statementUpload.errorParse"));
         return;
       }
 
@@ -148,7 +161,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       setFormat(data.format);
 
       if (!data.transactions || data.transactions.length === 0) {
-        setError("Nenhuma transação encontrada no arquivo.");
+        setError(tr("statementUpload.errorNoTransactions"));
         return;
       }
 
@@ -160,7 +173,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       );
       setStep("review");
     } catch {
-      setError("Erro de conexão. Tente novamente.");
+      setError(tr("statementUpload.errorConnection"));
     } finally {
       setParsing(false);
     }
@@ -181,6 +194,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          bankAccountId: accountId || undefined,
           transactions: selected.map((t) => ({
             date: t.date,
             description: t.description,
@@ -194,7 +208,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Erro ao importar");
+        setError(data.error || tr("statementUpload.errorImport"));
         return;
       }
 
@@ -203,7 +217,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
       if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
       setStep("success");
     } catch {
-      setError("Erro de conexão. Tente novamente.");
+      setError(tr("statementUpload.errorConnection"));
     } finally {
       setImporting(false);
     }
@@ -257,9 +271,9 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-primary-400" />
             <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">
-              {step === "upload" && "Importar Extrato"}
-              {step === "review" && "Revisar Transações"}
-              {step === "success" && "Importação Concluída"}
+              {step === "upload" && tr("statementUpload.uploadStep")}
+              {step === "review" && tr("statementUpload.reviewStep")}
+              {step === "success" && tr("statementUpload.successStep")}
             </h2>
           </div>
           <button
@@ -310,17 +324,17 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                       {file.name}
                     </p>
                     <p className="text-xs text-zinc-500">
-                      {(file.size / 1024).toFixed(0)} KB — clique para trocar
+                      {tr("statementUpload.clickToChange", { size: (file.size / 1024).toFixed(0) })}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <Upload className="w-10 h-10 text-zinc-400 mx-auto" />
                     <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
-                      Arraste o arquivo aqui
+                      {tr("statementUpload.dragHere")}
                     </p>
                     <p className="text-xs text-zinc-500">
-                      ou clique para selecionar — CSV, OFX, QFX ou PDF
+                      {tr("statementUpload.clickToSelect")}
                     </p>
                   </div>
                 )}
@@ -346,18 +360,18 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                 {parsing ? (
                   <>
                     <DotSpinner size="sm" />
-                    Processando...
+                    {tr("statementUpload.processing")}
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    Processar Arquivo
+                    {tr("statementUpload.processFile")}
                   </>
                 )}
               </button>
 
               <p className="text-xs text-zinc-400 text-center">
-                Formatos suportados: CSV (Nubank, Itaú, Bradesco, Inter, C6, BTG), OFX/QFX e PDF
+                {tr("statementUpload.supportedFormats")}
               </p>
             </div>
           )}
@@ -374,7 +388,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                       {format}
                     </span>
                   )}
-                  <span>{transactions.length} transações encontradas</span>
+                  <span>{tr("statementUpload.transactionsFound", { count: transactions.length })}</span>
                 </div>
               )}
 
@@ -399,10 +413,10 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                     onChange={toggleAll}
                     className="rounded border-zinc-300 dark:border-zinc-600 text-primary-500 focus:ring-primary-500"
                   />
-                  Selecionar todas
+                  {tr("statementUpload.selectAll")}
                 </label>
                 <span className="text-xs text-zinc-500">
-                  {selectedCount} de {transactions.length}
+                  {tr("statementUpload.selectedOf", { selected: selectedCount, total: transactions.length })}
                 </span>
               </div>
 
@@ -434,7 +448,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                         </p>
                         {tx.isDuplicate && (
                           <span className="flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                            Duplicata
+                            {tr("statementUpload.duplicate")}
                           </span>
                         )}
                       </div>
@@ -487,10 +501,28 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                 </div>
               )}
 
+              {/* Conta de destino — só quando há mais de uma conta */}
+              {accounts.length >= 2 && (
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs text-zinc-500">{tr("statementUpload.importToAccount")}</label>
+                  <select
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 py-1.5 text-xs text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  >
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.emoji || "💰"} {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Summary bar */}
               <div className="flex items-center justify-between p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800">
                 <span className="text-xs text-zinc-500">
-                  {selectedCount} selecionadas
+                  {tr("statementUpload.selectedCount", { count: selectedCount })}
                 </span>
                 <span
                   className={cn(
@@ -498,7 +530,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                     selectedTotal >= 0 ? "text-emerald-500" : "text-red-400"
                   )}
                 >
-                  Total: {selectedTotal >= 0 ? "+" : ""}
+                  {tr("statementUpload.total")} {selectedTotal >= 0 ? "+" : ""}
                   {formatCurrency(Math.abs(selectedTotal))}
                 </span>
               </div>
@@ -517,10 +549,10 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                 {importing ? (
                   <>
                     <DotSpinner size="sm" />
-                    Importando...
+                    {tr("statementUpload.importing")}
                   </>
                 ) : (
-                  `Importar ${selectedCount} Transações`
+                  tr("statementUpload.importButton", { count: selectedCount })
                 )}
               </button>
             </div>
@@ -535,7 +567,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
 
               <div>
                 <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-                  {importedCount} transações importadas!
+                  {tr("statementUpload.imported", { count: importedCount })}
                 </h3>
                 {earnedXp > 0 && (
                   <p className="text-sm text-primary-400 mt-1 font-medium">
@@ -551,7 +583,7 @@ export function StatementUploadModal({ isOpen, onClose, onSuccess }: StatementUp
                 }}
                 className="w-full py-2.5 rounded-xl font-medium text-sm bg-primary-500 text-white hover:bg-primary-600 transition-colors"
               >
-                Ver Transações
+                {tr("statementUpload.seeTransactions")}
               </button>
             </div>
           )}

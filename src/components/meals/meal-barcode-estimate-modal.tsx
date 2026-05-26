@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { X, AlertCircle, ScanBarcode, Trash2, Check, RotateCcw, Minus, Plus, Camera, Upload } from "lucide-react";
 import { useMealBarcodeEstimate } from "@/lib/hooks/use-meal-barcode-estimate";
 import { useBarcodeLabelEstimate, type LabelExtractionResult } from "@/lib/hooks/use-barcode-label-estimate";
 import type { MealPhotoEstimateResult, MealPhotoEstimateItem } from "@/types/meal-estimate";
 import { DotSpinner } from "@/components/ui/dot-spinner";
+import { DecimalInput } from "./meal-items-editor";
 
 interface MealBarcodeEstimateModalProps {
   isOpen: boolean;
@@ -17,6 +19,7 @@ interface MealBarcodeEstimateModalProps {
 type Phase = "scanning" | "loading" | "result" | "error" | "label-capture" | "label-loading" | "label-review";
 
 export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarcodeEstimateModalProps) {
+  const t = useTranslations("meals");
   const [phase, setPhase] = useState<Phase>("scanning");
   const [scanError, setScanError] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -69,7 +72,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 280, height: 150 } },
           (decodedText: string) => {
-            scanner.stop().catch(() => {});
+            try { scanner.stop().catch(() => {}); } catch { /* já parado */ }
             scannerRef.current = null;
             handleBarcodeScan(decodedText);
           },
@@ -77,7 +80,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
         );
       } catch {
         if (!stopped) {
-          setScanError("Não foi possível acessar a câmera. Verifique as permissões.");
+          setScanError(t("barcode.cameraError"));
         }
       }
     };
@@ -89,7 +92,8 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
       stopped = true;
       clearTimeout(timer);
       if (scanner) {
-        scanner.stop().catch(() => {});
+        // Html5Qrcode.stop() lança síncronamente se ainda não está running
+        try { scanner.stop().catch(() => {}); } catch { /* já parado */ }
         scannerRef.current = null;
       }
     };
@@ -254,7 +258,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
         <div className="flex items-center justify-between px-6 pt-6 pb-2">
           <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <ScanBarcode className="w-5 h-5 text-primary-400" />
-            Código de Barras
+            {t("barcode.title")}
           </h2>
           <button
             onClick={handleClose}
@@ -278,7 +282,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                 {!scanError && (
                   <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 to-transparent">
                     <p className="text-xs text-center text-zinc-600 dark:text-zinc-300">
-                      Aponte a câmera para o código de barras
+                      {t("barcode.pointCamera")}
                     </p>
                   </div>
                 )}
@@ -293,7 +297,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                       onClick={handleRetry}
                       className="text-xs text-primary-400 hover:text-primary-300 mt-1"
                     >
-                      Tentar novamente
+                      {t("barcode.scanAgain")}
                     </button>
                   </div>
                 </div>
@@ -305,7 +309,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
           {phase === "loading" && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
               <DotSpinner size="md" className="text-primary-400" />
-              <p className="text-sm text-zinc-400">Buscando produto...</p>
+              <p className="text-sm text-zinc-400">{t("barcode.searchingProduct")}</p>
             </div>
           )}
 
@@ -316,13 +320,13 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                 <AlertCircle className="w-6 h-6 text-red-400" />
               </div>
               <p className="text-sm text-zinc-600 dark:text-zinc-300 text-center">
-                {error || "Produto não encontrado"}
+                {error || t("barcode.productNotFound")}
               </p>
 
               {notFound ? (
                 <>
                   <p className="text-xs text-zinc-500 text-center">
-                    Você pode cadastrar este produto fotografando a tabela nutricional
+                    {t("barcode.registerByLabel")}
                   </p>
                   <Button
                     onClick={() => setPhase("label-capture")}
@@ -330,21 +334,21 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                     className="mt-1 gap-1.5"
                   >
                     <Camera className="w-3.5 h-3.5" />
-                    Fotografar tabela nutricional
+                    {t("barcode.photoLabel")}
                   </Button>
                   <Button onClick={handleRetry} variant="secondary" size="sm" className="gap-1.5">
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Escanear novamente
+                    {t("barcode.scanAgain")}
                   </Button>
                 </>
               ) : (
                 <>
                   <p className="text-xs text-zinc-500 text-center">
-                    Tente escanear novamente ou use a estimativa por foto/texto
+                    {t("barcode.tryAgainHint")}
                   </p>
                   <Button onClick={handleRetry} variant="secondary" size="sm" className="mt-2 gap-1.5">
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Escanear novamente
+                    {t("barcode.scanAgain")}
                   </Button>
                 </>
               )}
@@ -355,12 +359,12 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
           {phase === "label-capture" && (
             <>
               <p className="text-sm text-zinc-600 dark:text-zinc-300 text-center">
-                Fotografe a tabela nutricional do produto
+                {t("barcode.photographLabel")}
               </p>
 
               {labelImage ? (
                 <div className="relative rounded-xl overflow-hidden border border-zinc-700">
-                  <img src={labelImage} alt="Tabela nutricional" className="w-full h-48 object-cover" />
+                  <img src={labelImage} alt={t("barcode.labelAlt")} className="w-full h-48 object-cover" />
                   <button
                     onClick={() => {
                       setLabelImage(null);
@@ -377,7 +381,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                   className="w-full h-36 border-2 border-dashed border-zinc-300 dark:border-zinc-600 rounded-xl flex flex-col items-center justify-center gap-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:border-zinc-500 transition-colors"
                 >
                   <Camera className="w-8 h-8" />
-                  <span className="text-sm">Toque para fotografar</span>
+                  <span className="text-sm">{t("barcode.tapToPhotograph")}</span>
                 </button>
               )}
 
@@ -400,7 +404,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               <div className="grid grid-cols-2 gap-2">
                 <Button onClick={handleRetry} variant="secondary" size="sm" className="gap-1.5">
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Voltar
+                  {t("barcode.back")}
                 </Button>
                 <Button
                   onClick={handleAnalyzeLabel}
@@ -409,9 +413,9 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                   className="gap-1.5"
                 >
                   {extracting ? (
-                    <><DotSpinner size="xs" /> Lendo...</>
+                    <><DotSpinner size="xs" /> {t("barcode.reading")}</>
                   ) : (
-                    <><Upload className="w-3.5 h-3.5" /> Analisar</>
+                    <><Upload className="w-3.5 h-3.5" /> {t("barcode.analyze")}</>
                   )}
                 </Button>
               </div>
@@ -422,7 +426,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
           {phase === "label-loading" && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
               <DotSpinner size="md" className="text-primary-400" />
-              <p className="text-sm text-zinc-400">Lendo tabela nutricional...</p>
+              <p className="text-sm text-zinc-400">{t("barcode.readingLabel")}</p>
             </div>
           )}
 
@@ -430,12 +434,12 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
           {phase === "label-review" && editableLabelData && (
             <>
               <p className="text-xs text-zinc-400 text-center">
-                Confira os dados extraídos e corrija se necessário
+                {t("barcode.reviewData")}
               </p>
 
               {/* Product name */}
               <div>
-                <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Nome do produto</label>
+                <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.productName")}</label>
                 <input
                   type="text"
                   value={editableLabelData.productName}
@@ -447,22 +451,22 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               {/* Brand + Serving size */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Marca</label>
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.brand")}</label>
                   <input
                     type="text"
                     value={editableLabelData.brand || ""}
                     onChange={(e) => handleUpdateLabelField("brand", e.target.value)}
-                    placeholder="Opcional"
+                    placeholder={t("barcode.optional")}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none placeholder:text-zinc-600"
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Porção</label>
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.servingSize")}</label>
                   <input
                     type="text"
                     value={editableLabelData.servingSize || ""}
                     onChange={(e) => handleUpdateLabelField("servingSize", e.target.value)}
-                    placeholder="ex: 30g"
+                    placeholder={t("barcode.servingPlaceholder")}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none placeholder:text-zinc-600"
                   />
                 </div>
@@ -471,41 +475,35 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               {/* Nutritional values */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Calorias</label>
-                  <input
-                    type="number"
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.calories")}</label>
+                  <DecimalInput
                     value={editableLabelData.caloriesKcal}
-                    onChange={(e) => handleUpdateLabelField("caloriesKcal", Number(e.target.value) || 0)}
+                    onValueChange={v => handleUpdateLabelField("caloriesKcal", v)}
+                    allowDecimal={false}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Prot (g)</label>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.proteinShort")}</label>
+                  <DecimalInput
                     value={editableLabelData.proteinG}
-                    onChange={(e) => handleUpdateLabelField("proteinG", Number(e.target.value) || 0)}
+                    onValueChange={v => handleUpdateLabelField("proteinG", v)}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Carb (g)</label>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.carbsShort")}</label>
+                  <DecimalInput
                     value={editableLabelData.carbsG}
-                    onChange={(e) => handleUpdateLabelField("carbsG", Number(e.target.value) || 0)}
+                    onValueChange={v => handleUpdateLabelField("carbsG", v)}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Gord (g)</label>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.fatShort")}</label>
+                  <DecimalInput
                     value={editableLabelData.fatG}
-                    onChange={(e) => handleUpdateLabelField("fatG", Number(e.target.value) || 0)}
+                    onValueChange={v => handleUpdateLabelField("fatG", v)}
                     className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                   />
                 </div>
@@ -519,7 +517,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                   onChange={(e) => handleUpdateLabelField("per100g", e.target.checked)}
                   className="rounded border-zinc-300 dark:border-zinc-600 bg-zinc-700 text-primary-500 focus:ring-primary-500"
                 />
-                Valores por 100g (não por porção)
+                {t("barcode.per100g")}
               </label>
 
               {labelError && (
@@ -533,13 +531,13 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               <div className="grid grid-cols-2 gap-2">
                 <Button onClick={() => setPhase("label-capture")} variant="secondary" size="sm" className="gap-1.5">
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Refazer foto
+                  {t("barcode.redoPhoto")}
                 </Button>
                 <Button onClick={handleSaveAndApply} disabled={saving} size="sm" className="gap-1.5">
                   {saving ? (
-                    <><DotSpinner size="xs" /> Salvando...</>
+                    <><DotSpinner size="xs" /> {t("barcode.saving")}</>
                   ) : (
-                    <><Check className="w-3.5 h-3.5" /> Salvar e Aplicar</>
+                    <><Check className="w-3.5 h-3.5" /> {t("barcode.saveAndApply")}</>
                   )}
                 </Button>
               </div>
@@ -566,46 +564,40 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                   </div>
 
                   {item.estimatedPortion && (
-                    <p className="text-xs text-zinc-500">Porção: {item.estimatedPortion}</p>
+                    <p className="text-xs text-zinc-500">{t("barcode.portion", { portion: item.estimatedPortion })}</p>
                   )}
 
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     <div>
-                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Calorias</label>
-                      <input
-                        type="number"
-                        value={item.caloriesKcal || 0}
-                        onChange={(e) => handleUpdateItem(i, "caloriesKcal", e.target.value)}
+                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.calories")}</label>
+                      <DecimalInput
+                        value={item.caloriesKcal}
+                        onValueChange={v => handleUpdateItem(i, "caloriesKcal", v)}
+                        allowDecimal={false}
                         className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Prot (g)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={item.macros?.proteinG || 0}
-                        onChange={(e) => handleUpdateItem(i, "proteinG", e.target.value)}
+                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.proteinShort")}</label>
+                      <DecimalInput
+                        value={item.macros?.proteinG}
+                        onValueChange={v => handleUpdateItem(i, "proteinG", v)}
                         className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Carb (g)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={item.macros?.carbsG || 0}
-                        onChange={(e) => handleUpdateItem(i, "carbsG", e.target.value)}
+                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.carbsShort")}</label>
+                      <DecimalInput
+                        value={item.macros?.carbsG}
+                        onValueChange={v => handleUpdateItem(i, "carbsG", v)}
                         className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Gord (g)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={item.macros?.fatG || 0}
-                        onChange={(e) => handleUpdateItem(i, "fatG", e.target.value)}
+                      <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.fatShort")}</label>
+                      <DecimalInput
+                        value={item.macros?.fatG}
+                        onValueChange={v => handleUpdateItem(i, "fatG", v)}
                         className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
                       />
                     </div>
@@ -615,7 +607,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
 
               {/* Quantity selector */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-800/30 border border-zinc-700/50">
-                <span className="text-sm text-zinc-600 dark:text-zinc-300">Quantidade</span>
+                <span className="text-sm text-zinc-600 dark:text-zinc-300">{t("barcode.quantity")}</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -640,7 +632,7 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               {/* Totals */}
               <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Total</span>
+                  <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">{t("barcode.total")}</span>
                   <span className="text-sm font-bold text-primary-400">
                     {computedTotals.caloriesKcal} kcal
                   </span>
@@ -656,11 +648,11 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
               <div className="grid grid-cols-2 gap-2">
                 <Button onClick={handleRetry} variant="secondary" size="sm" className="gap-1.5">
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Escanear outro
+                  {t("barcode.scanOther")}
                 </Button>
                 <Button onClick={handleApply} size="sm" className="gap-1.5">
                   <Check className="w-3.5 h-3.5" />
-                  Aplicar
+                  {t("barcode.apply")}
                 </Button>
               </div>
             </>

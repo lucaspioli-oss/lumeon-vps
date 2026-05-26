@@ -1,0 +1,34 @@
+{
+  "mic": {
+    "stop": "Parar gravação",
+    "dictate": "Ditar por voz"
+  },
+  "permModal": {
+    "titleSr": "Reconhecimento de voz bloqueado",
+    "titleMic": "Microfone bloqueado",
+    "subtitle": "Comando de voz não disponível",
+    "srInstructions": "No iPhone, ative o Reconhecimento de Fala para o Safari:",
+    "micInstructions": "No iPhone, permita o acesso ao microfone:",
+    "srPath": "Ajustes → Privacidade e Segurança → Reconhecimento de Fala",
+    "micPath": "Ajustes → Privacidade e Segurança → Microfone",
+    "enableSafari": "e habilite o",
+    "safari": "Safari",
+    "gotIt": "Entendi"
+  },
+  "support": {
+    "title": "Fale direto com o fundador",
+    "description": "Tire suas dúvidas, dê sugestões ou peça ajuda — o contato é direto, sem robô e sem fila.",
+    "whatsapp": "Conversar no WhatsApp",
+    "urgentPrefix": "Se for",
+    "urgent": "urgente",
+    "urgentSuffix": ", pode ligar direto pelo mesmo número. Estamos disponíveis em horário comercial."
+  },
+  "fab": {
+    "needHelp": "Precisa de ajuda?",
+    "enableLu": "Ativar Lu",
+    "disableLu": "Desativar Lu",
+    "errorTooltipTitle": "Reconhecimento de voz bloqueado",
+    "errorTooltipIos": "No iPhone, ative em:",
+    "errorTooltipPath": "Ajustes → Privacidade e Segurança → Reconhecimento de Fala → Safari"
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Receipt, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ interface TransactionListProps {
 const PAGE_SIZE = 10;
 
 export function TransactionList({ refreshKey, month, valuesHidden, initialData }: TransactionListProps) {
+  const tl = useTranslations("finance");
   const [transactions, setTransactions] = useState<Transaction[]>(initialData ?? []);
   const [loading, setLoading] = useState(!initialData);
   const [page, setPage] = useState(0);
@@ -82,9 +84,9 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
     <Card className="p-5">
       <div className="flex items-center gap-2 mb-4">
         <Receipt className="w-5 h-5 text-primary-500" />
-        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Transações Recentes</h2>
+        <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{tl("transactionList.title")}</h2>
         {transactions.length > 0 && (
-          <span className="text-[10px] text-zinc-500 ml-auto">{transactions.length} total</span>
+          <span className="text-[10px] text-zinc-500 ml-auto">{transactions.length} {tl("transactionList.totalSuffix")}</span>
         )}
       </div>
 
@@ -96,7 +98,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
         </div>
       ) : transactions.length === 0 ? (
         <div className="py-8 text-center text-zinc-500 text-sm">
-          Nenhuma transação este mês
+          {tl("transactionList.empty")}
         </div>
       ) : (
         <>
@@ -110,7 +112,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
                   <span className="text-base shrink-0">{t.category?.emoji || (t.type === "income" ? "💰" : "💸")}</span>
                   <div className="min-w-0">
                     <p className="text-xs text-zinc-700 dark:text-zinc-200 truncate">
-                      {t.note || t.category?.name || (t.type === "income" ? "Receita" : "Despesa")}
+                      {t.note || t.category?.name || (t.type === "income" ? tl("transactionList.income") : tl("transactionList.expense"))}
                     </p>
                     <p className="text-[10px] text-zinc-500">{formatDate(t.date)}</p>
                   </div>
@@ -140,7 +142,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
                 )}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                Anterior
+                {tl("transactionList.prev")}
               </button>
               <span className="text-[11px] text-zinc-500">
                 {page + 1} / {totalPages}
@@ -155,7 +157,7 @@ export function TransactionList({ refreshKey, month, valuesHidden, initialData }
                     : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
                 )}
               >
-                Próximo
+                {tl("transactionList.next")}
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>

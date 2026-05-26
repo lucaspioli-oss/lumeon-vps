@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { TaskCard } from "./task-card";
 import { Plus } from "lucide-react";
 import { format, startOfWeek, addDays } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import type { Task } from "@/types";
 
 interface WeekViewProps {
@@ -13,6 +14,8 @@ interface WeekViewProps {
 }
 
 export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
+  const t = useTranslations("tasks");
+  const dfLocale = useDateLocale();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -115,7 +118,7 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
                       : "text-zinc-900 dark:text-zinc-100"
                   }`}
                 >
-                  {format(day, "EEE", { locale: ptBR })}
+                  {format(day, "EEE", { locale: dfLocale })}
                 </h3>
                 <p className="text-xs text-zinc-500 whitespace-nowrap">{format(day, "dd/MM")}</p>
               </div>
@@ -129,7 +132,7 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
 
             {dayTasks.length > 0 && (
               <div className="mb-3 text-xs text-zinc-500 whitespace-nowrap">
-                {completedCount}/{dayTasks.length} concluídas
+                {t("week.completedCount", { completed: completedCount, total: dayTasks.length })}
               </div>
             )}
 
@@ -146,7 +149,7 @@ export function WeekView({ onAddTask, refreshKey }: WeekViewProps) {
 
             {dayTasks.length === 0 && (
               <div className="flex items-center justify-center h-32 text-zinc-400 text-sm">
-                Nenhuma tarefa
+                {t("week.empty")}
               </div>
             )}
           </div>

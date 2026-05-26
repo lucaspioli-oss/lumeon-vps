@@ -1,0 +1,102 @@
+{
+  "title": "Agenda",
+  "newEvent": "Nuevo Evento",
+  "viewWeek": "Semana",
+  "viewMonth": "Mes",
+  "google": {
+    "label": "Google Calendar",
+    "fallbackName": "Google",
+    "connectedTooltip": "Conectado: {email}",
+    "connected": "¡Google Calendar conectado!",
+    "disconnected": "Google Calendar desconectado",
+    "disconnectedReconnect": "Google Calendar desconectado. Vuelve a conectar para sincronizar.",
+    "connectError": "Error al conectar: {reason}",
+    "startConnectError": "Error al iniciar la conexión",
+    "disconnectError": "Error al desconectar",
+    "openInGoogle": "Abrir en Google Calendar"
+  },
+  "calendar": {
+    "noEventsWeek": "Sin eventos esta semana",
+    "noEventsToday": "Sin eventos hoy",
+    "noEventsMonth": "Sin eventos este mes",
+    "allDayShort": "Día",
+    "moreCount": "+{count} más"
+  },
+  "block": {
+    "allDay": "Todo el día",
+    "allDayTitle": "{title} (todo el día)"
+  },
+  "weekdays": {
+    "sun": "Dom",
+    "mon": "Lun",
+    "tue": "Mar",
+    "wed": "Mié",
+    "thu": "Jue",
+    "fri": "Vie",
+    "sat": "Sáb"
+  },
+  "recurrence": {
+    "none": "Ninguna",
+    "daily": "Diario",
+    "weekly": "Semanal",
+    "biweekly": "Quincenal (cada 15 días)",
+    "monthly": "Mensual",
+    "yearly": "Anual"
+  },
+  "categories": {
+    "trabalho": "Trabajo",
+    "pessoal": "Personal",
+    "saude": "Salud",
+    "educacao": "Educación",
+    "outro": "Otro"
+  },
+  "colors": {
+    "blue": "Azul",
+    "violet": "Violeta",
+    "pink": "Rosa",
+    "emerald": "Esmeralda",
+    "amber": "Ámbar",
+    "red": "Rojo",
+    "cyan": "Cian"
+  },
+  "scope": {
+    "editTitle": "Editar evento recurrente",
+    "deleteTitle": "Eliminar evento recurrente",
+    "prompt": "Este evento forma parte de una serie. ¿Qué quieres hacer?",
+    "single": "Este evento",
+    "following": "Este y los siguientes",
+    "all": "Todos los eventos",
+    "processing": "Procesando..."
+  },
+  "form": {
+    "editTitle": "Editar Evento",
+    "duplicateTitle": "Duplicar Evento",
+    "newTitle": "Nuevo Evento",
+    "localRecurringNotice": "Los cambios se aplicarán a todas las ocurrencias de este evento.",
+    "googleRecurringNotice": "Evento recurrente de Google Calendar. Al guardar o eliminar, podrás elegir el alcance.",
+    "title": "Título",
+    "titlePlaceholder": "Ej.: Reunión con el equipo, Cita...",
+    "description": "Descripción",
+    "descriptionPlaceholder": "Detalles del evento (opcional)",
+    "allDay": "Todo el día",
+    "date": "Fecha",
+    "start": "Inicio",
+    "startTime": "Hora de inicio",
+    "end": "Fin",
+    "endTime": "Hora de fin",
+    "color": "Color",
+    "category": "Categoría",
+    "repeat": "Repetir",
+    "weekdaysLabel": "Días de la semana",
+    "weekdaysHint": "(opcional — predeterminado: mismo día del evento)",
+    "repeatUntil": "Repetir hasta",
+    "repeatUntilHint": "Déjalo vacío para repetir indefinidamente",
+    "deleteEvent": "Eliminar evento",
+    "duplicateEvent": "Duplicar evento",
+    "confirm": "Confirmar",
+    "saving": "Guardando...",
+    "save": "Guardar",
+    "createEvent": "Crear Evento",
+    "deleteError": "Error al eliminar el evento"
+  }
+}

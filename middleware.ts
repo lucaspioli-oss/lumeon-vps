@@ -7,18 +7,27 @@ export default auth(async (req) => {
   const { pathname } = req.nextUrl
 
   // Rotas publicas que nao precisam de autenticacao
-  const publicRoutes = ["/", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/privacidade", "/termos", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo"]
+  const publicRoutes = ["/", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/privacidade", "/termos", "/suporte", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/preview/onboarding"]
 
   // /cadastro foi removido — redireciona para /
   if (pathname === "/cadastro") {
     return NextResponse.redirect(new URL("/", req.url))
   }
 
-  // /bem-vindo só é acessível via checkout do Stripe (exige session_id)
+  // /bem-vindo: acessível com session_id (pós-checkout) OU por usuário logado
+  // que ainda não completou onboarding (ex: refresh durante o flow, voltou
+  // depois de fechar aba etc). Se logado E já completou, manda pra /dash.
   if (pathname === "/bem-vindo") {
     const sessionId = req.nextUrl.searchParams.get("session_id")
     if (!sessionId) {
-      return NextResponse.redirect(new URL(isLoggedIn ? "/dash" : "/login", req.url))
+      if (!isLoggedIn) {
+        return NextResponse.redirect(new URL("/login", req.url))
+      }
+      const onboardingCompleted = (req.auth?.user as Record<string, unknown>)?.onboardingCompleted
+      if (onboardingCompleted) {
+        return NextResponse.redirect(new URL("/dash", req.url))
+      }
+      // Logado e onboarding incompleto → deixa passar
     }
   }
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/welcome-") || pathname.startsWith("/privacidade/") || pathname.startsWith("/homepage/") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/pluggy/webhook") || pathname.startsWith("/api/strava/webhook") || pathname.startsWith("/api/stripe") || pathname.startsWith("/api/onboarding") || pathname.startsWith("/api/health") || pathname.startsWith("/api/analytics") || pathname.startsWith("/u/") || pathname.startsWith("/add/") || pathname.startsWith("/quiz") || pathname.startsWith("/api/internal/") || pathname.startsWith("/convite/") || pathname.startsWith("/api/invite/") || pathname.startsWith("/api/resend/")

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { sendTextMessage } from "@/lib/whatsapp";
+import { sendUserChannels } from "@/lib/user-channels";
 import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -144,18 +144,21 @@ export async function processDunning() {
 
           console.log(`[dunning] Sending step ${ds.step} to ${user.name} (${user.email}) — ${daysSinceFailure}d since failure`);
 
-          // Send WhatsApp if connected
-          const settings = user.settings;
-          let waSent = false;
-          if (settings?.whatsappVerified && settings?.whatsappPhone) {
-            try {
-              const msg = getWhatsAppMessage(ds.step, user.name || "", wasTrial);
-              await sendTextMessage(settings.whatsappPhone, msg);
-              waSent = true;
-              console.log(`[dunning] WhatsApp sent to ${user.name}`);
-            } catch (err) {
-              console.error(`[dunning] WhatsApp failed for ${user.email}:`, err);
-            }
+          // Cobrança é crítica: dispara push E WhatsApp em paralelo (modo 'both').
+          // Se o user perde acesso por não pagar, vale o custo extra de garantir
+          // que a mensagem chegue. Sem requireWhatsAppOptIn — dunning é transacional.
+          const msg = getWhatsAppMessage(ds.step, user.name || "", wasTrial);
+          const dispatch = await sendUserChannels({
+            userId: user.id,
+            title: "Pagamento pendente",
+            body: msg,
+            data: { actionUrl: "/assinatura", category: ds.category },
+            mode: "both",
+          });
+          if (dispatch.pushSent) console.log(`[dunning] Push sent to ${user.name}`);
+          if (dispatch.whatsappSent) console.log(`[dunning] WhatsApp sent to ${user.name}`);
+          if (!dispatch.pushSent && !dispatch.whatsappSent) {
+            console.log(`[dunning] No app channel reached ${user.email} (${dispatch.skipReason}) — email still goes`);
           }
 
           // Always send email (even if WhatsApp was sent)

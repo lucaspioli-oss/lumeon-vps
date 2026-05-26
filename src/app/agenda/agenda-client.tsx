@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { format, startOfWeek, addWeeks, subWeeks, addDays, isThisWeek, startOfMonth, endOfMonth, subMonths, addMonths, isSameMonth, startOfWeek as sow, endOfWeek as eow } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import { ChevronLeft, ChevronRight, Plus, Unplug, Calendar, LayoutGrid, X } from "lucide-react";
 import { WeekCalendar } from "@/components/events/week-calendar";
 import { MonthCalendar } from "@/components/events/month-calendar";
@@ -15,6 +16,9 @@ import { useCachedFetch } from "@/hooks/use-cached-fetch";
 type ViewMode = "week" | "month";
 
 export default function AgendaClient() {
+  const t = useTranslations("agenda");
+  const tc = useTranslations("common");
+  const dfLocale = useDateLocale();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [currentWeekStart, setCurrentWeekStart] = useState(() =>
     startOfWeek(new Date(), { weekStartsOn: 0 })
@@ -68,14 +72,14 @@ export default function AgendaClient() {
     const params = new URLSearchParams(window.location.search);
     const gcal = params.get("gcal");
     if (gcal === "success") {
-      setGcalToast({ type: "success", message: "Google Agenda conectado!" });
+      setGcalToast({ type: "success", message: t("google.connected") });
       window.history.replaceState({}, "", "/agenda");
     } else if (gcal === "error") {
       const reason = params.get("reason") || "unknown";
-      setGcalToast({ type: "error", message: `Erro ao conectar: ${reason}` });
+      setGcalToast({ type: "error", message: t("google.connectError", { reason }) });
       window.history.replaceState({}, "", "/agenda");
     }
-  }, []);
+  }, [t]);
 
   // Auto-dismiss toast
   useEffect(() => {
@@ -113,7 +117,7 @@ export default function AgendaClient() {
           setGcalStatus((prev) => prev.connected ? prev : { ...prev, connected: true });
         } else if (!googleData.connected && gcalStatus.connected) {
           setGcalStatus({ connected: false, email: null });
-          setGcalToast({ type: "error", message: "Google Agenda desconectado. Reconecte para sincronizar." });
+          setGcalToast({ type: "error", message: t("google.disconnectedReconnect") });
         }
       }
 
@@ -150,7 +154,7 @@ export default function AgendaClient() {
     } finally {
       setLoading(false);
     }
-  }, [rangeStart, rangeEnd, gcalStatus.connected]);
+  }, [rangeStart, rangeEnd, gcalStatus.connected, t]);
 
   useEffect(() => {
     setLoading(true);
@@ -225,7 +229,7 @@ export default function AgendaClient() {
         window.location.href = data.url;
       }
     } catch {
-      setGcalToast({ type: "error", message: "Erro ao iniciar conexão" });
+      setGcalToast({ type: "error", message: t("google.startConnectError") });
       setGcalLoading(false);
     }
   };
@@ -235,10 +239,10 @@ export default function AgendaClient() {
     try {
       await fetch("/api/google-calendar/disconnect", { method: "POST" });
       setGcalStatus({ connected: false, email: null });
-      setGcalToast({ type: "success", message: "Google Agenda desconectado" });
+      setGcalToast({ type: "success", message: t("google.disconnected") });
       loadEvents();
     } catch {
-      setGcalToast({ type: "error", message: "Erro ao desconectar" });
+      setGcalToast({ type: "error", message: t("google.disconnectError") });
     } finally {
       setGcalLoading(false);
     }
@@ -254,11 +258,11 @@ export default function AgendaClient() {
   const periodLabel = (() => {
     if (viewMode === "week") {
       const weekEnd = addDays(currentWeekStart, 6);
-      const start = format(currentWeekStart, "d MMM", { locale: ptBR });
-      const end = format(weekEnd, "d MMM", { locale: ptBR });
+      const start = format(currentWeekStart, "d MMM", { locale: dfLocale });
+      const end = format(weekEnd, "d MMM", { locale: dfLocale });
       return `${start} – ${end}`;
     } else {
-      return format(currentMonth, "MMMM yyyy", { locale: ptBR });
+      return format(currentMonth, "MMMM yyyy", { locale: dfLocale });
     }
   })();
 
@@ -281,7 +285,7 @@ export default function AgendaClient() {
 
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
-        <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Agenda</h1>
+        <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{t("title")}</h1>
         <div className="flex items-center gap-2">
           {/* Google Calendar button */}
           {gcalStatus.connected ? (
@@ -289,7 +293,7 @@ export default function AgendaClient() {
               onClick={handleGoogleDisconnect}
               disabled={gcalLoading}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-elevated border border-zinc-700/50 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-600 transition-colors"
-              title={`Conectado: ${gcalStatus.email || "Google Calendar"}`}
+              title={t("google.connectedTooltip", { email: gcalStatus.email || "Google Calendar" })}
             >
               {gcalLoading ? (
                 <DotSpinner size="xs" />
@@ -297,7 +301,7 @@ export default function AgendaClient() {
                 <GoogleCalendarIcon className="w-3.5 h-3.5" />
               )}
               <span className="hidden sm:inline max-w-[120px] truncate">
-                {gcalStatus.email || "Google"}
+                {gcalStatus.email || t("google.fallbackName")}
               </span>
               <Unplug className="w-3 h-3 opacity-50" />
             </button>
@@ -312,7 +316,7 @@ export default function AgendaClient() {
               ) : (
                 <GoogleCalendarIcon className="w-3.5 h-3.5" />
               )}
-              <span className="hidden sm:inline">Google Agenda</span>
+              <span className="hidden sm:inline">{t("google.label")}</span>
             </button>
           )}
 
@@ -321,7 +325,7 @@ export default function AgendaClient() {
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 transition-colors shadow-[0_0_12px_var(--glow-primary)]"
           >
             <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Novo Evento</span>
+            <span className="hidden sm:inline">{t("newEvent")}</span>
           </button>
         </div>
       </div>
@@ -345,7 +349,7 @@ export default function AgendaClient() {
                   : "text-primary-400 hover:bg-primary-950/30 ring-1 ring-primary-500/30"
               }`}
             >
-              Hoje
+              {tc("today")}
             </button>
             <button
               onClick={goNext}
@@ -364,10 +368,10 @@ export default function AgendaClient() {
                   ? "bg-primary-600/20 text-primary-400 ring-1 ring-primary-500/30"
                   : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               }`}
-              title="Semana"
+              title={t("viewWeek")}
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Semana</span>
+              <span className="hidden sm:inline">{t("viewWeek")}</span>
             </button>
             <button
               onClick={() => setViewMode("month")}
@@ -376,10 +380,10 @@ export default function AgendaClient() {
                   ? "bg-primary-600/20 text-primary-400 ring-1 ring-primary-500/30"
                   : "text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               }`}
-              title="Mês"
+              title={t("viewMonth")}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Mês</span>
+              <span className="hidden sm:inline">{t("viewMonth")}</span>
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import { Coins, Check, Lock, Shield } from "lucide-react";
@@ -33,6 +34,8 @@ export function RoomTemplateCard({
   onPress,
   onSelect,
 }: RoomTemplateCardProps) {
+  const t = useTranslations("room");
+  const tData = useTranslations("data");
   const rarity = template.rarity as RoomRarity;
   const config = ROOM_RARITY_CONFIG[rarity];
   const canAfford = userCoins >= template.priceCoins;
@@ -62,7 +65,7 @@ export function RoomTemplateCard({
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
             <div className="flex flex-col items-center gap-1">
               <Lock className="w-5 h-5 text-zinc-400" />
-              <span className="text-[10px] font-bold text-zinc-400">Nv. {template.requiredLevel}</span>
+              <span className="text-[10px] font-bold text-zinc-400">{t("levelShort", { level: template.requiredLevel })}</span>
             </div>
           </div>
         )}
@@ -77,11 +80,11 @@ export function RoomTemplateCard({
               config.colors.badge
             )}
           >
-            {config.label}
+            {tData(`roomRarity.${rarity}`)}
           </span>
           {isActive && (
             <span className="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/30">
-              Equipado
+              {t("equipped")}
             </span>
           )}
         </div>
@@ -98,13 +101,13 @@ export function RoomTemplateCard({
             meetsLevel || owned ? "text-zinc-500" : "text-red-400"
           )}>
             <Shield className="w-3 h-3" />
-            Nv.{template.requiredLevel}
+            {t("levelShort", { level: template.requiredLevel })}
           </span>
 
           {/* Price */}
           {!owned && (
             template.priceCoins === 0 ? (
-              <span className="text-green-400 font-semibold">Grátis</span>
+              <span className="text-green-400 font-semibold">{t("free")}</span>
             ) : (
               <span className={cn(
                 "flex items-center gap-0.5 font-semibold",
@@ -116,7 +119,7 @@ export function RoomTemplateCard({
           )}
 
           {owned && !isActive && (
-            <span className="text-zinc-500 font-medium">Na coleção</span>
+            <span className="text-zinc-500 font-medium">{t("inCollection")}</span>
           )}
         </div>
       </div>

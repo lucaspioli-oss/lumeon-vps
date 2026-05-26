@@ -1,0 +1,88 @@
+{
+  "pageTitle": "Social",
+  "fallbackUser": "Usuário",
+
+  "friends": {
+    "title": "Amigos",
+    "tabFriends": "Amigos",
+    "tabRequests": "Solicitações",
+    "search": "Buscar",
+    "searchFriends": "Buscar amigos",
+    "copyLink": "Copiar link",
+    "linkCopied": "Copiado!",
+    "loading": "Carregando...",
+    "empty": "Nenhum amigo ainda",
+    "received": "Recebidas ({count})",
+    "sent": "Enviadas ({count})",
+    "noRequests": "Nenhuma solicitação pendente"
+  },
+
+  "friendCard": {
+    "level": "Nível {level}",
+    "online": "online",
+    "sendMessage": "Enviar mensagem",
+    "removeFriend": "Remover amigo",
+    "confirmRemove": "Confirmar remoção"
+  },
+
+  "requestCard": {
+    "level": "Nível {level}",
+    "accept": "Aceitar",
+    "reject": "Rejeitar",
+    "cancel": "Cancelar"
+  },
+
+  "searchModal": {
+    "title": "Buscar Amigo",
+    "placeholder": "Digite o username...",
+    "noResults": "Nenhum usuário encontrado",
+    "prompt": "Digite um username para buscar",
+    "level": "Nível {level}",
+    "add": "Adicionar",
+    "pending": "Pendente",
+    "accept": "Aceitar",
+    "friends": "Amigos"
+  },
+
+  "usernameModal": {
+    "title": "Defina seu Username",
+    "subtitle": "Escolha um username único para que amigos possam te encontrar",
+    "placeholder": "seu_username",
+    "rules": "3-20 caracteres, letras minúsculas, números e _",
+    "taken": "Este username já está em uso",
+    "saveError": "Erro ao salvar username",
+    "connectionError": "Erro de conexão",
+    "saving": "Salvando...",
+    "submit": "Definir Username"
+  },
+
+  "publicProfile": {
+    "fallbackTitle": "Iniciante",
+    "level": "Nível {level}",
+    "editProfile": "Editar perfil",
+    "addFriend": "Adicionar amigo",
+    "requestSent": "Solicitação enviada",
+    "acceptRequest": "Aceitar solicitação",
+    "friends": "Amigos",
+    "removeFriend": "Remover amigo",
+    "statStreak": "Streak",
+    "statBestStreak": "Melhor Streak",
+    "statPerfectDays": "Dias Perfeitos",
+    "communities": "Comunidades",
+    "exclusiveTitles": "Títulos exclusivos",
+    "pointsSuffix": "pts",
+    "privateTitle": "Perfil privado",
+    "privateSubtitle": "Este usuário mantém seu perfil privado. Adicione como amigo para ver mais detalhes."
+  },
+
+  "links": {
+    "rankingTitle": "Ranking",
+    "rankingSubtitle": "Veja sua posição entre todos os usuários",
+    "messagesTitle": "Mensagens",
+    "messagesSubtitle": "Converse com seus amigos"
+  },
+
+  "presence": {
+    "onlineNow": "online agora"
+  }
+}

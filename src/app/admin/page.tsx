@@ -32,6 +32,7 @@ import {
   Mail,
   WifiOff,
   Headphones,
+  HandCoins,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -763,6 +764,13 @@ export default function AdminPage() {
             Custos
           </Link>
           <Link
+            href="/admin/partnership"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 transition-colors text-xs font-medium"
+          >
+            <HandCoins className="w-3.5 h-3.5" />
+            Sociedade
+          </Link>
+          <Link
             href="/admin/renders"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 transition-colors text-xs font-medium"
           >
@@ -780,6 +788,27 @@ export default function AdminPage() {
                 {suporteCount > 99 ? "99+" : suporteCount}
               </span>
             )}
+          </Link>
+          <Link
+            href="/admin/communities"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 transition-colors text-xs font-medium"
+          >
+            <Users className="w-3.5 h-3.5" />
+            Comunidades
+          </Link>
+          <Link
+            href="/admin/titulos-especiais"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors text-xs font-medium"
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            Títulos
+          </Link>
+          <Link
+            href="/admin/community-bans"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors text-xs font-medium"
+          >
+            <Shield className="w-3.5 h-3.5" />
+            Bans
           </Link>
           <Link
             href="/admin/bug-reports"

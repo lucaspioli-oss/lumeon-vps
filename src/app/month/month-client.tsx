@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useTransition, useRef, useId, Fragment, memo } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { ToastContainer } from "@/components/ui/toast";
 import { CheckInPromptModal } from "@/components/ui/check-in-prompt-modal";
 import { HabitManagementModal } from "@/components/habits/habit-management-modal";
 import { cn } from "@/lib/utils";
-import { MONTHS, REWARDS } from "@/lib/constants";
+import { REWARDS } from "@/lib/constants";
 import { emitLevelUp, emitBadgeUnlock } from "@/lib/badge-events";
 import { useRewardSound } from "@/lib/hooks/use-reward-sound";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
@@ -40,12 +41,14 @@ function smoothPath(pts: { x: number; y: number }[]): string {
 
 const PerformanceChart = memo(function PerformanceChart({
   completionsMap, habits, daysInMonth, daysElapsed, year, month,
-  prevDailyCounts, todayDay,
+  prevDailyCounts, todayDay, todayLabel, formatTooltip,
 }: {
   completionsMap: Map<string, number>; habits: Habit[]; daysInMonth: number;
   daysElapsed: number; year: number; month: number;
   prevDailyCounts?: number[];
   todayDay?: number;
+  todayLabel: string;
+  formatTooltip: (day: number, value: string, total: number, pct: number) => string;
 }) {
   const uid = useId().replace(/:/g, "");
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
@@ -196,7 +199,7 @@ const PerformanceChart = memo(function PerformanceChart({
         <g>
           <line x1={todayX} y1={PT - 2} x2={todayX} y2={baseline} stroke="rgb(var(--primary-500))" strokeWidth="1" opacity="0.35" strokeDasharray="4 3" />
           <rect x={todayX - 16} y={PT - 12} width={32} height={11} rx={3} fill="rgb(var(--primary-500))" fillOpacity="0.15" stroke="rgb(var(--primary-500))" strokeWidth="0.5" strokeOpacity="0.3" />
-          <text x={todayX} y={PT - 4} fill="rgb(var(--primary-500))" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="system-ui" opacity="0.7">HOJE</text>
+          <text x={todayX} y={PT - 4} fill="rgb(var(--primary-500))" fontSize="7" fontWeight="bold" textAnchor="middle" fontFamily="system-ui" opacity="0.7">{todayLabel}</text>
         </g>
       )}
 
@@ -243,7 +246,7 @@ const PerformanceChart = memo(function PerformanceChart({
       {activeIdx !== null && (() => {
         const p = pts[activeIdx];
         const pct = Math.round((p.val / maxHabits) * 100);
-        const txt = `Dia ${p.day}  ·  ${Number.isInteger(p.val) ? p.val : p.val.toFixed(1)}/${maxHabits}  ·  ${pct}%`;
+        const txt = formatTooltip(p.day, Number.isInteger(p.val) ? String(p.val) : p.val.toFixed(1), maxHabits, pct);
         const tw = 140;
         const tx = Math.max(PL, Math.min(p.x - tw / 2, W - tw));
         const above = p.y > PT + 50;
@@ -279,8 +282,8 @@ const PerformanceChart = memo(function PerformanceChart({
 // ═══════════════════════════════════════════
 // Helpers
 // ═══════════════════════════════════════════
-// Day-of-week labels (Monday-start, Portuguese)
-const DOW_SUN = ["D", "S", "T", "Q", "Q", "S", "S"]; // getDay(): 0=Dom,1=Seg,...,6=Sáb
+// Day-of-week labels are localized inside the component (see dowLabels).
+// getDay() indexing: 0=Sun,1=Mon,...,6=Sat
 
 function getWeeks(year: number, month: number): number[][] {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -318,6 +321,20 @@ const WEEK_BG = [
 // Main
 // ═══════════════════════════════════════════
 export default function MonthPage() {
+  const t = useTranslations("dashboard");
+  const tData = useTranslations("data");
+  const dowLabels = useMemo(
+    () => [
+      t("month.dowSun"),
+      t("month.dowMon"),
+      t("month.dowTue"),
+      t("month.dowWed"),
+      t("month.dowThu"),
+      t("month.dowFri"),
+      t("month.dowSat"),
+    ],
+    [t]
+  );
   const { playRewardSound } = useRewardSound();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [completions, setCompletions] = useState<Completion[]>([]);
@@ -443,11 +460,11 @@ export default function MonthPage() {
       const data = await res.json();
       setDayStatus("active");
       playRewardSound();
-      addToast(data.timeMessage || "Dia iniciado! Vamos arrasar!");
+      addToast(data.timeMessage || t("month.dayStartedToast"));
     } catch (error) {
       console.error("Error checking in:", error);
     }
-  }, [playRewardSound, addToast]);
+  }, [playRewardSound, addToast, t]);
 
   const handleReorderHabits = useCallback((reordered: Habit[]) => {
     setHabits(reordered);
@@ -535,7 +552,7 @@ export default function MonthPage() {
       if (data.completed) {
         if (data.xp > 0) {
           playRewardSound();
-          addToast("Hábito completado!", data.xp, data.coins);
+          addToast(t("month.habitCompletedToast"), data.xp, data.coins);
         }
 
         if (data.leveledUp) {
@@ -559,7 +576,7 @@ export default function MonthPage() {
     } catch {
       loadData();
     }
-  }, [datePrefix, loadData, playRewardSound, addToast, habits]);
+  }, [datePrefix, loadData, playRewardSound, addToast, habits, t]);
 
   const isDone = useCallback((hid: string, day: number) => {
     const count = completionsMap.get(`${hid}-${datePrefix}-${String(day).padStart(2, "0")}`) ?? 0;
@@ -694,7 +711,7 @@ export default function MonthPage() {
     const prevM = month === 0 ? 11 : month - 1;
     const prevY = month === 0 ? year - 1 : year;
     const prevDays = new Date(prevY, prevM + 1, 0).getDate();
-    const prevMonthName = MONTHS[prevM].substring(0, 3).toLowerCase();
+    const prevMonthName = tData(`monthsShort.${prevM}`).toLowerCase();
     let prevTotal = 0;
     for (let d = 1; d <= prevDays; d++) {
       const dayStr = `${prevY}-${String(prevM + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -709,7 +726,7 @@ export default function MonthPage() {
     const currentAvgPct = statsInfo?.avgPct ?? 0;
     const delta = currentAvgPct - prevAvgPct;
     return { delta, prevMonthName };
-  }, [prevCompletions, habits, habitFreqMap, month, year, statsInfo, daysElapsed]);
+  }, [prevCompletions, habits, habitFreqMap, month, year, statsInfo, daysElapsed, tData]);
 
   // Habit individual streaks (from completions data)
   const habitStreaks = useMemo(() => {
@@ -823,7 +840,7 @@ export default function MonthPage() {
             <ChevronLeft className="w-5 h-5 text-zinc-500" />
           </button>
           <div className="text-center">
-            <h2 className="text-3xl font-black tracking-tight text-zinc-800 dark:text-[#EDEDED]">{MONTHS[month]}</h2>
+            <h2 className="text-3xl font-black tracking-tight text-zinc-800 dark:text-[#EDEDED]">{tData(`months.${month}`)}</h2>
             <p className="text-xs text-zinc-500 dark:text-[#8A8F98] font-medium tracking-widest uppercase">{year}</p>
           </div>
           <button onClick={handleNext} className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-all">
@@ -839,7 +856,7 @@ export default function MonthPage() {
             <>
               {/* ── AI Insights ── */}
               <AiInsightCard
-                title="Insights do Mês"
+                title={t("month.aiInsightsTitle")}
                 apiEndpoint={`/api/month/ai-insights?year=${year}&month=${month}`}
                 accentColor="primary"
                 icon={<Sparkles className="w-4 h-4" />}
@@ -852,26 +869,26 @@ export default function MonthPage() {
                   <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card px-3 py-2.5 text-center">
                     <Trophy className="w-4 h-4 text-amber-400 mx-auto mb-1" />
                     <p className="text-[14px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{stats?.bestStreak ?? 0}d</p>
-                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Recorde</p>
+                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.record")}</p>
                   </div>
                   <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card px-3 py-2.5 text-center">
                     <Zap className="w-4 h-4 text-orange-400 mx-auto mb-1" />
                     <p className="text-[14px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{stats?.globalStreak ?? 0}d</p>
-                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Streak</p>
+                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.streak")}</p>
                     {(stats?.perfectStreak ?? 0) > 0 && (
-                      <p className="text-[10px] text-amber-400/70 font-medium mt-0.5">{stats?.perfectStreak}d perfeitos</p>
+                      <p className="text-[10px] text-amber-400/70 font-medium mt-0.5">{t("month.perfectDaysShort", { count: stats?.perfectStreak ?? 0 })}</p>
                     )}
                   </div>
                   <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card px-3 py-2.5 text-center">
                     <Activity className="w-4 h-4 text-primary-400 mx-auto mb-1" />
                     <p className="text-[14px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{statsInfo.avgPct}%</p>
-                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Média</p>
+                    <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.average")}</p>
                     {prevMonthComparison && prevMonthComparison.delta !== 0 && (
                       <span className={cn(
                         "text-[10px] font-bold inline-block mt-0.5 px-1.5 py-0.5 rounded-full",
                         prevMonthComparison.delta > 0 ? "bg-green-500/15 text-green-400" : "bg-red-500/15 text-red-400"
                       )}>
-                        {prevMonthComparison.delta > 0 ? "+" : ""}{prevMonthComparison.delta}% vs {prevMonthComparison.prevMonthName}
+                        {t("month.deltaVsMonth", { delta: `${prevMonthComparison.delta > 0 ? "+" : ""}${prevMonthComparison.delta}`, month: prevMonthComparison.prevMonthName })}
                       </span>
                     )}
                   </div>
@@ -881,25 +898,27 @@ export default function MonthPage() {
               {/* ── Chart + Progress ── */}
               <Card className="border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card overflow-hidden">
                 <div className="flex items-center justify-between px-4 pt-3 pb-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-[#8A8F98]">Performance</p>
-                  <p className="text-[11px] text-zinc-500 dark:text-[#8A8F98] tabular-nums">Dia {daysElapsed} de {daysInMonth}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-[#8A8F98]">{t("month.performance")}</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-[#8A8F98] tabular-nums">{t("month.dayOfMonth", { current: daysElapsed, total: daysInMonth })}</p>
                 </div>
                 <div className="px-2">
                   <PerformanceChart
                     completionsMap={completionsMap} habits={habits} daysInMonth={daysInMonth} daysElapsed={daysElapsed} year={year} month={month}
                     prevDailyCounts={prevDailyCounts}
                     todayDay={isCurrentMonth ? today.getDate() : undefined}
+                    todayLabel={t("month.today")}
+                    formatTooltip={(day, value, total, pct) => t("month.tooltipPoint", { day, value, total, pct })}
                   />
                 </div>
                 {prevDailyCounts && prevDailyCounts.length > 0 && (
                   <div className="px-4 pb-1 flex items-center gap-3 text-[9px] text-zinc-500 dark:text-[#475569]">
-                    <span className="flex items-center gap-1"><span className="w-4 h-0 border-t border-dashed border-[#94A3B8]" /> mês anterior</span>
+                    <span className="flex items-center gap-1"><span className="w-4 h-0 border-t border-dashed border-[#94A3B8]" /> {t("month.previousMonth")}</span>
                   </div>
                 )}
                 {/* Monthly Progress */}
                 <div className="px-4 py-3">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-semibold text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider">Progresso do Mês</span>
+                    <span className="text-[11px] font-semibold text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider">{t("month.monthProgress")}</span>
                     <span className={cn(
                       "text-[12px] font-bold tabular-nums",
                       monthlyProgress.pct >= 100 ? "text-green-400" : monthlyProgress.pct >= 60 ? "text-primary-400" : "text-zinc-500 dark:text-[#8A8F98]"
@@ -922,17 +941,17 @@ export default function MonthPage() {
                       <div
                         className="absolute top-0 h-[6px] w-[2px] bg-amber-400/60 rounded-full"
                         style={{ left: `${Math.min(projection.projectedPct, 100)}%` }}
-                        title={`Projeção: ${projection.projectedPct}%`}
+                        title={t("month.projectionTooltip", { pct: projection.projectedPct })}
                       />
                     )}
                   </div>
                   {projection && (
                     <div className="flex items-center justify-between mt-1">
                       <span className="text-[9px] text-zinc-500 dark:text-[#8A8F98]">
-                        Projeção: {Math.min(projection.projectedPct, 999)}% até dia {daysInMonth}
+                        {t("month.projection", { pct: Math.min(projection.projectedPct, 999), day: daysInMonth })}
                       </span>
                       {projection.projectedPct >= 100 && (
-                        <span className="text-[9px] font-bold text-green-400">Meta atingível!</span>
+                        <span className="text-[9px] font-bold text-green-400">{t("month.goalAchievable")}</span>
                       )}
                     </div>
                   )}
@@ -944,7 +963,7 @@ export default function MonthPage() {
                       "flex-1 text-center py-1.5 rounded-lg",
                       WEEK_BG[wi] === "bg-transparent" ? "bg-zinc-100/50 dark:bg-surface-skeleton" : WEEK_BG[wi]
                     )}>
-                      <span className="text-[9px] font-bold text-zinc-400 dark:text-[#3A3E48] uppercase block">S{wi + 1}</span>
+                      <span className="text-[9px] font-bold text-zinc-400 dark:text-[#3A3E48] uppercase block">{t("month.weekShort", { number: wi + 1 })}</span>
                       {weeklySummary[wi] && weeklySummary[wi].possible > 0 ? (
                         <span className={cn(
                           "text-[12px] font-bold tabular-nums",
@@ -977,7 +996,7 @@ export default function MonthPage() {
                           {...dragHandleProps.listeners}
                           {...dragHandleProps.attributes}
                           className="touch-none cursor-grab active:cursor-grabbing p-2 text-zinc-600 hover:text-zinc-400 transition-colors flex-shrink-0"
-                          aria-label="Arrastar para reordenar"
+                          aria-label={t("month.dragAria")}
                         >
                           <GripVertical className="w-4 h-4" />
                         </button>
@@ -1019,7 +1038,7 @@ export default function MonthPage() {
                             const freq = habit.dailyFrequency ?? 1;
                             const isToday = isCurrentMonth && day === today.getDate();
                             const isFuture = isCurrentMonth && day > today.getDate();
-                            const dowLabel = DOW_SUN[new Date(year, month, day).getDay()];
+                            const dowLabel = dowLabels[new Date(year, month, day).getDay()];
                             return (
                               <div key={day} className="flex-1 flex flex-col items-center">
                                 <span className="text-[9px] font-bold text-zinc-300 dark:text-[#2A2D36] mb-0.5">{dowLabel}</span>
@@ -1071,15 +1090,15 @@ export default function MonthPage() {
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card text-[13px] font-semibold text-zinc-500 dark:text-[#8A8F98] hover:text-primary-400 transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                Gerenciar Hábitos
+                {t("month.manageHabits")}
               </button>
             </>
           ) : (
             <Card className="border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card overflow-hidden">
               <div className="p-10 text-center">
                 <Target className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
-                <p className="text-zinc-500 dark:text-[#8A8F98] mb-1 font-medium">Nenhum hábito ainda.</p>
-                <p className="text-zinc-600 text-sm">Adicione hábitos para começar a acompanhar!</p>
+                <p className="text-zinc-500 dark:text-[#8A8F98] mb-1 font-medium">{t("month.noHabitsTitle")}</p>
+                <p className="text-zinc-600 text-sm">{t("month.noHabitsSubtitle")}</p>
               </div>
               <div className="px-4 py-3 border-t border-zinc-200 dark:border-zinc-800/30">
                 <button
@@ -1087,7 +1106,7 @@ export default function MonthPage() {
                   className="flex items-center gap-2 text-[12px] font-semibold text-zinc-500 dark:text-[#8A8F98] hover:text-primary-400 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
-                  Gerenciar Hábitos
+                  {t("month.manageHabits")}
                 </button>
               </div>
             </Card>
@@ -1101,7 +1120,7 @@ export default function MonthPage() {
         {habits.length > 0 && (
           <div className="hidden lg:block space-y-3">
             <AiInsightCard
-              title="Insights do Mês"
+              title={t("month.aiInsightsTitle")}
               apiEndpoint={`/api/month/ai-insights?year=${year}&month=${month}`}
               accentColor="primary"
               icon={<Sparkles className="w-4 h-4" />}
@@ -1114,17 +1133,17 @@ export default function MonthPage() {
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card px-4 py-3 flex items-center gap-3">
               <div className="p-2 rounded-lg bg-amber-500/10"><Trophy className="w-5 h-5 text-amber-400" /></div>
               <div>
-                <p className="text-[16px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{stats?.bestStreak ?? 0} {(stats?.bestStreak ?? 0) === 1 ? "dia" : "dias"}</p>
-                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Recorde</p>
+                <p className="text-[16px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{t("month.daysCount", { count: stats?.bestStreak ?? 0 })}</p>
+                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.record")}</p>
               </div>
             </div>
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800/60 bg-white dark:bg-surface-card px-4 py-3 flex items-center gap-3">
               <div className="p-2 rounded-lg bg-orange-500/10"><Zap className="w-5 h-5 text-orange-400" /></div>
               <div>
-                <p className="text-[16px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{stats?.globalStreak ?? 0} {(stats?.globalStreak ?? 0) === 1 ? "dia" : "dias"}</p>
-                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Streak atual</p>
+                <p className="text-[16px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{t("month.daysCount", { count: stats?.globalStreak ?? 0 })}</p>
+                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.streakCurrent")}</p>
                 {(stats?.perfectStreak ?? 0) > 0 && (
-                  <p className="text-[9px] text-amber-400/70 font-medium mt-0.5">{stats?.perfectStreak}d perfeitos</p>
+                  <p className="text-[9px] text-amber-400/70 font-medium mt-0.5">{t("month.perfectDaysShort", { count: stats?.perfectStreak ?? 0 })}</p>
                 )}
               </div>
             </div>
@@ -1132,13 +1151,13 @@ export default function MonthPage() {
               <div className="p-2 rounded-lg bg-primary-500/10"><Activity className="w-5 h-5 text-primary-400" /></div>
               <div>
                 <p className="text-[16px] font-bold text-zinc-800 dark:text-[#EDEDED] tabular-nums">{statsInfo.avgPct}%</p>
-                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">Média diária ({statsInfo.avg}/{habits.length})</p>
+                <p className="text-[10px] text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider font-semibold">{t("month.dailyAverage", { avg: statsInfo.avg, total: habits.length })}</p>
                 {prevMonthComparison && prevMonthComparison.delta !== 0 && (
                   <span className={cn(
                     "text-[8px] font-bold inline-block mt-0.5 px-1.5 py-0.5 rounded-full",
                     prevMonthComparison.delta > 0 ? "bg-green-500/15 text-green-400" : "bg-red-500/15 text-red-400"
                   )}>
-                    {prevMonthComparison.delta > 0 ? "+" : ""}{prevMonthComparison.delta}% vs {prevMonthComparison.prevMonthName}
+                    {t("month.deltaVsMonth", { delta: `${prevMonthComparison.delta > 0 ? "+" : ""}${prevMonthComparison.delta}`, month: prevMonthComparison.prevMonthName })}
                   </span>
                 )}
               </div>
@@ -1154,14 +1173,14 @@ export default function MonthPage() {
                 {/* ── CHART ── */}
                 <div className="flex items-center justify-between px-4 pt-3 pb-1">
                   <div className="flex items-center gap-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-[#8A8F98]">Performance</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 dark:text-[#8A8F98]">{t("month.performance")}</p>
                     {prevDailyCounts && prevDailyCounts.length > 0 && (
                       <span className="flex items-center gap-1.5 text-[9px] text-zinc-500 dark:text-[#475569]">
-                        <span className="w-5 h-0 border-t border-dashed border-[#94A3B8]" /> mês anterior
+                        <span className="w-5 h-0 border-t border-dashed border-[#94A3B8]" /> {t("month.previousMonth")}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-[#8A8F98] tabular-nums">Dia {daysElapsed} de {daysInMonth}</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-[#8A8F98] tabular-nums">{t("month.dayOfMonth", { current: daysElapsed, total: daysInMonth })}</p>
                 </div>
                 <div className="flex">
                   <div className="w-[160px] flex-shrink-0" />
@@ -1170,6 +1189,8 @@ export default function MonthPage() {
                       completionsMap={completionsMap} habits={habits} daysInMonth={daysInMonth} daysElapsed={daysElapsed} year={year} month={month}
                       prevDailyCounts={prevDailyCounts}
                       todayDay={isCurrentMonth ? today.getDate() : undefined}
+                      todayLabel={t("month.today")}
+                      formatTooltip={(day, value, total, pct) => t("month.tooltipPoint", { day, value, total, pct })}
                     />
                   </div>
                   <div className="w-[56px] flex-shrink-0" />
@@ -1177,7 +1198,7 @@ export default function MonthPage() {
                 {/* ── MONTHLY PROGRESS BAR ── */}
                 <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800/30">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-semibold text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider">Progresso do Mês</span>
+                    <span className="text-[11px] font-semibold text-zinc-500 dark:text-[#8A8F98] uppercase tracking-wider">{t("month.monthProgress")}</span>
                     <span className={cn(
                       "text-[12px] font-bold tabular-nums",
                       monthlyProgress.pct >= 100 ? "text-green-400" : monthlyProgress.pct >= 60 ? "text-primary-400" : "text-zinc-500 dark:text-[#8A8F98]"
@@ -1200,17 +1221,17 @@ export default function MonthPage() {
                       <div
                         className="absolute top-0 h-[6px] w-[2px] bg-amber-400/60 rounded-full"
                         style={{ left: `${Math.min(projection.projectedPct, 100)}%` }}
-                        title={`Projeção: ${projection.projectedPct}%`}
+                        title={t("month.projectionTooltip", { pct: projection.projectedPct })}
                       />
                     )}
                   </div>
                   {projection && (
                     <div className="flex items-center justify-between mt-1">
                       <span className="text-[9px] text-zinc-500 dark:text-[#8A8F98]">
-                        Projeção: {Math.min(projection.projectedPct, 999)}% até dia {daysInMonth}
+                        {t("month.projection", { pct: Math.min(projection.projectedPct, 999), day: daysInMonth })}
                       </span>
                       {projection.projectedPct >= 100 && (
-                        <span className="text-[9px] font-bold text-green-400">Meta atingível!</span>
+                        <span className="text-[9px] font-bold text-green-400">{t("month.goalAchievable")}</span>
                       )}
                     </div>
                   )}
@@ -1227,7 +1248,7 @@ export default function MonthPage() {
                         style={{ flex: week.length }}
                       >
                         <span className="text-[9px] font-bold text-zinc-400 dark:text-[#3A3E48] uppercase tracking-wider">
-                          S{wi + 1}
+                          {t("month.weekShort", { number: wi + 1 })}
                         </span>
                       </div>
                     ))}
@@ -1238,7 +1259,7 @@ export default function MonthPage() {
                 {/* ── ROW 2: DOW + Day numbers ── */}
                 <div className="flex border-b border-zinc-200 dark:border-zinc-800/40">
                   <div className="w-[160px] flex-shrink-0 px-3 flex items-center">
-                    <span className="text-[9px] font-semibold text-zinc-400 dark:text-[#3A3E48] uppercase">Hábito</span>
+                    <span className="text-[9px] font-semibold text-zinc-400 dark:text-[#3A3E48] uppercase">{t("month.habitColumn")}</span>
                   </div>
                   <div className="flex-1 flex">
                     {weeks.map((week, wi) => (
@@ -1249,7 +1270,7 @@ export default function MonthPage() {
                       >
                         {week.map((day) => (
                           <div key={day} className="flex-1 flex flex-col items-center gap-[1px]">
-                            <span className="text-[7px] font-bold text-zinc-300 dark:text-[#2A2D36] leading-none">{DOW_SUN[new Date(year, month, day).getDay()]}</span>
+                            <span className="text-[7px] font-bold text-zinc-300 dark:text-[#2A2D36] leading-none">{dowLabels[new Date(year, month, day).getDay()]}</span>
                             <span
                               className={cn(
                                 "text-[8px] tabular-nums font-semibold",
@@ -1287,7 +1308,7 @@ export default function MonthPage() {
                           {...dragHandleProps.listeners}
                           {...dragHandleProps.attributes}
                           className="touch-none cursor-grab active:cursor-grabbing text-zinc-600 hover:text-zinc-400 transition-colors flex-shrink-0"
-                          aria-label="Arrastar para reordenar"
+                          aria-label={t("month.dragAria")}
                         >
                           <GripVertical className="w-3 h-3" />
                         </button>
@@ -1318,7 +1339,7 @@ export default function MonthPage() {
                                   <button
                                     onClick={() => !isFuture && handleToggle(habit.id, day)}
                                     disabled={isFuture}
-                                    title={freq > 1 ? `Dia ${day} (${dayCount}/${freq})` : `Dia ${day}`}
+                                    title={freq > 1 ? t("month.tooltipDayFreq", { day, count: dayCount, freq }) : t("month.tooltipDay", { day })}
                                     className={cn(
                                       "w-[18px] h-[18px] rounded-full flex items-center justify-center transition-all duration-200",
                                       done && !isToday && "bg-gradient-to-br from-primary-400 to-primary-600 ring-[1px] ring-primary-400/30 shadow-[0_0_6px_var(--neon-glow-soft)]",
@@ -1371,7 +1392,7 @@ export default function MonthPage() {
                 {/* ── WEEKLY SUMMARY ── */}
                 <div className="flex items-center border-t border-zinc-200 dark:border-zinc-800/40">
                   <div className="w-[160px] flex-shrink-0 px-3 py-2.5">
-                    <span className="text-[9px] font-bold text-zinc-400 dark:text-[#3A3E48] uppercase tracking-wider">Resumo</span>
+                    <span className="text-[9px] font-bold text-zinc-400 dark:text-[#3A3E48] uppercase tracking-wider">{t("month.summary")}</span>
                   </div>
                   <div className="flex-1 flex">
                     {weeks.map((week, wi) => (
@@ -1400,8 +1421,8 @@ export default function MonthPage() {
           ) : (
             <div className="p-10 text-center">
               <Target className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
-              <p className="text-zinc-500 dark:text-[#8A8F98] mb-1 font-medium">Nenhum hábito ainda.</p>
-              <p className="text-zinc-600 text-sm">Adicione hábitos para começar a acompanhar!</p>
+              <p className="text-zinc-500 dark:text-[#8A8F98] mb-1 font-medium">{t("month.noHabitsTitle")}</p>
+              <p className="text-zinc-600 text-sm">{t("month.noHabitsSubtitle")}</p>
             </div>
           )}
 
@@ -1412,7 +1433,7 @@ export default function MonthPage() {
               className="flex items-center gap-2 text-[12px] font-semibold text-zinc-500 dark:text-[#8A8F98] hover:text-primary-400 transition-colors"
             >
               <Plus className="w-4 h-4" />
-              Gerenciar Hábitos
+              {t("month.manageHabits")}
             </button>
           </div>
         </Card>

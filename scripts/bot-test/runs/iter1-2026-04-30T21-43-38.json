@@ -1,0 +1,1132 @@
+{
+  "startedAt": "2026-04-30T21:39:39.910Z",
+  "endedAt": "2026-04-30T21:43:38.242Z",
+  "totalCases": 155,
+  "passStrict": 123,
+  "passLoose": 137,
+  "byCategory": {
+    "expense-basic": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "expense-mais": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "income-basic": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "expense-custom-cat": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "recurring": {
+      "total": 10,
+      "passStrict": 0,
+      "passLoose": 8
+    },
+    "balance": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "delete-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "edit-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "query-finance": {
+      "total": 10,
+      "passStrict": 6,
+      "passLoose": 7
+    },
+    "expense-registra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-combustivel": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-date": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "expense-cat-hint": {
+      "total": 15,
+      "passStrict": 10,
+      "passLoose": 11
+    },
+    "recurring-extra": {
+      "total": 10,
+      "passStrict": 5,
+      "passLoose": 8
+    },
+    "query-finance-extra": {
+      "total": 10,
+      "passStrict": 5,
+      "passLoose": 6
+    },
+    "balance-extra": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-not-delete": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    }
+  },
+  "byIntent": {
+    "expense": {
+      "expected": 72,
+      "matched": 67
+    },
+    "chat": {
+      "expected": 13,
+      "matched": 8
+    },
+    "income": {
+      "expected": 18,
+      "matched": 17
+    },
+    "recurring_transaction": {
+      "expected": 16,
+      "matched": 16
+    },
+    "adjust_balance": {
+      "expected": 9,
+      "matched": 9
+    },
+    "delete_transaction": {
+      "expected": 5,
+      "matched": 5
+    },
+    "edit_transaction": {
+      "expected": 5,
+      "matched": 5
+    },
+    "query_finance": {
+      "expected": 16,
+      "matched": 9
+    },
+    "task": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "mais-10",
+      "category": "expense-mais",
+      "input": "mais 100 reais",
+      "expected": [
+        {
+          "type": "chat"
+        }
+      ],
+      "actual": [
+        {
+          "type": "expense",
+          "amount": 100,
+          "note": null,
+          "date": null,
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [expense]"
+      ],
+      "latencyMs": 11953,
+      "promptTokens": 13600,
+      "completionTokens": 39
+    },
+    {
+      "caseId": "inc-10",
+      "category": "income-basic",
+      "input": "pix de 250 da Maria",
+      "expected": [
+        {
+          "type": "income",
+          "must": {
+            "amount": 250
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "delete_transaction",
+          "transactionNote": "pix de 250 da Maria",
+          "transactionAmount": 250
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [income], recebido [delete_transaction]"
+      ],
+      "latencyMs": 20850,
+      "promptTokens": 13602,
+      "completionTokens": 34
+    },
+    {
+      "caseId": "rec-01",
+      "category": "recurring",
+      "input": "todo dia 10 conto de telefone TIM 50 reais",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 50,
+            "dayOfMonth": 10,
+            "frequency": "monthly"
+          },
+          "shouldHave": [
+            "note"
+          ]
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 50,
+          "note": "telefone TIM",
+          "dayOfMonth": 10,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 16360,
+      "promptTokens": 13607,
+      "completionTokens": 59
+    },
+    {
+      "caseId": "rec-02",
+      "category": "recurring",
+      "input": "registra recorrência mensal de 1500 de aluguel todo dia 5",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 1500,
+            "dayOfMonth": 5,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 1500,
+          "note": "aluguel",
+          "dayOfMonth": 5,
+          "frequency": "monthly",
+          "categoryHint": "Moradia"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 16410,
+      "promptTokens": 13611,
+      "completionTokens": 61
+    },
+    {
+      "caseId": "rec-03",
+      "category": "recurring",
+      "input": "todo mês recebo 5000 de salário no dia 5",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "income",
+            "amount": 5000,
+            "dayOfMonth": 5,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "income",
+          "amount": 5000,
+          "note": "salário",
+          "dayOfMonth": 5,
+          "frequency": "monthly",
+          "categoryHint": "Salários"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"income\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 16213,
+      "promptTokens": 13609,
+      "completionTokens": 60
+    },
+    {
+      "caseId": "rec-04",
+      "category": "recurring",
+      "input": "assinatura netflix 39,90 todo dia 12",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 39.9,
+            "dayOfMonth": 12,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 39.9,
+          "note": "netflix",
+          "dayOfMonth": 12,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 16157,
+      "promptTokens": 13607,
+      "completionTokens": 61
+    },
+    {
+      "caseId": "rec-05",
+      "category": "recurring",
+      "input": "academia mensal 159 reais dia 2",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 159,
+            "dayOfMonth": 2,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 159,
+          "note": "academia mensal",
+          "dayOfMonth": 2,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 41054,
+      "promptTokens": 13605,
+      "completionTokens": 60
+    },
+    {
+      "caseId": "rec-06",
+      "category": "recurring",
+      "input": "internet 109 todo dia 10",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 109,
+            "dayOfMonth": 10,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 109,
+          "note": "Internet Nio Fibra",
+          "dayOfMonth": 10,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 16606,
+      "promptTokens": 13603,
+      "completionTokens": 62
+    },
+    {
+      "caseId": "rec-07",
+      "category": "recurring",
+      "input": "quais meus gastos recorrentes desse mês?",
+      "expected": [
+        {
+          "type": "chat",
+          "responseMatches": {}
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "expense_total",
+          "category": null,
+          "period": "month"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [query_finance]"
+      ],
+      "latencyMs": 16280,
+      "promptTokens": 13605,
+      "completionTokens": 35
+    },
+    {
+      "caseId": "rec-08",
+      "category": "recurring",
+      "input": "cancela a recorrência da TIM",
+      "expected": [
+        {
+          "type": "chat"
+        }
+      ],
+      "actual": [
+        {
+          "type": "delete_transaction",
+          "transactionNote": "Celular Tim",
+          "transactionAmount": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [delete_transaction]"
+      ],
+      "latencyMs": 15621,
+      "promptTokens": 13604,
+      "completionTokens": 30
+    },
+    {
+      "caseId": "rec-09",
+      "category": "recurring",
+      "input": "criar despesa fixa de 100 todo dia 15",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 100,
+            "dayOfMonth": 15,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 100,
+          "note": null,
+          "dayOfMonth": 15,
+          "frequency": "daily",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\"",
+        "recurring_transaction.frequency: esperado \"monthly\", recebido \"daily\""
+      ],
+      "latencyMs": 12685,
+      "promptTokens": 13608,
+      "completionTokens": 57
+    },
+    {
+      "caseId": "rec-10",
+      "category": "recurring",
+      "input": "salário fixo todo dia 5 de 4500",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "income",
+            "amount": 4500,
+            "dayOfMonth": 5,
+            "frequency": "monthly"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "income",
+          "amount": 4500,
+          "note": "salário fixo",
+          "dayOfMonth": 5,
+          "frequency": "monthly",
+          "categoryHint": "Salários"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"income\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 12481,
+      "promptTokens": 13608,
+      "completionTokens": 62
+    },
+    {
+      "caseId": "q-04",
+      "category": "query-finance",
+      "input": "quanto gastei esse mês?",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "expense_total",
+            "period": "month"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Você gastou R$ 876,14 neste mês."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 1091,
+      "promptTokens": 13603,
+      "completionTokens": 31
+    },
+    {
+      "caseId": "q-06",
+      "category": "query-finance",
+      "input": "quanto recebi esse mês?",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "income_total",
+            "period": "month"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Você recebeu R$ 741,64 neste mês."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 626,
+      "promptTokens": 13602,
+      "completionTokens": 30
+    },
+    {
+      "caseId": "q-09",
+      "category": "query-finance",
+      "input": "total geral do mês",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "balance",
+            "period": "month"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "O saldo total acumulado é R$ -134,50."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 883,
+      "promptTokens": 13600,
+      "completionTokens": 32
+    },
+    {
+      "caseId": "q-10",
+      "category": "query-finance",
+      "input": "como tá meu orçamento?",
+      "expected": [
+        {
+          "type": "chat",
+          "responseMatches": {}
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Seu saldo total acumulado é de -134,50 reais. Este mês, você gastou 876,14 reais e recebeu 741,64 reais, ficando com um saldo do mês de -134,50 reais. Precisa de mais alguma informação?"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "chat.response não bate com regex /orçamento|budget/i: \"Seu saldo total acumulado é de -134,50 reais. Este mês, você gastou 876,14 reais e recebeu 741,64 re\""
+      ],
+      "latencyMs": 1080,
+      "promptTokens": 13601,
+      "completionTokens": 77
+    },
+    {
+      "caseId": "x-date-07",
+      "category": "expense-date",
+      "input": "paguei 80 da conta dia 25/04",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 80,
+            "date": "2026-04-25"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "delete_transaction",
+          "transactionNote": "conta",
+          "transactionAmount": 80
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [delete_transaction]"
+      ],
+      "latencyMs": 4529,
+      "promptTokens": 13608,
+      "completionTokens": 30
+    },
+    {
+      "caseId": "x-cat-03",
+      "category": "expense-cat-hint",
+      "input": "remédio 80 reais",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 80,
+            "categoryHint": "Saúde"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "habit",
+          "name": "Dutasterida + Sertralina + Suplementos",
+          "icon": "💊",
+          "monthlyGoal": 30,
+          "dailyFrequency": 1,
+          "category": "medicine",
+          "time": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [habit]"
+      ],
+      "latencyMs": 933,
+      "promptTokens": 13601,
+      "completionTokens": 63
+    },
+    {
+      "caseId": "x-cat-04",
+      "category": "expense-cat-hint",
+      "input": "100 reais com camiseta",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 100,
+            "categoryHint": "Compras"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "expense",
+          "amount": 100,
+          "note": "camiseta",
+          "date": null,
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "expense.categoryHint: esperado \"Compras\", recebido \"Outros\""
+      ],
+      "latencyMs": 767,
+      "promptTokens": 13600,
+      "completionTokens": 42
+    },
+    {
+      "caseId": "x-cat-06",
+      "category": "expense-cat-hint",
+      "input": "curso de inglês 200",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 200,
+            "categoryHint": "Educação"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "task",
+          "title": "curso de inglês",
+          "priority": "medium",
+          "date": null,
+          "time": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [task]"
+      ],
+      "latencyMs": 851,
+      "promptTokens": 13601,
+      "completionTokens": 38
+    },
+    {
+      "caseId": "x-cat-08",
+      "category": "expense-cat-hint",
+      "input": "padaria 12",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 12,
+            "categoryHint": "Alimentação"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "task",
+          "title": "padaria",
+          "priority": "medium",
+          "date": "2026-04-12",
+          "time": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [task]"
+      ],
+      "latencyMs": 813,
+      "promptTokens": 13600,
+      "completionTokens": 43
+    },
+    {
+      "caseId": "x-cat-15",
+      "category": "expense-cat-hint",
+      "input": "academia 99 reais",
+      "expected": [
+        {
+          "type": "expense",
+          "must": {
+            "amount": 99
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 99,
+          "note": "academia",
+          "dayOfMonth": 2,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [expense], recebido [recurring_transaction]"
+      ],
+      "latencyMs": 1103,
+      "promptTokens": 13601,
+      "completionTokens": 70
+    },
+    {
+      "caseId": "x-rec-02",
+      "category": "recurring-extra",
+      "input": "todo dia 15 e dia 30 recebo 1500",
+      "expected": [
+        {
+          "type": "chat",
+          "responseMatches": {}
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "income",
+          "amount": 1500,
+          "note": null,
+          "dayOfMonth": 15,
+          "frequency": "monthly",
+          "categoryHint": null
+        },
+        {
+          "type": "recurring_transaction",
+          "txType": "income",
+          "amount": 1500,
+          "note": null,
+          "dayOfMonth": 30,
+          "frequency": "monthly",
+          "categoryHint": null
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [recurring_transaction, recurring_transaction]"
+      ],
+      "latencyMs": 1104,
+      "promptTokens": 13609,
+      "completionTokens": 103
+    },
+    {
+      "caseId": "x-rec-03",
+      "category": "recurring-extra",
+      "input": "quinzenal 800 reais salário",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "frequency": "biweekly",
+            "type": "income",
+            "amount": 800
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "income",
+          "amount": 800,
+          "note": "salário",
+          "dayOfMonth": null,
+          "frequency": "biweekly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"income\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 822,
+      "promptTokens": 13603,
+      "completionTokens": 59
+    },
+    {
+      "caseId": "x-rec-04",
+      "category": "recurring-extra",
+      "input": "anuidade do cartão 600 todo dia 10 de janeiro",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "frequency": "yearly",
+            "amount": 600
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 600,
+          "note": "anuidade do cartão",
+          "dayOfMonth": 10,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.frequency: esperado \"yearly\", recebido \"monthly\""
+      ],
+      "latencyMs": 837,
+      "promptTokens": 13608,
+      "completionTokens": 61
+    },
+    {
+      "caseId": "x-rec-08",
+      "category": "recurring-extra",
+      "input": "lista todos os recorrentes",
+      "expected": [
+        {
+          "type": "chat"
+        }
+      ],
+      "actual": [
+        {
+          "type": "list_today",
+          "filter": "all",
+          "date": "today"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [chat], recebido [list_today]"
+      ],
+      "latencyMs": 739,
+      "promptTokens": 13601,
+      "completionTokens": 35
+    },
+    {
+      "caseId": "x-rec-09",
+      "category": "recurring-extra",
+      "input": "cria recorrência expense 50 dia 20",
+      "expected": [
+        {
+          "type": "recurring_transaction",
+          "must": {
+            "type": "expense",
+            "amount": 50,
+            "dayOfMonth": 20
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "recurring_transaction",
+          "txType": "expense",
+          "amount": 50,
+          "note": null,
+          "dayOfMonth": 20,
+          "frequency": "monthly",
+          "categoryHint": "Outros"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "recurring_transaction.type: esperado \"expense\", recebido \"recurring_transaction\""
+      ],
+      "latencyMs": 988,
+      "promptTokens": 13606,
+      "completionTokens": 68
+    },
+    {
+      "caseId": "x-q-02",
+      "category": "query-finance-extra",
+      "input": "quanto torrei em alimentação esta semana",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "expense_total",
+            "period": "this_week"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "expense_total",
+          "category": "Alimentação",
+          "period": "last_7_days"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": true,
+      "failures": [
+        "query_finance.period: esperado \"this_week\", recebido \"last_7_days\""
+      ],
+      "latencyMs": 762,
+      "promptTokens": 13603,
+      "completionTokens": 41
+    },
+    {
+      "caseId": "x-q-04",
+      "category": "query-finance-extra",
+      "input": "qual minha renda total esse mês",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "income_total",
+            "period": "month"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Sua renda total neste mês foi de R$ 741,64."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 1533,
+      "promptTokens": 13602,
+      "completionTokens": 33
+    },
+    {
+      "caseId": "x-q-05",
+      "category": "query-finance-extra",
+      "input": "saldo do mês",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "metric": "balance",
+            "period": "month"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Seu saldo do mês atual é R$ -134,50."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 615,
+      "promptTokens": 13599,
+      "completionTokens": 32
+    },
+    {
+      "caseId": "x-q-07",
+      "category": "query-finance-extra",
+      "input": "média de gastos por dia",
+      "expected": [
+        {
+          "type": "query_finance"
+        }
+      ],
+      "actual": [
+        {
+          "type": "query_finance",
+          "metric": "expense_total",
+          "category": null,
+          "period": "last_7_days"
+        },
+        {
+          "type": "chat",
+          "response": "Nos últimos 7 dias, sua média diária de gastos foi aproximadamente R$ 125,17."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat, query_finance]"
+      ],
+      "latencyMs": 1493,
+      "promptTokens": 13602,
+      "completionTokens": 82
+    },
+    {
+      "caseId": "x-q-08",
+      "category": "query-finance-extra",
+      "input": "transações de hoje",
+      "expected": [
+        {
+          "type": "query_finance",
+          "must": {
+            "period": "today"
+          }
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Hoje você gastou R$ 134,50 em despesas."
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido [chat]"
+      ],
+      "latencyMs": 829,
+      "promptTokens": 13600,
+      "completionTokens": 32
+    }
+  ],
+  "totalCostCents": 21.363060000000008,
+  "p50Ms": 1416,
+  "p95Ms": 20850
+}

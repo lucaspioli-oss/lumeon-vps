@@ -1,0 +1,311 @@
+{
+  "home": {
+    "title": "Sua Comunidade",
+    "subtitle": "O que tá rolando nas comunidades que você participa.",
+    "explore": "Explorar",
+    "create": "Criar"
+  },
+  "explore": {
+    "title": "Explorar",
+    "subtitle": "Descubra comunidades por tema, oficiais ou criadas por pessoas.",
+    "propose": "Propor subcomunidade",
+    "trendingThisWeek": "Em alta esta semana",
+    "noResults": "Nenhuma comunidade encontrada com esses filtros.",
+    "officialCommunities": "Comunidades oficiais",
+    "userCreatedCommunities": "Criadas pela comunidade",
+    "official": "Oficial",
+    "member": "Membro",
+    "join": "Entrar"
+  },
+  "filters": {
+    "searchPlaceholder": "Buscar comunidades...",
+    "clearSearch": "Limpar busca",
+    "allThemes": "Todos os temas",
+    "official": "✨ Oficiais",
+    "userCreated": "👥 Criadas por usuários",
+    "modules": {
+      "treino": "Físico",
+      "financeiro": "Dinheiro",
+      "habitos": "Disciplina",
+      "refeicao": "Saúde",
+      "ferramentas": "Produtividade"
+    }
+  },
+  "sidebar": {
+    "home": "Home da Comunidade",
+    "explore": "Explorar comunidades",
+    "propose": "Propor subcomunidade"
+  },
+  "card": {
+    "members": "membros",
+    "posts": "posts"
+  },
+  "feed": {
+    "tabHot": "Em alta",
+    "tabTrending": "Trending 48h",
+    "tabRecent": "Recentes",
+    "fallbackTitle": "Você ainda não participa de nenhuma comunidade.",
+    "fallbackBody": "Estamos te mostrando posts das comunidades oficiais. Entre em uma pra personalizar seu feed.",
+    "loadMore": "Carregar mais",
+    "reachedEnd": "· Você chegou no fim ·",
+    "emptyTitle": "Sem posts ainda",
+    "emptyBody": "Quando alguém postar nas comunidades que você participa, vai aparecer aqui.",
+    "onboardingTitle": "Comece sua jornada",
+    "onboardingBody": "Você ainda não participa de nenhuma comunidade. Explore os temas, entra nas que combinam com você, e teu feed começa a ganhar vida.",
+    "onboardingCta": "Explorar comunidades"
+  },
+  "trending": {
+    "topThisWeek": "Em alta esta semana",
+    "topContributors": "Top contribuidores",
+    "growing": "Em crescimento",
+    "membersCount": "{count, plural, one {# membro} other {# membros}}",
+    "newThisWeek": "+{count} essa semana",
+    "points": "{count} pts"
+  },
+  "whatsappBanner": {
+    "label": "Grupo no WhatsApp",
+    "title": "Entra no grupo da Lumeon",
+    "subtitle": "Avisos, prévias e papo direto com o time.",
+    "join": "Entrar"
+  },
+  "announcement": {
+    "dismiss": "Não aparecer mais",
+    "newFeature": "Nova feature",
+    "title": "🌐 A Comunidade chegou!",
+    "body": "Encontre sua Comunidade: Físico, Dinheiro, Disciplina, Saúde, Produtividade, Aprendizado, Mente, Empreendedorismo. Compartilhe, ajude outros usuários e suba ranks exclusivos.",
+    "ctaCommunities": "Conhecer as Comunidades",
+    "ctaWhatsapp": "Grupo no WhatsApp",
+    "dismissHint": "Toque no × pra não aparecer mais."
+  },
+  "banned": {
+    "title": "Acesso bloqueado",
+    "body": "Você foi banido das comunidades. Se acredita que isto é um engano, entre em contato com o suporte."
+  },
+  "header": {
+    "official": "Oficial",
+    "member": "Membro",
+    "members": "membros",
+    "posts": "posts",
+    "banned": "Banido",
+    "leave": "Sair",
+    "join": "Participar",
+    "tabs": {
+      "feed": "Feed",
+      "trending": "Em alta",
+      "ranking": "Ranking",
+      "about": "Sobre"
+    }
+  },
+  "detail": {
+    "topMembers": "Top membros",
+    "seeAll": "Ver tudo →",
+    "subcommunities": "Subcomunidades",
+    "anonymous": "Anônimo",
+    "memberFallback": "membro"
+  },
+  "communityFeed": {
+    "composerPlaceholder": "Compartilhe algo com {name}...",
+    "cancel": "Cancelar",
+    "post": "Postar",
+    "joinPromptTitle": "Participe da conversa",
+    "joinPromptBody": "Entre na comunidade pra postar, comentar e ganhar reputação.",
+    "emptyTitle": "Ainda sem posts",
+    "emptyBodyCanPost": "Seja o primeiro a postar.",
+    "emptyBodyReadOnly": "Quando alguém postar, vai aparecer aqui.",
+    "loadMore": "Carregar mais",
+    "postError": "Erro ao postar"
+  },
+  "postCard": {
+    "pinned": "Fixado",
+    "anonymous": "Anônimo",
+    "moreOptions": "Mais opções",
+    "seeAllComments": "Ver todos os {count} comentários"
+  },
+  "composer": {
+    "title": "Nova postagem",
+    "close": "Fechar",
+    "needCommunity": "Você precisa entrar em uma comunidade antes de postar.",
+    "explore": "Explorar",
+    "postingIn": "Postando em ·",
+    "cancel": "Cancelar",
+    "post": "Postar",
+    "postError": "Erro ao postar",
+    "placeholders": [
+      "O que tá rolando na sua jornada?",
+      "Conta sua vitória do dia...",
+      "Tá com dúvida? Pergunta pra galera.",
+      "Compartilhe seu progresso.",
+      "Bata um papo com sua comunidade.",
+      "O que você aprendeu hoje?"
+    ]
+  },
+  "floatingButton": {
+    "label": "Criar postagem"
+  },
+  "chat": {
+    "online": "online",
+    "communityChat": "Chat da comunidade",
+    "loadOlder": "Ver mensagens anteriores",
+    "loading": "Carregando...",
+    "emptyTitle": "Nenhuma mensagem ainda.",
+    "emptyCanPost": "Manda a primeira! 👋",
+    "emptyReadOnly": "Entre na comunidade para conversar.",
+    "newMessages": "{count, plural, one {# nova} other {# novas}}",
+    "typingOne": "{name} está digitando...",
+    "typingMany": "{count} pessoas digitando...",
+    "inputPlaceholder": "Mensagem... use @ para mencionar",
+    "send": "Enviar",
+    "sendError": "Erro ao enviar",
+    "joinToChat": "Entre na comunidade para participar do chat.",
+    "anonymous": "Anônimo",
+    "memberFallback": "membro"
+  },
+  "chatMobileCard": {
+    "live": "Chat ao vivo",
+    "subtitle": "Converse com a comunidade em tempo real"
+  },
+  "comments": {
+    "composerPlaceholder": "Adicione um comentário... use @ para mencionar",
+    "replyPlaceholder": "Escreva uma resposta... use @ para mencionar",
+    "inlineReplyPlaceholder": "Responder... use @ para mencionar",
+    "shortComposerPlaceholder": "Comentar... use @ para mencionar",
+    "cancel": "Cancelar",
+    "comment": "Comentar",
+    "reply": "Responder",
+    "loadingHeader": "Carregando comentários...",
+    "countHeader": "{count, plural, one {# comentário} other {# comentários}}",
+    "emptyCanPost": "Nenhum comentário ainda. Seja o primeiro.",
+    "empty": "Nenhum comentário ainda.",
+    "loading": "Carregando...",
+    "hideReplies": "Ocultar respostas",
+    "showReplies": "{count, plural, one {Ver # resposta} other {Ver # respostas}}",
+    "loadMoreReplies": "Ver mais respostas",
+    "loadMoreComments": "Ver mais comentários",
+    "commentError": "Erro ao comentar",
+    "replyError": "Erro ao responder",
+    "anonymous": "Anônimo",
+    "sendComment": "Enviar comentário",
+    "sendReply": "Enviar resposta"
+  },
+  "endorse": {
+    "endorse": "Endossar",
+    "endorsed": "Endossado",
+    "alreadyEndorsed": "Você já endossou",
+    "modalTitle": "Endossar {name}",
+    "modalBody": "Endossos valem +10 pontos de reputação. Você pode endossar cada pessoa só uma vez por comunidade.",
+    "close": "Fechar",
+    "messagePlaceholder": "Mensagem (opcional). Ex: 'Ajudou muito com dicas de bulking!'",
+    "cancel": "Cancelar",
+    "error": "Erro ao endossar"
+  },
+  "propose": {
+    "back": "Voltar para Explorar",
+    "title": "Propor uma subcomunidade",
+    "subtitle": "Sua proposta passa por aprovação manual antes de ficar pública. Capricha na descrição — quanto mais clara, mais rápido aprovamos.",
+    "nameLabel": "Nome da Comunidade",
+    "namePlaceholder": "Ex: Bulking 2026, FIRE Brasil, Devs Freelas",
+    "emojiLabel": "Emoji",
+    "emojiOptional": "(opcional)",
+    "emojiPlaceholder": "🚀",
+    "themeLabel": "Tema (Comunidade oficial pai)",
+    "themeHint": "Sua subcomunidade será listada dentro da comunidade oficial correspondente.",
+    "descriptionLabel": "Descrição",
+    "descriptionPlaceholder": "Sobre o que é essa comunidade? Quem deveria entrar? O que será discutido?",
+    "descriptionCounter": "{count}/500 (mín. 20)",
+    "submitting": "Enviando...",
+    "submit": "Enviar proposta",
+    "footer": "Sua proposta será revisada manualmente. Você será notificado quando aprovada.",
+    "successTitle": "Proposta enviada!",
+    "successDefault": "Proposta enviada! Aguarde aprovação do admin.",
+    "errorNameShort": "Nome muito curto (mínimo 3 caracteres)",
+    "errorDescriptionShort": "Descrição muito curta (mínimo 20 caracteres)",
+    "errorSubmit": "Erro ao enviar proposta",
+    "errorNetwork": "Erro de rede. Tente novamente.",
+    "modules": {
+      "treino": "🏋️ Físico",
+      "financeiro": "💰 Dinheiro",
+      "habitos": "🧠 Disciplina",
+      "refeicao": "🥗 Saúde & Nutrição",
+      "ferramentas": "🎯 Produtividade",
+      "agenda": "📅 Agenda",
+      "quarto": "🏰 Quarto",
+      "custom": "🌐 Outro / Customizado"
+    }
+  },
+  "ranking": {
+    "title": "Ranking",
+    "subtitle": "Top {count} membros por reputação",
+    "emptyBody": "Ainda não há membros nesta comunidade.",
+    "you": "Você",
+    "anonymous": "Anônimo",
+    "points": "{count} pts",
+    "memberFallback": "membro"
+  },
+  "about": {
+    "title": "Sobre",
+    "subtitle": "Detalhes desta comunidade.",
+    "descriptionTitle": "Descrição",
+    "members": "Membros",
+    "posts": "Posts",
+    "ranksTitle": "Sistema de ranks",
+    "ranksBody": "Conforme você posta, recebe likes e endossos, você sobe de rank dentro desta comunidade. Cada rank tem seu próprio título personalizado:",
+    "rankInitial": "Inicial",
+    "rankPoints": "{points} pontos",
+    "rulesTitle": "Regras",
+    "rules": [
+      "Respeite todos os membros. Zero tolerância para ofensa.",
+      "Compartilhe progressos, dúvidas e aprendizados relevantes ao tema.",
+      "Spam, autopromoção excessiva ou fora-de-tema podem resultar em ban.",
+      "Endosse quem te ajudou. Reputação se constrói por contribuição genuína."
+    ],
+    "infoTitle": "Informações",
+    "typeLabel": "Tipo",
+    "typeOfficial": "✨ Oficial",
+    "typeUserCreated": "👥 Criada por usuário",
+    "belongsTo": "Pertence a",
+    "createdOn": "Criada em",
+    "createdBy": "Por",
+    "teamFallback": "Equipe Lumeon"
+  },
+  "mentions": {
+    "noResults": "Nenhum usuário encontrado"
+  },
+  "detailClient": {
+    "bannedTitle": "Você foi banido desta comunidade",
+    "bannedBody": "Não pode entrar, postar nem comentar aqui.",
+    "joinTitle": "Entre na comunidade pra postar e curtir",
+    "joinBody": "Suba ranks ganhando likes da comunidade.",
+    "joining": "Entrando...",
+    "join": "Entrar na comunidade",
+    "composerPlaceholder": "Compartilhe algo com a comunidade...",
+    "leave": "Sair",
+    "leaveTitle": "Sair da comunidade",
+    "ownerCantLeave": "Owner não pode sair",
+    "posting": "Postando...",
+    "post": "Postar",
+    "emptyTitle": "Nenhum post ainda",
+    "emptyBodyMember": "Seja o primeiro a compartilhar algo!",
+    "emptyBodyReadOnly": "Entre na comunidade pra começar a conversa.",
+    "loadMore": "Carregar mais",
+    "loading": "Carregando...",
+    "pinned": "Fixado",
+    "pin": "Fixar no topo",
+    "unpin": "Desfixar",
+    "remove": "Remover",
+    "options": "Opções",
+    "confirmLeave": "Sair desta comunidade?",
+    "confirmDelete": "Remover este post? Essa ação não pode ser desfeita.",
+    "postError": "Erro ao postar",
+    "genericError": "Erro"
+  },
+  "relativeTime": {
+    "now": "agora",
+    "minutes": "{count}min",
+    "hours": "{count}h",
+    "days": "{count}d"
+  },
+  "userBadge": {
+    "anonymous": "Anônimo",
+    "avatarAlt": "avatar"
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Plus, Trophy, ArrowUpRight } from "lucide-react";
 import { GoalCard } from "./goal-card";
@@ -35,6 +36,8 @@ interface GoalsSectionProps {
   variant?: "preview" | "full";
   /** Filtra status. Padrão = active. "all" = active+completed misturados */
   status?: "active" | "all";
+  /** Mudança força refetch (parent sinaliza dados financeiros alterados). */
+  refreshKey?: number;
 }
 
 export function GoalsSection({
@@ -42,7 +45,9 @@ export function GoalsSection({
   limit = 3,
   variant = "preview",
   status = "active",
+  refreshKey,
 }: GoalsSectionProps) {
+  const t = useTranslations("finance");
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
@@ -66,7 +71,7 @@ export function GoalsSection({
 
   useEffect(() => {
     fetchGoals();
-  }, [fetchGoals]);
+  }, [fetchGoals, refreshKey]);
 
   const editingGoal = editingId ? goals.find((g) => g.id === editingId) : null;
   const contributingGoal = contributingId
@@ -74,7 +79,7 @@ export function GoalsSection({
     : null;
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Excluir esta meta? Os aportes registrados também serão removidos.")) return;
+    if (!confirm(t("goals.deleteConfirm"))) return;
     const res = await fetch(`/api/finance/goals/${id}`, { method: "DELETE" });
     if (res.ok) fetchGoals();
   };
@@ -91,11 +96,11 @@ export function GoalsSection({
             <Trophy size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100">Metas</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">{t("goals.title")}</h3>
             <p className="text-[11px] text-zinc-500">
               {goals.length === 0
-                ? "Nenhuma meta ativa"
-                : `${goals.length} meta${goals.length === 1 ? "" : "s"}`}
+                ? t("goals.noneActive")
+                : t("goals.count", { count: goals.length })}
             </p>
           </div>
         </div>
@@ -105,7 +110,7 @@ export function GoalsSection({
               href="/finance/metas"
               className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
             >
-              Ver todas <ArrowUpRight size={12} />
+              {t("goals.seeAll")} <ArrowUpRight size={12} />
             </Link>
           )}
           <button
@@ -115,7 +120,7 @@ export function GoalsSection({
             }}
             className="flex items-center gap-1 rounded-lg bg-cyan-500 px-2.5 py-1 text-[11px] font-medium text-zinc-950 transition hover:bg-cyan-400"
           >
-            <Plus size={12} /> Nova
+            <Plus size={12} /> {t("goals.new")}
           </button>
         </div>
       </div>
@@ -133,7 +138,7 @@ export function GoalsSection({
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-800/60 bg-zinc-900/20 py-8 text-center">
           <Trophy size={20} className="text-zinc-600" />
           <p className="text-sm text-zinc-400">
-            Defina uma meta — viagem, reserva, troca de carro — e acompanhe sua evolução.
+            {t("goals.emptyState")}
           </p>
           <button
             onClick={() => {
@@ -142,7 +147,7 @@ export function GoalsSection({
             }}
             className="mt-1 rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-cyan-400"
           >
-            Criar primeira meta
+            {t("goals.createFirst")}
           </button>
         </div>
       ) : (
@@ -199,16 +204,17 @@ export function GoalsSection({
         goalId={contributingId}
         goalTitle={contributingGoal?.title}
         onClose={() => setContributingId(null)}
+        onChanged={fetchGoals}
         onSaved={(result) => {
           fetchGoals();
           if (result.completed) {
-            setToast(`🏆 Meta concluída! +${result.xp} XP, +${result.coins} coins`);
+            setToast(t("goals.completedToast", { xp: result.xp, coins: result.coins }));
           } else if (result.milestonesReached.length > 0) {
             setToast(
-              `🎯 ${result.milestonesReached[0]}% atingido! +${result.xp} XP`,
+              t("goals.milestoneToast", { milestone: result.milestonesReached[0], xp: result.xp }),
             );
           } else {
-            setToast(`+${result.xp} XP, +${result.coins} coins`);
+            setToast(t("goals.xpCoinsToast", { xp: result.xp, coins: result.coins }));
           }
           setTimeout(() => setToast(null), 3500);
         }}

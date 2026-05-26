@@ -72,14 +72,18 @@ rsync -a --delete \
   --exclude=audit-results \
   $MAIN/ $STANDBY_DIR/
 
-# Sincroniza node_modules só se package.json mudou
+# Sincroniza node_modules só se package.json mudou desde o último sync.
+# Comparamos contra o hash que foi efetivamente sincronizado por último (sidecar),
+# NÃO contra $STANDBY_DIR/package.json — que acabou de ser sobrescrito pelo rsync acima
+# e por isso seria sempre igual ao do MAIN, mascarando alterações reais.
 MAIN_PKG_HASH=$(md5sum $MAIN/package.json | cut -d' ' -f1)
-STANDBY_PKG_HASH=$(md5sum $STANDBY_DIR/package.json 2>/dev/null | cut -d' ' -f1 || echo "none")
-if [ "$MAIN_PKG_HASH" != "$STANDBY_PKG_HASH" ] || [ ! -d "$STANDBY_DIR/node_modules" ]; then
-  echo "[build] package.json mudou — sincronizando node_modules..."
+LAST_SYNC_HASH=$(cat $STANDBY_DIR/.node_modules.hash 2>/dev/null || echo "none")
+if [ "$MAIN_PKG_HASH" != "$LAST_SYNC_HASH" ] || [ ! -d "$STANDBY_DIR/node_modules" ]; then
+  echo "[build] package.json mudou desde último sync — sincronizando node_modules..."
   rsync -a --delete $MAIN/node_modules/ $STANDBY_DIR/node_modules/
+  echo "$MAIN_PKG_HASH" > $STANDBY_DIR/.node_modules.hash
 else
-  echo "[build] node_modules sem alterações, pulando."
+  echo "[build] node_modules sem alterações desde último sync, pulando."
 fi
 
 # ── Salva chunks antigos ANTES do build (para restaurar depois) ──────────────

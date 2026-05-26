@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
     const groupId = searchParams.get("groupId"); // macro group id (e.g. "alimentacao")
     const period = searchParams.get("period") || "week";
     const monthParam = searchParams.get("month");
+    const txTypeParam = searchParams.get("txType") === "income" ? "income" : "expense";
     const today = getServerDate();
 
     if (!categoryName) {
@@ -132,7 +133,7 @@ export async function GET(request: NextRequest) {
     const manualTransactions = await prisma.transaction.findMany({
       where: {
         userId: session.user.id,
-        type: "expense",
+        type: txTypeParam,
         date: dateFilter,
       },
       include: { category: true },
@@ -211,7 +212,12 @@ export async function GET(request: NextRequest) {
         amount: pt.amount,
         accountSubtype: pt.pluggyAccount.subtype,
       });
-      if (effType !== "expense" && effType !== "refund") continue;
+      // Quando filtrando receitas, mantém só income; senão mantém expense/refund.
+      if (txTypeParam === "income") {
+        if (effType !== "income") continue;
+      } else {
+        if (effType !== "expense" && effType !== "refund") continue;
+      }
 
       // When AI says "Outros", prefer Pluggy's category (usually more specific)
       const useAi = pt.aiCategory && pt.aiCategory !== "Outros";

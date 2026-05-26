@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, UserMinus, MessageCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { getOnlineStatus, getOnlineLabel } from "@/lib/online-status";
 
 interface FriendData {
@@ -24,6 +25,7 @@ interface FriendCardProps {
 }
 
 export function FriendCard({ friend, onRemove }: FriendCardProps) {
+  const t = useTranslations("social");
   const router = useRouter();
   const [showMenu, setShowMenu] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -76,12 +78,12 @@ export function FriendCard({ friend, onRemove }: FriendCardProps) {
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">
-            {friend.name || "Usuário"}
+            {friend.name || t("fallbackUser")}
           </p>
           <p className="text-xs text-zinc-500 truncate">
-            @{friend.username} · Nível {friend.level}
+            @{friend.username} · {t("friendCard.level", { level: friend.level })}
             {friend.globalStreak > 0 && ` · 🔥 ${friend.globalStreak}`}
-            {status === "online" && <span className="text-green-500"> · online</span>}
+            {status === "online" && <span className="text-green-500"> · {t("friendCard.online")}</span>}
             {status === "recent" && <span className="text-amber-400"> · {statusLabel}</span>}
           </p>
         </div>
@@ -92,7 +94,7 @@ export function FriendCard({ friend, onRemove }: FriendCardProps) {
           onClick={handleMessage}
           disabled={loadingMsg}
           className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
-          title="Enviar mensagem"
+          title={t("friendCard.sendMessage")}
         >
           <MessageCircle className="w-4 h-4 text-zinc-400" />
         </button>
@@ -119,7 +121,7 @@ export function FriendCard({ friend, onRemove }: FriendCardProps) {
                   className="w-full px-3 py-2 text-left text-sm text-red-500 hover:bg-red-500/10 flex items-center gap-2"
                 >
                   <UserMinus className="w-4 h-4" />
-                  Confirmar remoção
+                  {t("friendCard.confirmRemove")}
                 </button>
               ) : (
                 <button
@@ -127,7 +129,7 @@ export function FriendCard({ friend, onRemove }: FriendCardProps) {
                   className="w-full px-3 py-2 text-left text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-2"
                 >
                   <UserMinus className="w-4 h-4" />
-                  Remover amigo
+                  {t("friendCard.removeFriend")}
                 </button>
               )}
             </div>

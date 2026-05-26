@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ArrowLeft, Globe, Users, Trophy } from "lucide-react";
 import { Podium } from "@/components/ranking/podium";
 import { RankingRow } from "@/components/ranking/ranking-row";
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function RankingClient({ userId }: Props) {
+  const t = useTranslations("ranking");
   const [tab, setTab] = useState<Tab>("global");
   const [data, setData] = useState<Record<Tab, RankingData | null>>({
     global: null,
@@ -68,11 +70,11 @@ export function RankingClient({ userId }: Props) {
           </button>
           <div className="flex items-center gap-2">
             <Trophy className="w-5 h-5 text-yellow-400" />
-            <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Ranking</h1>
+            <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{t("title")}</h1>
           </div>
           {currentData?.totalUsers && (
             <span className="text-xs text-zinc-500 ml-auto">
-              {currentData.totalUsers} usuários
+              {t("usersCount", { count: currentData.totalUsers })}
             </span>
           )}
         </div>
@@ -91,7 +93,7 @@ export function RankingClient({ userId }: Props) {
             )}
           >
             <Globe className="w-3.5 h-3.5" />
-            Global
+            {t("tabGlobal")}
           </button>
           <button
             onClick={() => handleTabChange("friends")}
@@ -103,7 +105,7 @@ export function RankingClient({ userId }: Props) {
             )}
           >
             <Users className="w-3.5 h-3.5" />
-            Amigos
+            {t("tabFriends")}
           </button>
         </div>
 
@@ -111,24 +113,24 @@ export function RankingClient({ userId }: Props) {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
             <DotSpinner size="md" className="text-primary-400" />
-            <p className="text-sm text-zinc-500">Carregando ranking...</p>
+            <p className="text-sm text-zinc-500">{t("loading")}</p>
           </div>
         ) : !currentData || rankings.length === 0 ? (
           /* Empty state (friends with 0 friends) */
           <div className="text-center py-16">
             <Users className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Nenhum amigo ainda
+              {t("emptyTitle")}
             </p>
             <p className="text-xs text-zinc-500 mb-4">
-              Adicione amigos para comparar seu progresso
+              {t("emptySubtitle")}
             </p>
             <Link
               href="/profile"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-primary-500 text-white hover:bg-primary-600 transition-colors"
             >
               <Users className="w-3.5 h-3.5" />
-              Buscar amigos
+              {t("searchFriends")}
             </Link>
           </div>
         ) : (
@@ -161,7 +163,7 @@ export function RankingClient({ userId }: Props) {
                 <div className="flex items-center gap-3 p-3 rounded-xl border border-primary-500/30 bg-primary-500/10">
                   {/* Rank */}
                   <span className="w-8 text-sm font-bold text-center text-primary-400 shrink-0">
-                    {currentData.currentUser.rank}º
+                    {t("rankSuffix", { rank: currentData.currentUser.rank })}
                   </span>
 
                   {/* Avatar */}
@@ -179,10 +181,10 @@ export function RankingClient({ userId }: Props) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-medium text-primary-400 truncate">
-                        {currentData.currentUser.name || "Você"}
+                        {currentData.currentUser.name || t("you")}
                       </p>
                       <span className="text-[10px] font-bold text-primary-400 bg-primary-500/20 px-1.5 py-0.5 rounded-full shrink-0">
-                        Você
+                        {t("you")}
                       </span>
                     </div>
                     {currentData.currentUser.username && (

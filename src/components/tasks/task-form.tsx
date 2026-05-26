@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WeekdaySelector } from "@/components/ui/weekday-selector";
@@ -25,6 +26,7 @@ interface TaskFormProps {
 }
 
 export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask }: TaskFormProps) {
+  const t = useTranslations("tasks");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");
   const [date, setDate] = useState(defaultDate || "");
@@ -134,7 +136,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
       >
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            {isEditing ? "Editar Tarefa" : "Nova Tarefa / Evento"}
+            {isEditing ? t("form.editTitle") : t("form.newTitle")}
           </h2>
           <button
             onClick={handleClose}
@@ -148,14 +150,14 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
           {/* Título */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Título
+              {t("form.title")}
             </label>
             <div className="flex gap-2">
               <Input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Reunião com equipe, Consulta médica..."
+                placeholder={t("form.titlePlaceholder")}
                 required
                 className="flex-1"
               />
@@ -166,7 +168,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
           {/* Prioridade */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Prioridade
+              {t("form.priority")}
             </label>
             <div className="grid grid-cols-3 gap-2">
               {TASK_PRIORITIES.map((p) => {
@@ -187,7 +189,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
                     )}
                   >
-                    {p.label}
+                    {t(`priority.${p.priority}`)}
                   </button>
                 );
               })}
@@ -199,7 +201,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
                 <CalendarDays className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
-                Data
+                {t("form.date")}
               </label>
               <input
                 type="date"
@@ -208,11 +210,11 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
                 min={todayStr}
                 className="w-full h-10 px-3 text-sm rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-surface-card text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
-              <p className="text-[10px] text-zinc-500 mt-1">Padrão: hoje</p>
+              <p className="text-[10px] text-zinc-500 mt-1">{t("form.dateDefault")}</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Horário <span className="text-zinc-400 font-normal">(opcional)</span>
+                {t("form.time")} <span className="text-zinc-400 font-normal">{t("form.optional")}</span>
               </label>
               <Input
                 type="time"
@@ -225,12 +227,12 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
           {/* Descrição */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Descrição <span className="text-zinc-400 font-normal">(opcional)</span>
+              {t("form.description")} <span className="text-zinc-400 font-normal">{t("form.optional")}</span>
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Detalhes sobre a tarefa..."
+              placeholder={t("form.descriptionPlaceholder")}
               maxLength={1000}
               rows={2}
               className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
@@ -240,7 +242,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
           {/* Subtarefas */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Subtarefas <span className="text-zinc-400 font-normal">(opcional)</span>
+              {t("form.subtasks")} <span className="text-zinc-400 font-normal">{t("form.optional")}</span>
             </label>
             {subtasks.length > 0 && (
               <div className="space-y-1.5 mb-2">
@@ -275,7 +277,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
                     handleAddSubtask();
                   }
                 }}
-                placeholder="Adicionar subtarefa..."
+                placeholder={t("form.subtaskPlaceholder")}
                 className="flex-1"
               />
               <button
@@ -294,7 +296,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 <Repeat className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
-                Recorrência
+                {t("form.recurrence")}
               </label>
               <button
                 type="button"
@@ -316,7 +318,11 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
               <div className="space-y-3 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700">
                 <div className="flex gap-2">
                   {(["daily", "weekly", "monthly"] as const).map((type) => {
-                    const labels = { daily: "Diária", weekly: "Semanal", monthly: "Mensal" };
+                    const labels = {
+                      daily: t("recurrence.dailyShort"),
+                      weekly: t("recurrence.weeklyShort"),
+                      monthly: t("recurrence.monthlyShort"),
+                    };
                     return (
                       <button
                         key={type}
@@ -343,7 +349,7 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
                 {recurrence.type === "monthly" && (
                   <div>
                     <label className="text-xs text-zinc-500 dark:text-zinc-400 mb-1 block">
-                      Dia do mês
+                      {t("form.dayOfMonth")}
                     </label>
                     <Input
                       type="number"
@@ -363,15 +369,15 @@ export function TaskForm({ isOpen, onClose, onSuccess, defaultDate, editingTask 
           {/* Tag */}
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-              Categoria <span className="text-zinc-400 font-normal">(opcional)</span>
+              {t("form.category")} <span className="text-zinc-400 font-normal">{t("form.optional")}</span>
             </label>
             <TagSelector value={tag} onChange={setTag} />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>
             {loading
-              ? isEditing ? "Salvando..." : "Criando..."
-              : isEditing ? "Salvar" : "Criar Tarefa"}
+              ? isEditing ? t("form.saving") : t("form.creating")
+              : isEditing ? t("form.save") : t("form.createTask")}
           </Button>
         </form>
       </div>

@@ -1,0 +1,142 @@
+{
+  "progress": {
+    "step": "Paso {current} de {total}"
+  },
+  "welcome": {
+    "title": "¡Bienvenido a Lumeon, {name}!",
+    "subtitle": "Tu centro personal para organizar el día, seguir tus metas y crecer. Vamos a configurar todo en pocos pasos.",
+    "cta": "Empecemos"
+  },
+  "features": {
+    "title": "¿Qué quieres seguir?",
+    "subtitle": "Activa lo que tenga sentido para ti. Puedes cambiarlo después en los ajustes.",
+    "macros": {
+      "title": "Macros y Calorías",
+      "description": "Sigue proteínas, carbohidratos, grasas y calorías"
+    },
+    "mealPlan": {
+      "title": "Plan de Comidas con IA",
+      "description": "Genera un plan de comidas personalizado con inteligencia artificial"
+    },
+    "openFinance": {
+      "title": "Open Finance",
+      "description": "Conecta tus cuentas bancarias para importar transacciones"
+    }
+  },
+  "goals": {
+    "title": "Define tus metas",
+    "subtitle": "Opcional — puedes omitirlo y configurarlo después.",
+    "macrosLabel": "Macros diarios",
+    "calories": "Calorías (kcal)",
+    "protein": "Proteínas (g)",
+    "carbs": "Carbohidratos (g)",
+    "fat": "Grasas (g)",
+    "waterLabel": "Meta de agua",
+    "waterGoal": "Meta diaria (ml)"
+  },
+  "ready": {
+    "title": "¡Todo listo!",
+    "subtitle": "Tu Lumeon está configurado. Empieza registrando tus hábitos, comidas y tareas del día.",
+    "macrosEnabled": "Macros y Calorías activado",
+    "mealPlanEnabled": "Plan de Comidas activado",
+    "openFinanceEnabled": "Open Finance activado",
+    "basicSetup": "Configuración básica — activa más funciones en los Ajustes",
+    "goToDashboard": "Ir al Panel"
+  },
+  "account": {
+    "title": "¡Bienvenido a Lumeon!",
+    "subtitle": "Configura tu cuenta para empezar.",
+    "emailLabel": "Tu correo",
+    "emailPlaceholder": "nuevo@correo.com",
+    "nameLabel": "Tu nombre",
+    "namePlaceholder": "¿Cómo quieres que te llamemos?",
+    "passwordLabel": "Crea tu contraseña",
+    "passwordPlaceholder": "Mínimo 8 caracteres",
+    "confirmPasswordLabel": "Confirma la contraseña",
+    "confirmPasswordPlaceholder": "Repite la contraseña",
+    "errorName": "Ingresa tu nombre",
+    "errorPasswordLength": "La contraseña debe tener al menos 8 caracteres",
+    "errorPasswordMatch": "Las contraseñas no coinciden",
+    "errorSaveAccount": "Error al guardar la cuenta",
+    "errorAccountCreated": "¡Cuenta creada! Inicia sesión manualmente.",
+    "errorSaveRetry": "Error al guardar. Inténtalo de nuevo.",
+    "errorLoadData": "Error al cargar los datos"
+  },
+  "profile": {
+    "titleWithName": "¿Qué te trajo a Lumeon, {name}?",
+    "title": "¿Qué te trajo a Lumeon?",
+    "subtitle": "Voy a personalizar tu app a partir de esto. Puedes cambiar todo en cualquier momento.",
+    "modulesActive": "{count, plural, one {# módulo activo} other {# módulos activos}}",
+    "youChoose": "Tú eliges",
+    "coreNote": "Hábitos y Habitación siempre vienen incluidos en el núcleo de Lumeon"
+  },
+  "modules": {
+    "title": "Tu Lumeon tendrá:",
+    "subtitle": "Revisa los módulos seleccionados y ajústalos si quieres. Puedes agregar o quitar cualquier módulo después.",
+    "alwaysOn": "Núcleo de Lumeon — siempre activo",
+    "changedMind": "¿Cambiaste de idea?",
+    "changedMindHint": "Agrega o quita módulos cuando quieras en",
+    "settingsPath": "Ajustes → Mis Módulos"
+  },
+  "whatsapp": {
+    "title": "Recordatorios en WhatsApp",
+    "subtitle": "Recibe tu check-in diario, el resumen del día, recordatorios de hábitos y eventos directamente en WhatsApp.",
+    "phoneLabel": "Tu número de WhatsApp",
+    "phonePlaceholder": "11999999999",
+    "sendCode": "Enviar código de verificación",
+    "configureLater": "Configurar después",
+    "errorSendCode": "Error al enviar el código",
+    "errorVerify": "Error al verificar",
+    "errorVerifyCode": "Error al verificar el código",
+    "codeSent": "Código enviado a {phone}",
+    "codeLabel": "Ingresa el código de 6 dígitos",
+    "codePlaceholder": "000000",
+    "verify": "Verificar",
+    "resendOrChange": "Reenviar código / Cambiar número",
+    "verified": "¡WhatsApp verificado!",
+    "chooseReminders": "Ahora elige qué recordatorios quieres recibir.",
+    "configureNotifications": "Configurar notificaciones",
+    "notificationsIntro": "Activa o desactiva cada tipo de recordatorio. Puedes cambiarlo después en los ajustes.",
+    "saveAndContinue": "Guardar y continuar",
+    "notif": {
+      "checkInLabel": "Check-in diario",
+      "checkInDesc": "Recordatorio para iniciar tu día en la app",
+      "checkOutLabel": "Check-out diario",
+      "checkOutDesc": "Recordatorio para cerrar el día",
+      "habitReminderLabel": "Recordatorios de hábitos",
+      "habitReminderDesc": "Notificaciones para completar tus hábitos",
+      "streakRiskLabel": "Racha en riesgo",
+      "streakRiskDesc": "Aviso cuando tu racha está en peligro",
+      "dailySummaryLabel": "Resumen diario",
+      "dailySummaryDesc": "Resumen de tus logros del día"
+    }
+  },
+  "theme": {
+    "title": "Elige tu estilo",
+    "subtitle": "Define el tema y la paleta. Puedes cambiarlo en cualquier momento en Ajustes → Apariencia.",
+    "paletteLabel": "Paleta de colores",
+    "liveNote": "Tus elecciones se aplican en tiempo real. Continúa para finalizar.",
+    "palette": {
+      "violet": "Violeta",
+      "blue": "Azul",
+      "green": "Verde",
+      "rose": "Rosa",
+      "amber": "Ámbar"
+    }
+  },
+  "done": {
+    "titleWithName": "¡Todo listo, {name}!",
+    "title": "¡Todo listo!",
+    "subtitleProfile": "Tu Lumeon se personalizó para \"{profile}\". Que lo disfrutes 💜",
+    "subtitle": "Tu Lumeon está configurado y listo para usar. Que lo disfrutes 💜",
+    "accountCreated": "Cuenta creada",
+    "modulesActive": "{count, plural, one {# módulo activo} other {# módulos activos}}",
+    "whatsappConfigured": "WhatsApp configurado",
+    "paletteSummary": "Paleta {palette}",
+    "charactersDelivered": "Personajes Elizabeth y Mark + Habitación Adolescente entregados",
+    "startUsing": "Empezar a usar Lumeon"
+  },
+  "errors": {
+    "savePreferences": "Error al guardar las preferencias"
+  }
+}

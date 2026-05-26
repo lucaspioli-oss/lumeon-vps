@@ -2,6 +2,7 @@
 
 import { Card } from "@/components/ui/card";
 import { Play, Pause, Square, Briefcase, Coffee, Clock } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useWorkTimer } from "@/contexts/work-timer-context";
 
@@ -23,6 +24,7 @@ function formatDuration(seconds: number): string {
 }
 
 export function WorkTimerWidget() {
+  const t = useTranslations("dashboard");
   const {
     workElapsed,
     restElapsed,
@@ -62,13 +64,13 @@ export function WorkTimerWidget() {
             )}
           </div>
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Cronômetro</h3>
+            <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("workTimer.title")}</h3>
             {hasActiveSession && (
               <p className={cn(
                 "text-xs font-medium",
                 isWork ? "text-green-400/80" : "text-blue-400/80"
               )}>
-                {isWork ? "Trabalhando..." : "Descansando..."}
+                {isWork ? t("workTimer.working") : t("workTimer.resting")}
               </p>
             )}
           </div>
@@ -80,7 +82,7 @@ export function WorkTimerWidget() {
             <button
               onClick={() => endShift()}
               className="p-2 rounded-xl text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
-              title="Encerrar turno"
+              title={t("workTimer.endShiftTitle")}
             >
               <Square className="w-4 h-4" />
             </button>
@@ -135,13 +137,13 @@ export function WorkTimerWidget() {
       ) : (
         /* Idle state */
         <div className="text-center py-4">
-          <p className="text-sm text-zinc-400 mb-1">Sem turno ativo</p>
+          <p className="text-sm text-zinc-400 mb-1">{t("workTimer.noActiveShift")}</p>
           <button
             onClick={startWork}
             className="inline-flex items-center gap-1.5 text-sm text-green-400 hover:text-green-300 font-medium transition-colors"
           >
             <Play className="w-3.5 h-3.5" />
-            Iniciar turno
+            {t("workTimer.startShift")}
           </button>
         </div>
       )}

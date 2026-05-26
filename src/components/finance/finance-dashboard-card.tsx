@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { DollarSign, TrendingUp, TrendingDown, Plus, AlertCircle } from "lucide-react";
 import { FinanceMiniChart } from "./finance-mini-chart";
@@ -13,6 +14,7 @@ interface FinanceDashboardCardProps {
 }
 
 export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDashboardCardProps) {
+  const t = useTranslations("finance");
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [chartData, setChartData] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,10 +96,10 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
     : "0";
 
   const insight = expenseDiff > 0
-    ? `Gastou ${expensePercent}% a mais que ontem`
+    ? t("dashboardCard.spentMorePct", { percent: expensePercent })
     : expenseDiff < 0
-    ? `Gastou ${Math.abs(parseFloat(expensePercent))}% a menos que ontem`
-    : "Gasto igual a ontem";
+    ? t("dashboardCard.spentLessPct", { percent: Math.abs(parseFloat(expensePercent)) })
+    : t("dashboardCard.sameAsYesterday");
 
   return (
     <Card className="p-6">
@@ -107,8 +109,8 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
           <div className="flex items-center gap-3">
             <DollarSign className="w-6 h-6 text-green-500" />
             <div>
-              <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Finanças</h3>
-              <p className="text-xs text-zinc-400">Visão do mês</p>
+              <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("title")}</h3>
+              <p className="text-xs text-zinc-400">{t("dashboardCard.subtitle")}</p>
             </div>
           </div>
           <button
@@ -121,7 +123,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
 
         {/* Balance */}
         <div>
-          <p className="text-sm text-zinc-400 mb-1">Saldo do mês</p>
+          <p className="text-sm text-zinc-400 mb-1">{t("dashboardCard.monthBalance")}</p>
           <p className={`text-3xl font-bold ${balanceColor}`}>
             {formatCurrency(animBalance)}
           </p>
@@ -130,7 +132,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
         {/* Mini Chart */}
         {chartData.length > 0 && (
           <div className="bg-zinc-800/50 rounded-lg p-3">
-            <p className="text-xs text-zinc-400 mb-2">Últimos 7 dias</p>
+            <p className="text-xs text-zinc-400 mb-2">{t("dashboardCard.last7Days")}</p>
             <FinanceMiniChart data={chartData} />
           </div>
         )}
@@ -140,7 +142,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
           <div className="space-y-1">
             <div className="flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-green-500" />
-              <p className="text-xs text-zinc-400">Receitas</p>
+              <p className="text-xs text-zinc-400">{t("dashboardCard.income")}</p>
             </div>
             <p className="text-lg font-semibold text-green-400">
               {formatCurrency(animIncome)}
@@ -149,7 +151,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
           <div className="space-y-1">
             <div className="flex items-center gap-1">
               <TrendingDown className="w-3 h-3 text-red-500" />
-              <p className="text-xs text-zinc-400">Despesas</p>
+              <p className="text-xs text-zinc-400">{t("dashboardCard.expense")}</p>
             </div>
             <p className="text-lg font-semibold text-red-400">
               {formatCurrency(animExpense)}
@@ -161,7 +163,7 @@ export function FinanceDashboardCard({ onAddTransaction, refreshKey }: FinanceDa
         <div className="flex items-start gap-2 p-3 bg-zinc-800/50 rounded-lg">
           <AlertCircle className="w-4 h-4 text-primary-400 flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <p className="text-xs text-zinc-400 mb-1">Gasto hoje</p>
+            <p className="text-xs text-zinc-400 mb-1">{t("dashboardCard.spentToday")}</p>
             <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">{formatCurrency(animToday)}</p>
             <p className="text-xs text-zinc-500 mt-1">{insight}</p>
           </div>

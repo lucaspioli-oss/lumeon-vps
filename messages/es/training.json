@@ -1,0 +1,388 @@
+{
+  "pageTitle": "Entrenamiento",
+  "freeWorkout": "Entrenamiento Libre",
+  "exerciseFallback": "Ejercicio",
+
+  "empty": {
+    "title": "Empieza tus entrenamientos",
+    "subtitle": "Crea rutinas de entrenamiento o deja que la IA arme un plan personalizado para ti",
+    "createManual": "Crear rutina manual",
+    "generateAI": "Generar con IA"
+  },
+
+  "gym": {
+    "generateNewWithAI": "Generar nuevas rutinas con IA",
+    "deletePlanTitleAttr": "Eliminar plan de entrenamiento",
+    "newManualTemplate": "Nueva Rutina Manual",
+    "deleteTemplateTitle": "¿Eliminar rutina?",
+    "deleteTemplateBody": "La rutina \"{name}\" será eliminada. Esta acción no se puede deshacer.",
+    "deletePlanTitle": "¿Eliminar plan de entrenamiento?",
+    "deletePlanBody": "Todas las rutinas generadas por la IA serán eliminadas. Las rutinas manuales se mantendrán. Podrás generar un nuevo plan después.",
+    "deleting": "Eliminando..."
+  },
+
+  "stats": {
+    "thisWeek": "Esta semana",
+    "workoutsCount": "{count}/{goal} entrenamientos",
+    "week": "semana",
+    "weeks": "semanas",
+    "totalSession": "sesión total",
+    "totalSessions": "sesiones totales",
+    "weeklyVolume": "volumen semanal",
+    "mostTrained": "más entrenado"
+  },
+
+  "schedule": {
+    "monday": "Lunes",
+    "tuesday": "Martes",
+    "wednesday": "Miércoles",
+    "thursday": "Jueves",
+    "friday": "Viernes",
+    "saturday": "Sábado",
+    "sunday": "Domingo"
+  },
+
+  "planDetails": {
+    "title": "Pautas del Plan",
+    "guidelines": "Pautas",
+    "progressionTips": "Consejos de Progresión"
+  },
+
+  "templateCard": {
+    "today": "Hoy",
+    "aiBadge": "IA",
+    "session": "sesión",
+    "sessions": "sesiones",
+    "last": "Última: hace {time}",
+    "moreExercise": "+ {count} ejercicio",
+    "moreExercises": "+ {count} ejercicios",
+    "start": "Iniciar"
+  },
+
+  "exerciseRow": {
+    "swapTitle": "Cambiar ejercicio"
+  },
+
+  "onboarding": {
+    "generatingTitle": "Generando tu plan de entrenamiento...",
+    "generatingSubtitle": "Esto puede tardar unos segundos",
+    "selectAtLeastOne": "Selecciona al menos una opción",
+    "generateError": "Error al generar el plan",
+    "generatePlan": "Generar Plan",
+    "typeStep": {
+      "title": "¿Cómo quieres entrenar?",
+      "subtitle": "Elige el estilo principal de tu entrenamiento"
+    },
+    "goalStep": {
+      "title": "¿Cuál es tu objetivo?",
+      "subtitle": "Elige el enfoque principal de tu entrenamiento"
+    },
+    "sportStep": {
+      "title": "¿Qué deporte?",
+      "subtitle": "El entrenamiento se adaptará a él",
+      "customPlaceholder": "¿Qué deporte?"
+    },
+    "focusStep": {
+      "title": "¿Cuál es tu enfoque?",
+      "subtitle": "Toca para seleccionar — el primero es la prioridad principal"
+    },
+    "levelFreqStep": {
+      "title": "Experiencia y frecuencia",
+      "subtitle": "Esto ayuda a ajustar la intensidad",
+      "experienceLabel": "Experiencia",
+      "frequencyLabel": "¿Cuántos días por semana?",
+      "frequencyValue": "{count}x"
+    },
+    "equipmentStep": {
+      "title": "¿Qué tienes disponible?",
+      "subtitle": "Selecciona todo lo que tengas"
+    },
+    "timeContextStep": {
+      "title": "Tiempo y detalles",
+      "subtitle": "¡Casi listo!",
+      "timeLabel": "Tiempo por entrenamiento",
+      "timeValue": "{min}min",
+      "contextLabel": "¿Algo más que debamos saber?",
+      "contextOptional": "(opcional)",
+      "contextPlaceholder": "Ej: \"Tengo dolor en el hombro\", \"Quiero enfocarme en golpes\", \"Entreno por la mañana antes del trabajo\"...",
+      "charCount": "{count}/500"
+    },
+    "types": {
+      "musculacao": { "label": "Musculación", "description": "Gimnasio o máquinas" },
+      "funcional": { "label": "Funcional", "description": "Circuitos y acondicionamiento" },
+      "calistenia": { "label": "Calistenia", "description": "Peso corporal y progresiones" },
+      "esporte": { "label": "Deporte", "description": "Complementario para un deporte" },
+      "casa": { "label": "Entrenamiento en Casa", "description": "Con lo que tienes en casa" }
+    },
+    "goals": {
+      "hipertrofia": { "label": "Ganar Masa", "description": "Aumentar músculo" },
+      "forca": { "label": "Ser Más Fuerte", "description": "Aumentar peso" },
+      "forcaShort": { "label": "Fuerza", "description": "Ser más fuerte" },
+      "emagrecimento": { "label": "Adelgazar", "description": "Perder grasa" },
+      "emagrecimentoBurn": { "label": "Adelgazar", "description": "Quemar grasa" },
+      "definicao": { "label": "Definir", "description": "Músculos más visibles" },
+      "definicaoBody": { "label": "Definir", "description": "Cuerpo definido" },
+      "saude_geral": { "label": "Salud General", "description": "Bienestar" },
+      "condicionamento": { "label": "Acondicionamiento", "description": "Aire y resistencia" },
+      "condicionamentoSport": { "label": "Acondicionamiento", "description": "Aire para el deporte" },
+      "mobilidade": { "label": "Movilidad", "description": "Flexibilidad y movimiento" },
+      "progressoes": { "label": "Aprender Movimientos", "description": "Muscle-up, handstand..." },
+      "resistencia": { "label": "Resistencia", "description": "Más reps, más series" },
+      "forcaPotencia": { "label": "Fuerza", "description": "Más potencia" },
+      "prevencao_lesao": { "label": "Prevenir Lesiones", "description": "Fortalecer articulaciones" },
+      "performance": { "label": "Rendimiento", "description": "Rendir más en el deporte" },
+      "tonificacao": { "label": "Tonificar", "description": "Cuerpo firme" },
+      "manutencao": { "label": "Mantener la Forma", "description": "No perder la forma" }
+    },
+    "sports": {
+      "boxe": "Boxeo",
+      "muay_thai": "Muay Thai",
+      "jiu_jitsu": "Jiu-Jitsu",
+      "mma": "MMA",
+      "futebol": "Fútbol",
+      "basquete": "Baloncesto",
+      "natacao": "Natación",
+      "tenis": "Tenis",
+      "outro": "Otro"
+    },
+    "sportFocus": {
+      "general": { "label": "Completo", "description": "Un poco de todo" },
+      "resistanceRounds": { "label": "Resistencia", "description": "Aguantar más rounds" },
+      "boxe": {
+        "potencia_soco": { "label": "Potencia de Golpe", "description": "Explosión y fuerza en el golpe" },
+        "footwork": { "label": "Juego de Pies y Agilidad", "description": "Movimiento en el ring" }
+      },
+      "muay_thai": {
+        "chutes_potencia": { "label": "Potencia de Patadas", "description": "Low kicks, middle kicks" },
+        "clinch_forca": { "label": "Clinch y Fuerza", "description": "Dominar en el clinch" }
+      },
+      "jiu_jitsu": {
+        "grip_forca": { "label": "Agarre y Fuerza", "description": "Agarre fuerte y control" },
+        "explosao_guard": { "label": "Explosión", "description": "Barridos y finalizaciones" },
+        "resistencia_rolar": { "label": "Resistencia", "description": "Aguantar más rondas de rolido" }
+      },
+      "mma": {
+        "striking_power": { "label": "Potencia de Golpes", "description": "Puñetazos y patadas más fuertes" },
+        "wrestling_forca": { "label": "Wrestling y Fuerza", "description": "Derribos y control" },
+        "cardio_mma": { "label": "Cardio MMA", "description": "Aguantar 3-5 rounds" }
+      },
+      "futebol": {
+        "aceleracao": { "label": "Aceleración", "description": "Sprints más explosivos" },
+        "forca_pernas": { "label": "Fuerza de Piernas", "description": "Tiro y salto más fuertes" },
+        "resistencia_campo": { "label": "Resistencia", "description": "Correr todo el partido" }
+      },
+      "basquete": {
+        "salto_explosao": { "label": "Salto y Explosión", "description": "Impulso vertical" },
+        "agilidade_lateral": { "label": "Agilidad Lateral", "description": "Marcaje y cambio de dirección" },
+        "resistencia_quadra": { "label": "Resistencia", "description": "Mantener la intensidad" }
+      },
+      "natacao": {
+        "forca_bracos": { "label": "Fuerza de Brazada", "description": "Más potencia en el agua" },
+        "core_rotacao": { "label": "Core y Rotación", "description": "Estabilidad y giro" },
+        "resistencia_agua": { "label": "Resistencia", "description": "Nadar más y mejor" }
+      },
+      "tenis": {
+        "potencia_raquete": { "label": "Potencia de Golpe", "description": "Saque y derecha más fuertes" },
+        "agilidade_quadra": { "label": "Agilidad", "description": "Movimiento en la cancha" },
+        "resistencia_sets": { "label": "Resistencia", "description": "Aguantar sets largos" }
+      }
+    },
+    "levels": {
+      "iniciante": { "label": "Principiante", "description": "Menos de 6 meses entrenando" },
+      "intermediario": { "label": "Intermedio", "description": "De 6 meses a 2 años entrenando" },
+      "avancado": { "label": "Avanzado", "description": "Más de 2 años entrenando" }
+    },
+    "equipment": {
+      "halteres": "Mancuernas",
+      "elasticos": "Bandas Elásticas",
+      "barra_fixa": "Barra de Dominadas",
+      "colchonete": "Colchoneta",
+      "banco": "Banco",
+      "kettlebell": "Pesa Rusa",
+      "nenhum": "Solo mi cuerpo"
+    }
+  },
+
+  "activeWorkout": {
+    "setsCount": "{count} series",
+    "addSet": "Agregar Serie",
+    "swapTitle": "Cambiar ejercicio",
+    "colSet": "Serie",
+    "colPrevious": "Anterior",
+    "colReps": "Reps",
+    "colWeight": "Peso",
+    "history": "Historial",
+    "swap": "Cambiar",
+    "finishing": "Finalizando...",
+    "finish": "Finalizar Entrenamiento",
+    "abandonTitle": "¿Abandonar entrenamiento?",
+    "abandonBody": "Tu progreso en esta sesión se perderá. ¿Estás seguro?",
+    "abandon": "Abandonar"
+  },
+
+  "setRow": {
+    "warmup": "Cal.",
+    "repsPlaceholder": "reps",
+    "pr": "¡PR!"
+  },
+
+  "restTimer": {
+    "label": "Descanso:"
+  },
+
+  "exerciseHistory": {
+    "noHistory": "Sin historial"
+  },
+
+  "swapSheet": {
+    "title": "Cambiar ejercicio",
+    "searchPlaceholder": "Buscar en el catálogo...",
+    "results": "Resultados",
+    "noResults": "No se encontró ningún ejercicio",
+    "aiSuggestions": "Sugerencias de la IA",
+    "noSuggestions": "Sugerencias no encontradas en el catálogo",
+    "searchHint": "Usa la búsqueda de arriba para encontrar un ejercicio alternativo"
+  },
+
+  "summary": {
+    "title": "¡Entrenamiento Completado!",
+    "subtitle": "Buen trabajo, sigue así",
+    "duration": "Duración",
+    "sets": "Series",
+    "volume": "Volumen",
+    "exercises": "Ejercicios",
+    "xp": "+{xp} XP",
+    "newBadge": "Nuevo logro",
+    "newBadges": "Nuevos logros",
+    "back": "Volver"
+  },
+
+  "picker": {
+    "title": "Agregar ejercicio",
+    "searchPlaceholder": "Buscar ejercicio...",
+    "noResults": "No se encontró ningún ejercicio",
+    "createCustom": "Crear ejercicio personalizado",
+    "newNamePlaceholder": "Nombre del ejercicio",
+    "muscleGroups": {
+      "all": "Todos",
+      "peito": "Pecho",
+      "costas": "Espalda",
+      "ombros": "Hombros",
+      "biceps": "Bíceps",
+      "triceps": "Tríceps",
+      "pernas": "Piernas",
+      "gluteos": "Glúteos",
+      "abdomen": "Abdomen",
+      "cardio": "Cardio",
+      "corpo_inteiro": "Cuerpo Completo"
+    }
+  },
+
+  "templateForm": {
+    "editTitle": "Editar Rutina",
+    "newTitle": "Nueva Rutina de Entrenamiento",
+    "nameLabel": "Nombre de la rutina",
+    "namePlaceholder": "Ej: Pecho y Tríceps",
+    "letterLabel": "Letra",
+    "colorLabel": "Color",
+    "descriptionLabel": "Descripción (opcional)",
+    "descriptionPlaceholder": "Ej: Enfoque en pecho y tríceps con ejercicios compuestos",
+    "exercisesLabel": "Ejercicios ({count})",
+    "noExercises": "No se agregaron ejercicios",
+    "addExercise": "Agregar ejercicio",
+    "addExerciseMore": "Agregar Ejercicio",
+    "setsLabel": "Series",
+    "repsLabel": "Reps",
+    "restLabel": "Descanso (s)",
+    "notesPlaceholder": "Notas (opcional)",
+    "saveEdit": "Guardar",
+    "createTemplate": "Crear Rutina",
+    "colors": {
+      "violet": "Violeta",
+      "blue": "Azul",
+      "green": "Verde",
+      "yellow": "Amarillo",
+      "red": "Rojo",
+      "pink": "Rosa"
+    }
+  },
+
+  "subTabs": {
+    "musculacao": "Musculación",
+    "cardio": "Cardio"
+  },
+
+  "cardio": {
+    "logManualRun": "Registrar carrera manual",
+    "noActivities": "Aún no hay actividades registradas.",
+    "connectOrLog": "Conecta Strava o registra manualmente.",
+    "stats": {
+      "title": "Resumen de Cardio",
+      "thisWeek": "esta semana",
+      "weekSessions": "sesiones en la semana",
+      "avgPace": "ritmo medio /km",
+      "totalDistance": "total acumulado"
+    },
+    "history": {
+      "title": "Historial",
+      "activityFallback": "Actividad",
+      "thisWeek": "Esta semana",
+      "lastWeek": "Semana pasada",
+      "older": "Anteriores"
+    },
+    "strava": {
+      "connect": "Conectar Strava",
+      "connectSubtitle": "Sincroniza tus actividades automáticamente",
+      "syncedAt": "Sincronizado {date}",
+      "connected": "Conectado",
+      "syncTitle": "Sincronizar",
+      "disconnectTitle": "Desconectar",
+      "disconnectConfirm": "¿Desconectar Strava?",
+      "disconnect": "Desconectar"
+    },
+    "form": {
+      "title": "Nueva Carrera",
+      "typeLabel": "Tipo",
+      "dateLabel": "Fecha",
+      "distanceLabel": "Distancia (km)",
+      "distancePlaceholder": "Ej: 5.2",
+      "durationLabel": "Duración (min)",
+      "durationPlaceholder": "Ej: 28",
+      "notesLabel": "Notas (opcional)",
+      "notesPlaceholder": "¿Cómo estuvo la carrera?",
+      "computedPace": "Ritmo calculado"
+    }
+  },
+
+  "muscleGroups": {
+    "peito": "Pecho",
+    "costas": "Espalda",
+    "ombros": "Hombros",
+    "biceps": "Bíceps",
+    "triceps": "Tríceps",
+    "pernas": "Piernas",
+    "gluteos": "Glúteos",
+    "abdomen": "Abdomen",
+    "cardio": "Cardio",
+    "corpo_inteiro": "Cuerpo Completo"
+  },
+
+  "equipmentTypes": {
+    "barra": "Barra",
+    "haltere": "Mancuerna",
+    "maquina": "Máquina",
+    "cabo": "Cable",
+    "peso_corporal": "Peso Corporal",
+    "kettlebell": "Pesa Rusa",
+    "elastico": "Banda Elástica",
+    "nenhum": "Ninguno"
+  },
+
+  "activityTypes": {
+    "run": "Correr",
+    "walk": "Caminar",
+    "bike": "Ciclismo",
+    "swim": "Natación",
+    "hike": "Senderismo"
+  }
+}

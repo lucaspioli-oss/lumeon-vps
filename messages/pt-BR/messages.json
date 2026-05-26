@@ -1,0 +1,46 @@
+{
+  "title": "Mensagens",
+  "newConversation": "Nova conversa",
+  "userFallback": "Usuário",
+  "emptyStateTitle": "Selecione uma conversa",
+  "emptyStateBody": "Escolha um amigo na lista ao lado para começar a conversar",
+  "list": {
+    "emptyTitle": "Nenhuma conversa ainda",
+    "emptyBody": "Envie uma mensagem para um amigo pelo perfil dele"
+  },
+  "preview": {
+    "image": "📷 Imagem",
+    "noMessage": "Nenhuma mensagem"
+  },
+  "relativeTime": {
+    "now": "agora",
+    "minutes": "{count}min",
+    "hours": "{count}h",
+    "yesterday": "ontem",
+    "days": "{count}d"
+  },
+  "dateSeparator": {
+    "today": "Hoje",
+    "yesterday": "Ontem"
+  },
+  "chat": {
+    "loadOlder": "Carregar mensagens anteriores",
+    "emptyTitle": "Nenhuma mensagem ainda",
+    "emptyBody": "Envie a primeira mensagem para começar a conversa!"
+  },
+  "input": {
+    "captionPlaceholder": "Legenda (opcional)...",
+    "messagePlaceholder": "Digite uma mensagem...",
+    "imagePreviewAlt": "Pré-visualização"
+  },
+  "newChat": {
+    "title": "Nova conversa",
+    "close": "Fechar",
+    "searchPlaceholder": "Buscar amigo...",
+    "noFriendsFound": "Nenhum amigo encontrado",
+    "noFriends": "Adicione amigos para começar a conversar",
+    "userFallback": "Usuário",
+    "userMeta": "@{username} · Nível {level}",
+    "online": "online"
+  }
+}

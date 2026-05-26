@@ -1,0 +1,149 @@
+/**
+ * GET /api/me/access
+ *
+ * Endpoint canônico de gate de acesso ao app.
+ * Fonte única de verdade pro Flutter decidir entre Login, Onboarding, Home e Paywall.
+ *
+ * Flutter NUNCA decide localmente (não compara expiresAt). Apenas obedece esta resposta.
+ *
+ * Auth: NextAuth session. Sem sessão → 401.
+ * Cache: no-store (status muda com pagamentos/webhooks).
+ */
+
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
+import { getEffectivePlan, type EffectivePlanStatus } from "@/lib/plan/effective-plan";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+type AccessReason =
+  | "no_subscription"
+  | "expired"
+  | "canceled"
+  | "refunded"
+  | "past_due"
+  | "disputed"
+  | "trialing"
+  | "in_grace"
+  | null;
+
+interface AccessResponse {
+  canAccessApp: boolean;
+  paywallRequired: boolean;
+  reason: AccessReason;
+  plan: {
+    source: "stripe" | "iap" | null;
+    name: "monthly" | "quarterly" | "annual" | null;
+    expiresAt: string | null;
+  } | null;
+  user: {
+    id: string;
+    email: string | null;
+    isAdmin: boolean;
+    onboardingCompleted: boolean;
+  };
+}
+
+function reasonFromEffective(
+  status: EffectivePlanStatus,
+  iapPlanStatus: string | null,
+): AccessReason {
+  if (status === "active") {
+    // Grace IAP também mapeia pra "active" — distingue pelo raw pra UI exibir aviso.
+    if (iapPlanStatus === "in_grace" || iapPlanStatus === "in_billing_retry") {
+      return "in_grace";
+    }
+    return null;
+  }
+  if (status === "trialing") return "trialing";
+  if (status === null) return "no_subscription";
+  return status;
+}
+
+function noStoreJson<T>(body: T, status = 200): NextResponse {
+  const res = NextResponse.json(body, { status });
+  res.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return res;
+}
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return noStoreJson({ error: "Unauthorized" }, 401);
+  }
+
+  const userId = session.user.id;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      email: true,
+      onboardingCompleted: true,
+      plan: true,
+      planStatus: true,
+      planExpiresAt: true,
+      iapPlan: true,
+      iapPlanStatus: true,
+      iapPlanExpiresAt: true,
+      iapGracePeriodExpiresAt: true,
+    },
+  });
+
+  if (!user) {
+    return noStoreJson({ error: "User not found" }, 404);
+  }
+
+  const admin = isAdmin(user.email);
+  const effective = getEffectivePlan(user);
+
+  // Admin bypass: acesso liberado independente de plano.
+  // `plan` ainda reflete o estado real (pode ser null) — útil pra debug e UI.
+  if (admin) {
+    const body: AccessResponse = {
+      canAccessApp: true,
+      paywallRequired: false,
+      reason: null,
+      plan: effective.plan
+        ? {
+            source: effective.source === "none" ? null : effective.source,
+            name: effective.plan,
+            expiresAt: effective.expiresAt ? effective.expiresAt.toISOString() : null,
+          }
+        : null,
+      user: {
+        id: userId,
+        email: user.email,
+        isAdmin: true,
+        onboardingCompleted: user.onboardingCompleted,
+      },
+    };
+    return noStoreJson(body);
+  }
+
+  const canAccess = effective.status === "active" || effective.status === "trialing";
+  const reason = reasonFromEffective(effective.status, user.iapPlanStatus);
+
+  const body: AccessResponse = {
+    canAccessApp: canAccess,
+    paywallRequired: !canAccess,
+    reason,
+    plan: effective.plan
+      ? {
+          source: effective.source === "none" ? null : effective.source,
+          name: effective.plan,
+          expiresAt: effective.expiresAt ? effective.expiresAt.toISOString() : null,
+        }
+      : null,
+    user: {
+      id: userId,
+      email: user.email,
+      isAdmin: false,
+      onboardingCompleted: user.onboardingCompleted,
+    },
+  };
+
+  return noStoreJson(body);
+}

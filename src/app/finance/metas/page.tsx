@@ -1,10 +1,14 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { MetasClient } from "./metas-client";
 
-export const metadata = {
-  title: "Metas Financeiras | Lumeon",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("finance");
+  return {
+    title: `${t("goals.pageTitle")} | Lumeon`,
+  };
+}
 
 export default async function Page() {
   const session = await auth();

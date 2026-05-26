@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import { Users } from "lucide-react";
@@ -19,6 +20,7 @@ interface FirstCharacterModalProps {
 }
 
 export function FirstCharacterModal({ characters, onClaim }: FirstCharacterModalProps) {
+  const t = useTranslations("room");
   const [selected, setSelected] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const config = ROOM_RARITY_CONFIG.common;
@@ -44,10 +46,10 @@ export function FirstCharacterModal({ characters, onClaim }: FirstCharacterModal
         {/* Title */}
         <div>
           <h1 className="text-xl font-bold text-zinc-100">
-            Escolha seu personagem!
+            {t("firstCharacter.title")}
           </h1>
           <p className="text-sm text-zinc-500 mt-1">
-            Selecione seu primeiro avatar. Cada um tem uma animação única no seu quarto.
+            {t("firstCharacter.subtitle")}
           </p>
         </div>
 
@@ -85,7 +87,7 @@ export function FirstCharacterModal({ characters, onClaim }: FirstCharacterModal
                       config.colors.badge
                     )}
                   >
-                    Grátis
+                    {t("free")}
                   </span>
                   {c.starterGender && (
                     <span className="text-[10px] text-zinc-500">
@@ -120,7 +122,7 @@ export function FirstCharacterModal({ characters, onClaim }: FirstCharacterModal
           {claiming ? (
             <DotSpinner size="sm" className="mx-auto" />
           ) : (
-            "Confirmar Escolha"
+            t("firstCharacter.confirm")
           )}
         </button>
       </div>

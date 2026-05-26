@@ -1,19 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Flame, ChevronDown, ChevronUp, Zap, X, Check, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMacrosSummary } from "@/lib/hooks/use-macros-summary";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
-
-const mealTypeLabels: Record<string, string> = {
-  breakfast: "Café",
-  lunch: "Almoço",
-  dinner: "Jantar",
-  snack: "Lanche",
-};
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 
 interface MacrosSummaryCardProps {
   refreshKey?: number;
@@ -34,9 +28,18 @@ export function MacrosSummaryCard({
   dailyFatGoal,
   onDismiss,
 }: MacrosSummaryCardProps) {
+  const t = useTranslations("meals");
+  const dfLocale = useDateLocale();
   const { data, loading } = useMacrosSummary(refreshKey, date);
   const [showDetails, setShowDetails] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+
+  const mealTypeLabels: Record<string, string> = {
+    breakfast: t("mealTypes.breakfastShort"),
+    lunch: t("mealTypes.lunch"),
+    dinner: t("mealTypes.dinner"),
+    snack: t("mealTypes.snack"),
+  };
 
   const hasGoals = dailyCalorieGoal != null && dailyCalorieGoal > 0;
 
@@ -63,12 +66,12 @@ export function MacrosSummaryCard({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-primary-500" />
-            <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Macros & Calorias</h2>
+            <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("macrosCard.title")}</h2>
           </div>
           {onDismiss && (
             <button
               onClick={onDismiss}
-              title="Ocultar acompanhamento de macros"
+              title={t("macrosCard.hideTracking")}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <X className="w-4 h-4" />
@@ -76,9 +79,9 @@ export function MacrosSummaryCard({
           )}
         </div>
         <div className="space-y-3">
-          <p className="text-sm text-zinc-500">Nenhuma refeição com macros registrada hoje.</p>
+          <p className="text-sm text-zinc-500">{t("macrosCard.emptyToday")}</p>
           <p className="text-xs text-zinc-500">
-            Use &quot;Estimar por foto&quot; ou &quot;Estimar por texto&quot; ao registrar uma refeição para acompanhar seus macros.
+            {t("macrosCard.emptyHint")}
           </p>
         </div>
       </Card>
@@ -130,21 +133,21 @@ export function MacrosSummaryCard({
         {/* Macro bars with goals */}
         <div className="grid grid-cols-3 gap-3">
           <MacroBar
-            label="Proteína"
+            label={t("macrosCard.protein")}
             value={todayTotals.proteinG}
             goal={dailyProteinGoal}
             unit="g"
             color="bg-blue-500"
           />
           <MacroBar
-            label="Carbos"
+            label={t("macrosCard.carbs")}
             value={todayTotals.carbsG}
             goal={dailyCarbsGoal}
             unit="g"
             color="bg-yellow-500"
           />
           <MacroBar
-            label="Gordura"
+            label={t("macrosCard.fat")}
             value={todayTotals.fatG}
             goal={dailyFatGoal}
             unit="g"
@@ -155,15 +158,15 @@ export function MacrosSummaryCard({
         {/* Remaining macros hint */}
         {hasGoals && todayTotals.caloriesKcal < dailyCalorieGoal! && (
           <p className="text-xs text-zinc-500">
-            Faltam{" "}
+            {t("macrosCard.remaining")}{" "}
             <span className="text-zinc-700 dark:text-zinc-300 font-medium">
               {dailyCalorieGoal! - todayTotals.caloriesKcal} kcal
             </span>
             {dailyProteinGoal != null && todayTotals.proteinG < dailyProteinGoal && (
               <>
-                {" "}e{" "}
+                {" "}{t("macrosCard.and")}{" "}
                 <span className="text-zinc-700 dark:text-zinc-300 font-medium">
-                  {Math.round(dailyProteinGoal - todayTotals.proteinG)}g de proteína
+                  {t("macrosCard.remainingProtein", { grams: Math.round(dailyProteinGoal - todayTotals.proteinG) })}
                 </span>
               </>
             )}
@@ -173,7 +176,7 @@ export function MacrosSummaryCard({
         {hasGoals && todayTotals.caloriesKcal >= dailyCalorieGoal! && todayTotals.caloriesKcal > 0 && (
           <p className="text-xs text-green-400 flex items-center gap-1">
             <Check className="w-3.5 h-3.5" />
-            Meta de calorias atingida!
+            {t("macrosCard.calorieGoalReached")}
           </p>
         )}
 
@@ -185,7 +188,7 @@ export function MacrosSummaryCard({
               className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
             >
               {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              Por refeição
+              {t("macrosCard.byMeal")}
             </button>
 
             {showDetails && (
@@ -222,7 +225,7 @@ export function MacrosSummaryCard({
           >
             <Zap className="w-3.5 h-3.5" />
             {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            Últimos 7 dias
+            {t("macrosCard.last7Days")}
           </button>
 
           {showHistory && (
@@ -245,7 +248,7 @@ export function MacrosSummaryCard({
                   <div key={day.date} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-zinc-400">
-                        {format(new Date(day.date + "T00:00:00"), "EEE, dd/MM", { locale: ptBR })}
+                        {format(new Date(day.date + "T00:00:00"), "EEE, dd/MM", { locale: dfLocale })}
                       </span>
                       <div className="flex items-center gap-2 text-zinc-400">
                         <span className="font-semibold text-zinc-700 dark:text-zinc-200 tabular-nums">{day.caloriesKcal}</span>

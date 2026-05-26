@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
+import { getEffectivePlan } from "@/lib/plan/effective-plan";
 
 /**
  * Checks if the current user has an active plan (active or trialing).
@@ -20,11 +21,23 @@ export async function requireActivePlan() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { planStatus: true },
+    select: {
+      plan: true,
+      planStatus: true,
+      planExpiresAt: true,
+      iapPlan: true,
+      iapPlanStatus: true,
+      iapPlanExpiresAt: true,
+      iapGracePeriodExpiresAt: true,
+    },
   });
 
-  const status = user?.planStatus;
-  if (status !== "active" && status !== "trialing") {
+  const effective = getEffectivePlan(user ?? {
+    plan: null, planStatus: null, planExpiresAt: null,
+    iapPlan: null, iapPlanStatus: null, iapPlanExpiresAt: null, iapGracePeriodExpiresAt: null,
+  });
+
+  if (effective.status !== "active" && effective.status !== "trialing") {
     return {
       blocked: true as const,
       response: NextResponse.json(

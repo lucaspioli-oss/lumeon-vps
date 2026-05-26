@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ interface CategoryDonutChartProps {
   total: number;
   onCategoryClick?: (name: string, emoji: string, color: string, groupId?: string) => void;
   valuesHidden?: boolean;
+  emptyLabel?: string;
 }
 
 const COLOR_MAP: Record<string, string> = {
@@ -270,8 +272,9 @@ function CategoryCard({ emoji, name, amount, color, percentage, onClick, valuesH
 
 // ─── Expandable Group Card ───
 
-function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden }: {
+function GroupCard({ group, displayName, expanded, onToggle, onSubcategoryClick, valuesHidden }: {
   group: GroupData;
+  displayName: string;
   expanded: boolean;
   onToggle: () => void;
   onSubcategoryClick?: (name: string, emoji: string, color: string) => void;
@@ -306,7 +309,7 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{group.name}</span>
+                <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200 truncate">{displayName}</span>
                 {hasSubs && (
                   <ChevronDown className={cn(
                     "w-3.5 h-3.5 text-zinc-500 transition-transform shrink-0",
@@ -378,7 +381,8 @@ function GroupCard({ group, expanded, onToggle, onSubcategoryClick, valuesHidden
 
 // ─── Main Component ───
 
-export function CategoryDonutChart({ data, groups, total, onCategoryClick, valuesHidden }: CategoryDonutChartProps) {
+export function CategoryDonutChart({ data, groups, total, onCategoryClick, valuesHidden, emptyLabel }: CategoryDonutChartProps) {
+  const t = useTranslations("finance");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   // Reset expanded groups when data changes
@@ -398,16 +402,24 @@ export function CategoryDonutChart({ data, groups, total, onCategoryClick, value
   if (data.length === 0) {
     return (
       <div className="py-8 text-center text-zinc-500 text-sm">
-        Nenhuma despesa registrada
+        {emptyLabel ?? t("charts.noExpenseRegistered")}
       </div>
     );
   }
 
   const hasGroups = groups && groups.length > 0;
 
+  // Resolve a macro group label to the active locale, keyed by the stable
+  // group id (e.g. "alimentacao"). Falls back to the PT data label.
+  const groupLabel = useCallback(
+    (groupId: string, fallback: string) =>
+      t.has(`categories.groups.${groupId}`) ? t(`categories.groups.${groupId}`) : fallback,
+    [t],
+  );
+
   // Build donut segments — always use macro groups when available
   const donutSegments: DonutSegment[] = hasGroups
-    ? groups!.map((g) => ({ hex: resolveColor(g.color), percentage: g.percentage, name: g.name, emoji: g.emoji, amount: g.amount, groupId: g.id }))
+    ? groups!.map((g) => ({ hex: resolveColor(g.color), percentage: g.percentage, name: groupLabel(g.id, g.name), emoji: g.emoji, amount: g.amount, groupId: g.id }))
     : data.map((c) => ({ hex: resolveColor(c.color), percentage: c.percentage, name: c.name, emoji: c.emoji, amount: c.amount }));
 
   return (
@@ -422,6 +434,7 @@ export function CategoryDonutChart({ data, groups, total, onCategoryClick, value
               <GroupCard
                 key={g.id}
                 group={g}
+                displayName={groupLabel(g.id, g.name)}
                 expanded={expandedGroups.has(g.id)}
                 onToggle={() => toggleGroup(g.id)}
                 onSubcategoryClick={onCategoryClick}

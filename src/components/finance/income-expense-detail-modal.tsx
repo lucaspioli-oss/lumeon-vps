@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import {
   X,
   Landmark,
@@ -10,6 +11,7 @@ import {
   Scale,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TransactionEditModal } from "@/components/finance/transaction-edit-modal";
 
 interface DetailTransaction {
   id: string;
@@ -22,6 +24,14 @@ interface DetailTransaction {
   categoryEmoji: string;
   bankName?: string;
   isLoan?: boolean;
+}
+
+interface EditingTx {
+  id: string;
+  type: "income" | "expense" | "transfer";
+  amount: number;
+  date: string;
+  note: string | null;
 }
 
 interface IncomeExpenseDetailModalProps {
@@ -55,8 +65,10 @@ export function IncomeExpenseDetailModal({
   endDate,
   valuesHidden,
 }: IncomeExpenseDetailModalProps) {
+  const tr = useTranslations("finance");
   const [transactions, setTransactions] = useState<DetailTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<EditingTx | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -143,10 +155,10 @@ export function IncomeExpenseDetailModal({
             </div>
             <div>
               <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
-                {isResult ? "Diferença no Período" : isIncome ? "Total que entrou" : "Total que saiu"}
+                {isResult ? tr("incomeExpenseDetail.difference") : isIncome ? tr("incomeExpenseDetail.totalIncome") : tr("incomeExpenseDetail.totalExpense")}
               </h2>
               <p className="text-xs text-zinc-500">
-                {transactions.length} transaç{transactions.length === 1 ? "ão" : "ões"}
+                {tr("incomeExpenseDetail.count", { count: transactions.length })}
               </p>
             </div>
           </div>
@@ -163,15 +175,15 @@ export function IncomeExpenseDetailModal({
           {isResult ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-zinc-400">Total que entrou</span>
+                <span className="text-sm text-zinc-400">{tr("incomeExpenseDetail.totalIncome")}</span>
                 <span className="text-sm font-semibold text-green-400">{formatCurrency(totalIncome, valuesHidden)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-zinc-400">Total que saiu</span>
+                <span className="text-sm text-zinc-400">{tr("incomeExpenseDetail.totalExpense")}</span>
                 <span className="text-sm font-semibold text-red-400">{formatCurrency(totalExpense, valuesHidden)}</span>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-zinc-800/50">
-                <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">Diferença</span>
+                <span className="text-sm font-medium text-zinc-600 dark:text-zinc-300">{tr("incomeExpenseDetail.diffLabel")}</span>
                 <span className={cn("text-lg font-bold", total >= 0 ? "text-blue-400" : "text-orange-400")}>
                   {total >= 0 ? "+" : ""}{formatCurrency(total, valuesHidden)}
                 </span>
@@ -179,7 +191,7 @@ export function IncomeExpenseDetailModal({
             </div>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-sm text-zinc-400">Total no período</span>
+              <span className="text-sm text-zinc-400">{tr("incomeExpenseDetail.totalPeriod")}</span>
               <span className={cn(
                 "text-lg font-bold",
                 isIncome ? "text-green-400" : "text-red-400"
@@ -219,15 +231,37 @@ export function IncomeExpenseDetailModal({
             <div className="text-center py-12">
               <Receipt className="w-10 h-10 text-zinc-700 mx-auto mb-2" />
               <p className="text-sm text-zinc-500">
-                Nenhuma {isResult ? "transação" : isIncome ? "receita" : "despesa"} no período
+                {isResult ? tr("incomeExpenseDetail.emptyTransaction") : isIncome ? tr("incomeExpenseDetail.emptyIncome") : tr("incomeExpenseDetail.emptyExpense")}
               </p>
             </div>
           ) : (
             <div className="space-y-1">
-              {transactions.map((t) => (
-                <div
+              {transactions.map((t) => {
+                const isManual = t.source === "manual";
+                const RowTag = isManual ? "button" : "div";
+                return (
+                <RowTag
                   key={t.id}
-                  className="flex items-center gap-3 p-3 rounded-lg hover:bg-zinc-800/50 transition-colors"
+                  type={isManual ? "button" : undefined}
+                  onClick={
+                    isManual
+                      ? () =>
+                          setEditing({
+                            id: t.id,
+                            type: t.type,
+                            amount: t.amount,
+                            date: t.date,
+                            note: t.description || null,
+                          })
+                      : undefined
+                  }
+                  title={isManual ? tr("incomeExpenseDetail.clickToEdit") : tr("incomeExpenseDetail.bankImported")}
+                  className={cn(
+                    "flex w-full items-center gap-3 p-3 rounded-lg text-left transition-colors",
+                    isManual
+                      ? "cursor-pointer hover:bg-zinc-800/60"
+                      : "cursor-default opacity-90",
+                  )}
                 >
                   {/* Source indicator */}
                   <div className="flex-shrink-0">
@@ -248,7 +282,7 @@ export function IncomeExpenseDetailModal({
                       </p>
                       {t.isLoan && (
                         <span className="px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider bg-amber-500/20 text-amber-400 rounded-full whitespace-nowrap flex-shrink-0">
-                          Empréstimo
+                          {tr("incomeExpenseDetail.loan")}
                         </span>
                       )}
                     </div>
@@ -274,12 +308,28 @@ export function IncomeExpenseDetailModal({
                   >
                     {(isResult ? t.type === "income" : isIncome) ? "+" : "-"}{formatCurrency(t.amount, valuesHidden)}
                   </span>
-                </div>
-              ))}
+                </RowTag>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
+
+      {editing && (
+        <TransactionEditModal
+          transaction={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            loadData();
+          }}
+          onDeleted={() => {
+            setEditing(null);
+            loadData();
+          }}
+        />
+      )}
     </div>
   );
 }

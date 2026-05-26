@@ -2448,8 +2448,8 @@ export function LandingClientJ() {
             <AdoptionMetrics />
           </FadeIn>
 
-          {/* Vídeos de depoimento — 3 enfileirados no desktop */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10 max-w-5xl mx-auto">
+          {/* Vídeos de depoimento + Instagram — 4 enfileirados no desktop */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10 max-w-6xl mx-auto">
             {[
               { src: "/depoimento-gabriel.mp4", poster: "/thumbnails/depoimento-gabriel.jpg", name: "Gabriel", desc: "Empreendedor, 26 anos — SP", quote: "Coloco meus compromissos na agenda apenas mandando áudio no WhatsApp e ele sempre me avisa com antecedência. Uso todo dia desde o primeiro." },
               { src: "/depoimento-jonas.mp4", poster: "/thumbnails/depoimento-jonas.jpg", name: "Jonas", desc: "Estudante de Engenharia, 23 anos — GO", quote: "Demorava um dia inteiro para preencher as minhas planilhas do financeiro... Hoje o Lumeon faz tudo no automático pra mim! Economizei 4h por semana." },
@@ -2485,22 +2485,22 @@ export function LandingClientJ() {
             <FadeIn delay={160}>
               <div className="relative rounded-xl overflow-hidden border border-primary-500/20 bg-surface-card shadow-lg shadow-primary-500/5">
                 <div className="overflow-x-auto scrollbar-hide snap-x snap-mandatory flex">
-                  <div className="snap-center shrink-0 w-full">
+                  <div className="snap-center shrink-0 w-full aspect-square">
                     <video
                       src="/depoimento-eduardo.mp4"
                       controls
                       playsInline
                       preload="metadata"
                       poster="/thumbnails/depoimento-eduardo.jpg"
-                      className="w-full"
+                      className="w-full h-full object-cover"
                       style={{ display: "block" }}
                     />
                   </div>
-                  <div className="snap-center shrink-0 w-full">
-                    <Image src="/testimonials/edu-print-1.png" alt="Depoimento Eduardo - print 1" width={600} height={600} className="w-full h-auto" />
+                  <div className="snap-center shrink-0 w-full aspect-square overflow-hidden">
+                    <Image src="/testimonials/edu-print-1.png" alt="Depoimento Eduardo - print 1" width={600} height={1299} className="w-full h-full object-cover object-top" />
                   </div>
-                  <div className="snap-center shrink-0 w-full">
-                    <Image src="/testimonials/edu-print-2.png" alt="Depoimento Eduardo - print 2" width={600} height={600} className="w-full h-auto" />
+                  <div className="snap-center shrink-0 w-full aspect-square overflow-hidden">
+                    <Image src="/testimonials/edu-print-2.png" alt="Depoimento Eduardo - print 2" width={600} height={1299} className="w-full h-full object-cover object-top" />
                   </div>
                 </div>
                 <div className="absolute bottom-14 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
@@ -2522,19 +2522,27 @@ export function LandingClientJ() {
                 </div>
               </div>
             </FadeIn>
-          </div>
 
-          {/* Screenshot depoimento Instagram */}
-          <FadeIn delay={120}>
-            <p className="text-center text-[#8A8F98] text-sm mb-6 mt-4">O que dizem nas redes:</p>
-            <div className="max-w-sm mx-auto">
-              <div className="rounded-xl border border-slate-700/60 bg-surface-card overflow-hidden">
-                <div className="bg-surface-elevated flex items-center justify-center overflow-hidden">
-                  <Image src="/testimonials/dep-insta.png" alt="Depoimento via Instagram" width={400} height={500} className="w-full h-auto" unoptimized />
+            {/* Instagram — 4º bloco da linha */}
+            <FadeIn delay={240}>
+              <div className="relative rounded-xl overflow-hidden border border-primary-500/20 bg-surface-card shadow-lg shadow-primary-500/5">
+                <div className="w-full aspect-square overflow-hidden bg-surface-elevated">
+                  <Image src="/testimonials/dep-insta.png" alt="Depoimento via Instagram" width={1170} height={1531} className="w-full h-full object-cover object-top" unoptimized />
+                </div>
+                <div className="px-4 py-3 border-t border-slate-700/40">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div>
+                      <p className="text-xs font-semibold text-white">Via Instagram</p>
+                      <p className="text-[9px] text-[#8A8F98]">Mensagem recebida nas redes</p>
+                    </div>
+                    <div className="flex gap-0.5">
+                      {[1,2,3,4,5].map(s => <Star key={s} size={10} className="text-yellow-400 fill-yellow-400" />)}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </FadeIn>
+            </FadeIn>
+          </div>
         </div>
       </section>
 

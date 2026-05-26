@@ -1,9 +1,11 @@
 "use client";
 
 import { Dumbbell } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { GymView } from "@/components/training/gym-view";
 
 export default function TrainingClient() {
+  const t = useTranslations("training");
   return (
     <div className="min-h-screen bg-surface-base pb-24">
       {/* Header */}
@@ -11,7 +13,7 @@ export default function TrainingClient() {
         <div className="max-w-4xl mx-auto px-4 pt-4 pb-3">
           <div className="flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-primary-400" />
-            <h1 className="text-lg font-bold text-zinc-100">Treino</h1>
+            <h1 className="text-lg font-bold text-zinc-100">{t("pageTitle")}</h1>
           </div>
         </div>
       </div>

@@ -69,6 +69,10 @@ export async function PUT(request: NextRequest) {
     if (body.tutorialCompleted !== undefined) updateData.tutorialCompleted = body.tutorialCompleted;
     if (body.palette !== undefined) updateData.palette = body.palette;
     if (body.colorMode !== undefined) updateData.colorMode = body.colorMode;
+    if (body.showBusinessFinances !== undefined) updateData.showBusinessFinances = body.showBusinessFinances;
+
+    // Push (app) master toggle — canal preferido pós-refactor de canais
+    if (body.pushEnabled !== undefined) updateData.pushEnabled = body.pushEnabled;
 
     // WhatsApp notification settings
     if (body.whatsappOptIn !== undefined) updateData.whatsappOptIn = body.whatsappOptIn;

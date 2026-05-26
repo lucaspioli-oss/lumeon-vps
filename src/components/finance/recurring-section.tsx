@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   Plus,
@@ -41,6 +42,14 @@ interface RecurringSectionProps {
   hideValues?: boolean;
   variant?: "preview" | "full";
   limit?: number;
+  /**
+   * Se definido, o botão "Nova" delega ao callback (parent abre o modal unificado
+   * com mode=recorrente). Se omitido, mantém o comportamento legado de abrir o
+   * RecurringFormModal interno deste componente.
+   */
+  onCreateRequest?: () => void;
+  /** Mudança no valor força re-fetch (parent sinaliza que algo externo salvou). */
+  refreshKey?: number;
 }
 
 const fmt = (v: number) =>
@@ -54,7 +63,10 @@ export function RecurringSection({
   hideValues,
   variant = "preview",
   limit = 4,
+  onCreateRequest,
+  refreshKey,
 }: RecurringSectionProps) {
+  const t = useTranslations("finance");
   const [items, setItems] = useState<Recurring[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +95,7 @@ export function RecurringSection({
 
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  }, [fetchData, refreshKey]);
 
   const editing = editingId ? items.find((i) => i.id === editingId) : null;
 
@@ -99,7 +111,7 @@ export function RecurringSection({
     .reduce((s, i) => s + i.amount, 0);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Excluir esta recorrência? As transações já criadas em meses anteriores não serão removidas.")) return;
+    if (!confirm(t("recurring.deleteConfirm"))) return;
     const res = await fetch(`/api/recurring-transactions?id=${id}`, {
       method: "DELETE",
     });
@@ -124,17 +136,17 @@ export function RecurringSection({
           </div>
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">
-              Despesas e receitas recorrentes
+              {t("recurring.title")}
             </h3>
             <p className="text-[11px] text-zinc-500">
               {items.length === 0
-                ? "Sem recorrências cadastradas"
-                : `${items.filter((i) => i.active).length} ativa${items.filter((i) => i.active).length === 1 ? "" : "s"}`}
+                ? t("recurring.noneRegistered")
+                : t("recurring.activeCount", { count: items.filter((i) => i.active).length })}
               {totalExpense > 0 && !hideValues && (
-                <span className="ml-1 text-rose-400">· −{fmt(totalExpense)}/mês</span>
+                <span className="ml-1 text-rose-400">{t("recurring.perMonthExpense", { amount: fmt(totalExpense) })}</span>
               )}
               {totalIncome > 0 && !hideValues && (
-                <span className="ml-1 text-emerald-400">· +{fmt(totalIncome)}/mês</span>
+                <span className="ml-1 text-emerald-400">{t("recurring.perMonthIncome", { amount: fmt(totalIncome) })}</span>
               )}
             </p>
           </div>
@@ -145,17 +157,21 @@ export function RecurringSection({
               href="/finance/recorrentes"
               className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
             >
-              Ver todas <ArrowUpRight size={12} />
+              {t("recurring.seeAll")} <ArrowUpRight size={12} />
             </Link>
           )}
           <button
             onClick={() => {
-              setEditingId(null);
-              setModalOpen(true);
+              if (onCreateRequest) {
+                onCreateRequest();
+              } else {
+                setEditingId(null);
+                setModalOpen(true);
+              }
             }}
             className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-medium text-zinc-950 transition hover:bg-emerald-400"
           >
-            <Plus size={12} /> Nova
+            <Plus size={12} /> {t("recurring.new")}
           </button>
         </div>
       </div>
@@ -170,17 +186,20 @@ export function RecurringSection({
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-800/60 bg-zinc-900/20 py-8 text-center">
           <Repeat size={20} className="text-zinc-600" />
           <p className="text-sm text-zinc-400 max-w-md">
-            Cadastre suas despesas fixas (aluguel, streaming, internet) e
-            receitas regulares (salário) para que sejam adicionadas automaticamente todo mês.
+            {t("recurring.emptyState")}
           </p>
           <button
             onClick={() => {
-              setEditingId(null);
-              setModalOpen(true);
+              if (onCreateRequest) {
+                onCreateRequest();
+              } else {
+                setEditingId(null);
+                setModalOpen(true);
+              }
             }}
             className="mt-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-emerald-400"
           >
-            Criar primeira recorrência
+            {t("recurring.createFirst")}
           </button>
         </div>
       ) : (
@@ -205,14 +224,14 @@ export function RecurringSection({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm text-zinc-200">
-                      {r.note || r.category?.name || "Sem descrição"}
+                      {r.note || r.category?.name || t("recurring.noDescription")}
                     </span>
                     {!r.active && (
-                      <span className="rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">pausada</span>
+                      <span className="rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">{t("recurring.paused")}</span>
                     )}
                   </div>
                   <p className="text-[11px] text-zinc-500">
-                    Todo dia {r.dayOfMonth} · {r.category?.name ?? "Outros"}
+                    {t("recurring.everyDay", { day: r.dayOfMonth, category: r.category?.name ?? t("recurring.categoryFallback") })}
                   </p>
                 </div>
                 <div
@@ -226,7 +245,7 @@ export function RecurringSection({
                   <button
                     onClick={() => handleToggleActive(r.id, !r.active)}
                     className="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-                    aria-label={r.active ? "Pausar" : "Reativar"}
+                    aria-label={r.active ? t("recurring.pauseAria") : t("recurring.reactivateAria")}
                   >
                     {r.active ? <Pause size={13} /> : <Play size={13} />}
                   </button>
@@ -236,14 +255,14 @@ export function RecurringSection({
                       setModalOpen(true);
                     }}
                     className="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-                    aria-label="Editar"
+                    aria-label={t("recurring.editAria")}
                   >
                     <Pencil size={13} />
                   </button>
                   <button
                     onClick={() => handleDelete(r.id)}
                     className="rounded-md p-1 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
-                    aria-label="Excluir"
+                    aria-label={t("recurring.deleteAria")}
                   >
                     <Trash2 size={13} />
                   </button>

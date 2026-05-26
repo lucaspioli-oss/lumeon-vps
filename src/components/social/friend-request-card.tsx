@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {} from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface RequestUser {
@@ -23,6 +24,7 @@ interface FriendRequestCardProps {
 }
 
 export function FriendRequestCard({ user, type, onAccept, onReject, onCancel }: FriendRequestCardProps) {
+  const t = useTranslations("social");
   const [loading, setLoading] = useState<string | null>(null);
 
   const handleAction = async (action: string, fn?: (id: string) => Promise<void>) => {
@@ -49,10 +51,10 @@ export function FriendRequestCard({ user, type, onAccept, onReject, onCancel }: 
 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">
-          {user.name || "Usuário"}
+          {user.name || t("fallbackUser")}
         </p>
         <p className="text-xs text-zinc-500 truncate">
-          @{user.username} · Nível {user.level}
+          @{user.username} · {t("requestCard.level", { level: user.level })}
         </p>
       </div>
 
@@ -64,14 +66,14 @@ export function FriendRequestCard({ user, type, onAccept, onReject, onCancel }: 
               disabled={loading !== null}
               className="px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-500 text-white hover:bg-primary-600 disabled:opacity-50 transition-colors"
             >
-              {loading === "accept" ? <DotSpinner size="xs" /> : "Aceitar"}
+              {loading === "accept" ? <DotSpinner size="xs" /> : t("requestCard.accept")}
             </button>
             <button
               onClick={() => handleAction("reject", onReject)}
               disabled={loading !== null}
               className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 transition-colors"
             >
-              {loading === "reject" ? <DotSpinner size="xs" /> : "Rejeitar"}
+              {loading === "reject" ? <DotSpinner size="xs" /> : t("requestCard.reject")}
             </button>
           </>
         )}
@@ -81,7 +83,7 @@ export function FriendRequestCard({ user, type, onAccept, onReject, onCancel }: 
             disabled={loading !== null}
             className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 transition-colors"
           >
-            {loading === "cancel" ? <DotSpinner size="xs" /> : "Cancelar"}
+            {loading === "cancel" ? <DotSpinner size="xs" /> : t("requestCard.cancel")}
           </button>
         )}
       </div>

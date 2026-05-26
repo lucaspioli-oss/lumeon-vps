@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { PlanScheduleDay } from "@/types/training";
 
 export function WeeklyScheduleBar() {
+  const t = useTranslations("training");
   const [schedule, setSchedule] = useState<PlanScheduleDay[] | null>(null);
   const [todayLabel, setTodayLabel] = useState<string | null>(null);
 
@@ -26,11 +28,24 @@ export function WeeklyScheduleBar() {
 
   if (!schedule || schedule.length === 0) return null;
 
-  // Map schedule days to an ordered array starting from Monday (index 1 in DAY_ABBREVS)
+  // Map schedule days to an ordered array starting from Monday (index 1 in DAY_ABBREVS).
+  // NOTE: dayOrder/todayNames are PT keys used to MATCH against API data — do not translate.
   const dayOrder = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-  const dayAbbrevOrder = ["S", "T", "Q", "Q", "S", "S", "D"];
+  // Translation keys aligned with dayOrder (Monday-first) for the user-visible abbreviation.
+  const dayKeyOrder = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+  ];
+  const dayAbbrevOrder = dayKeyOrder.map((k) =>
+    t(`schedule.${k}`).charAt(0).toUpperCase()
+  );
 
-  // Get today's day name
+  // Get today's day name (PT key used to MATCH against dayOrder — do not translate)
   const todayNames = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const todayName = todayNames[new Date().getDay()];
 

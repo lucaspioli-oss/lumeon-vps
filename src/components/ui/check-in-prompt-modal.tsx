@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Rocket, X } from "lucide-react";
 import { Button } from "./button";
@@ -12,6 +13,7 @@ interface CheckInPromptModalProps {
 }
 
 export function CheckInPromptModal({ isOpen, onClose, onCheckIn }: CheckInPromptModalProps) {
+  const t = useTranslations("ui");
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -60,13 +62,12 @@ export function CheckInPromptModal({ isOpen, onClose, onCheckIn }: CheckInPrompt
 
         {/* Title */}
         <h2 className="text-2xl font-bold text-center text-white mb-3">
-          Check-in Necessário
+          {t("checkInPrompt.title")}
         </h2>
 
         {/* Message */}
         <p className="text-center text-zinc-300 mb-6 leading-relaxed">
-          Você ainda não iniciou sua missão de hoje. Faça o check-in para
-          começar a registrar seus hábitos e tarefas.
+          {t("checkInPrompt.message")}
         </p>
 
         {/* Buttons */}
@@ -75,13 +76,13 @@ export function CheckInPromptModal({ isOpen, onClose, onCheckIn }: CheckInPrompt
             onClick={onCheckIn}
             className="w-full bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white font-semibold py-3 glow-sm"
           >
-            Iniciar Missão
+            {t("checkInPrompt.startMission")}
           </Button>
           <button
             onClick={onClose}
             className="w-full py-3 text-sm text-zinc-400 hover:text-zinc-300 transition-colors font-medium"
           >
-            Agora não
+            {t("checkInPrompt.notNow")}
           </button>
         </div>
       </div>

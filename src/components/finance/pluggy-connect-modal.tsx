@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { PluggyConnect } from "react-pluggy-connect";
 import { ExternalLink, ArrowRight, Landmark, ShieldCheck, X } from "lucide-react";
 import { DotSpinner } from "@/components/ui/dot-spinner";
@@ -26,6 +27,7 @@ export function PluggyConnectModal({
   reconnectItemId,
   products = DEFAULT_PRODUCTS,
 }: PluggyConnectModalProps) {
+  const t = useTranslations("finance");
   const [step, setStep] = useState<"intro" | "widget">(reconnectItemId ? "widget" : "intro");
   const [connectToken, setConnectToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,7 +51,7 @@ export function PluggyConnectModal({
 
       if (!res.ok) {
         const data = await res.json();
-        onErrorRef.current?.(data.error || "Falha ao gerar token");
+        onErrorRef.current?.(data.error || t("pluggyConnect.errorToken"));
         onCloseRef.current();
         return;
       }
@@ -57,12 +59,12 @@ export function PluggyConnectModal({
       const data = await res.json();
       setConnectToken(data.connectToken);
     } catch {
-      onErrorRef.current?.("Erro de conexão ao gerar token");
+      onErrorRef.current?.(t("pluggyConnect.errorTokenConnection"));
       onCloseRef.current();
     } finally {
       setLoading(false);
     }
-  }, [reconnectItemId]);
+  }, [reconnectItemId, t]);
 
   // Reset state when modal opens
   useEffect(() => {
@@ -93,17 +95,17 @@ export function PluggyConnectModal({
           if (res.status === 409) {
             onSuccess(data.item.id);
           } else {
-            onError?.(errData.error || "Falha ao registrar conexão");
+            onError?.(errData.error || t("pluggyConnect.errorRegister"));
           }
           return;
         }
 
         onSuccess(data.item.id);
       } catch {
-        onError?.("Erro ao registrar conexão bancária");
+        onError?.(t("pluggyConnect.errorRegisterConnection"));
       }
     },
-    [onSuccess, onError]
+    [onSuccess, onError, t]
   );
 
   if (!isOpen) return null;
@@ -127,26 +129,26 @@ export function PluggyConnectModal({
           </div>
 
           <h2 className="text-lg font-bold text-white text-center mb-2">
-            Conecte seu banco via Open Finance
+            {t("pluggyConnect.introTitle")}
           </h2>
 
           <p className="text-sm text-zinc-400 text-center mb-5 leading-relaxed">
-            Usamos o <strong className="text-white">Meu Pluggy</strong>, plataforma oficial de Open Finance regulada pelo Banco Central, para conectar suas contas com seguranca.
+            {t("pluggyConnect.introDesc1")} <strong className="text-white">Meu Pluggy</strong>{t("pluggyConnect.introDesc2")}
           </p>
 
           <div className="space-y-3 mb-6">
             <div className="flex items-start gap-3 p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/40">
               <span className="w-6 h-6 rounded-full bg-primary-500/20 flex items-center justify-center text-xs font-bold text-primary-400 shrink-0 mt-0.5">1</span>
               <div>
-                <p className="text-sm text-white font-medium">Crie sua conta gratuita no Meu Pluggy</p>
-                <p className="text-xs text-zinc-500 mt-0.5">Leva menos de 1 minuto. Conecte seu banco la.</p>
+                <p className="text-sm text-white font-medium">{t("pluggyConnect.step1Title")}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">{t("pluggyConnect.step1Desc")}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/40">
               <span className="w-6 h-6 rounded-full bg-primary-500/20 flex items-center justify-center text-xs font-bold text-primary-400 shrink-0 mt-0.5">2</span>
               <div>
-                <p className="text-sm text-white font-medium">Volte aqui e vincule sua conta</p>
-                <p className="text-xs text-zinc-500 mt-0.5">Selecione &quot;Meu Pluggy&quot; e autorize o Lumeon a acessar seus dados.</p>
+                <p className="text-sm text-white font-medium">{t("pluggyConnect.step2Title")}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">{t("pluggyConnect.step2Desc")}</p>
               </div>
             </div>
           </div>
@@ -154,7 +156,7 @@ export function PluggyConnectModal({
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-green-500/5 border border-green-500/20 mb-5">
             <ShieldCheck size={16} className="text-green-400 shrink-0" />
             <p className="text-[11px] text-green-400/80 leading-relaxed">
-              100% seguro e regulado pelo Banco Central. Seus dados ficam protegidos e voce pode revogar o acesso a qualquer momento.
+              {t("pluggyConnect.securityNote")}
             </p>
           </div>
 
@@ -166,13 +168,13 @@ export function PluggyConnectModal({
               className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary-600 hover:bg-primary-500 text-white font-semibold rounded-xl transition-colors"
             >
               <ExternalLink size={16} />
-              Criar conta no Meu Pluggy
+              {t("pluggyConnect.createAccount")}
             </a>
             <button
               onClick={() => setStep("widget")}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-xl transition-colors border border-zinc-700/60"
             >
-              Ja tenho conta — vincular agora
+              {t("pluggyConnect.alreadyHaveAccount")}
               <ArrowRight size={16} />
             </button>
           </div>
@@ -187,7 +189,7 @@ export function PluggyConnectModal({
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-3 p-8 bg-surface-card rounded-2xl border border-zinc-800">
           <DotSpinner size="md" className="text-primary-500" />
-          <p className="text-sm text-zinc-400">Conectando ao Open Finance...</p>
+          <p className="text-sm text-zinc-400">{t("pluggyConnect.connecting")}</p>
         </div>
       </div>
     );
@@ -204,7 +206,7 @@ export function PluggyConnectModal({
       connectorIds={[200]}
       onSuccess={handleSuccess}
       onError={(error) => {
-        onError?.(error.message || "Erro na conexão bancária");
+        onError?.(error.message || t("pluggyConnect.errorConnection"));
         onClose();
       }}
       onClose={onClose}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Repeat, ExternalLink } from "lucide-react";
 import type { EventOccurrence } from "@/types";
 
@@ -11,6 +12,7 @@ interface EventBlockProps {
 }
 
 export function EventBlock({ event, style, onClick, compact }: EventBlockProps) {
+  const t = useTranslations("agenda");
   const timeRange = `${event.startTime}–${event.endTime}`;
   const isGoogle = event.isGoogleEvent;
   const hasGoogleLink = !!event.htmlLink;
@@ -63,7 +65,7 @@ export function EventBlock({ event, style, onClick, compact }: EventBlockProps) 
       </p>
       {!compact && (
         <p className="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
-          {event.isAllDay ? "Dia inteiro" : timeRange}
+          {event.isAllDay ? t("block.allDay") : timeRange}
           {event.isRecurring && <Repeat className="w-2.5 h-2.5 inline-block opacity-70" />}
           {hasGoogleLink && <ExternalLink className="w-2.5 h-2.5 inline-block opacity-70" />}
         </p>

@@ -1,0 +1,165 @@
+{
+  "startedAt": "2026-04-30T21:52:10.655Z",
+  "endedAt": "2026-04-30T21:52:51.224Z",
+  "totalCases": 155,
+  "passStrict": 154,
+  "passLoose": 154,
+  "byCategory": {
+    "expense-basic": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "expense-mais": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "income-basic": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-custom-cat": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "recurring": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "balance": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "delete-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "edit-explicit": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "query-finance": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-registra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-combustivel": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-date": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "expense-cat-hint": {
+      "total": 15,
+      "passStrict": 15,
+      "passLoose": 15
+    },
+    "recurring-extra": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    },
+    "query-finance-extra": {
+      "total": 10,
+      "passStrict": 9,
+      "passLoose": 9
+    },
+    "balance-extra": {
+      "total": 5,
+      "passStrict": 5,
+      "passLoose": 5
+    },
+    "expense-not-delete": {
+      "total": 10,
+      "passStrict": 10,
+      "passLoose": 10
+    }
+  },
+  "byIntent": {
+    "expense": {
+      "expected": 73,
+      "matched": 73
+    },
+    "income": {
+      "expected": 18,
+      "matched": 18
+    },
+    "chat": {
+      "expected": 14,
+      "matched": 14
+    },
+    "recurring_transaction": {
+      "expected": 18,
+      "matched": 18
+    },
+    "query_finance": {
+      "expected": 11,
+      "matched": 10
+    },
+    "delete_transaction": {
+      "expected": 6,
+      "matched": 6
+    },
+    "adjust_balance": {
+      "expected": 9,
+      "matched": 9
+    },
+    "edit_transaction": {
+      "expected": 5,
+      "matched": 5
+    },
+    "task": {
+      "expected": 1,
+      "matched": 1
+    },
+    "list_today": {
+      "expected": 1,
+      "matched": 1
+    }
+  },
+  "failures": [
+    {
+      "caseId": "x-q-08",
+      "category": "query-finance-extra",
+      "input": "transações de hoje",
+      "expected": [
+        {
+          "type": "query_finance"
+        }
+      ],
+      "actual": [
+        {
+          "type": "chat",
+          "response": "Hoje você gastou R$ 134,50. Precisa de mais alguma coisa?"
+        }
+      ],
+      "passStrict": false,
+      "passLoose": false,
+      "failures": [
+        "tipos divergem — esperado [query_finance], recebido []"
+      ],
+      "latencyMs": 868,
+      "promptTokens": 14230,
+      "completionTokens": 37
+    }
+  ],
+  "totalCostCents": 22.341159999999995,
+  "p50Ms": 918,
+  "p95Ms": 1766
+}

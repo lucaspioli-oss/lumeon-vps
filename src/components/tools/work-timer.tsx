@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Play, Pause, Square, ChevronDown, ChevronUp, ChevronRight, Briefcase, Coffee, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWorkTimer } from "@/contexts/work-timer-context";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 function formatStopwatch(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -24,14 +26,14 @@ function formatDuration(seconds: number): string {
   return `${m}min`;
 }
 
-function formatDateLabel(dateStr: string): string {
+function formatDateLabel(dateStr: string, labels: { today: string; yesterday: string }, locale: string): string {
   const d = new Date(dateStr + "T00:00:00");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const diff = Math.round((today.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
-  if (diff === 0) return "Hoje";
-  if (diff === 1) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).replace(".", "");
+  if (diff === 0) return labels.today;
+  if (diff === 1) return labels.yesterday;
+  return d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "short" }).replace(".", "");
 }
 
 interface WorkSessionData {
@@ -51,9 +53,9 @@ interface DailySummary {
   sessions: number;
 }
 
-function formatTime(dateStr: string): string {
+function formatTime(dateStr: string, locale: string): string {
   const d = new Date(dateStr);
-  return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
 export function WorkTimer() {
@@ -68,6 +70,8 @@ export function WorkTimer() {
     hasActiveSession,
   } = useWorkTimer();
 
+  const t = useTranslations("tools");
+  const intlLocale = useIntlLocale();
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DailySummary[]>([]);
   const [allSessions, setAllSessions] = useState<WorkSessionData[]>([]);
@@ -142,11 +146,11 @@ export function WorkTimer() {
         )}
       >
         {isWork ? (
-          <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5" /> TRABALHO</span>
+          <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5" /> {t("work.mode.work")}</span>
         ) : isRest ? (
-          <span className="flex items-center gap-1.5"><Coffee className="w-3.5 h-3.5" /> DESCANSO</span>
+          <span className="flex items-center gap-1.5"><Coffee className="w-3.5 h-3.5" /> {t("work.mode.rest")}</span>
         ) : (
-          "CRONÔMETRO"
+          t("work.mode.idle")
         )}
       </div>
 
@@ -198,16 +202,16 @@ export function WorkTimer() {
               "text-xs",
               isWork ? "text-green-400/70" : "text-blue-400/70"
             )}>
-              {fullRotations}h completa{fullRotations !== 1 ? "s" : ""}
+              {t("work.fullHours", { count: fullRotations })}
             </span>
           )}
           {/* Secondary timer */}
           {hasActiveSession && (
             <span className="text-[11px] text-zinc-500 mt-1">
               {isWork ? (
-                <>Descanso: {formatDuration(restElapsed)}</>
+                <>{t("work.restLabel", { duration: formatDuration(restElapsed) })}</>
               ) : isRest ? (
-                <>Trabalho: {formatDuration(workElapsed)}</>
+                <>{t("work.workLabel", { duration: formatDuration(workElapsed) })}</>
               ) : null}
             </span>
           )}
@@ -226,7 +230,7 @@ export function WorkTimer() {
                 ? "bg-red-500/20 text-red-400 ring-1 ring-red-500/30"
                 : "text-zinc-400 hover:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             )}
-            title={confirmEnd ? "Clique de novo para confirmar" : "Encerrar turno"}
+            title={confirmEnd ? t("work.endShiftConfirm") : t("work.endShift")}
           >
             <Square className="w-5 h-5" />
           </button>
@@ -282,7 +286,7 @@ export function WorkTimer() {
       {/* End shift confirmation text */}
       {confirmEnd && (
         <p className="text-xs text-red-400/80 animate-pulse">
-          Clique de novo para encerrar o turno
+          {t("work.endShiftConfirmText")}
         </p>
       )}
 
@@ -292,7 +296,7 @@ export function WorkTimer() {
         className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
       >
         {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        Histórico de turnos
+        {t("work.history")}
       </button>
 
       {/* History list */}
@@ -305,7 +309,7 @@ export function WorkTimer() {
             </div>
           ) : history.length === 0 ? (
             <p className="text-xs text-zinc-600 text-center py-3">
-              Nenhum turno registrado
+              {t("work.noSessions")}
             </p>
           ) : (
             history.map((day) => {
@@ -327,10 +331,10 @@ export function WorkTimer() {
                       />
                       <div className="text-left">
                         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                          {formatDateLabel(day.date)}
+                          {formatDateLabel(day.date, { today: t("work.dateToday"), yesterday: t("work.dateYesterday") }, intlLocale)}
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          {day.sessions} turno{day.sessions > 1 ? "s" : ""}
+                          {t("work.sessionsCount", { count: day.sessions })}
                         </p>
                       </div>
                     </div>
@@ -356,8 +360,8 @@ export function WorkTimer() {
                         >
                           <div className="flex items-center gap-3 text-xs">
                             <span className="text-zinc-400">
-                              {formatTime(s.startedAt)}
-                              {s.endedAt ? ` – ${formatTime(s.endedAt)}` : ""}
+                              {formatTime(s.startedAt, intlLocale)}
+                              {s.endedAt ? ` – ${formatTime(s.endedAt, intlLocale)}` : ""}
                             </span>
                             <span className="flex items-center gap-1 text-green-400/70">
                               <Briefcase className="w-2.5 h-2.5" />
@@ -385,7 +389,7 @@ export function WorkTimer() {
                                 ? "bg-red-500/20 text-red-400 ring-1 ring-red-500/30"
                                 : "text-zinc-600 hover:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             )}
-                            title={deletingId === s.id ? "Clique de novo para confirmar" : "Excluir turno"}
+                            title={deletingId === s.id ? t("work.deleteConfirm") : t("work.deleteSession")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

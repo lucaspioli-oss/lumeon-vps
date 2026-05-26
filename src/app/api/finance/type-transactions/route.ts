@@ -120,6 +120,8 @@ export async function GET(request: NextRequest) {
     });
 
     for (const t of manualTransactions) {
+      // Ajustes manuais de saldo não são despesa/receita real — não listar.
+      if (t.sourceRef === "balance-adjustment") continue;
       results.push({
         id: t.id,
         source: "manual",

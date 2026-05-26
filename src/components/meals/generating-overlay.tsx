@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 type OverlayType = "generate" | "adjust" | "swap";
@@ -10,32 +11,32 @@ interface GeneratingOverlayProps {
   type?: OverlayType;
 }
 
-const MESSAGES: Record<OverlayType, string[]> = {
+const MESSAGE_KEYS: Record<OverlayType, string[]> = {
   generate: [
-    "Analisando seu perfil...",
-    "Calculando macros ideais...",
-    "Selecionando alimentos nutritivos...",
-    "Equilibrando proteínas e carboidratos...",
-    "Montando combinações saborosas...",
-    "Organizando as refeições do dia...",
-    "Ajustando porções ao seu objetivo...",
-    "Verificando variedade nutricional...",
-    "Adicionando os toques finais...",
-    "Quase pronto! Finalizando plano...",
+    "generating.generate.msg1",
+    "generating.generate.msg2",
+    "generating.generate.msg3",
+    "generating.generate.msg4",
+    "generating.generate.msg5",
+    "generating.generate.msg6",
+    "generating.generate.msg7",
+    "generating.generate.msg8",
+    "generating.generate.msg9",
+    "generating.generate.msg10",
   ],
   adjust: [
-    "Lendo suas preferências...",
-    "Recalculando opções...",
-    "Substituindo ingredientes...",
-    "Rebalanceando macros...",
-    "Verificando equilíbrio nutricional...",
-    "Finalizando ajustes...",
+    "generating.adjust.msg1",
+    "generating.adjust.msg2",
+    "generating.adjust.msg3",
+    "generating.adjust.msg4",
+    "generating.adjust.msg5",
+    "generating.adjust.msg6",
   ],
   swap: [
-    "Buscando alternativas...",
-    "Comparando valores nutricionais...",
-    "Selecionando melhor opção...",
-    "Ajustando porções...",
+    "generating.swap.msg1",
+    "generating.swap.msg2",
+    "generating.swap.msg3",
+    "generating.swap.msg4",
   ],
 };
 
@@ -44,6 +45,7 @@ const PROGRESS_TICK_MS = 150;
 const SLOW_THRESHOLD_S = 30; // Show "taking longer" message after 30s
 
 export function GeneratingOverlay({ active, type = "generate" }: GeneratingOverlayProps) {
+  const t = useTranslations("meals");
   const [msgIndex, setMsgIndex] = useState(0);
   const [fading, setFading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -52,7 +54,7 @@ export function GeneratingOverlay({ active, type = "generate" }: GeneratingOverl
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const messages = MESSAGES[type];
+  const messageKeys = MESSAGE_KEYS[type];
   const isSlow = elapsedS >= SLOW_THRESHOLD_S;
 
   // Reset when activated
@@ -87,7 +89,7 @@ export function GeneratingOverlay({ active, type = "generate" }: GeneratingOverl
     intervalRef.current = setInterval(() => {
       setFading(true);
       setTimeout(() => {
-        setMsgIndex((prev) => (prev + 1) % messages.length);
+        setMsgIndex((prev) => (prev + 1) % messageKeys.length);
         setFading(false);
       }, 300);
     }, INTERVAL_MS);
@@ -95,7 +97,7 @@ export function GeneratingOverlay({ active, type = "generate" }: GeneratingOverl
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [active, messages.length]);
+  }, [active, messageKeys.length]);
 
   // Progress bar — eases and slows as it approaches max (99%)
   useEffect(() => {
@@ -163,11 +165,11 @@ export function GeneratingOverlay({ active, type = "generate" }: GeneratingOverl
             fading ? "opacity-0 translate-y-1" : "opacity-100 translate-y-0"
           )}
         >
-          {messages[msgIndex]}
+          {t(messageKeys[msgIndex])}
         </p>
         {isSlow && (
           <p className="text-[11px] text-zinc-500 mt-1.5 animate-in fade-in duration-500">
-            Isso pode levar até 1 minuto para planos completos
+            {t("generating.takingLonger")}
           </p>
         )}
       </div>

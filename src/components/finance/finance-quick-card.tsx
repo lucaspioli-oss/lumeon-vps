@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import {
   DollarSign,
@@ -24,6 +25,7 @@ interface FinanceQuickCardProps {
 }
 
 export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick, onNavigate }: FinanceQuickCardProps) {
+  const t = useTranslations("finance");
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [chartData, setChartData] = useState<number[]>([]);
   const [categories, setCategories] = useState<CategoryBreakdown[]>([]);
@@ -135,8 +137,8 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
             <Wallet className="w-[18px] h-[18px] text-green-400" />
           </div>
           <div className="text-left">
-            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Finanças</h3>
-            <p className="text-[11px] text-zinc-500">Últimos 30 dias</p>
+            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t("title")}</h3>
+            <p className="text-[11px] text-zinc-500">{t("quickCard.subtitle")}</p>
           </div>
         </button>
         <div className="flex items-center gap-1">
@@ -148,7 +150,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
               window.dispatchEvent(new Event("storage"));
             }}
             className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
-            title={valuesHidden ? "Mostrar valores" : "Ocultar valores"}
+            title={valuesHidden ? t("showValues") : t("hideValues")}
           >
             {valuesHidden
               ? <EyeOff className="w-4 h-4 text-zinc-500" />
@@ -158,7 +160,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
           <button
             onClick={onAddTransaction}
             className="p-2 rounded-lg hover:bg-zinc-800 transition-colors"
-            title="Nova transação"
+            title={t("quickCard.addTransaction")}
           >
             <Plus className="w-4.5 h-4.5 text-zinc-400" />
           </button>
@@ -167,7 +169,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
 
       {/* Hero: Saldo Atual */}
       <div className="mb-1">
-        <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">Saldo Atual</p>
+        <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-0.5">{t("quickCard.currentBalance")}</p>
         <p className={`text-2xl font-bold tracking-tight ${balanceColor}`}>
           {formatCurrency(animBalance)}
         </p>
@@ -179,8 +181,8 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
           <FinanceMiniChart
             data={chartData}
             labels={{
-              start: `${chartData.length}d atrás`,
-              end: "Hoje",
+              start: t("quickCard.daysAgo", { count: chartData.length }),
+              end: t("quickCard.today"),
             }}
           />
         </div>
@@ -191,14 +193,14 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-green-400" />
-            <span className="text-zinc-400">Receitas</span>
+            <span className="text-zinc-400">{t("quickCard.income")}</span>
           </div>
           <span className="font-semibold text-green-400">{formatCompact(animIncome)}</span>
         </div>
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5">
             <TrendingDown className="w-3.5 h-3.5 text-red-400" />
-            <span className="text-zinc-400">Despesas</span>
+            <span className="text-zinc-400">{t("quickCard.expense")}</span>
           </div>
           <span className="font-semibold text-red-400">{formatCompact(animExpense)}</span>
         </div>
@@ -220,7 +222,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
       {/* Top Categories */}
       {categories.length > 0 && (
         <div className="mb-4">
-          <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-2">Maiores gastos</p>
+          <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-2">{t("quickCard.topExpenses")}</p>
           <div className="space-y-1.5">
             {categories.map((cat) => (
               <button
@@ -245,7 +247,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
       {/* Footer stats */}
       <div className="pt-3 border-t border-zinc-800 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-zinc-500">Gasto hoje</span>
+          <span className="text-xs text-zinc-500">{t("quickCard.spentToday")}</span>
           <span className={`text-xs font-semibold ${todayExpense > 0 ? "text-red-400" : "text-zinc-400"}`}>
             {formatCurrency(animToday)}
           </span>
@@ -254,7 +256,7 @@ export function FinanceQuickCard({ onAddTransaction, refreshKey, onCategoryClick
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Landmark className="w-3 h-3 text-zinc-500" />
-              <span className="text-xs text-zinc-500">Saldo bancário</span>
+              <span className="text-xs text-zinc-500">{t("quickCard.bankBalance")}</span>
             </div>
             <span className={`text-xs font-semibold ${bankBalance >= 0 ? "text-blue-400" : "text-orange-400"}`}>
               {formatCompact(animBank)}

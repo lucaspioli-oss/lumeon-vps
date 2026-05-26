@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { MessageCircle } from "lucide-react";
 
 export function MessageBell() {
   const router = useRouter();
+  const t = useTranslations("layout");
   const [messageCount, setMessageCount] = useState(0);
 
   // Initial fetch on mount
@@ -35,8 +37,8 @@ export function MessageBell() {
     <button
       onClick={() => router.push("/messages")}
       className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors relative min-w-[44px] min-h-[44px] flex items-center justify-center"
-      title="Mensagens"
-      aria-label={`Mensagens${messageCount > 0 ? `, ${messageCount} não lidas` : ""}`}
+      title={t("messages.title")}
+      aria-label={t("messages.ariaLabel", { count: messageCount })}
     >
       <MessageCircle className="w-5 h-5 text-zinc-500 dark:text-zinc-400" />
       {messageCount > 0 && (

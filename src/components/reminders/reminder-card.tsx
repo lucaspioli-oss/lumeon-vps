@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Bell, Plus, Check, Trash2, DollarSign, History, RotateCcw, CalendarClock, AlertTriangle } from "lucide-react";
@@ -16,31 +18,33 @@ interface ReminderCardProps {
   refreshKey?: number;
 }
 
-function formatDueDateShort(dueDate: string) {
+function formatDueDateShort(dueDate: string, intlLocale: string) {
   const d = new Date(dueDate + "T00:00:00");
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+  return d.toLocaleDateString(intlLocale, { day: "2-digit", month: "short" }).replace(".", "");
 }
 
 type DueBadge = {
-  label: string;
+  labelKey: "dueOverdue" | "dueToday" | "dueTomorrow" | "dueInDays";
+  labelParams?: Record<string, number>;
   sub: string;
   className: string;
   urgent: boolean;
   accentClass: string;
 };
 
-function getDueDateBadge(dueDate: string): DueBadge {
+function getDueDateBadge(dueDate: string, intlLocale: string): DueBadge {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = new Date(dueDate + "T00:00:00");
   const diffMs = due.getTime() - today.getTime();
   const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-  const dateStr = formatDueDateShort(dueDate);
+  const dateStr = formatDueDateShort(dueDate, intlLocale);
 
   if (diffDays < 0) {
     const absDays = Math.abs(diffDays);
     return {
-      label: `Atrasado ${absDays}d`,
+      labelKey: "dueOverdue",
+      labelParams: { days: absDays },
       sub: dateStr,
       className: "bg-red-500/15 text-red-400",
       urgent: true,
@@ -49,7 +53,7 @@ function getDueDateBadge(dueDate: string): DueBadge {
   }
   if (diffDays === 0) {
     return {
-      label: "Hoje",
+      labelKey: "dueToday",
       sub: dateStr,
       className: "bg-amber-500/15 text-amber-400",
       urgent: true,
@@ -58,7 +62,7 @@ function getDueDateBadge(dueDate: string): DueBadge {
   }
   if (diffDays === 1) {
     return {
-      label: "Amanhã",
+      labelKey: "dueTomorrow",
       sub: dateStr,
       className: "bg-amber-500/15 text-amber-400",
       urgent: true,
@@ -67,7 +71,8 @@ function getDueDateBadge(dueDate: string): DueBadge {
   }
   if (diffDays <= 3) {
     return {
-      label: `${diffDays}d`,
+      labelKey: "dueInDays",
+      labelParams: { days: diffDays },
       sub: dateStr,
       className: "bg-amber-500/10 text-amber-400/80",
       urgent: false,
@@ -76,7 +81,8 @@ function getDueDateBadge(dueDate: string): DueBadge {
   }
   if (diffDays <= 7) {
     return {
-      label: `${diffDays}d`,
+      labelKey: "dueInDays",
+      labelParams: { days: diffDays },
       sub: dateStr,
       className: "bg-primary-500/10 text-primary-400",
       urgent: false,
@@ -84,7 +90,8 @@ function getDueDateBadge(dueDate: string): DueBadge {
     };
   }
   return {
-    label: `${diffDays}d`,
+    labelKey: "dueInDays",
+    labelParams: { days: diffDays },
     sub: dateStr,
     className: "bg-zinc-200/60 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-400",
     urgent: false,
@@ -93,6 +100,8 @@ function getDueDateBadge(dueDate: string): DueBadge {
 }
 
 export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey }: ReminderCardProps) {
+  const t = useTranslations("reminders");
+  const intlLocale = useIntlLocale();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [historyItems, setHistoryItems] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,7 +267,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
   const formatDate = (dateStr: string | Date | null | undefined) => {
     if (!dateStr) return "";
     const date = new Date(dateStr);
-    return date.toLocaleDateString("pt-BR", {
+    return date.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",
@@ -268,7 +277,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
 
   const urgentCount = reminders.filter(r => {
     if (!r.dueDate) return false;
-    const badge = getDueDateBadge(r.dueDate);
+    const badge = getDueDateBadge(r.dueDate, intlLocale);
     return badge.urgent;
   }).length;
 
@@ -307,10 +316,10 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
               )}
             </div>
             <div className="min-w-0">
-              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Lembretes</h3>
+              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("title")}</h3>
               {reminders.length > 0 && (
                 <p className="text-xs text-zinc-500 dark:text-[#8A8F98]">
-                  {reminders.length} pendente{reminders.length > 1 ? "s" : ""}
+                  {t("pending", { count: reminders.length })}
                 </p>
               )}
             </div>
@@ -324,14 +333,14 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                   ? "bg-primary-500/15 text-primary-400"
                   : "hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-400"
               )}
-              title="Historico"
+              title={t("history")}
             >
               <History className="w-4.5 h-4.5" />
             </button>
             <button
               onClick={onAdd}
               className="p-2 rounded-xl hover:bg-primary-500/15 hover:text-primary-400 text-zinc-500 transition-all flex-shrink-0"
-              title="Novo lembrete"
+              title={t("newReminderTooltip")}
             >
               <Plus className="w-5 h-5 flex-shrink-0" />
             </button>
@@ -344,20 +353,20 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
             <div className="w-12 h-12 rounded-2xl bg-primary-900/20 flex items-center justify-center mx-auto mb-3">
               <Bell className="w-6 h-6 text-primary-500/40" />
             </div>
-            <p className="text-sm text-zinc-400 mb-1">Tudo limpo!</p>
-            <p className="text-xs text-zinc-600 mb-3">Nenhum lembrete pendente</p>
+            <p className="text-sm text-zinc-400 mb-1">{t("allClear")}</p>
+            <p className="text-xs text-zinc-600 mb-3">{t("noPending")}</p>
             <button
               onClick={onAdd}
               className="inline-flex items-center gap-1.5 text-sm text-primary-400 hover:text-primary-300 font-medium transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              Criar lembrete
+              {t("createReminder")}
             </button>
           </div>
         ) : (
           <div className="space-y-1.5">
             {reminders.map((reminder) => {
-              const badge = reminder.dueDate ? getDueDateBadge(reminder.dueDate) : null;
+              const badge = reminder.dueDate ? getDueDateBadge(reminder.dueDate, intlLocale) : null;
 
               return (
                 <div key={reminder.id}>
@@ -378,7 +387,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                         handleResolve(reminder);
                       }}
                       className="flex-shrink-0 w-[22px] h-[22px] rounded-full border-2 border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-transparent hover:border-green-500 hover:bg-green-500/15 hover:text-green-400 transition-all active:scale-90"
-                      title="Resolver"
+                      title={t("resolve")}
                     >
                       <Check className="w-3 h-3" />
                     </button>
@@ -396,7 +405,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                             badge.urgent && "animate-pulse"
                           )}>
                             <CalendarClock className="w-3 h-3 flex-shrink-0" />
-                            {badge.label}
+                            {t(badge.labelKey, badge.labelParams)}
                             <span className="opacity-50 font-normal text-[10px]">{badge.sub}</span>
                           </span>
                         )}
@@ -427,7 +436,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                           ? "bg-red-500/20 text-red-400 opacity-100"
                           : "text-zinc-700 opacity-0 group-hover:opacity-100 hover:text-red-400 hover:bg-red-500/10"
                       )}
-                      title={confirmDeleteId === reminder.id ? "Confirmar exclusao" : "Excluir"}
+                      title={confirmDeleteId === reminder.id ? t("confirmDeleteTooltip") : t("deleteTooltip")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -441,7 +450,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-green-500/10 border border-green-500/20 text-xs font-medium text-green-400 hover:bg-green-500/15 transition-colors"
                       >
                         <DollarSign className="w-3.5 h-3.5" />
-                        Resolver + despesa
+                        {t("resolveAndExpense")}
                       </button>
                       <button
                         onClick={() => {
@@ -461,7 +470,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                         }}
                         className="py-2 px-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/40 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
                       >
-                        So resolver
+                        {t("onlyResolve")}
                       </button>
                     </div>
                   )}
@@ -476,7 +485,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
           <div className="flex items-center gap-2 mt-3 px-3 py-2 rounded-lg bg-red-500/8 border border-red-500/10">
             <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
             <p className="text-[11px] text-red-400/80">
-              {urgentCount === 1 ? "1 lembrete precisa de atenção" : `${urgentCount} lembretes precisam de atenção`}
+              {t("attentionAlert", { count: urgentCount })}
             </p>
           </div>
         )}
@@ -484,7 +493,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
         {/* Historico */}
         {showHistory && (
           <div className="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800/60">
-            <h4 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-3">Histórico</h4>
+            <h4 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-3">{t("history")}</h4>
 
             {loadingHistory ? (
               <div className="animate-pulse space-y-2">
@@ -492,7 +501,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                 <div className="h-10 bg-surface-skeleton rounded-lg" />
               </div>
             ) : historyItems.length === 0 ? (
-              <p className="text-xs text-zinc-600 text-center py-3">Nenhum registro</p>
+              <p className="text-xs text-zinc-600 text-center py-3">{t("noRecords")}</p>
             ) : (
               <div className="space-y-1 max-h-64 overflow-y-auto">
                 {historyItems.map((item) => {
@@ -528,7 +537,7 @@ export function ReminderCard({ onAdd, onResolveWithAmount, onXpGain, refreshKey 
                       <button
                         onClick={() => handleRestore(item.id)}
                         className="flex-shrink-0 p-1.5 rounded-lg text-zinc-700 opacity-0 group-hover/hist:opacity-100 hover:text-primary-400 hover:bg-primary-500/10 transition-all"
-                        title="Restaurar"
+                        title={t("restoreTooltip")}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>

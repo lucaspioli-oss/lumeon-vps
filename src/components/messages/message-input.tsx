@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Send, ImagePlus, X } from "lucide-react";
 
 interface MessageInputProps {
@@ -45,6 +46,7 @@ async function resizeImage(file: File, maxSize: number): Promise<string> {
 }
 
 export function MessageInput({ onSend, disabled }: MessageInputProps) {
+  const t = useTranslations("messages");
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageCaption, setImageCaption] = useState("");
@@ -96,7 +98,7 @@ export function MessageInput({ onSend, disabled }: MessageInputProps) {
         <div className="mb-2 relative inline-block">
           <img
             src={imagePreview}
-            alt="Preview"
+            alt={t("input.imagePreviewAlt")}
             className="h-20 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700"
           />
           <button
@@ -133,7 +135,7 @@ export function MessageInput({ onSend, disabled }: MessageInputProps) {
               value={imageCaption}
               onChange={(e) => setImageCaption(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Legenda (opcional)..."
+              placeholder={t("input.captionPlaceholder")}
               disabled={disabled}
               className="w-full bg-zinc-100 dark:bg-zinc-900 rounded-full px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500/30 disabled:opacity-50"
             />
@@ -142,7 +144,7 @@ export function MessageInput({ onSend, disabled }: MessageInputProps) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Digite uma mensagem..."
+              placeholder={t("input.messagePlaceholder")}
               disabled={disabled}
               rows={1}
               className="w-full bg-zinc-100 dark:bg-zinc-900 rounded-2xl px-4 py-2.5 text-sm text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500/30 resize-none max-h-32 disabled:opacity-50"

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useWakeWord } from "@/hooks/use-wake-word";
 import { useTTS } from "@/hooks/use-tts";
 import { cn } from "@/lib/utils";
@@ -256,6 +257,8 @@ function listenForSpeechFallback(
 export function VoiceFab() {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations("voice");
+  const tCommon = useTranslations("common");
   const [fabState, setFabState] = useState<FabState>("idle");
   const listenerRef = useRef<SpeechListener | null>(null);
 
@@ -1234,26 +1237,26 @@ export function VoiceFab() {
             </div>
             <div>
               <p className="text-sm font-semibold text-white">
-                {permErrorModal === "sr" ? "Reconhecimento de voz bloqueado" : "Microfone bloqueado"}
+                {permErrorModal === "sr" ? t("permModal.titleSr") : t("permModal.titleMic")}
               </p>
-              <p className="text-[11px] text-[#8A8F98]">Comando de voz não disponível</p>
+              <p className="text-[11px] text-[#8A8F98]">{t("permModal.subtitle")}</p>
             </div>
           </div>
 
           {permErrorModal === "sr" ? (
             <div className="bg-slate-800/50 rounded-xl p-3 mb-4">
               <p className="text-[12px] text-[#8A8F98] leading-relaxed">
-                No iPhone, ative o Reconhecimento de Fala para o Safari:<br/><br/>
-                <span className="text-white font-medium">Ajustes → Privacidade e Segurança → Reconhecimento de Fala</span><br/>
-                <span className="text-[#8A8F98]">e habilite o </span><span className="text-white font-medium">Safari</span>
+                {t("permModal.srInstructions")}<br/><br/>
+                <span className="text-white font-medium">{t("permModal.srPath")}</span><br/>
+                <span className="text-[#8A8F98]">{t("permModal.enableSafari")} </span><span className="text-white font-medium">{t("permModal.safari")}</span>
               </p>
             </div>
           ) : (
             <div className="bg-slate-800/50 rounded-xl p-3 mb-4">
               <p className="text-[12px] text-[#8A8F98] leading-relaxed">
-                No iPhone, permita o acesso ao microfone:<br/><br/>
-                <span className="text-white font-medium">Ajustes → Privacidade e Segurança → Microfone</span><br/>
-                <span className="text-[#8A8F98]">e habilite o </span><span className="text-white font-medium">Safari</span>
+                {t("permModal.micInstructions")}<br/><br/>
+                <span className="text-white font-medium">{t("permModal.micPath")}</span><br/>
+                <span className="text-[#8A8F98]">{t("permModal.enableSafari")} </span><span className="text-white font-medium">{t("permModal.safari")}</span>
               </p>
             </div>
           )}
@@ -1262,7 +1265,7 @@ export function VoiceFab() {
             onClick={() => setPermErrorModal(null)}
             className="w-full py-2.5 rounded-xl bg-primary-600/20 border border-primary-500/30 text-primary-300 text-sm font-medium"
           >
-            Entendi
+            {t("permModal.gotIt")}
           </button>
         </div>
       </div>
@@ -1276,9 +1279,9 @@ export function VoiceFab() {
             <div className="mx-auto w-12 h-12 rounded-full bg-primary-500/15 flex items-center justify-center">
               <MessageCircle className="w-6 h-6 text-primary-400" />
             </div>
-            <h3 className="text-base font-semibold text-zinc-100">Fale direto com o fundador</h3>
+            <h3 className="text-base font-semibold text-zinc-100">{t("support.title")}</h3>
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Tire suas dúvidas, dê sugestões ou peça ajuda — o contato é direto, sem robô e sem fila.
+              {t("support.description")}
             </p>
           </div>
 
@@ -1289,13 +1292,13 @@ export function VoiceFab() {
             className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
           >
             <MessageCircle className="w-4 h-4" />
-            Conversar no WhatsApp
+            {t("support.whatsapp")}
           </a>
 
           <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/40">
             <Phone className="w-4 h-4 text-zinc-400 shrink-0" />
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Se for <span className="text-zinc-200 font-medium">urgente</span>, pode ligar direto pelo mesmo número. Estamos disponíveis em horário comercial.
+              {t("support.urgentPrefix")} <span className="text-zinc-200 font-medium">{t("support.urgent")}</span>{t("support.urgentSuffix")}
             </p>
           </div>
 
@@ -1303,7 +1306,7 @@ export function VoiceFab() {
             onClick={() => setShowSupportModal(false)}
             className="w-full py-2.5 rounded-xl bg-zinc-800/60 border border-zinc-700/50 text-sm text-zinc-400 hover:text-zinc-200 hover:border-zinc-600 transition-colors"
           >
-            Fechar
+            {tCommon("close")}
           </button>
         </div>
       </div>
@@ -1313,7 +1316,7 @@ export function VoiceFab() {
       {/* ── Botão de suporte ── */}
       <button
         onClick={() => setShowSupportModal(true)}
-        title="Precisa de ajuda?"
+        title={t("fab.needHelp")}
         className="w-8 h-8 rounded-full bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-zinc-400 hover:text-primary-400 hover:border-primary-500/40 hover:bg-primary-500/10 transition-all duration-200"
       >
         <HelpCircle className="w-4 h-4" />
@@ -1423,7 +1426,7 @@ export function VoiceFab() {
                     : "bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700/50 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600"
                 )
               )}
-              title={wakeWordEnabled ? "Desativar Lu" : "Ativar Lu"}
+              title={wakeWordEnabled ? t("fab.disableLu") : t("fab.enableLu")}
             >
               {wakeWordEnabled ? <Mic className="w-[18px] h-[18px]" /> : <MicOff className="w-[18px] h-[18px]" />}
               {/* Listening indicator dots */}
@@ -1439,10 +1442,10 @@ export function VoiceFab() {
             {/* Tooltip de erro — aparece acima do botão */}
             {wakeWordEnabled && wakeWordStatus === "error" && !isConversing && (
               <div className="absolute bottom-14 right-0 w-56 bg-[#0F172A] border border-red-500/30 rounded-xl p-3 shadow-xl z-50 pointer-events-none">
-                <p className="text-[11px] font-semibold text-red-400 mb-1">Reconhecimento de voz bloqueado</p>
+                <p className="text-[11px] font-semibold text-red-400 mb-1">{t("fab.errorTooltipTitle")}</p>
                 <p className="text-[10px] text-[#8A8F98] leading-relaxed">
-                  No iPhone, ative em:<br/>
-                  <span className="text-white">Ajustes → Privacidade e Segurança → Reconhecimento de Fala → Safari</span>
+                  {t("fab.errorTooltipIos")}<br/>
+                  <span className="text-white">{t("fab.errorTooltipPath")}</span>
                 </p>
                 {/* setinha */}
                 <div className="absolute -bottom-1.5 right-4 w-3 h-3 bg-[#0F172A] border-r border-b border-red-500/30 rotate-45" />

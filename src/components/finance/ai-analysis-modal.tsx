@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { X, Sparkles, AlertTriangle, Brain, BarChart3, AlertCircle, CheckCircle2, Target, Puzzle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DotSpinner } from "@/components/ui/dot-spinner";
@@ -20,21 +21,22 @@ interface AiAnalysisModalProps {
   onClose: () => void;
 }
 
-const LOADING_MESSAGES = [
-  "Agregando seus dados financeiros...",
-  "Identificando padrões de gastos...",
-  "Analisando tendências mensais...",
-  "Comparando categorias de despesa...",
-  "Gerando recomendações personalizadas...",
-];
+const LOADING_KEYS = [
+  "aiAnalysis.loading1",
+  "aiAnalysis.loading2",
+  "aiAnalysis.loading3",
+  "aiAnalysis.loading4",
+  "aiAnalysis.loading5",
+] as const;
 
 const PRIORITY_STYLES = {
-  alta: { bg: "bg-red-500/10", text: "text-red-400", border: "border-red-500/30", label: "Alta" },
-  media: { bg: "bg-yellow-500/10", text: "text-yellow-400", border: "border-yellow-500/30", label: "Média" },
-  baixa: { bg: "bg-green-500/10", text: "text-green-400", border: "border-green-500/30", label: "Baixa" },
-};
+  alta: { bg: "bg-red-500/10", text: "text-red-400", border: "border-red-500/30", labelKey: "aiAnalysis.priorityHigh" },
+  media: { bg: "bg-yellow-500/10", text: "text-yellow-400", border: "border-yellow-500/30", labelKey: "aiAnalysis.priorityMedium" },
+  baixa: { bg: "bg-green-500/10", text: "text-green-400", border: "border-green-500/30", labelKey: "aiAnalysis.priorityLow" },
+} as const;
 
 export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
+  const t = useTranslations("finance");
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
     if (loading) {
       setLoadingMsgIdx(0);
       intervalRef.current = setInterval(() => {
-        setLoadingMsgIdx((prev) => (prev + 1) % LOADING_MESSAGES.length);
+        setLoadingMsgIdx((prev) => (prev + 1) % LOADING_KEYS.length);
       }, 2500);
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -72,11 +74,11 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
 
       if (!res.ok) {
         if (data.error === "insufficient_data") {
-          setError(data.message || "Dados insuficientes para análise.");
+          setError(data.message || t("aiAnalysis.insufficientData"));
         } else if (data.error === "rate_limited") {
-          setError(data.message || "Limite de análises atingido este mês.");
+          setError(data.message || t("aiAnalysis.rateLimited"));
         } else {
-          setError("Não foi possível gerar a análise. Tente novamente.");
+          setError(t("aiAnalysis.generateError"));
         }
         return;
       }
@@ -84,7 +86,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
       setAnalysis(data.analysis);
       setCached(data.cached || false);
     } catch {
-      setError("Erro de conexão. Tente novamente.");
+      setError(t("aiAnalysis.connectionError"));
     } finally {
       setLoading(false);
     }
@@ -112,7 +114,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
         <div className="flex items-center justify-between p-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary-400" />
-            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">Análise Financeira por IA</h2>
+            <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("aiAnalysis.title")}</h2>
           </div>
           <button
             onClick={handleClose}
@@ -132,7 +134,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
                 <Sparkles className="w-4 h-4 text-primary-300 absolute -top-1 -right-1 animate-pulse" />
               </div>
               <p className="text-sm text-zinc-400 text-center animate-pulse">
-                {LOADING_MESSAGES[loadingMsgIdx]}
+                {t(LOADING_KEYS[loadingMsgIdx])}
               </p>
             </div>
           )}
@@ -146,7 +148,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
                 onClick={fetchAnalysis}
                 className="px-4 py-2 text-xs font-medium rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors"
               >
-                Tentar novamente
+                {t("aiAnalysis.retry")}
               </button>
             </div>
           )}
@@ -157,14 +159,14 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {/* Cached indicator */}
               {cached && (
                 <p className="text-[10px] text-zinc-600 text-center">
-                  Análise em cache (atualiza automaticamente a cada 24h)
+                  {t("aiAnalysis.cachedNote")}
                 </p>
               )}
 
               {/* 🧠 Diagnóstico Geral */}
               <Section
                 icon={<Brain className="w-4 h-4 text-purple-400" />}
-                title="Diagnóstico Geral"
+                title={t("aiAnalysis.diagnosis")}
               >
                 <div className="p-3 rounded-lg bg-purple-500/5 border border-purple-500/20">
                   <p className="text-xs font-medium text-purple-600 dark:text-purple-300 mb-1">{analysis.diagnostico.titulo}</p>
@@ -176,7 +178,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {analysis.padroes.length > 0 && (
                 <Section
                   icon={<BarChart3 className="w-4 h-4 text-blue-400" />}
-                  title="Principais Padrões"
+                  title={t("aiAnalysis.patterns")}
                 >
                   <div className="space-y-2">
                     {analysis.padroes.map((p, i) => (
@@ -190,7 +192,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {analysis.atencao.length > 0 && (
                 <Section
                   icon={<AlertCircle className="w-4 h-4 text-orange-400" />}
-                  title="Pontos de Atenção"
+                  title={t("aiAnalysis.attention")}
                 >
                   <div className="space-y-2">
                     {analysis.atencao.map((a, i) => (
@@ -204,7 +206,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {analysis.positivos.length > 0 && (
                 <Section
                   icon={<CheckCircle2 className="w-4 h-4 text-green-400" />}
-                  title="Pontos Positivos"
+                  title={t("aiAnalysis.positives")}
                 >
                   <div className="space-y-2">
                     {analysis.positivos.map((p, i) => (
@@ -218,7 +220,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {analysis.recomendacoes.length > 0 && (
                 <Section
                   icon={<Target className="w-4 h-4 text-primary-400" />}
-                  title="Recomendações Práticas"
+                  title={t("aiAnalysis.recommendations")}
                 >
                   <div className="space-y-2">
                     {analysis.recomendacoes.map((r, i) => {
@@ -228,7 +230,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
                           <div className="flex items-center justify-between mb-1">
                             <p className="text-xs font-medium text-zinc-700 dark:text-zinc-200">{r.titulo}</p>
                             <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full font-medium", style.bg, style.text)}>
-                              {style.label}
+                              {t(style.labelKey)}
                             </span>
                           </div>
                           <p className="text-xs text-zinc-400 leading-relaxed">{r.descricao}</p>
@@ -242,7 +244,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
               {/* 🧩 Próximo Passo */}
               <Section
                 icon={<Puzzle className="w-4 h-4 text-primary-400" />}
-                title="Próximo Passo Sugerido"
+                title={t("aiAnalysis.nextStep")}
               >
                 <div className="p-3 rounded-lg bg-primary-500/5 border-2 border-primary-500/30">
                   <p className="text-xs font-semibold text-primary-600 dark:text-primary-300 mb-1">{analysis.proximoPasso.titulo}</p>
@@ -256,7 +258,7 @@ export function AiAnalysisModal({ isOpen, onClose }: AiAnalysisModalProps) {
                   &ldquo;{analysis.resumoEmUmaFrase}&rdquo;
                 </p>
                 <p className="text-[9px] text-zinc-700 text-center">
-                  Gerado por IA — não substitui orientação profissional
+                  {t("aiAnalysis.aiDisclaimer")}
                 </p>
               </div>
             </>

@@ -1,13 +1,22 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Camera, ScanBarcode, Sparkles, Pencil, Trash2, Check } from "lucide-react";
+import { X, Camera, ScanBarcode, Sparkles, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEAL_TYPES, MEAL_QUALITIES } from "@/lib/constants";
 import { MealPhotoEstimateModal } from "./meal-photo-estimate-modal";
 import { MealBarcodeEstimateModal } from "./meal-barcode-estimate-modal";
+import {
+  MealItemsEditor,
+  MealItemsTotals,
+  computeMealTotals,
+  inferUnitFromItem,
+  parsePortion,
+  formatPortion,
+} from "./meal-items-editor";
 import { useMealTextEstimate } from "@/lib/hooks/use-meal-text-estimate";
 import { MicButton } from "@/components/voice/mic-button";
 import type { MealPhotoEstimateResult, MealPhotoEstimateItem } from "@/types/meal-estimate";
@@ -21,6 +30,19 @@ interface EditMeal {
   time?: string | null;
   note?: string | null;
   date?: string | null;
+  caloriesKcal?: number | null;
+  proteinG?: number | null;
+  carbsG?: number | null;
+  fatG?: number | null;
+  estimateSource?: string | null;
+  items?: Array<{
+    name: string;
+    portion?: string | null;
+    caloriesKcal?: number | null;
+    proteinG?: number | null;
+    carbsG?: number | null;
+    fatG?: number | null;
+  }>;
 }
 
 interface MealFormProps {
@@ -42,6 +64,9 @@ const qualityMap: Record<string, string> = {
 };
 
 export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defaultDate }: MealFormProps) {
+  const t = useTranslations("meals");
+  const tCommon = useTranslations("common");
+  const tData = useTranslations("data");
   const [type, setType] = useState("lunch");
   const [quality, setQuality] = useState("healthy");
   const [date, setDate] = useState(() => defaultDate || new Date().toISOString().split("T")[0]);
@@ -58,22 +83,11 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
 
   // Text estimate editing state (shown before applying)
   const [pendingTextItems, setPendingTextItems] = useState<MealPhotoEstimateItem[]>([]);
+  const [pendingTextBaseline, setPendingTextBaseline] = useState<MealPhotoEstimateItem[] | undefined>(undefined);
   const [pendingTextQuality, setPendingTextQuality] = useState<string>("ok");
   const [isEditingTextEstimate, setIsEditingTextEstimate] = useState(false);
-  // Original AI values per item — used as base for proportional recalculation (avoids rounding drift)
-  const originalEstimateRef = useRef<Map<number, { grams: number; cal: number; proteinG: number; carbsG: number; fatG: number }>>(new Map());
 
-  const pendingTextTotals = useMemo(() => {
-    if (pendingTextItems.length === 0) return null;
-    return {
-      caloriesKcal: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.caloriesKcal || 0), 0)),
-      macros: {
-        proteinG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.proteinG || 0), 0) * 10) / 10,
-        carbsG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.carbsG || 0), 0) * 10) / 10,
-        fatG: Math.round(pendingTextItems.reduce((sum, item) => sum + (item.macros?.fatG || 0), 0) * 10) / 10,
-      },
-    };
-  }, [pendingTextItems]);
+  const pendingTextTotals = pendingTextItems.length > 0 ? computeMealTotals(pendingTextItems) : null;
 
   const isEditing = !!editMeal;
   const autoEstimateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,6 +134,42 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
         setTime(editMeal.time || "");
         setNote(editMeal.note || "");
         setDate(editMeal.date || defaultDate || new Date().toISOString().split("T")[0]);
+
+        // Restore macros + items so they appear in the badge (and stay savable).
+        if (editMeal.caloriesKcal != null) {
+          const restoredItems: MealPhotoEstimateItem[] = (editMeal.items || []).map(it => ({
+            name: it.name,
+            estimatedPortion: it.portion || undefined,
+            caloriesKcal: it.caloriesKcal ?? undefined,
+            macros:
+              it.proteinG != null || it.carbsG != null || it.fatG != null
+                ? {
+                    proteinG: it.proteinG ?? 0,
+                    carbsG: it.carbsG ?? 0,
+                    fatG: it.fatG ?? 0,
+                  }
+                : undefined,
+          }));
+          const qualityVal = (["healthy", "ok", "heavy"] as const).includes(editMeal.quality as "healthy" | "ok" | "heavy")
+            ? (editMeal.quality as "healthy" | "ok" | "heavy")
+            : "ok";
+          setEstimateResult({
+            items: restoredItems,
+            totals: {
+              caloriesKcal: editMeal.caloriesKcal,
+              macros: {
+                proteinG: editMeal.proteinG ?? 0,
+                carbsG: editMeal.carbsG ?? 0,
+                fatG: editMeal.fatG ?? 0,
+              },
+            },
+            suggestedQuality: qualityVal,
+          });
+          const src = editMeal.estimateSource;
+          setEstimateSource(
+            src === "photo" || src === "text" || src === "barcode" ? src : "text",
+          );
+        }
       } else {
         setDate(defaultDate || new Date().toISOString().split("T")[0]);
       }
@@ -127,84 +177,24 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   }, [editMeal, isOpen, defaultDate]);
 
   const handleShowTextEstimate = (result: MealPhotoEstimateResult) => {
-    const origMap = new Map<number, { grams: number; cal: number; proteinG: number; carbsG: number; fatG: number }>();
-    result.items.forEach((item, i) => {
-      const grams = parseGrams(item.estimatedPortion || "");
-      origMap.set(i, {
-        grams: grams || 0,
-        cal: item.caloriesKcal || 0,
-        proteinG: item.macros?.proteinG || 0,
-        carbsG: item.macros?.carbsG || 0,
-        fatG: item.macros?.fatG || 0,
-      });
+    const normalizedItems: MealPhotoEstimateItem[] = result.items.map(item => {
+      const parsed = parsePortion(item.estimatedPortion || "");
+      const heuristicUnit = inferUnitFromItem(item.name, item.estimatedPortion || "");
+      // If the item is clearly a liquid by name, force ml even when the AI returned "Xg".
+      // (e.g. AI says "1000g de leite" when user typed "1 litro de leite" — assume 1g≈1ml.)
+      const unit = heuristicUnit === "ml" ? "ml" : (parsed?.unit ?? "g");
+      const value = parsed?.value ?? 0;
+      return {
+        ...item,
+        estimatedPortion: value > 0 ? formatPortion(value, unit) : item.estimatedPortion,
+        macros: item.macros ? { ...item.macros } : undefined,
+      };
     });
-    originalEstimateRef.current = origMap;
-    setPendingTextItems(result.items.map(item => ({
-      ...item,
-      macros: item.macros ? { ...item.macros } : undefined,
-    })));
+
+    setPendingTextItems(normalizedItems);
+    setPendingTextBaseline(normalizedItems);
     setPendingTextQuality(result.suggestedQuality);
     setIsEditingTextEstimate(true);
-  };
-
-  // Extract numeric grams from a portion string like "150g", "150 g", "150"
-  const parseGrams = (portion: string): number | null => {
-    const match = portion.match(/(\d+(?:[.,]\d+)?)\s*g?$/i);
-    if (!match) return null;
-    return parseFloat(match[1].replace(",", "."));
-  };
-
-  const handleUpdateTextItem = (index: number, field: string, value: string | number) => {
-    setPendingTextItems(prev => {
-      const updated = [...prev];
-      const item = { ...updated[index] };
-
-      if (field === "name") {
-        item.name = value as string;
-      } else if (field === "estimatedPortion") {
-        const newGrams = parseGrams(value as string);
-        item.estimatedPortion = value as string;
-
-        // Always recalculate from ORIGINAL AI values to avoid rounding drift
-        const orig = originalEstimateRef.current.get(index);
-        if (orig && orig.grams > 0 && newGrams && newGrams > 0) {
-          const ratio = newGrams / orig.grams;
-          item.caloriesKcal = Math.round(orig.cal * ratio);
-          item.macros = {
-            proteinG: Math.round(orig.proteinG * ratio * 10) / 10,
-            carbsG: Math.round(orig.carbsG * ratio * 10) / 10,
-            fatG: Math.round(orig.fatG * ratio * 10) / 10,
-          };
-        }
-      } else if (field === "caloriesKcal") {
-        item.caloriesKcal = Number(value) || 0;
-        // Update originals so gram ratio still works after manual calorie edit
-        const orig = originalEstimateRef.current.get(index);
-        if (orig) orig.cal = item.caloriesKcal;
-      } else if (field === "proteinG") {
-        const v = Number(value) || 0;
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), proteinG: v };
-        const orig = originalEstimateRef.current.get(index);
-        if (orig) orig.proteinG = v;
-      } else if (field === "carbsG") {
-        const v = Number(value) || 0;
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), carbsG: v };
-        const orig = originalEstimateRef.current.get(index);
-        if (orig) orig.carbsG = v;
-      } else if (field === "fatG") {
-        const v = Number(value) || 0;
-        item.macros = { ...(item.macros || { proteinG: 0, carbsG: 0, fatG: 0 }), fatG: v };
-        const orig = originalEstimateRef.current.get(index);
-        if (orig) orig.fatG = v;
-      }
-
-      updated[index] = item;
-      return updated;
-    });
-  };
-
-  const handleRemoveTextItem = (index: number) => {
-    setPendingTextItems(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleApplyTextEstimate = () => {
@@ -216,11 +206,13 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     };
     handleApplyEstimate(finalResult, "text");
     setPendingTextItems([]);
+    setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
   };
 
   const handleCancelTextEstimate = () => {
     setPendingTextItems([]);
+    setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
   };
 
@@ -289,10 +281,10 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
 
       if (res.ok) {
         if (isEditing) {
-          onSuccess("Refeição atualizada!");
+          onSuccess(t("form.mealUpdated"));
         } else {
           const data = await res.json();
-          onSuccess("Refeição registrada!", data.xp, data.coins);
+          onSuccess(t("form.mealLogged"), data.xp, data.coins);
           if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
           if (data.leveledUp) emitLevelUp(data.newLevel, data.newTitle);
         }
@@ -316,6 +308,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     setEstimateSource(null);
     setShowBarcodeModal(false);
     setPendingTextItems([]);
+    setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
     lastAutoEstimatedNote.current = "";
     if (autoEstimateTimer.current) {
@@ -334,12 +327,12 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
         onClick={handleClose}
       >
         <div
-          className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92vh] sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300"
+          className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300 overscroll-contain"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between px-5 pt-5 pb-2 flex-shrink-0">
             <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {isEditing ? "Editar Refeição" : "Registrar Refeição"}
+              {isEditing ? t("form.editTitle") : t("form.createTitle")}
             </h2>
             <button
               onClick={handleClose}
@@ -350,117 +343,53 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-            <div className="flex-1 overflow-y-auto px-5 space-y-3.5 pb-2">
-              {/* Data */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 space-y-3.5 pt-1 pb-3">
+              {/* === O QUE VOCÊ COMEU (campo principal — alimenta a IA) === */}
               <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Data
-                </label>
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  max={new Date().toISOString().split("T")[0]}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Tipo de Refeição
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {MEAL_TYPES.map((mealType) => (
-                    <button
-                      key={mealType.type}
-                      type="button"
-                      onClick={() => setType(mealType.type)}
-                      className={cn(
-                        "py-3 px-4 rounded-lg font-medium transition-colors",
-                        type === mealType.type
-                          ? "bg-primary-600 text-white"
-                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-                      )}
-                    >
-                      {mealType.emoji} {mealType.label}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    {t("form.whatDidYouEat")}
+                  </label>
+                  <span className="text-[10px] uppercase tracking-wider text-primary-400 font-medium">
+                    {t("form.aiCalculatesMacros")}
+                  </span>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Qualidade
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {MEAL_QUALITIES.map((mealQuality) => {
-                    const bgColors = {
-                      green: "bg-green-600",
-                      yellow: "bg-yellow-600",
-                      red: "bg-red-600",
-                    };
-                    return (
-                      <button
-                        key={mealQuality.quality}
-                        type="button"
-                        onClick={() => setQuality(mealQuality.quality)}
-                        className={cn(
-                          "py-2 px-3 rounded-lg font-medium transition-colors text-sm",
-                          quality === mealQuality.quality
-                            ? `${bgColors[mealQuality.color as keyof typeof bgColors]} text-white`
-                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-                        )}
-                      >
-                        {mealQuality.emoji}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Horário (opcional)
-                </label>
-                <Input
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Observação (opcional)
-                </label>
-                <div className="flex gap-2 items-start">
-                  <div className="flex-1">
-                    <Input
-                      type="text"
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Ex: 5 ovos, 1 tomate picado"
-                    />
-                  </div>
-                  <MicButton
-                    onTranscription={(t) => setNote(t)}
-                    disabled={textEstimate.loading}
-                    className="mt-0.5"
+                <div className="relative">
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder={t("form.notePlaceholder")}
+                    rows={3}
+                    className={cn(
+                      "w-full px-4 py-3 pr-[88px] rounded-xl border resize-none transition-colors text-sm leading-snug",
+                      "bg-white dark:bg-surface-elevated",
+                      "border-zinc-300 dark:border-slate-600",
+                      "text-zinc-900 dark:text-zinc-100",
+                      "placeholder-zinc-400 dark:placeholder-zinc-500",
+                      "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    )}
                   />
-                  <button
-                    type="button"
-                    disabled={!note.trim() || textEstimate.loading}
-                    onClick={async () => {
-                      const result = await textEstimate.estimate(note);
-                      if (result) handleShowTextEstimate(result);
-                    }}
-                    className="mt-0.5 p-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-400 hover:text-primary-400 hover:border-primary-500/50 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                    title="Estimar macros do texto"
-                  >
-                    {textEstimate.loading ? <DotSpinner size="sm" /> : <Sparkles className="w-4 h-4" />}
-                  </button>
+                  <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+                    <MicButton
+                      onTranscription={(t) => setNote(t)}
+                      disabled={textEstimate.loading}
+                    />
+                    <button
+                      type="button"
+                      disabled={!note.trim() || textEstimate.loading}
+                      onClick={async () => {
+                        const result = await textEstimate.estimate(note);
+                        if (result) handleShowTextEstimate(result);
+                      }}
+                      className="h-9 w-9 flex items-center justify-center rounded-lg bg-primary-600 hover:bg-primary-500 text-white transition-colors disabled:opacity-30 disabled:pointer-events-none shadow-sm shadow-primary-500/20"
+                      title={t("form.estimateMacros")}
+                    >
+                      {textEstimate.loading ? <DotSpinner size="sm" /> : <Sparkles className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 {textEstimate.error && (
-                  <p className="text-xs text-red-400 mt-1">{textEstimate.error}</p>
+                  <p className="text-xs text-red-400 mt-1.5">{textEstimate.error}</p>
                 )}
               </div>
 
@@ -468,100 +397,25 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
               {isEditingTextEstimate && pendingTextItems.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-primary-400">Itens estimados</span>
+                    <span className="text-xs font-medium text-primary-400">{t("form.estimatedItems")}</span>
                     <button
                       type="button"
                       onClick={handleCancelTextEstimate}
                       className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                     >
-                      Cancelar
+                      {tCommon("cancel")}
                     </button>
                   </div>
 
-                  {pendingTextItems.map((item, i) => (
-                    <div key={i} className="p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 flex-1 truncate">{item.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTextItem(i)}
-                          className="p-1 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors flex-shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Porção (g)</label>
-                          <input
-                            type="number"
-                            value={parseGrams(item.estimatedPortion || "") || ""}
-                            onChange={(e) => handleUpdateTextItem(i, "estimatedPortion", e.target.value ? `${e.target.value}g` : "")}
-                            placeholder="150"
-                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Calorias</label>
-                          <input
-                            type="number"
-                            value={item.caloriesKcal || 0}
-                            onChange={(e) => handleUpdateTextItem(i, "caloriesKcal", e.target.value)}
-                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Prot (g)</label>
-                          <input
-                            type="number"
-                            step="0.1"
-                            value={item.macros?.proteinG || 0}
-                            onChange={(e) => handleUpdateTextItem(i, "proteinG", e.target.value)}
-                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Carb (g)</label>
-                          <input
-                            type="number"
-                            step="0.1"
-                            value={item.macros?.carbsG || 0}
-                            onChange={(e) => handleUpdateTextItem(i, "carbsG", e.target.value)}
-                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-zinc-500 text-[10px] uppercase tracking-wider">Gord (g)</label>
-                          <input
-                            type="number"
-                            step="0.1"
-                            value={item.macros?.fatG || 0}
-                            onChange={(e) => handleUpdateTextItem(i, "fatG", e.target.value)}
-                            className="w-full bg-zinc-100 dark:bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  <MealItemsEditor
+                    items={pendingTextItems}
+                    onItemsChange={setPendingTextItems}
+                    baselineItems={pendingTextBaseline}
+                    enableUnitToggle
+                    editableName={false}
+                  />
 
-                  {/* Totals + Apply */}
-                  {pendingTextTotals && (
-                    <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Total</span>
-                        <span className="text-sm font-bold text-primary-400">
-                          {pendingTextTotals.caloriesKcal} kcal
-                        </span>
-                      </div>
-                      <div className="flex gap-3 text-[11px] text-zinc-400">
-                        <span>P: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.proteinG}g</strong></span>
-                        <span>C: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.carbsG}g</strong></span>
-                        <span>G: <strong className="text-zinc-700 dark:text-zinc-200">{pendingTextTotals.macros.fatG}g</strong></span>
-                      </div>
-                    </div>
-                  )}
+                  {pendingTextTotals && <MealItemsTotals totals={pendingTextTotals} />}
 
                   <Button
                     type="button"
@@ -571,36 +425,58 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                     size="sm"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    Aplicar estimativa
+                    {t("form.applyEstimate")}
                   </Button>
                 </div>
               )}
 
               {isEditingTextEstimate && pendingTextItems.length === 0 && (
                 <div className="text-center py-3">
-                  <p className="text-xs text-zinc-500">Todos os itens foram removidos</p>
+                  <p className="text-xs text-zinc-500">{t("form.allItemsRemoved")}</p>
                   <button type="button" onClick={handleCancelTextEstimate} className="text-xs text-primary-400 mt-1">
-                    Cancelar
+                    {tCommon("cancel")}
                   </button>
                 </div>
               )}
 
               {/* Estimate badge if applied */}
-              {estimateResult && (
+              {estimateResult && !isEditingTextEstimate && (
                 <div className="p-3 rounded-xl bg-primary-500/10 border border-primary-500/20">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-primary-400">Estimativa aplicada</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEstimateResult(null);
-                        setEstimateSource(null);
-                        setNote("");
-                      }}
-                      className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-                    >
-                      Remover
-                    </button>
+                    <span className="text-xs font-medium text-primary-400">{t("form.estimateApplied")}</span>
+                    <div className="flex items-center gap-3">
+                      {estimateResult.items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Reopen inline editor with current items
+                            const clonedItems = estimateResult.items.map(it => ({
+                              ...it,
+                              macros: it.macros ? { ...it.macros } : undefined,
+                            }));
+                            setPendingTextItems(clonedItems);
+                            setPendingTextBaseline(clonedItems);
+                            setPendingTextQuality(estimateResult.suggestedQuality);
+                            setIsEditingTextEstimate(true);
+                            setEstimateResult(null);
+                          }}
+                          className="text-xs text-primary-400 hover:text-primary-300"
+                        >
+                          {t("form.editItems")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEstimateResult(null);
+                          setEstimateSource(null);
+                          if (!isEditing) setNote("");
+                        }}
+                        className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+                      >
+                        {tCommon("remove")}
+                      </button>
+                    </div>
                   </div>
                   <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 mt-1">
                     {estimateResult.totals.caloriesKcal} kcal — P:{estimateResult.totals.macros.proteinG}g C:{estimateResult.totals.macros.carbsG}g G:{estimateResult.totals.macros.fatG}g
@@ -616,7 +492,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                   className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
                 >
                   <Camera className="w-4 h-4" />
-                  Estimar por foto
+                  {t("form.estimateByPhoto")}
                 </button>
                 <button
                   type="button"
@@ -624,15 +500,112 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                   className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
                 >
                   <ScanBarcode className="w-4 h-4" />
-                  Código de barras
+                  {t("form.barcode")}
                 </button>
+              </div>
+
+              {/* === Metadados (tipo/qualidade/data/hora) === */}
+              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider">
+                    {t("form.typeLabel")}
+                  </label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {MEAL_TYPES.map((mealType) => (
+                      <button
+                        key={mealType.type}
+                        type="button"
+                        onClick={() => setType(mealType.type)}
+                        className={cn(
+                          "py-2 px-1 rounded-lg font-medium transition-colors text-xs flex flex-col items-center gap-0.5",
+                          type === mealType.type
+                            ? "bg-primary-600 text-white"
+                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                        )}
+                        title={tData(`mealTypes.${mealType.type}`)}
+                      >
+                        <span className="text-base leading-none">{mealType.emoji}</span>
+                        <span className="text-[10px] leading-tight truncate w-full">{tData(`mealTypes.${mealType.type}`)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider">
+                    {t("form.qualityLabel")}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {MEAL_QUALITIES.map((mealQuality) => {
+                      const bgColors = {
+                        green: "bg-green-600",
+                        yellow: "bg-yellow-600",
+                        red: "bg-red-600",
+                      };
+                      return (
+                        <button
+                          key={mealQuality.quality}
+                          type="button"
+                          onClick={() => setQuality(mealQuality.quality)}
+                          className={cn(
+                            "py-2 px-3 rounded-lg font-medium transition-colors text-base",
+                            quality === mealQuality.quality
+                              ? `${bgColors[mealQuality.color as keyof typeof bgColors]} text-white`
+                              : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                          )}
+                          aria-label={mealQuality.quality}
+                        >
+                          {mealQuality.emoji}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider">
+                      {t("form.dateLabel")}
+                    </label>
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      max={new Date().toISOString().split("T")[0]}
+                      className={cn(
+                        "block w-full min-w-0 box-border px-2 py-2 text-sm rounded-xl border transition-colors min-h-[40px]",
+                        "bg-white dark:bg-surface-elevated border-zinc-300 dark:border-slate-600 text-zinc-900 dark:text-zinc-100",
+                        "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent",
+                        "appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none",
+                        "[&::-webkit-datetime-edit]:p-0 [&::-webkit-date-and-time-value]:text-left",
+                      )}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1.5 uppercase tracking-wider">
+                      {t("form.timeLabel")}
+                    </label>
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className={cn(
+                        "block w-full min-w-0 box-border px-2 py-2 text-sm rounded-xl border transition-colors min-h-[40px]",
+                        "bg-white dark:bg-surface-elevated border-zinc-300 dark:border-slate-600 text-zinc-900 dark:text-zinc-100",
+                        "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent",
+                        "appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none",
+                        "[&::-webkit-datetime-edit]:p-0 [&::-webkit-date-and-time-value]:text-left",
+                      )}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* Sticky footer - always visible on mobile */}
             <div className="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex-shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Salvando..." : isEditing ? "Atualizar Refeição" : "Salvar Refeição"}
+                {loading ? t("form.savingMeal") : isEditing ? t("form.updateMeal") : t("form.saveMeal")}
               </Button>
             </div>
           </form>

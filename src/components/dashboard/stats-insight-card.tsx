@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Zap, Sparkles, Coins } from "lucide-react";
 import { LEVELS, XP_PER_LEVEL_AFTER_MAX } from "@/lib/constants";
@@ -15,6 +16,7 @@ interface StatsInsightCardProps {
 }
 
 export function StatsInsightCard({ totalXp, totalCoins, level, title, xpToday = 0, coinsToday = 0 }: StatsInsightCardProps) {
+  const t = useTranslations("dashboard");
   const { currentLevelXp, nextLevelXp, progressPct } = useMemo(() => {
     const currentEntry = LEVELS.find((l) => l.level === level);
     const nextEntry = LEVELS.find((l) => l.level === level + 1);
@@ -44,24 +46,24 @@ export function StatsInsightCard({ totalXp, totalCoins, level, title, xpToday = 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Zap className="w-5 h-5 text-primary-500" />
-            <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Seu Progresso</h3>
+            <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("stats.title")}</h3>
           </div>
           {xpToday > 0 && (
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-500/20 border border-primary-500/30">
               <Sparkles className="w-3 h-3 text-primary-400" />
-              <span className="text-xs font-bold text-primary-300">+{xpToday} XP hoje</span>
+              <span className="text-xs font-bold text-primary-300">{t("stats.xpToday", { xp: xpToday })}</span>
             </div>
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">Level</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">{t("stats.level")}</p>
             <p className="text-2xl font-bold text-primary-400">{level}</p>
             <p className="text-xs text-zinc-600 dark:text-zinc-500 truncate">{title}</p>
           </div>
           <div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">XP Total</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">{t("stats.totalXp")}</p>
             <p className="text-2xl font-bold text-purple-400">{totalXp.toLocaleString()}</p>
           </div>
         </div>
@@ -69,7 +71,7 @@ export function StatsInsightCard({ totalXp, totalCoins, level, title, xpToday = 
         {/* XP Progress Bar */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Level {level + 1}</span>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">{t("stats.nextLevel", { level: level + 1 })}</span>
             <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
               {totalXp.toLocaleString()} / {nextLevelXp.toLocaleString()} XP
             </span>
@@ -84,10 +86,10 @@ export function StatsInsightCard({ totalXp, totalCoins, level, title, xpToday = 
 
         <div className="pt-3 border-t border-zinc-200 dark:border-zinc-700">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Moedas</span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{t("stats.coins")}</span>
             <div className="flex items-center gap-3">
               {coinsToday > 0 && (
-                <span className="text-xs font-medium text-yellow-500/70">+{coinsToday} hoje</span>
+                <span className="text-xs font-medium text-yellow-500/70">{t("stats.coinsToday", { coins: coinsToday })}</span>
               )}
               <span className="text-lg font-semibold text-yellow-400">{totalCoins}</span>
             </div>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { sendTextMessage } from "@/lib/whatsapp";
+import { sendUserChannels } from "@/lib/user-channels";
 import { cleanupOldMessages } from "@/lib/lu-history";
 import { AsyncMutex } from "@/lib/rate-limiter";
 import { incrementCounter } from "@/lib/metrics";
@@ -38,6 +39,19 @@ const CATEGORY_SETTING_MAP: Record<NotifCategory, string> = {
   medicine_followup: "notifMedicineFollowup",
   habit_incomplete: "notifHabitIncomplete",
   agenda_morning: "notifAgendaMorning",
+};
+
+const CATEGORY_ACTION_URL: Record<NotifCategory, string> = {
+  check_in_reminder: "/dash",
+  check_out_reminder: "/dash",
+  habit_reminder: "/dash",
+  reminder_due: "/dash",
+  daily_summary: "/dash",
+  event_reminder: "/agenda",
+  medicine_reminder: "/dash",
+  medicine_followup: "/dash",
+  habit_incomplete: "/dash",
+  agenda_morning: "/agenda",
 };
 
 // ─── Helpers ────────────────────────────────────────────
@@ -83,7 +97,7 @@ function scheduleBRT(mins: number): Date {
   return d;
 }
 
-function isInQuietHours(
+export function isInQuietHours(
   quietStart: string | null,
   quietEnd: string | null
 ): boolean {
@@ -474,13 +488,16 @@ export async function processScheduledNotifications() {
 }
 
 async function _processScheduledNotifications() {
-  // Ensure WhatsApp is connected before processing
+  // Push continua funcionando mesmo se WhatsApp estiver down. sendUserChannels
+  // resolve o canal por usuário (prefer-push). Quando WA está fora, forçamos
+  // push-only via flag — economiza o try/catch do leg WhatsApp.
+  let whatsappAvailable = true;
   try {
     const { getConnectionState } = await import("@/lib/whatsapp");
-    if (getConnectionState() !== "open") {
-      return; // Skip silently — schedules will be picked up next cycle
-    }
-  } catch {}
+    whatsappAvailable = getConnectionState() === "open";
+  } catch {
+    whatsappAvailable = false;
+  }
 
   const now = new Date();
   const schedules = await prisma.notificationSchedule.findMany({
@@ -509,6 +526,17 @@ async function _processScheduledNotifications() {
   });
   const settingsMap = new Map(allSettings.map((s) => [s.userId, s]));
 
+  // Pre-fetch device tokens (groupBy evita N+1). Usado pra descartar users
+  // sem nenhum canal disponível antes de pagar o custo do helper.
+  const deviceCounts = await prisma.deviceToken.groupBy({
+    by: ["userId"],
+    where: { userId: { in: userIds } },
+    _count: { token: true },
+  });
+  const hasDeviceMap = new Map(
+    deviceCounts.map((d) => [d.userId, d._count.token > 0]),
+  );
+
   // Pre-fetch dedup keys
   const dedupeKeys = schedules.map((s) =>
     dedupeKey(s.userId, s.category, s.qualifier || undefined)
@@ -525,24 +553,32 @@ async function _processScheduledNotifications() {
   for (const schedule of schedules) {
     try {
       const settings = settingsMap.get(schedule.userId);
-      if (!settings?.whatsappOptIn || !settings?.whatsappVerified || !settings?.whatsappPhone) {
-        continue;
-      }
+      const hasDevice = hasDeviceMap.get(schedule.userId) === true;
+      const pushEnabled = !settings || settings.pushEnabled !== false;
+      const whatsappReady =
+        !!settings?.whatsappOptIn &&
+        !!settings?.whatsappVerified &&
+        !!settings?.whatsappPhone;
+
+      // Skip apenas se NENHUM canal está disponível.
+      const canPush = hasDevice && pushEnabled;
+      const canWhatsApp = whatsappReady && whatsappAvailable;
+      if (!canPush && !canWhatsApp) continue;
 
       // Não enviar para usuários sem plano ativo
-      const userPlan = (settings as any).user?.planStatus;
+      const userPlan = (settings as any)?.user?.planStatus;
       if (userPlan && userPlan !== "active" && userPlan !== "trialing") {
         continue;
       }
 
-      // Check quiet hours
-      if (isInQuietHours(settings.notifQuietStart, settings.notifQuietEnd)) {
+      // Check quiet hours (aplicado a ambos canais — regra do usuário)
+      if (settings && isInQuietHours(settings.notifQuietStart, settings.notifQuietEnd)) {
         continue;
       }
 
       // Check category still enabled
       const settingKey = CATEGORY_SETTING_MAP[schedule.category as NotifCategory];
-      if (settingKey && (settings as Record<string, unknown>)[settingKey] === false) {
+      if (settingKey && settings && (settings as Record<string, unknown>)[settingKey] === false) {
         continue;
       }
 
@@ -554,16 +590,33 @@ async function _processScheduledNotifications() {
       const message = await buildMessage(schedule);
       if (!message) continue;
 
-      // Send with rate limiting handled by whatsapp.ts
+      // Send via canal unificado. Se WA está down, força push-only pra evitar
+      // o overhead do leg WhatsApp (que vai falhar de qualquer jeito).
       let waMessageId: string | undefined;
       let status = "sent";
       let errorMessage: string | undefined;
 
       try {
-        const result = await sendTextMessage(settings.whatsappPhone, message.body);
-        waMessageId = result?.key?.id;
-        sentCount++;
-        incrementCounter("notifications_sent_total");
+        const result = await sendUserChannels({
+          userId: schedule.userId,
+          title: message.title,
+          body: message.body,
+          data: {
+            actionUrl: CATEGORY_ACTION_URL[schedule.category as NotifCategory] ?? "/dash",
+            category: schedule.category,
+          },
+          mode: whatsappAvailable ? "prefer-push" : "push-only",
+        });
+        waMessageId = result.whatsappMessageId;
+        if (result.pushSent || result.whatsappSent) {
+          sentCount++;
+          incrementCounter("notifications_sent_total");
+        } else {
+          status = "failed";
+          errorMessage = result.skipReason ?? "no_channel_delivered";
+          actualFailures++;
+          incrementCounter("notifications_failed_total");
+        }
       } catch (err: unknown) {
         status = "failed";
         errorMessage = err instanceof Error ? err.message : String(err);
@@ -1180,11 +1233,11 @@ export async function pauseInactiveUsers() {
   try {
     const cutoff = new Date(Date.now() - INACTIVITY_DAYS * 24 * 60 * 60 * 1000);
 
-    // Find users who: have notifications on, NOT already paused, inactive 7+ days, are paying
+    // Inactivos pagando que ainda não foram pausados. Removido o filtro de
+    // WhatsApp do WHERE porque agora notificamos via push também — sendUserChannels
+    // decide canal por user (e silencia se nenhum canal estiver disponível).
     const inactiveSettings = await prisma.settings.findMany({
       where: {
-        whatsappOptIn: true,
-        whatsappVerified: true,
         notifPausedReason: null,
         user: {
           planStatus: { in: ["active", "trialing"] },
@@ -1210,14 +1263,17 @@ export async function pauseInactiveUsers() {
           data: { notifPausedReason: "inactivity" },
         });
 
-        // Send one final WhatsApp message
-        if (s.whatsappPhone) {
-          const firstName = s.user.name?.split(" ")[0] || "Oi";
-          const msg = `${firstName}, percebi que você não apareceu no Lumeon nos últimos dias. Pausei suas notificações pra não ficar te incomodando. 😊\n\nQuando quiser voltar, é só abrir o app que reativo tudo pra você! Seus dados e progresso estão salvos. 💜\n\nhttps://lumeonapp.com/dash`;
+        // Aviso final de pausa — push se tem app, WhatsApp se não.
+        const firstName = s.user.name?.split(" ")[0] || "Oi";
+        const msg = `${firstName}, percebi que você não apareceu no Lumeon nos últimos dias. Pausei suas notificações pra não ficar te incomodando. 😊\n\nQuando quiser voltar, é só abrir o app que reativo tudo pra você! Seus dados e progresso estão salvos. 💜\n\nhttps://lumeonapp.com/dash`;
 
-          const { sendTextMessage } = await import("@/lib/whatsapp");
-          await sendTextMessage(s.whatsappPhone, msg);
-        }
+        await sendUserChannels({
+          userId: s.userId,
+          title: "Notificações pausadas",
+          body: msg,
+          data: { actionUrl: "/dash", category: "inactivity_pause" },
+          mode: "prefer-push",
+        });
 
         console.log(`[inactivity] Paused ${s.user.name} (${s.user.email}) — last seen ${s.user.lastSeenAt?.toISOString().slice(0, 10)}`);
       } catch (err) {

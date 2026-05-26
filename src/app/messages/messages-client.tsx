@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowLeft, MessageCircle, PenSquare } from "lucide-react";
 import { ConversationList } from "@/components/messages/conversation-list";
@@ -30,6 +31,7 @@ export interface ConversationPreview {
 }
 
 export function MessagesClient({ userId }: { userId: string }) {
+  const t = useTranslations("messages");
   const searchParams = useSearchParams();
   const router = useRouter();
   const [conversations, setConversations] = useState<ConversationPreview[]>([]);
@@ -83,12 +85,12 @@ export function MessagesClient({ userId }: { userId: string }) {
             <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-200 dark:border-zinc-800">
               <div className="flex items-center gap-3">
                 <MessageCircle className="w-5 h-5 text-primary-400" />
-                <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Mensagens</h1>
+                <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{t("title")}</h1>
               </div>
               <button
                 onClick={() => setShowNewChat(true)}
                 className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                title="Nova conversa"
+                title={t("newConversation")}
               >
                 <PenSquare className="w-5 h-5 text-primary-400" />
               </button>
@@ -132,7 +134,7 @@ export function MessagesClient({ userId }: { userId: string }) {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                        {activeFriend.name || "Usuário"}
+                        {activeFriend.name || t("userFallback")}
                       </p>
                       <p className={`text-xs truncate ${status === "online" ? "text-green-500" : "text-zinc-500"}`}>
                         {label}
@@ -159,12 +161,12 @@ export function MessagesClient({ userId }: { userId: string }) {
           <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-3">
               <MessageCircle className="w-5 h-5 text-primary-400" />
-              <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Mensagens</h1>
+              <h1 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{t("title")}</h1>
             </div>
             <button
               onClick={() => setShowNewChat(true)}
               className="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-              title="Nova conversa"
+              title={t("newConversation")}
             >
               <PenSquare className="w-5 h-5 text-primary-400" />
             </button>
@@ -203,7 +205,7 @@ export function MessagesClient({ userId }: { userId: string }) {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                        {activeFriend.name || "Usuário"}
+                        {activeFriend.name || t("userFallback")}
                       </p>
                       <p className={`text-xs truncate ${status === "online" ? "text-green-500" : "text-zinc-500"}`}>
                         {label}
@@ -226,10 +228,10 @@ export function MessagesClient({ userId }: { userId: string }) {
                 <MessageCircle className="w-8 h-8 text-primary-400" />
               </div>
               <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100 mb-1">
-                Selecione uma conversa
+                {t("emptyStateTitle")}
               </h2>
               <p className="text-sm text-zinc-500">
-                Escolha um amigo na lista ao lado para começar a conversar
+                {t("emptyStateBody")}
               </p>
             </div>
           )}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Search, ArrowLeftRight, Dumbbell } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 import { MUSCLE_GROUP_LABELS } from "@/types/training";
@@ -30,6 +31,7 @@ export function SwapExerciseSheet({
   substitutions,
   onSwap,
 }: SwapExerciseSheetProps) {
+  const t = useTranslations("training");
   const [suggestions, setSuggestions] = useState<ExerciseOption[]>([]);
   const [searchResults, setSearchResults] = useState<ExerciseOption[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -125,7 +127,9 @@ export function SwapExerciseSheet({
   if (!isOpen) return null;
 
   const renderExerciseItem = (exercise: ExerciseOption) => {
-    const label = MUSCLE_GROUP_LABELS[exercise.muscleGroup] || exercise.muscleGroup;
+    const label = MUSCLE_GROUP_LABELS[exercise.muscleGroup]
+      ? t(`muscleGroups.${exercise.muscleGroup}`)
+      : exercise.muscleGroup;
     return (
       <button
         key={exercise.id}
@@ -174,7 +178,7 @@ export function SwapExerciseSheet({
         <div className="flex items-center justify-between px-4 pb-3">
           <div className="flex-1 min-w-0">
             <h3 className="text-base font-bold text-zinc-100">
-              Substituir exercicio
+              {t("swapSheet.title")}
             </h3>
             <p className="text-xs text-zinc-500 truncate mt-0.5">
               {currentExerciseName}
@@ -197,7 +201,7 @@ export function SwapExerciseSheet({
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Buscar no catalogo..."
+              placeholder={t("swapSheet.searchPlaceholder")}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-800/80 border border-zinc-700 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-primary-500/50 focus:ring-1 focus:ring-primary-500/20 transition-colors"
             />
             {searching && (
@@ -212,7 +216,7 @@ export function SwapExerciseSheet({
           {searchQuery.trim().length >= 2 && (
             <div className="mb-4">
               <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-wider px-2 mb-1">
-                Resultados
+                {t("swapSheet.results")}
               </p>
               {searching ? (
                 <div className="flex items-center justify-center py-6">
@@ -220,7 +224,7 @@ export function SwapExerciseSheet({
                 </div>
               ) : searchResults.length === 0 ? (
                 <p className="text-xs text-zinc-500 px-4 py-4 text-center">
-                  Nenhum exercicio encontrado
+                  {t("swapSheet.noResults")}
                 </p>
               ) : (
                 <div className="space-y-0.5">
@@ -238,7 +242,7 @@ export function SwapExerciseSheet({
               {substitutions.length > 0 && (
                 <>
                   <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-wider px-2 mb-1">
-                    Sugestoes da IA
+                    {t("swapSheet.aiSuggestions")}
                   </p>
                   {loadingSuggestions ? (
                     <div className="flex items-center justify-center py-6">
@@ -246,7 +250,7 @@ export function SwapExerciseSheet({
                     </div>
                   ) : suggestions.length === 0 ? (
                     <p className="text-xs text-zinc-500 px-4 py-4 text-center">
-                      Sugestoes nao encontradas no catalogo
+                      {t("swapSheet.noSuggestions")}
                     </p>
                   ) : (
                     <div className="space-y-0.5">
@@ -259,7 +263,7 @@ export function SwapExerciseSheet({
               {/* Hint */}
               {substitutions.length === 0 && (
                 <p className="text-xs text-zinc-500 px-4 py-6 text-center">
-                  Use a busca acima para encontrar um exercicio alternativo
+                  {t("swapSheet.searchHint")}
                 </p>
               )}
             </div>

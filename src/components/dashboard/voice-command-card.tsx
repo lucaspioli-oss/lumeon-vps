@@ -1,10 +1,12 @@
 "use client";
 
 import { Mic, CheckSquare, UtensilsCrossed, DollarSign, Target, MessageCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export function VoiceCommandCard() {
+  const t = useTranslations("dashboard");
   return (
     <Card className="relative overflow-hidden">
       {/* Subtle gradient */}
@@ -22,19 +24,21 @@ export function VoiceCommandCard() {
 
           {/* Text */}
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Assistente por Voz</h3>
+            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t("voiceCommand.title")}</h3>
             <p className="text-[11px] text-zinc-500 mt-0.5">
-              Diga <span className="text-primary-400 font-medium">&quot;Eai Lumeon&quot;</span> e fale o que deseja
+              {t.rich("voiceCommand.hint", {
+                hot: (chunks) => <span className="text-primary-400 font-medium">{chunks}</span>,
+              })}
             </p>
 
             {/* Capability tags */}
             <div className="flex flex-wrap gap-1.5 mt-2">
               {[
-                { icon: CheckSquare, label: "Tarefa", color: "text-blue-400/60" },
-                { icon: Target, label: "Hábito", color: "text-primary-400/60" },
-                { icon: UtensilsCrossed, label: "Refeição", color: "text-orange-400/60" },
-                { icon: DollarSign, label: "Gasto", color: "text-red-400/60" },
-                { icon: MessageCircle, label: "Conversa", color: "text-cyan-400/60" },
+                { icon: CheckSquare, label: t("voiceCommand.tagTask"), color: "text-blue-400/60" },
+                { icon: Target, label: t("voiceCommand.tagHabit"), color: "text-primary-400/60" },
+                { icon: UtensilsCrossed, label: t("voiceCommand.tagMeal"), color: "text-orange-400/60" },
+                { icon: DollarSign, label: t("voiceCommand.tagExpense"), color: "text-red-400/60" },
+                { icon: MessageCircle, label: t("voiceCommand.tagChat"), color: "text-cyan-400/60" },
               ].map((item) => (
                 <span
                   key={item.label}

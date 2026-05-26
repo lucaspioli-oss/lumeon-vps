@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { CardioStats } from "@/types/training";
 
 interface CardioStatsCardProps {
@@ -21,10 +22,11 @@ function formatDistance(meters: number): string {
 }
 
 export function CardioStatsCard({ stats }: CardioStatsCardProps) {
+  const t = useTranslations("training");
   return (
     <div className="bg-surface-card rounded-2xl border border-zinc-800 p-4">
       <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-3">
-        Resumo Cardio
+        {t("cardio.stats.title")}
       </h3>
       <div className="grid grid-cols-2 gap-3">
         {/* Week Distance */}
@@ -32,7 +34,7 @@ export function CardioStatsCard({ stats }: CardioStatsCardProps) {
           <p className="text-2xl font-bold text-zinc-100">
             {formatDistance(stats.weekDistanceM)}
           </p>
-          <p className="text-[11px] text-zinc-500">esta semana</p>
+          <p className="text-[11px] text-zinc-500">{t("cardio.stats.thisWeek")}</p>
         </div>
 
         {/* Week Sessions */}
@@ -40,7 +42,7 @@ export function CardioStatsCard({ stats }: CardioStatsCardProps) {
           <p className="text-2xl font-bold text-zinc-100">
             {stats.weekSessions}
           </p>
-          <p className="text-[11px] text-zinc-500">sessões na semana</p>
+          <p className="text-[11px] text-zinc-500">{t("cardio.stats.weekSessions")}</p>
         </div>
 
         {/* Avg Pace */}
@@ -48,7 +50,7 @@ export function CardioStatsCard({ stats }: CardioStatsCardProps) {
           <p className="text-2xl font-bold text-zinc-100">
             {formatPace(stats.avgPaceSec)}
           </p>
-          <p className="text-[11px] text-zinc-500">pace médio /km</p>
+          <p className="text-[11px] text-zinc-500">{t("cardio.stats.avgPace")}</p>
         </div>
 
         {/* Total Distance */}
@@ -56,7 +58,7 @@ export function CardioStatsCard({ stats }: CardioStatsCardProps) {
           <p className="text-2xl font-bold text-zinc-100">
             {formatDistance(stats.totalDistanceM)}
           </p>
-          <p className="text-[11px] text-zinc-500">total acumulado</p>
+          <p className="text-[11px] text-zinc-500">{t("cardio.stats.totalDistance")}</p>
         </div>
       </div>
     </div>

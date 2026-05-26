@@ -1,0 +1,73 @@
+{
+  "months": {
+    "0": "Janeiro",
+    "1": "Fevereiro",
+    "2": "Março",
+    "3": "Abril",
+    "4": "Maio",
+    "5": "Junho",
+    "6": "Julho",
+    "7": "Agosto",
+    "8": "Setembro",
+    "9": "Outubro",
+    "10": "Novembro",
+    "11": "Dezembro"
+  },
+  "monthsShort": {
+    "0": "Jan",
+    "1": "Fev",
+    "2": "Mar",
+    "3": "Abr",
+    "4": "Mai",
+    "5": "Jun",
+    "6": "Jul",
+    "7": "Ago",
+    "8": "Set",
+    "9": "Out",
+    "10": "Nov",
+    "11": "Dez"
+  },
+  "weekdays": {
+    "0": "Domingo",
+    "1": "Segunda",
+    "2": "Terça",
+    "3": "Quarta",
+    "4": "Quinta",
+    "5": "Sexta",
+    "6": "Sábado"
+  },
+  "weekdaysShort": {
+    "0": "Dom",
+    "1": "Seg",
+    "2": "Ter",
+    "3": "Qua",
+    "4": "Qui",
+    "5": "Sex",
+    "6": "Sáb"
+  },
+  "mealTypes": {
+    "breakfast": "Café da Manhã",
+    "lunch": "Almoço",
+    "dinner": "Jantar",
+    "snack": "Lanche"
+  },
+  "mealQualities": {
+    "healthy": "Saudável",
+    "ok": "OK",
+    "heavy": "Pesado"
+  },
+  "eventCategories": {
+    "trabalho": "Trabalho",
+    "pessoal": "Pessoal",
+    "saude": "Saúde",
+    "educacao": "Educação",
+    "outro": "Outro"
+  },
+  "roomRarity": {
+    "common": "Comum",
+    "rare": "Raro",
+    "epic": "Épico",
+    "legendary": "Lendário",
+    "exclusive": "Exclusivo"
+  }
+}

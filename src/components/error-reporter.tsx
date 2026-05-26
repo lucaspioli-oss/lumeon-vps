@@ -11,11 +11,30 @@ function isIgnoredError(message: string, stack?: string): boolean {
   if (s.includes("chrome-extension://") || s.includes("moz-extension://") || s.includes("safari-extension://")) return true;
   // Instagram/TikTok/Facebook in-app browser internals
   if (s.includes("webkit.messageHandlers") || s.includes("__firefox__") || s.includes("_TikTok")) return true;
+  // Instagram in-app browser navigation logger (Java object is gone, etc)
+  if (s.includes("iabjs://")) return true;
+  // "Script error." sem stack: cross-origin third-party (ads/analytics) — sem info útil
+  if (message === "Script error." && !stack) return true;
   return false;
+}
+
+function isBotUserAgent(ua: string): boolean {
+  const lower = ua.toLowerCase();
+  return (
+    lower.includes("meta-externalads") ||
+    lower.includes("bingbot") ||
+    lower.includes("googlebot") ||
+    lower.includes("facebookexternalhit") ||
+    lower.includes("twitterbot") ||
+    lower.includes("linkedinbot") ||
+    lower.includes("whatsapp/") ||
+    lower.includes("telegrambot")
+  );
 }
 
 function report(message: string, stack?: string) {
   if (isIgnoredError(message, stack)) return;
+  if (typeof navigator !== "undefined" && isBotUserAgent(navigator.userAgent)) return;
   const key = `${message}::${(stack || "").slice(0, 100)}`;
   if (reported.has(key)) return;
   reported.add(key);

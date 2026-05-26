@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import {
   Bell,
   UserPlus,
@@ -13,7 +15,6 @@ import {
   Check,
 } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { ptBR } from "date-fns/locale";
 
 interface Notification {
   id: string;
@@ -45,6 +46,8 @@ function NotificationIcon({ icon }: { icon: string }) {
 
 export function NotificationBell() {
   const router = useRouter();
+  const t = useTranslations("layout");
+  const dateLocale = useDateLocale();
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -182,7 +185,7 @@ export function NotificationBell() {
   const formatTime = (dateStr: string) => {
     try {
       return formatDistanceToNowStrict(new Date(dateStr), {
-        locale: ptBR,
+        locale: dateLocale,
         addSuffix: false,
       });
     } catch {
@@ -196,8 +199,8 @@ export function NotificationBell() {
         ref={buttonRef}
         onClick={() => setIsOpen((v) => !v)}
         className="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors relative min-w-[44px] min-h-[44px] flex items-center justify-center"
-        title="Notificações"
-        aria-label={`Notificações${unreadCount > 0 ? `, ${unreadCount} não lidas` : ""}`}
+        title={t("notifications.title")}
+        aria-label={t("notifications.ariaLabel", { count: unreadCount })}
       >
         <Bell className="w-5 h-5 text-zinc-500 dark:text-zinc-400" />
         {unreadCount > 0 && (
@@ -215,14 +218,14 @@ export function NotificationBell() {
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex-shrink-0">
             <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Notificações
+              {t("notifications.title")}
             </span>
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
                 className="text-xs text-primary-500 hover:text-primary-400 font-medium transition-colors"
               >
-                Marcar todas lidas
+                {t("notifications.markAllRead")}
               </button>
             )}
           </div>
@@ -245,7 +248,7 @@ export function NotificationBell() {
               <div className="flex flex-col items-center justify-center py-10 px-4">
                 <Bell className="w-8 h-8 text-zinc-300 dark:text-zinc-600 mb-2" />
                 <span className="text-sm text-zinc-400 dark:text-zinc-500">
-                  Nenhuma notificação
+                  {t("notifications.empty")}
                 </span>
               </div>
             ) : (

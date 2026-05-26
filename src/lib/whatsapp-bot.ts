@@ -1,6 +1,7 @@
 import { proto } from "@whiskeysockets/baileys";
 import { prisma } from "@/lib/db";
-import { sendMessageToJid, downloadAudio } from "@/lib/whatsapp";
+import { sendMessageToJid, downloadAudio, downloadImage } from "@/lib/whatsapp";
+import { analyzePhoto, type PhotoAnalysisResult, type AnalyzedMealData, type AnalyzedReceiptData } from "@/server/whatsapp/analyze-photo";
 import { getUserContext, getSystemPrompt, generateTextResponse, resolveWeekdayInActions, resolveRelativeDateInActions } from "@/lib/user-context";
 import { getActiveDate, getServerDate, getServerYesterday } from "@/lib/server-date";
 import { calculateLevel } from "@/lib/levels";
@@ -12,6 +13,12 @@ import { logAudit } from "@/lib/audit";
 import { toFile } from "openai";
 import { openai } from "@/lib/openai";
 import { tryHandleFinanceCommand } from "@/lib/whatsapp-finance-commands";
+import {
+  applyTransactionEffect,
+  getDefaultBankAccountId,
+  shouldAutoCreateCategory,
+} from "@/lib/finance-engine";
+import { estimateFromText } from "@/server/meals/estimateFromText";
 
 // Per-user message queue with debounce for multi-message support
 interface UserQueue {
@@ -34,6 +41,24 @@ interface PendingDeletion {
 }
 const pendingDeletions = new Map<string, PendingDeletion>();
 
+// Pending photo confirmations — keyed by userId (meal or receipt from photo)
+interface PendingMealPhoto {
+  kind: "meal";
+  imageBase64: string;
+  meal: import("@/server/whatsapp/analyze-photo").AnalyzedMealData;
+  expiresAt: number;
+}
+interface PendingReceiptPhoto {
+  kind: "receipt";
+  imageBase64: string;
+  receipt: import("@/server/whatsapp/analyze-photo").AnalyzedReceiptData;
+  expiresAt: number;
+}
+type PendingPhotoConfirmation = PendingMealPhoto | PendingReceiptPhoto;
+const pendingPhotoConfirmations = new Map<string, PendingPhotoConfirmation>();
+const PHOTO_CONFIRM_TTL_MS = 5 * 60 * 1000; // 5 minutos
+const MAX_REFINEMENTS = 3;
+
 // Dedup: track processed message IDs to prevent reprocessing on reconnect/history sync
 const processedMessageIds = new Set<string>();
 const MAX_PROCESSED_IDS = 500;
@@ -52,9 +77,23 @@ function wasAlreadyProcessed(msgId: string): boolean {
   return false;
 }
 
+// F7: ignora mensagens muito antigas (history sync após reconexão) — evita reprocessar
+const MAX_MSG_AGE_S = 5 * 60; // 5min
+
 export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: string) {
   const phone = jid.replace("@s.whatsapp.net", "");
   if (!phone || phone.length < 10) return;
+
+  // F7: descarta mensagens com timestamp muito antigo (Baileys reenvia history)
+  const msgTimestamp = Number(msg.messageTimestamp || 0);
+  if (msgTimestamp > 0) {
+    const nowS = Math.floor(Date.now() / 1000);
+    const ageS = nowS - msgTimestamp;
+    if (ageS > MAX_MSG_AGE_S) {
+      console.log(`[whatsapp-bot] Skipping stale message from ${phone} (age ${ageS}s > ${MAX_MSG_AGE_S}s)`);
+      return;
+    }
+  }
 
   console.log(`[whatsapp-bot] Message received from ${phone}`);
 
@@ -124,11 +163,11 @@ export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: str
       const lookupAndRespond = async () => {
         let userId = uid;
         if (!userId) {
-          const user = await prisma.user.findFirst({
-            where: { whatsappPhone: phone, whatsappVerified: true },
-            select: { id: true },
+          const settings = await prisma.settings.findFirst({
+            where: { whatsappPhone: { in: [`+${phone}`, phone] }, whatsappVerified: true },
+            select: { userId: true },
           });
-          userId = user?.id ?? null;
+          userId = settings?.userId ?? null;
         }
         if (userId) {
           await sendMessageToJid(
@@ -152,6 +191,7 @@ async function transcribeAndQueue(msg: proto.IWebMessageInfo, phone: string) {
     const buffer = await downloadAudio(msg);
     const audioSeconds = msg.message?.audioMessage?.seconds ?? 10; // fallback 10s
     const file = await toFile(new Blob([buffer]), "audio.ogg");
+    console.log(`[whatsapp-bot] Transcribing audio (${audioSeconds}s) from ${phone}...`);
     const transcription = await openai.audio.transcriptions.create({
       file,
       model: "whisper-1",
@@ -160,11 +200,24 @@ async function transcribeAndQueue(msg: proto.IWebMessageInfo, phone: string) {
     const text = transcription.text?.trim();
     if (text && text.length > 0) {
       queue.texts.push(text);
+      console.log(`[whatsapp-bot] Transcribed (${audioSeconds}s) from ${phone}: "${text.slice(0, 80)}"`);
+    } else {
+      console.log(`[whatsapp-bot] Transcription empty from ${phone} (${audioSeconds}s)`);
     }
-    // Log Whisper cost (non-blocking) — usando voice_transcribe até próximo build adicionar whatsapp_transcribe
-    if (queue.userId) {
+
+    // Log Whisper cost — resolve userId on-the-fly se ainda não estiver no queue
+    let userId = queue.userId;
+    if (!userId) {
+      const settings = await prisma.settings.findFirst({
+        where: { whatsappPhone: { in: [`+${phone}`, phone] }, whatsappVerified: true },
+        select: { userId: true },
+      });
+      userId = settings?.userId ?? null;
+      if (userId) queue.userId = userId; // cache no queue
+    }
+    if (userId) {
       logAiUsage({
-        userId: queue.userId,
+        userId,
         type: "voice_transcribe",
         inputTokens: 0,
         outputTokens: 0,
@@ -178,6 +231,336 @@ async function transcribeAndQueue(msg: proto.IWebMessageInfo, phone: string) {
     queue.pendingTranscriptions = Math.max(0, queue.pendingTranscriptions - 1);
     resetDebounce(phone);
   }
+}
+
+function formatMealPreview(meal: AnalyzedMealData): string {
+  const labels: Record<string, string> = {
+    breakfast: "café da manhã",
+    lunch: "almoço",
+    dinner: "jantar",
+    snack: "lanche",
+  };
+  const typeHint = meal.suggestedMealType
+    ? `como ${labels[meal.suggestedMealType] || "refeição"}`
+    : "(diga se é café da manhã, almoço, jantar ou lanche)";
+
+  const lines: string[] = [];
+  lines.push(`🍽️ Identifiquei sua refeição ${typeHint}:`);
+  lines.push("");
+  for (const it of meal.items) {
+    const portion = it.portion ? ` (${it.portion})` : "";
+    const cal = it.caloriesKcal ? ` — ${it.caloriesKcal} kcal` : "";
+    lines.push(`• ${it.name}${portion}${cal}`);
+  }
+  lines.push("");
+  lines.push(
+    `📊 Total: ${meal.totals.caloriesKcal} kcal · ${meal.totals.proteinG}g prot · ${meal.totals.carbsG}g carb · ${meal.totals.fatG}g gord`,
+  );
+  lines.push("");
+  lines.push(
+    "Confirma o registro? Responda *sim* / *não*, ou me diga o que ajustar (ex: \"tira a salada\", \"é jantar\", \"sem o pão\").",
+  );
+  return lines.join("\n");
+}
+
+function formatReceiptPreview(receipt: AnalyzedReceiptData): string {
+  const lines: string[] = [];
+  const docLabels: Record<string, string> = {
+    extrato: "📄 Extrato",
+    cupom_fiscal: "🧾 Cupom fiscal",
+    comprovante: "💳 Comprovante",
+    fatura: "📑 Fatura",
+    outro: "📄 Comprovante",
+  };
+  const header = receipt.documentType ? docLabels[receipt.documentType] : "🧾 Comprovante";
+  lines.push(`${header} identificado:`);
+  lines.push("");
+  if (receipt.merchant) lines.push(`🏪 ${receipt.merchant}`);
+  if (receipt.date) lines.push(`📅 ${receipt.date}`);
+  lines.push(`💰 Total: R$ ${receipt.totalAmount.toFixed(2).replace(".", ",")}`);
+  if (receipt.categoryHint) lines.push(`🏷️ Categoria sugerida: ${receipt.categoryHint}`);
+  if (receipt.paymentMethod) lines.push(`💳 Pagamento: ${receipt.paymentMethod}`);
+
+  if (receipt.items.length > 0 && receipt.items.length <= 8) {
+    lines.push("");
+    lines.push("Itens:");
+    for (const it of receipt.items) {
+      lines.push(`• ${it.description} — R$ ${it.amount.toFixed(2).replace(".", ",")}`);
+    }
+  } else if (receipt.items.length > 8) {
+    lines.push("");
+    lines.push(`Itens: ${receipt.items.length} (resumo)`);
+  }
+
+  lines.push("");
+  lines.push(
+    "Registro como despesa? Responda *sim* / *não*, ou ajuste (ex: \"categoria é transporte\", \"data foi ontem\", \"valor é 47,90\").",
+  );
+  return lines.join("\n");
+}
+
+async function resolveUserIdForPhone(phone: string, queue: UserQueue): Promise<string | null> {
+  if (queue.userId) return queue.userId;
+  const settings = await prisma.settings.findFirst({
+    where: { whatsappPhone: { in: [`+${phone}`, phone] }, whatsappVerified: true },
+    select: { userId: true },
+  });
+  const userId = settings?.userId ?? null;
+  if (userId) queue.userId = userId;
+  return userId;
+}
+
+async function handlePhotoEstimate(
+  msg: proto.IWebMessageInfo,
+  phone: string,
+  queue: UserQueue,
+  caption: string | undefined,
+) {
+  const jid = queue.jid;
+  let userId: string | null = null;
+  try {
+    userId = await resolveUserIdForPhone(phone, queue);
+    if (!userId) {
+      console.log(`[whatsapp-bot] Photo from unverified phone ${phone}, ignoring`);
+      return;
+    }
+
+    // Bloqueia past_due (mesma regra do fluxo de texto)
+    const userPlan = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { planStatus: true, name: true },
+    });
+    if (userPlan?.planStatus === "past_due") {
+      const firstName = userPlan.name?.split(" ")[0] || "Oi";
+      await sendMessageToJid(
+        jid,
+        `${firstName}, seu acesso ao Lumeon está pausado. Atualize seu pagamento em https://lumeonapp.com/assinatura para continuar.`,
+      );
+      return;
+    }
+
+    const buffer = await downloadImage(msg);
+    if (!buffer || buffer.length === 0) {
+      await sendMessageToJid(jid, "Não consegui baixar a imagem. Tenta reenviar? 🙏");
+      return;
+    }
+    const imageBase64 = buffer.toString("base64");
+    console.log(`[whatsapp-bot] Analyzing photo from ${phone} (${Math.round(buffer.length / 1024)}KB)`);
+
+    const analysis = await analyzePhoto({ imageBase64, caption });
+
+    // Log custo
+    logAiUsage({
+      userId,
+      type: "whatsapp_process",
+      inputTokens: analysis.usage.inputTokens,
+      outputTokens: analysis.usage.outputTokens,
+      costCentsOverride: calculateNanoCostCents(analysis.usage.inputTokens, analysis.usage.outputTokens),
+      metadata: { source: "whatsapp", channel: "photo", kind: analysis.kind },
+    }).catch(() => {});
+
+    await dispatchPhotoAnalysis(userId, jid, imageBase64, analysis);
+  } catch (err) {
+    console.error("[whatsapp-bot] handlePhotoEstimate error:", err);
+    try {
+      await sendMessageToJid(jid, "Não consegui processar a imagem agora. Tenta reenviar em alguns segundos? 🙏");
+    } catch {}
+  }
+}
+
+async function dispatchPhotoAnalysis(
+  userId: string,
+  jid: string,
+  imageBase64: string,
+  analysis: PhotoAnalysisResult,
+) {
+  if (analysis.kind === "meal" && analysis.meal) {
+    pendingPhotoConfirmations.set(userId, {
+      kind: "meal",
+      imageBase64,
+      meal: analysis.meal,
+      expiresAt: Date.now() + PHOTO_CONFIRM_TTL_MS,
+    });
+    await sendMessageToJid(jid, formatMealPreview(analysis.meal));
+    return;
+  }
+  if (analysis.kind === "receipt" && analysis.receipt) {
+    pendingPhotoConfirmations.set(userId, {
+      kind: "receipt",
+      imageBase64,
+      receipt: analysis.receipt,
+      expiresAt: Date.now() + PHOTO_CONFIRM_TTL_MS,
+    });
+    await sendMessageToJid(jid, formatReceiptPreview(analysis.receipt));
+    return;
+  }
+  // other
+  const reason = analysis.reasoning ? ` (${analysis.reasoning})` : "";
+  await sendMessageToJid(
+    jid,
+    `Recebi sua foto, mas não consegui identificar como refeição nem comprovante${reason}. 🤔\nSe for uma refeição, me manda uma legenda descrevendo (ex: "almoço") junto da foto. Se for outra coisa, me conta o que era!`,
+  );
+}
+
+const CONFIRM_REGEX = /^(sim|confirma|confirmo|s|yes|pode|bora|isso|isso mesmo|ok|pode ser|manda|registra|fechou|certo|positivo|salva)$/i;
+const CANCEL_REGEX = /^(n[aã]o|nao|cancela|nope|deixa|para|negativo|esquece|nada n[aã]o|nada nao)$/i;
+
+function inferMealTypeFromText(text: string): "breakfast" | "lunch" | "dinner" | "snack" | null {
+  const t = text.toLowerCase();
+  if (/(caf[ée] da manh[aã]|caf[ée] da manha|breakfast)/i.test(t)) return "breakfast";
+  if (/(almo[cç]o|lunch)/i.test(t)) return "lunch";
+  if (/(jantar|dinner|janta)/i.test(t)) return "dinner";
+  if (/(lanche|snack|petisco|merenda)/i.test(t)) return "snack";
+  return null;
+}
+
+async function handlePendingPhotoText(
+  userId: string,
+  jid: string,
+  mergedText: string,
+  pending: PendingPhotoConfirmation,
+): Promise<boolean> {
+  const normalized = mergedText.toLowerCase().trim();
+
+  if (CONFIRM_REGEX.test(normalized)) {
+    pendingPhotoConfirmations.delete(userId);
+    const result = await executePendingPhoto(userId, pending);
+    await sendMessageToJid(jid, result);
+    prisma.settings.updateMany({ where: { userId }, data: { activityVersion: { increment: 1 } } }).catch(() => {});
+    saveMessages({ userId, channel: "whatsapp", userMessage: mergedText, assistantMessage: result, actions: null }).catch(() => {});
+    return true;
+  }
+
+  if (CANCEL_REGEX.test(normalized)) {
+    pendingPhotoConfirmations.delete(userId);
+    const msg = pending.kind === "meal" ? "Ok, refeição não registrada! ✅" : "Ok, comprovante descartado! ✅";
+    await sendMessageToJid(jid, msg);
+    saveMessages({ userId, channel: "whatsapp", userMessage: mergedText, assistantMessage: msg, actions: null }).catch(() => {});
+    return true;
+  }
+
+  // Atalho para refeição: usuário só informou o mealType
+  if (pending.kind === "meal") {
+    const inferredType = inferMealTypeFromText(mergedText);
+    if (inferredType && mergedText.trim().split(/\s+/).length <= 4) {
+      pending.meal.suggestedMealType = inferredType;
+      pending.expiresAt = Date.now() + PHOTO_CONFIRM_TTL_MS;
+      pendingPhotoConfirmations.set(userId, pending);
+      const labels: Record<string, string> = { breakfast: "café da manhã", lunch: "almoço", dinner: "jantar", snack: "lanche" };
+      const reply = `Anotado como ${labels[inferredType]}. Confirma o registro? Responda *sim* ou *não*.`;
+      await sendMessageToJid(jid, reply);
+      saveMessages({ userId, channel: "whatsapp", userMessage: mergedText, assistantMessage: reply, actions: null }).catch(() => {});
+      return true;
+    }
+  }
+
+  // Refinamento: re-roda analyze-photo com hint
+  try {
+    const refined = await analyzePhoto({
+      imageBase64: pending.imageBase64,
+      refinementHint: mergedText,
+    });
+
+    logAiUsage({
+      userId,
+      type: "whatsapp_process",
+      inputTokens: refined.usage.inputTokens,
+      outputTokens: refined.usage.outputTokens,
+      costCentsOverride: calculateNanoCostCents(refined.usage.inputTokens, refined.usage.outputTokens),
+      metadata: { source: "whatsapp", channel: "photo", kind: refined.kind, refinement: true },
+    }).catch(() => {});
+
+    if (refined.kind !== pending.kind || (!refined.meal && !refined.receipt)) {
+      // O ajuste mudou tudo — descarta e remete classificação
+      pendingPhotoConfirmations.delete(userId);
+      await dispatchPhotoAnalysis(userId, jid, pending.imageBase64, refined);
+      saveMessages({
+        userId,
+        channel: "whatsapp",
+        userMessage: mergedText,
+        assistantMessage: "[refinou análise da foto]",
+        actions: null,
+      }).catch(() => {});
+      return true;
+    }
+
+    if (refined.kind === "meal" && refined.meal) {
+      pendingPhotoConfirmations.set(userId, {
+        kind: "meal",
+        imageBase64: pending.imageBase64,
+        meal: refined.meal,
+        expiresAt: Date.now() + PHOTO_CONFIRM_TTL_MS,
+      });
+      await sendMessageToJid(jid, formatMealPreview(refined.meal));
+    } else if (refined.kind === "receipt" && refined.receipt) {
+      pendingPhotoConfirmations.set(userId, {
+        kind: "receipt",
+        imageBase64: pending.imageBase64,
+        receipt: refined.receipt,
+        expiresAt: Date.now() + PHOTO_CONFIRM_TTL_MS,
+      });
+      await sendMessageToJid(jid, formatReceiptPreview(refined.receipt));
+    }
+
+    saveMessages({
+      userId,
+      channel: "whatsapp",
+      userMessage: mergedText,
+      assistantMessage: "[refinou análise da foto]",
+      actions: null,
+    }).catch(() => {});
+    return true;
+  } catch (err) {
+    console.error("[whatsapp-bot] Refinement error:", err);
+    await sendMessageToJid(
+      jid,
+      "Não consegui aplicar o ajuste. Você pode confirmar (*sim*/*não*) o que mostrei, ou reenviar a foto.",
+    );
+    return true;
+  }
+}
+
+async function executePendingPhoto(userId: string, pending: PendingPhotoConfirmation): Promise<string> {
+  if (pending.kind === "meal") {
+    const meal = pending.meal;
+    const mealType = meal.suggestedMealType;
+    if (!mealType) {
+      // Repõe estado para o usuário responder o tipo
+      pendingPhotoConfirmations.set(userId, { ...pending, expiresAt: Date.now() + PHOTO_CONFIRM_TTL_MS });
+      return "Falta saber: é café da manhã, almoço, jantar ou lanche?";
+    }
+    const action: Record<string, unknown> = {
+      type: "meal",
+      mealType,
+      description: meal.items.map((it) => it.name).join(", "),
+      quality: meal.suggestedQuality,
+      caloriesKcal: meal.totals.caloriesKcal,
+      proteinG: meal.totals.proteinG,
+      carbsG: meal.totals.carbsG,
+      fatG: meal.totals.fatG,
+      items: meal.items.map((it) => ({
+        name: it.name,
+        portion: it.portion,
+        caloriesKcal: it.caloriesKcal,
+        proteinG: it.proteinG,
+        carbsG: it.carbsG,
+        fatG: it.fatG,
+      })),
+      estimateSource: "ai-photo",
+    };
+    return await execMeal(userId, action);
+  }
+
+  // receipt
+  const r = pending.receipt;
+  const action: Record<string, unknown> = {
+    type: "expense",
+    amount: r.totalAmount,
+    note: r.merchant || r.items.map((it) => it.description).slice(0, 3).join(", ") || "Comprovante",
+    date: r.date || null,
+    categoryHint: r.categoryHint || "Outros",
+  };
+  return await execTransaction(userId, action);
 }
 
 function resetDebounce(phone: string) {
@@ -257,6 +640,17 @@ async function processQueue(phone: string) {
       return;
     }
 
+    // Check for pending photo confirmation (meal/receipt from image)
+    const pendingPhoto = pendingPhotoConfirmations.get(userId);
+    if (pendingPhoto) {
+      if (Date.now() > pendingPhoto.expiresAt) {
+        pendingPhotoConfirmations.delete(userId);
+      } else {
+        const handled = await handlePendingPhotoText(userId, jid, mergedText, pendingPhoto);
+        if (handled) return;
+      }
+    }
+
     // Check for pending delete confirmation
     const pendingDel = pendingDeletions.get(userId);
     if (pendingDel) {
@@ -313,6 +707,9 @@ async function processQueue(phone: string) {
     resolveWeekdayInActions(actions, mergedText);
     // Post-process: resolve relative dates ("daqui a N dias", "semana que vem")
     resolveRelativeDateInActions(actions, mergedText, getServerDate());
+
+    // Determinístico: corrige water/income/edit_event mal-classificados pelo LLM
+    applyDeterministicOverrides(actions, mergedText);
 
     // Strip recurrenceEnd from event creation — only supported via edit_event
     for (const a of actions) {
@@ -565,6 +962,14 @@ async function executeAction(action: Record<string, unknown>, userId: string): P
         return await execDeleteTransaction(userId, action);
       case "edit_transaction":
         return await execEditTransaction(userId, action);
+      case "recurring_transaction":
+        return await execRecurringTransaction(userId, action);
+      case "adjust_balance":
+        return await execAdjustBalance(userId, action);
+      case "query_finance":
+        return await execQueryFinance(userId, action);
+      case "transfer":
+        return await execTransfer(userId, action);
       case "delete_meal":
         return await execDeleteMeal(userId, action);
       case "edit_meal":
@@ -912,6 +1317,23 @@ async function execCreateHabit(userId: string, action: Record<string, unknown>):
     return "Para criar o hábito, preciso do nome. Qual hábito você quer criar?";
   }
 
+  const newName = (action.name as string).trim();
+
+  // F6: anti-duplicação — se já existe hábito muito parecido, avisa em vez de criar
+  const existing = await prisma.habit.findMany({
+    where: { userId },
+    select: { id: true, name: true, icon: true },
+  });
+  if (existing.length > 0) {
+    const match = findBestMatch(existing.map(h => ({ id: h.id, name: h.name })), newName);
+    if (match) {
+      const matchedHabit = existing.find(h => h.id === match.id);
+      if (matchedHabit) {
+        return `Você já tem o hábito "${matchedHabit.icon} ${matchedHabit.name}". Quer criar um separado mesmo assim? Responda *sim, cria igual* para confirmar.`;
+      }
+    }
+  }
+
   const lastHabit = await prisma.habit.findFirst({
     where: { userId },
     orderBy: { position: "desc" },
@@ -920,7 +1342,7 @@ async function execCreateHabit(userId: string, action: Record<string, unknown>):
 
   await prisma.habit.create({
     data: {
-      name: action.name as string,
+      name: newName,
       icon: (action.icon as string) || "🎯",
       monthlyGoal: (action.monthlyGoal as number) || 30,
       dailyFrequency: (action.dailyFrequency as number) || 1,
@@ -931,7 +1353,68 @@ async function execCreateHabit(userId: string, action: Record<string, unknown>):
     },
   });
 
-  return `Hábito "${action.name}" ${action.icon || "🎯"} criado! 🎯`;
+  return `Hábito "${newName}" ${action.icon || "🎯"} criado! 🎯`;
+}
+
+// Mapa de palavras-chave → nome de categoria provável (lowercase, sem acento).
+// Usado quando o LLM não acerta o nome da categoria do user — buscamos categorias
+// existentes do user que combinem com o conceito antes de cair em "Outros".
+const CATEGORY_KEYWORD_MAP: Array<{ keywords: string[]; matchNames: string[] }> = [
+  { keywords: ["combustivel", "gasolina", "diesel", "etanol", "posto", "uber", "99", "taxi", "onibus", "metro", "passagem", "pedagio", "estacionamento"], matchNames: ["transporte"] },
+  { keywords: ["mercado", "supermercado", "feira", "padaria", "acougue", "hortifruti"], matchNames: ["alimentacao", "alimentação", "mercado", "comida"] },
+  { keywords: ["restaurante", "lanche", "lanchonete", "ifood", "delivery", "rappi", "ubereats", "fastfood", "almoco", "jantar", "cafe"], matchNames: ["alimentação fora", "comida fora", "restaurante", "alimentação", "alimentacao"] },
+  { keywords: ["farmacia", "remedio", "medico", "consulta", "exame", "hospital", "plano de saude"], matchNames: ["saúde", "saude"] },
+  { keywords: ["academia", "gym", "personal", "yoga", "pilates", "crossfit"], matchNames: ["saúde", "saude", "lazer"] },
+  { keywords: ["aluguel", "condominio", "iptu", "luz", "agua", "internet", "energia", "gas"], matchNames: ["moradia", "casa", "contas"] },
+  { keywords: ["roupa", "calcado", "tenis", "vestuario", "shopping"], matchNames: ["vestuário", "vestuario", "roupa"] },
+  { keywords: ["cinema", "show", "festa", "bar", "balada", "evento", "ingresso", "netflix", "spotify", "streaming", "assinatura"], matchNames: ["lazer", "entretenimento"] },
+  { keywords: ["curso", "livro", "faculdade", "escola", "aula", "udemy"], matchNames: ["educação", "educacao", "estudos"] },
+  { keywords: ["salario", "pix recebido", "freela", "freelance", "honorario", "comissao", "13", "ferias"], matchNames: ["salário", "salario", "renda", "trabalho"] },
+];
+
+async function resolveCategoryForUser(
+  userId: string,
+  hintRaw: string,
+  noteRaw: string,
+): Promise<{ id: string; name: string; emoji: string; color: string } | null> {
+  const hint = normalize(hintRaw || "");
+  const note = normalize(noteRaw || "");
+  const haystack = `${hint} ${note}`.trim();
+
+  const userCats = await prisma.category.findMany({
+    where: { OR: [{ userId }, { isDefault: true }] },
+    select: { id: true, name: true, emoji: true, color: true },
+  });
+  if (!userCats.length) return null;
+
+  // 1. Exact (case/accent-insensitive) match com o hint.
+  if (hint) {
+    const exact = userCats.find((c) => normalize(c.name) === hint);
+    if (exact) return exact;
+  }
+
+  // 2. "Contains" — qualquer categoria do user cujo nome esteja contido no hint/note,
+  //    ou vice-versa (ex: hint="alimentação fora", user tem "Alimentação").
+  if (haystack) {
+    const contains = userCats.find((c) => {
+      const cn = normalize(c.name);
+      return cn.length >= 3 && (haystack.includes(cn) || cn.includes(haystack));
+    });
+    if (contains) return contains;
+  }
+
+  // 3. Mapa de palavras-chave → procura categoria do user por nome conhecido.
+  for (const entry of CATEGORY_KEYWORD_MAP) {
+    const matched = entry.keywords.some((kw) => haystack.includes(kw));
+    if (!matched) continue;
+    const candidate = userCats.find((c) => {
+      const cn = normalize(c.name);
+      return entry.matchNames.some((mn) => normalize(mn) === cn || cn.includes(normalize(mn)));
+    });
+    if (candidate) return candidate;
+  }
+
+  return null;
 }
 
 async function execTransaction(userId: string, action: Record<string, unknown>): Promise<string> {
@@ -941,54 +1424,79 @@ async function execTransaction(userId: string, action: Record<string, unknown>):
     return `Para registrar ${label}, preciso do valor. Quanto foi?`;
   }
 
-  const date = getServerDate();
+  // Use user-supplied date (YYYY-MM-DD) if valid; default to today
+  const today = getServerDate();
+  const userDate = typeof action.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(action.date) ? action.date : null;
+  const date = userDate || today;
   const type = action.type as string;
-  const categoryHint = (action.categoryHint as string) || "Outros";
+  const categoryHint = (action.categoryHint as string) || "";
+  const note = (action.note as string) || "";
 
-  // Find category by name (user's or default)
-  let category = await prisma.category.findFirst({
-    where: {
-      name: { equals: categoryHint, mode: "insensitive" },
-      OR: [{ userId }, { isDefault: true }],
-    },
-  });
+  // 1. Tenta match nas categorias existentes (fuzzy + sinônimos).
+  let category = await resolveCategoryForUser(userId, categoryHint, note);
+  let categoryWasCreated = false;
 
-  // Fallback to "Outros"
+  // 2. Se não bateu, mas o hint é específico, cria categoria custom on-the-fly.
+  if (!category && shouldAutoCreateCategory(categoryHint)) {
+    try {
+      const newName = categoryHint.charAt(0).toUpperCase() + categoryHint.slice(1).toLowerCase();
+      const created = await prisma.category.create({
+        data: { userId, name: newName, emoji: "🏷️", color: "#8B5CF6", isDefault: false },
+        select: { id: true, name: true, emoji: true, color: true },
+      });
+      category = created;
+      categoryWasCreated = true;
+    } catch {
+      // Race condition: categoria pode ter sido criada simultaneamente — tenta achar.
+      const found = await prisma.category.findFirst({
+        where: { userId, name: { equals: categoryHint, mode: "insensitive" } },
+        select: { id: true, name: true, emoji: true, color: true },
+      });
+      if (found) category = found;
+    }
+  }
+
+  // 3. Fallback final: "Outros".
   if (!category) {
     category = await prisma.category.findFirst({
-      where: {
-        name: "Outros",
-        OR: [{ userId }, { isDefault: true }],
-      },
+      where: { name: "Outros", OR: [{ userId }, { isDefault: true }] },
+      select: { id: true, name: true, emoji: true, color: true },
+    });
+  }
+  if (!category) {
+    category = await prisma.category.create({
+      data: { userId, name: "Outros", emoji: "📦", color: "#64748b", isDefault: false },
+      select: { id: true, name: true, emoji: true, color: true },
     });
   }
 
-  if (!category) {
-    // Cria "Outros" automaticamente para o usuário se não houver nenhuma categoria
-    category = await prisma.category.create({
-      data: {
-        userId,
-        name: "Outros",
-        emoji: "📦",
-        color: "#64748b",
-        isDefault: false,
-      },
-    });
-  }
+  // Resolve a conta default
+  const defaultAccountId = await getDefaultBankAccountId(prisma, userId);
 
   let createdId: string | null = null;
   try {
-    const created = await prisma.transaction.create({
-      data: {
-        type,
+    const created = await prisma.$transaction(async (tx) => {
+      const t = await tx.transaction.create({
+        data: {
+          type,
+          amount,
+          date,
+          note: (action.note as string) || null,
+          categoryId: category!.id,
+          userId,
+          bankAccountId: defaultAccountId,
+          source: "whatsapp",
+        },
+        select: { id: true },
+      });
+      // Atualiza saldo da conta atomicamente
+      await applyTransactionEffect(tx, {
+        type: type as "income" | "expense",
         amount,
-        date,
-        note: (action.note as string) || null,
-        categoryId: category.id,
-        userId,
-        source: "whatsapp",
-      },
-      select: { id: true },
+        bankAccountId: defaultAccountId,
+        toBankAccountId: null,
+      });
+      return t;
     });
     createdId = created.id;
   } catch (err) {
@@ -1014,10 +1522,11 @@ async function execTransaction(userId: string, action: Record<string, unknown>):
 
   const formatted = amount.toFixed(2).replace(".", ",");
   const noteText = (action.note as string) ? ` (${action.note as string})` : "";
+  const newCatTag = categoryWasCreated ? " ✨ (categoria nova)" : "";
   if (type === "expense") {
-    return `📤 Despesa de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
+    return `📤 Despesa de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name}${newCatTag} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
   }
-  return `📥 Receita de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
+  return `📥 Receita de R$ ${formatted} registrada${noteText}\nCategoria: ${category.emoji} ${category.name}${newCatTag} · +${REWARDS.TRANSACTION_REGISTER.xp} XP`;
 }
 
 async function execCreateReminder(userId: string, action: Record<string, unknown>): Promise<string> {
@@ -1095,7 +1604,64 @@ async function execWater(userId: string, action: Record<string, unknown>): Promi
 async function execMeal(userId: string, action: Record<string, unknown>): Promise<string> {
   const date = getServerDate();
   const mealType = action.mealType as string;
-  const quality = action.quality as string || "ok";
+  let quality = action.quality as string || "ok";
+
+  const toIntOrNull = (v: unknown): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  };
+  const toFloatOrNull = (v: unknown): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : null;
+  };
+
+  let caloriesKcal = toIntOrNull(action.caloriesKcal);
+  let proteinG = toFloatOrNull(action.proteinG);
+  let carbsG = toFloatOrNull(action.carbsG);
+  let fatG = toFloatOrNull(action.fatG);
+
+  const rawItems = Array.isArray(action.items) ? (action.items as Array<Record<string, unknown>>) : [];
+  let items = rawItems
+    .map((it) => ({
+      name: String(it.name || "").trim(),
+      portion: it.portion ? String(it.portion) : null,
+      caloriesKcal: toIntOrNull(it.caloriesKcal),
+      proteinG: toFloatOrNull(it.proteinG),
+      carbsG: toFloatOrNull(it.carbsG),
+      fatG: toFloatOrNull(it.fatG),
+    }))
+    .filter((it) => it.name.length > 0);
+
+  let estimateSource = (action.estimateSource as string) || (caloriesKcal !== null ? "ai-text" : null);
+
+  // Re-estimate macros via dedicated text estimator (gpt-4.1-mini + TACO table).
+  // The classifier (nano) chutes macros which are wildly off — bypass that estimate
+  // whenever the user actually described food (items > 0 or description has substance).
+  const description = typeof action.description === "string" ? action.description.trim() : "";
+  const shouldReestimate = items.length > 0 || (description.length > 8 && caloriesKcal !== null);
+  if (shouldReestimate && description.length > 0) {
+    try {
+      const { result } = await estimateFromText(description);
+      caloriesKcal = result.totals.caloriesKcal > 0 ? result.totals.caloriesKcal : caloriesKcal;
+      proteinG = result.totals.macros.proteinG > 0 ? result.totals.macros.proteinG : proteinG;
+      carbsG = result.totals.macros.carbsG > 0 ? result.totals.macros.carbsG : carbsG;
+      fatG = result.totals.macros.fatG > 0 ? result.totals.macros.fatG : fatG;
+      if (result.items.length > 0) {
+        items = result.items.map((it) => ({
+          name: it.name,
+          portion: it.estimatedPortion || null,
+          caloriesKcal: toIntOrNull(it.caloriesKcal),
+          proteinG: toFloatOrNull(it.macros?.proteinG),
+          carbsG: toFloatOrNull(it.macros?.carbsG),
+          fatG: toFloatOrNull(it.macros?.fatG),
+        }));
+      }
+      if (!action.quality) quality = result.suggestedQuality;
+      estimateSource = "ai-text";
+    } catch (err) {
+      console.error("[whatsapp-bot] estimateFromText failed, keeping classifier macros:", err instanceof Error ? err.message : err);
+    }
+  }
 
   try {
     await prisma.meal.create({
@@ -1105,6 +1671,23 @@ async function execMeal(userId: string, action: Record<string, unknown>): Promis
         quality,
         note: (action.description as string) || null,
         userId,
+        caloriesKcal,
+        proteinG,
+        carbsG,
+        fatG,
+        estimateSource,
+        items: items.length > 0
+          ? {
+              create: items.map((it) => ({
+                name: it.name,
+                portion: it.portion,
+                caloriesKcal: it.caloriesKcal,
+                proteinG: it.proteinG,
+                carbsG: it.carbsG,
+                fatG: it.fatG,
+              })),
+            }
+          : undefined,
       },
     });
   } catch (err: unknown) {
@@ -1139,7 +1722,17 @@ async function execMeal(userId: string, action: Record<string, unknown>): Promis
     dinner: "Jantar",
     snack: "Lanche",
   };
-  return `${mealLabels[mealType] || "Refeição"} registrado! 🍽️ +${REWARDS.MEAL_REGISTER.xp} XP`;
+
+  let reply = `${mealLabels[mealType] || "Refeição"} registrado! 🍽️`;
+  if (caloriesKcal !== null) {
+    const macroParts: string[] = [`${caloriesKcal} kcal`];
+    if (proteinG !== null) macroParts.push(`${proteinG}g prot`);
+    if (carbsG !== null) macroParts.push(`${carbsG}g carb`);
+    if (fatG !== null) macroParts.push(`${fatG}g gord`);
+    reply += `\n📊 ${macroParts.join(" · ")}`;
+  }
+  reply += ` (+${REWARDS.MEAL_REGISTER.xp} XP)`;
+  return reply;
 }
 
 async function execEvent(userId: string, action: Record<string, unknown>): Promise<string> {
@@ -1424,7 +2017,28 @@ async function execEditEvent(userId: string, action: Record<string, unknown>): P
     (candidates.length > 0 ? candidates : events).map((e) => ({ id: e.id, name: e.title })),
     eventTitle,
   );
-  if (!matched) return `Não encontrei um evento chamado "${eventTitle}".`;
+
+  // F3: fallback — se override determinístico marcou auto-create e não achou, cria
+  if (!matched) {
+    if (action._autoCreateIfMissing) {
+      const startDate = (action.startDate as string) || getServerDate();
+      const startTime = action.startTime as string | undefined;
+      const createAction: Record<string, unknown> = {
+        type: "event",
+        title: eventTitle,
+        startDate,
+        startTime: startTime || null,
+        endTime: (action.endTime as string) || (startTime ? addHourString(startTime) : null),
+        allDay: !startTime,
+        category: "pessoal",
+        recurrence: (action.recurrence as string) || null,
+        weekdays: (action.weekdays as string) || null,
+        description: null,
+      };
+      return await execEvent(userId, createAction);
+    }
+    return `Não encontrei um evento chamado "${eventTitle}".`;
+  }
 
   const data: Record<string, unknown> = {};
   if (action.title) data.title = action.title;
@@ -1498,10 +2112,13 @@ async function execEditHabit(userId: string, action: Record<string, unknown>): P
   if (action.icon) data.icon = action.icon;
   if (action.dailyFrequency) data.dailyFrequency = Number(action.dailyFrequency);
   if (action.monthlyGoal) data.monthlyGoal = Number(action.monthlyGoal);
-  if (action.time !== undefined) data.time = action.time || null;
+  // F8: só preencher time se foi explicitamente fornecido (não null)
+  if (action.time !== undefined && action.time !== null) data.time = action.time;
   if (action.category) data.category = action.category;
 
-  if (Object.keys(data).length === 0) return "Nenhuma alteração informada para o hábito.";
+  if (Object.keys(data).length === 0) {
+    return `Pra editar "${matched.name}", me diz o que mudar — nome, horário, frequência ou categoria.`;
+  }
 
   await prisma.habit.update({ where: { id: matched.id }, data });
 
@@ -1509,6 +2126,7 @@ async function execEditHabit(userId: string, action: Record<string, unknown>): P
   if (data.name) changes.push(`nome: "${data.name}"`);
   if (data.dailyFrequency) changes.push(`frequência: ${data.dailyFrequency}x/dia`);
   if (data.time) changes.push(`horário: ${data.time}`);
+  if (data.category) changes.push(`categoria: ${data.category}`);
   return `Hábito "${matched.name}" atualizado! ✏️ ${changes.join(", ")}`;
 }
 
@@ -1638,6 +2256,276 @@ async function execEditTransaction(userId: string, action: Record<string, unknow
 
   await prisma.transaction.update({ where: { id: matched.id }, data });
   return `Transação atualizada! ✏️`;
+}
+
+// ─────────── execRecurringTransaction ───────────
+async function execRecurringTransaction(userId: string, action: Record<string, unknown>): Promise<string> {
+  const txType = (action.txType as string) || (action.type === "recurring_transaction" ? "expense" : action.type as string);
+  const amount = Number(action.amount);
+  if (!amount || amount <= 0) {
+    return "Pra criar uma despesa recorrente, preciso do valor. Quanto fica por mês?";
+  }
+  const frequency = ((action.frequency as string) || "monthly").toLowerCase();
+  const validFreq = ["daily", "weekly", "biweekly", "monthly", "quarterly", "yearly"];
+  if (!validFreq.includes(frequency)) {
+    return `Frequência "${frequency}" não suportada. Tente: mensal, semanal, quinzenal, diário.`;
+  }
+  const dayOfMonth = action.dayOfMonth ? Number(action.dayOfMonth) : null;
+  if (frequency === "monthly" && (!dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31)) {
+    return "Pra recorrência mensal, em qual dia do mês deve cair? (ex: dia 10)";
+  }
+
+  const note = (action.note as string) || null;
+  const categoryHint = (action.categoryHint as string) || "";
+  let category = await resolveCategoryForUser(userId, categoryHint, note || "");
+  if (!category) {
+    category = await prisma.category.findFirst({
+      where: { name: "Outros", OR: [{ userId }, { isDefault: true }] },
+      select: { id: true, name: true, emoji: true, color: true },
+    });
+  }
+  if (!category) {
+    category = await prisma.category.create({
+      data: { userId, name: "Outros", emoji: "📦", color: "#64748b", isDefault: false },
+      select: { id: true, name: true, emoji: true, color: true },
+    });
+  }
+
+  try {
+    await prisma.recurringTransaction.create({
+      data: {
+        userId,
+        type: txType,
+        amount,
+        note,
+        categoryId: category.id,
+        frequency,
+        dayOfMonth: dayOfMonth || 1,
+        active: true,
+      },
+    });
+  } catch (err) {
+    console.error("[execRecurringTransaction] failed:", err);
+    return "Não consegui criar a recorrência. Tenta de novo em instantes?";
+  }
+
+  const formatted = amount.toFixed(2).replace(".", ",");
+  const freqLabel: Record<string, string> = {
+    daily: "diária", weekly: "semanal", biweekly: "quinzenal",
+    monthly: "mensal", quarterly: "trimestral", yearly: "anual",
+  };
+  const dayInfo = frequency === "monthly" && dayOfMonth ? ` (todo dia ${dayOfMonth})` : "";
+  const label = txType === "income" ? "Receita recorrente" : "Despesa recorrente";
+  return `🔁 ${label} de R$ ${formatted}${dayInfo} criada — ${freqLabel[frequency]}\nCategoria: ${category.emoji} ${category.name}`;
+}
+
+// ─────────── execAdjustBalance ───────────
+async function execAdjustBalance(userId: string, action: Record<string, unknown>): Promise<string> {
+  const target = Number(action.targetBalance);
+  if (!Number.isFinite(target)) {
+    return "Pra ajustar o saldo, preciso do valor alvo. Quanto deveria ser?";
+  }
+
+  // Soma atual de todas as transações do user (mesma lógica de /api/finance/adjust-balance)
+  const txs = await prisma.transaction.findMany({
+    where: { userId },
+    select: { type: true, amount: true },
+  });
+  const currentBalance = txs.reduce((sum, t) => sum + (t.type === "income" ? t.amount : -t.amount), 0);
+  const delta = target - currentBalance;
+
+  if (Math.abs(delta) < 0.005) {
+    return `Saldo já está em R$ ${currentBalance.toFixed(2).replace(".", ",")}. Nenhum ajuste necessário. ✅`;
+  }
+
+  // Garante categoria "Ajuste de saldo"
+  const ADJ_NAME = "Ajuste de saldo";
+  let cat = await prisma.category.findFirst({
+    where: { userId, name: ADJ_NAME },
+    select: { id: true },
+  });
+  if (!cat) {
+    cat = await prisma.category.create({
+      data: { userId, name: ADJ_NAME, emoji: "⚖️", color: "#64748b", isDefault: false },
+      select: { id: true },
+    });
+  }
+
+  const today = getServerDate();
+  const isPositive = delta > 0;
+  const reason = (action.reason as string) || `Ajuste manual: saldo de ${currentBalance.toFixed(2)} para ${target.toFixed(2)}`;
+
+  await prisma.transaction.create({
+    data: {
+      userId,
+      type: isPositive ? "income" : "expense",
+      amount: Math.abs(delta),
+      date: today,
+      note: reason,
+      categoryId: cat.id,
+      source: "whatsapp",
+      sourceRef: "balance-adjustment",
+    },
+  });
+
+  const sign = isPositive ? "+" : "-";
+  return `⚖️ Saldo ajustado: R$ ${currentBalance.toFixed(2).replace(".", ",")} → R$ ${target.toFixed(2).replace(".", ",")} (${sign}R$ ${Math.abs(delta).toFixed(2).replace(".", ",")})`;
+}
+
+// ─────────── execQueryFinance ───────────
+async function execQueryFinance(userId: string, action: Record<string, unknown>): Promise<string> {
+  const metric = (action.metric as string) || "expense_total";
+  const category = (action.category as string) || null;
+  const period = (action.period as string) || "month";
+
+  const today = getServerDate();
+  const todayDate = new Date(today + "T12:00:00");
+
+  // Calcular range YYYY-MM-DD
+  let from: string;
+  let to: string;
+  let periodLabel: string;
+  switch (period) {
+    case "today":
+      from = today; to = today; periodLabel = "hoje"; break;
+    case "yesterday": {
+      const y = new Date(todayDate); y.setDate(y.getDate() - 1);
+      from = y.toISOString().slice(0, 10); to = from; periodLabel = "ontem"; break;
+    }
+    case "this_week": {
+      const start = new Date(todayDate);
+      const dow = start.getDay() || 7; // tratar domingo como 7
+      start.setDate(start.getDate() - dow + 1);
+      from = start.toISOString().slice(0, 10);
+      to = today; periodLabel = "esta semana"; break;
+    }
+    case "last_7_days": {
+      const start = new Date(todayDate); start.setDate(start.getDate() - 6);
+      from = start.toISOString().slice(0, 10); to = today; periodLabel = "nos últimos 7 dias"; break;
+    }
+    case "last_month": {
+      const start = new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1);
+      const end = new Date(todayDate.getFullYear(), todayDate.getMonth(), 0);
+      from = start.toISOString().slice(0, 10); to = end.toISOString().slice(0, 10); periodLabel = "no mês passado"; break;
+    }
+    case "year": {
+      from = `${todayDate.getFullYear()}-01-01`; to = today; periodLabel = "este ano"; break;
+    }
+    case "month":
+    default: {
+      const start = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+      const end = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0);
+      from = start.toISOString().slice(0, 10); to = end.toISOString().slice(0, 10); periodLabel = "neste mês";
+    }
+  }
+
+  const where: Record<string, unknown> = {
+    userId,
+    date: { gte: from, lte: to },
+  };
+  if (metric === "expense_total") where.type = "expense";
+  if (metric === "income_total") where.type = "income";
+  if (category) {
+    where.category = { name: { equals: category, mode: "insensitive" } };
+  }
+
+  const txs = await prisma.transaction.findMany({
+    where,
+    select: { type: true, amount: true, note: true, date: true, category: { select: { name: true, emoji: true } } },
+  });
+
+  const periodRange = from === to ? from : `${from} a ${to}`;
+  if (txs.length === 0) {
+    if (category) return `Não encontrei despesas em ${category} ${periodLabel} (${periodRange}). 📭`;
+    return `Não encontrei transações ${periodLabel} (${periodRange}). 📭`;
+  }
+
+  if (metric === "transaction_count") {
+    return `${txs.length} transações ${periodLabel}.`;
+  }
+  if (metric === "balance") {
+    const inc = txs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const exp = txs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+    const bal = inc - exp;
+    return `📊 Saldo ${periodLabel}: R$ ${bal.toFixed(2).replace(".", ",")}\n📥 Receitas: R$ ${inc.toFixed(2).replace(".", ",")}\n📤 Despesas: R$ ${exp.toFixed(2).replace(".", ",")}`;
+  }
+
+  // expense_total or income_total
+  const total = txs.reduce((s, t) => s + t.amount, 0);
+  const formatted = total.toFixed(2).replace(".", ",");
+  const catLabel = category ? ` em ${category}` : "";
+  const countSuffix = ` · ${txs.length} lançamento${txs.length > 1 ? "s" : ""}`;
+  const header = metric === "income_total" ? "📥 Receitas" : "📤 Despesas";
+  return `${header}${catLabel} ${periodLabel}: R$ ${formatted}${countSuffix}`;
+}
+
+// ─────────── execTransfer ───────────
+async function execTransfer(userId: string, action: Record<string, unknown>): Promise<string> {
+  const amount = Number(action.amount);
+  if (!amount || amount <= 0) {
+    return "Pra registrar a transferência, preciso do valor. Quanto foi?";
+  }
+  const fromName = ((action.fromAccount as string) || "").trim();
+  const toName = ((action.toAccount as string) || "").trim();
+  if (!fromName) return "De qual conta saiu o valor?";
+  if (!toName) return "Para qual conta foi o valor?";
+
+  const accounts = await prisma.bankAccount.findMany({
+    where: { userId, archived: false },
+    select: { id: true, name: true },
+  });
+  if (accounts.length < 2) {
+    return "Pra fazer transferência você precisa de pelo menos 2 contas cadastradas. Cria as contas em /finance/contas e tenta de novo.";
+  }
+
+  const fromMatch = findBestMatch(accounts, fromName);
+  const toMatch = findBestMatch(accounts, toName);
+  if (!fromMatch) return `Não encontrei a conta "${fromName}". Suas contas: ${accounts.map(a => a.name).join(", ")}.`;
+  if (!toMatch) return `Não encontrei a conta "${toName}". Suas contas: ${accounts.map(a => a.name).join(", ")}.`;
+  if (fromMatch.id === toMatch.id) return "Origem e destino não podem ser a mesma conta.";
+
+  const today = getServerDate();
+  const userDate = typeof action.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(action.date) ? action.date : null;
+  const date = userDate || today;
+
+  // Garante categoria "Transferência"
+  let cat = await prisma.category.findFirst({
+    where: { userId, name: "Transferência" },
+    select: { id: true },
+  });
+  if (!cat) {
+    cat = await prisma.category.create({
+      data: { userId, name: "Transferência", emoji: "↔️", color: "#64748b", isDefault: false },
+      select: { id: true },
+    });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.create({
+      data: {
+        userId,
+        type: "transfer",
+        amount,
+        date,
+        note: (action.note as string) ?? null,
+        categoryId: cat!.id,
+        bankAccountId: fromMatch.id,
+        toBankAccountId: toMatch.id,
+        source: "whatsapp",
+      },
+    });
+    await tx.bankAccount.update({
+      where: { id: fromMatch.id },
+      data: { balance: { decrement: amount } },
+    });
+    await tx.bankAccount.update({
+      where: { id: toMatch.id },
+      data: { balance: { increment: amount } },
+    });
+  });
+
+  const formatted = amount.toFixed(2).replace(".", ",");
+  return `↔️ Transferência de R$ ${formatted} registrada\n${fromMatch.name} → ${toMatch.name}`;
 }
 
 async function execDeleteMeal(userId: string, action: Record<string, unknown>): Promise<string> {
@@ -1804,6 +2692,55 @@ function addOneHour(time: string): string {
 }
 
 
+/**
+ * Heurística determinística pós-GPT — corrige confusões comuns:
+ * 1. undo_water → water quando texto contém "mais/+/outro/de novo/bebi/tomei" sem negação
+ * 2. expense → income quando texto contém "recebi/ganhei/caiu/entrou/me pagaram" sem "paguei/gastei"
+ * 3. edit_event flag para auto-create se evento não existir (marcação)
+ */
+function applyDeterministicOverrides(actions: Record<string, unknown>[], originalText: string): void {
+  const t = normalize(originalText);
+
+  for (const a of actions) {
+    // F1: undo_water indevido
+    if (a.type === "undo_water") {
+      const hasAddIntent = /\b(mais|outro|outra|de novo|novamente|de novo)\b|\+\s*\d/.test(t);
+      const hasDrinkVerb = /\b(bebi|tomei|engoli|virei)\b/.test(t);
+      const hasRemoveVerb = /\b(tira|tirar|remov|desfa|cancel|errei|nao bebi|deduz|subtrai)/.test(t);
+      if ((hasAddIntent || hasDrinkVerb) && !hasRemoveVerb) {
+        a.type = "water";
+      }
+    }
+
+    // F2: expense indevido (deveria ser income)
+    if (a.type === "expense") {
+      const hasIncomeVerb = /\b(recebi|receber|recebendo|ganhei|ganhar|ganhei|caiu|entrou|me pagaram|pagaram pra mim|cair na conta|pix de|veio|venda|vendi)\b/.test(t);
+      const hasExpenseVerb = /\b(paguei|gastei|comprei|saiu|debito|debitei|torrei|gastar|pagar|comprar)\b/.test(t);
+      if (hasIncomeVerb && !hasExpenseVerb) {
+        a.type = "income";
+        // categoryHint despesa não faz sentido em income — limpa
+        if (a.categoryHint && /outros|despesa/i.test(String(a.categoryHint))) {
+          a.categoryHint = null;
+        }
+      }
+    }
+
+    // F3 (parte 1): edit_event marcado pra auto-create se não existir
+    // Heurística: se texto descreve novo compromisso ("vou começar", "vou", "todo dia", "toda terça",
+    // "as 19", "as 07:00", horário/recorrência), é provavelmente CRIAÇÃO.
+    if (a.type === "edit_event") {
+      const hasCreateIntent = /\b(vou|comec|inicia|criar|cria|marca|agenda|toda(s)?\s+(segunda|terca|quarta|quinta|sexta|sabado|domingo|dia|semana))\b/.test(t);
+      const hasEditIntent = /\b(muda|altera|atualiza|corrige|edita|move|adia|antecip|torna|coloca)/.test(t);
+      if (hasCreateIntent && !hasEditIntent) {
+        a._autoCreateIfMissing = true;
+      }
+    }
+  }
+}
+
+// Stop-words pt-BR — não influenciam scoring
+const STOP_WORDS = new Set(["de","da","do","das","dos","a","o","as","os","e","ou","no","na","em","com","para","por","que","um","uma","ao","à"]);
+
 function findBestMatch(items: { id: string; name: string }[], query: string): { id: string; name: string } | null {
   if (items.length === 0) return null;
   const q = normalize(query);
@@ -1813,33 +2750,55 @@ function findBestMatch(items: { id: string; name: string }[], query: string): { 
     if (normalize(item.name) === q) return item;
   }
 
-  // Contains match
+  // Contains match (whole-string)
   for (const item of items) {
-    if (normalize(item.name).includes(q) || q.includes(normalize(item.name))) return item;
+    const iNorm = normalize(item.name);
+    if (iNorm === q) return item;
+    if (iNorm.includes(q) && q.length >= 4) return item;
+    if (q.includes(iNorm) && iNorm.length >= 4) return item;
   }
 
-  // Word overlap match
-  const qWords = q.split(/\s+/);
+  // Word overlap — penaliza palavras significativas da query que não casam (F4)
+  const qWords = q.split(/\s+/).filter(w => w.length >= 2);
+  const qSig = qWords.filter(w => !STOP_WORDS.has(w)); // significativas
   let bestItem: { id: string; name: string } | null = null;
-  let bestScore = 0;
+  let bestScore = -Infinity;
+  let bestCoverage = 0;
 
   for (const item of items) {
-    const itemWords = normalize(item.name).split(/\s+/);
-    let score = 0;
+    const itemWords = normalize(item.name).split(/\s+/).filter(w => w.length >= 2);
+    let positive = 0;
+    let matchedSig = 0;
     for (const qw of qWords) {
+      let bestLocal = 0;
       for (const iw of itemWords) {
-        if (iw.includes(qw) || qw.includes(iw)) {
-          score += Math.min(qw.length, iw.length);
+        if (iw === qw) { bestLocal = Math.max(bestLocal, qw.length * 2); continue; }
+        if (!STOP_WORDS.has(qw) && !STOP_WORDS.has(iw) && (iw.includes(qw) || qw.includes(iw)) && Math.min(qw.length, iw.length) >= 4) {
+          bestLocal = Math.max(bestLocal, Math.min(qw.length, iw.length));
         }
       }
+      if (bestLocal > 0 && !STOP_WORDS.has(qw)) matchedSig++;
+      positive += bestLocal;
     }
-    if (score > bestScore) {
+    const unmatchedSig = qSig.length - matchedSig;
+    const penalty = unmatchedSig * 5;
+    const score = positive - penalty;
+    const coverage = qSig.length > 0 ? matchedSig / qSig.length : 1;
+    if (score > bestScore || (score === bestScore && coverage > bestCoverage)) {
       bestScore = score;
+      bestCoverage = coverage;
       bestItem = item;
     }
   }
 
-  return bestScore >= 3 ? bestItem : null;
+  // Threshold: se query tem >=2 palavras significativas, exige cobertura > 50%
+  if (qSig.length >= 2 && bestCoverage <= 0.5) return null;
+  if (qSig.length > 0) {
+    if (bestScore < 4) return null;
+  } else {
+    if (bestScore < 3) return null;
+  }
+  return bestItem;
 }
 
 function normalize(str: string): string {
@@ -1848,6 +2807,12 @@ function normalize(str: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
+}
+
+function addHourString(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  return `${String((h + 1) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 async function execSelectCharacter(userId: string, action: Record<string, unknown>): Promise<string> {
@@ -1929,22 +2894,35 @@ async function execListToday(userId: string, action: Record<string, unknown> = {
     const d = new Date(activeDate + "T12:00:00");
     d.setDate(d.getDate() + 1);
     targetDate = d.toISOString().slice(0, 10);
+  } else if (dateParam === "yesterday") {
+    const d = new Date(activeDate + "T12:00:00");
+    d.setDate(d.getDate() - 1);
+    targetDate = d.toISOString().slice(0, 10);
   } else if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
     targetDate = dateParam;
   }
 
   const isToday = targetDate === activeDate;
-  const dateLabel = isToday ? "hoje" : targetDate === (() => { const d = new Date(activeDate + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })() ? "amanhã" : new Date(targetDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  const tomorrowStr = (() => { const d = new Date(activeDate + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })();
+  const yesterdayStr = (() => { const d = new Date(activeDate + "T12:00:00"); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })();
+  const dateLabel = isToday
+    ? "hoje"
+    : targetDate === tomorrowStr
+    ? "amanhã"
+    : targetDate === yesterdayStr
+    ? "ontem"
+    : new Date(targetDate + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 
-  // filter: "tasks" | "habits" | "events" | "water" | "all" (default: "all")
+  // filter: "tasks" | "habits" | "events" | "water" | "meals" | "all" (default: "all")
   const filter = (action.filter as string | undefined) || "all";
   const showTasks   = filter === "all" || filter === "tasks";
   const showHabits  = filter === "all" || filter === "habits";
   const showEvents  = filter === "all" || filter === "events";
   const showWater   = filter === "all" || filter === "water";
+  const showMeals   = filter === "all" || filter === "meals";
 
   // Fetch only what's needed
-  const [habits, completions, tasks, events, waterIntake] = await Promise.all([
+  const [habitsRaw, completions, tasks, events, waterIntake, meals] = await Promise.all([
     showHabits
       ? prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, icon: true, dailyFrequency: true } })
       : Promise.resolve([]),
@@ -1960,7 +2938,19 @@ async function execListToday(userId: string, action: Record<string, unknown> = {
     showWater && isToday
       ? prisma.waterIntake.findUnique({ where: { userId_date: { userId, date: targetDate } } })
       : Promise.resolve(null),
+    showMeals
+      ? prisma.meal.findMany({ where: { userId, date: targetDate }, select: { type: true, note: true, quality: true, createdAt: true }, orderBy: { createdAt: "asc" } })
+      : Promise.resolve([]),
   ]);
+
+  // F9: dedupe hábitos com nome normalizado igual (mantém o primeiro criado)
+  const habitSeen = new Set<string>();
+  const habits = habitsRaw.filter(h => {
+    const key = normalize(h.name);
+    if (habitSeen.has(key)) return false;
+    habitSeen.add(key);
+    return true;
+  });
 
   const lines: string[] = [];
 
@@ -2035,7 +3025,24 @@ async function execListToday(userId: string, action: Record<string, unknown> = {
   if (showWater && isToday) {
     const waterMl = waterIntake?.milliliters ?? 0;
     if (waterMl > 0) {
-      lines.push(`💧 Água hoje: ${waterMl}ml`);
+      lines.push(`💧 Água ${dateLabel}: ${waterMl}ml`);
+    }
+  }
+
+  // ── Meals (F5) ───────────────────────────────────────────────────
+  if (showMeals) {
+    const mealLabels: Record<string, string> = { breakfast: "Café da manhã", lunch: "Almoço", dinner: "Jantar", snack: "Lanche" };
+    const qualityIcon: Record<string, string> = { healthy: "🥗", ok: "🍽️", heavy: "🍔" };
+    if (meals.length > 0) {
+      lines.push(`🍽️ *Refeições ${dateLabel} (${meals.length}):*`);
+      for (const m of meals) {
+        const label = mealLabels[m.type] || m.type;
+        const icon = qualityIcon[m.quality || "ok"] || "🍽️";
+        const note = m.note ? ` — ${m.note}` : "";
+        lines.push(`  ${icon} ${label}${note}`);
+      }
+    } else {
+      lines.push(`🍽️ Nenhuma refeição registrada ${dateLabel}.`);
     }
   }
 
@@ -2124,6 +3131,7 @@ export async function processMessageTest(
 
   resolveWeekdayInActions(actions, text);
   resolveRelativeDateInActions(actions, text, getServerDate());
+  applyDeterministicOverrides(actions, text);
 
   for (const a of actions) {
     if (a.type === "event" && a.recurrenceEnd) delete a.recurrenceEnd;

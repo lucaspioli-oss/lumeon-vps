@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation"
 import { Sidebar } from "@/components/layout/sidebar"
 import { BottomNav } from "@/components/layout/bottom-nav"
 
-const PUBLIC_PATHS = ["/", "/welcome", "/welcome-c", "/login", "/cadastro", "/privacidade", "/termos", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/assinatura", "/homepage"]
+const PUBLIC_PATHS = ["/", "/welcome", "/welcome-c", "/login", "/cadastro", "/privacidade", "/termos", "/suporte", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/assinatura", "/homepage"]
 
 interface AppChromeProps {
   isAdmin: boolean

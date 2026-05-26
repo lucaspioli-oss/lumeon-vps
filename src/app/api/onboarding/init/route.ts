@@ -26,10 +26,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No email found in session" }, { status: 400 });
     }
 
-    // Find user by email — retry até 3x com delay para dar tempo ao webhook criar o usuário
+    // Find user by email — retry com backoff exponencial pra dar tempo
+    // ao webhook do Stripe criar o usuário no DB.
+    // 6 tentativas: 0 + 1s + 2s + 3s + 4s + 5s = ~15s total no pior caso.
     const normalizedEmail = email.toLowerCase().trim();
+    const MAX_ATTEMPTS = 6;
     let user = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       user = await prisma.user.findUnique({
         where: { email: normalizedEmail },
         select: {
@@ -40,14 +43,15 @@ export async function POST(request: NextRequest) {
         },
       });
       if (user) break;
-      if (attempt < 3) {
-        console.log(`[onboarding/init] usuário não encontrado (tentativa ${attempt}/3), aguardando webhook...`);
-        await new Promise((res) => setTimeout(res, 1500));
+      if (attempt < MAX_ATTEMPTS) {
+        const delayMs = attempt * 1000; // 1s, 2s, 3s, 4s, 5s
+        console.log(`[onboarding/init] usuário não encontrado (tentativa ${attempt}/${MAX_ATTEMPTS}), aguardando ${delayMs}ms…`);
+        await new Promise((res) => setTimeout(res, delayMs));
       }
     }
 
     if (!user) {
-      console.warn("[onboarding/init] usuário não encontrado após 3 tentativas, email:", normalizedEmail);
+      console.warn(`[onboarding/init] usuário não encontrado após ${MAX_ATTEMPTS} tentativas, email:`, normalizedEmail);
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 

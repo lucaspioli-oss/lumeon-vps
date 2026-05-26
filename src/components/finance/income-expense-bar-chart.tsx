@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 interface IncomeExpenseBarChartProps {
   data: { date: string; income: number; expense: number }[];
@@ -8,6 +9,7 @@ interface IncomeExpenseBarChartProps {
 }
 
 export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarChartProps) {
+  const t = useTranslations("finance");
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [animated, setAnimated] = useState(false);
@@ -280,9 +282,9 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
 
       {/* Legend */}
       <circle cx={PL + 5} cy={PT - 3} r="4" fill="#10b981" />
-      <text x={PL + 14} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Entrou</text>
+      <text x={PL + 14} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">{t("charts.in")}</text>
       <circle cx={PL + 60} cy={PT - 3} r="4" fill="#ef4444" />
-      <text x={PL + 69} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">Saiu</text>
+      <text x={PL + 69} y={PT + 1} fill="#6B7280" fontSize="10" fontFamily="system-ui">{t("charts.out")}</text>
 
       {/* Tooltip */}
       {hoverData && (
@@ -319,8 +321,8 @@ export function IncomeExpenseBarChart({ data, valuesHidden }: IncomeExpenseBarCh
             return (
               <text x={tooltipX + 12} y={tooltipY + 70} fill={netColor} fontSize="10" fontFamily="system-ui">
                 {net >= 0
-                  ? `Ganhou ${formatCurrency(net)} a mais`
-                  : `Gastou ${formatCurrency(Math.abs(net))} a mais`}
+                  ? t("charts.earnedMoreShort", { amount: formatCurrency(net) })
+                  : t("charts.spentMoreShort", { amount: formatCurrency(Math.abs(net)) })}
               </text>
             );
           })()}

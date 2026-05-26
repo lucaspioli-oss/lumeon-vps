@@ -1,0 +1,80 @@
+{
+  "priority": {
+    "low": "Baja",
+    "medium": "Media",
+    "high": "Alta"
+  },
+  "recurrence": {
+    "daily": "Diariamente",
+    "weekly": "Semanalmente",
+    "monthly": "Mensualmente",
+    "dailyShort": "Diaria",
+    "weeklyShort": "Semanal",
+    "monthlyShort": "Mensual"
+  },
+  "weekdays": {
+    "sun": "Dom",
+    "mon": "Lun",
+    "tue": "Mar",
+    "wed": "Mié",
+    "thu": "Jue",
+    "fri": "Vie",
+    "sat": "Sáb"
+  },
+  "card": {
+    "editTask": "Editar tarea",
+    "deleteTask": "Eliminar tarea",
+    "confirmDelete": "Confirmar eliminación",
+    "dragAria": "Arrastra para reordenar",
+    "undo": "Deshacer"
+  },
+  "detail": {
+    "priority": "Prioridad",
+    "time": "Hora",
+    "recurrence": "Recurrencia",
+    "tag": "Etiqueta",
+    "description": "Descripción",
+    "subtasks": "Subtareas ({completed}/{total})",
+    "createdAt": "Creada el {date}",
+    "complete": "Completar",
+    "undo": "Deshacer",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "confirm": "Confirmar"
+  },
+  "quick": {
+    "title": "Tareas",
+    "empty": "No hay tareas para hoy",
+    "allDone": "¡Todas completadas!",
+    "morePending": "+{count} pendientes"
+  },
+  "form": {
+    "editTitle": "Editar Tarea",
+    "newTitle": "Nueva Tarea / Evento",
+    "title": "Título",
+    "titlePlaceholder": "Ej: Reunión con el equipo, Cita médica...",
+    "priority": "Prioridad",
+    "date": "Fecha",
+    "dateDefault": "Predeterminado: hoy",
+    "time": "Hora",
+    "optional": "(opcional)",
+    "description": "Descripción",
+    "descriptionPlaceholder": "Detalles sobre la tarea...",
+    "subtasks": "Subtareas",
+    "subtaskPlaceholder": "Añadir subtarea...",
+    "recurrence": "Recurrencia",
+    "dayOfMonth": "Día del mes",
+    "category": "Categoría",
+    "saving": "Guardando...",
+    "creating": "Creando...",
+    "save": "Guardar",
+    "createTask": "Crear Tarea"
+  },
+  "timeline": {
+    "noTime": "Sin hora"
+  },
+  "week": {
+    "completedCount": "{completed}/{total} completadas",
+    "empty": "No hay tareas"
+  }
+}

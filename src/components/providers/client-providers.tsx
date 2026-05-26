@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/contexts/theme-context";
 import { PomodoroProvider } from "@/contexts/pomodoro-context";
 import { WorkTimerProvider } from "@/contexts/work-timer-context";
 import { TabProvider } from "@/contexts/tab-context";
+import { PresenceProvider } from "@/contexts/presence-context";
 import { FloatingPomodoroWidget } from "@/components/tools/floating-pomodoro-widget";
 import { VoiceFab } from "@/components/voice/voice-fab";
 import { GamificationModals } from "@/components/gamification/gamification-modals";
@@ -25,7 +26,7 @@ const swrFetcher = (url: string) => fetch(url).then((r) => {
   return r.json();
 });
 
-export function ClientProviders({ children }: { children: ReactNode }) {
+export function ClientProviders({ children, userId }: { children: ReactNode; userId?: string | null }) {
   const pathname = usePathname();
   const isIsolatedPage = pathname === "/" || pathname === "/welcome" || pathname.startsWith("/welcome-") || pathname.startsWith("/quiz") || pathname.startsWith("/homepage") || pathname === "/bem-vindo";
 
@@ -57,6 +58,7 @@ export function ClientProviders({ children }: { children: ReactNode }) {
     }}>
       <ErrorReporter />
       <ThemeProvider>
+        <PresenceProvider userId={userId}>
         <TabProvider>
           <PomodoroProvider>
             <WorkTimerProvider>
@@ -75,6 +77,7 @@ export function ClientProviders({ children }: { children: ReactNode }) {
             </WorkTimerProvider>
           </PomodoroProvider>
         </TabProvider>
+        </PresenceProvider>
       </ThemeProvider>
     </SWRConfig>
   );

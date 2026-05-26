@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Check, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
 interface UsernamePromptModalProps {
@@ -10,6 +11,7 @@ interface UsernamePromptModalProps {
 }
 
 export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalProps) {
+  const t = useTranslations("social");
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
   const [saving, setSaving] = useState(false);
@@ -63,10 +65,10 @@ export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalP
         onComplete(username);
       } else {
         const data = await res.json();
-        setError(data.error || "Erro ao salvar username");
+        setError(data.error || t("usernameModal.saveError"));
       }
     } catch {
-      setError("Erro de conexão");
+      setError(t("usernameModal.connectionError"));
     } finally {
       setSaving(false);
     }
@@ -82,10 +84,10 @@ export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalP
             <span className="text-2xl">👤</span>
           </div>
           <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100 mb-1">
-            Defina seu Username
+            {t("usernameModal.title")}
           </h2>
           <p className="text-sm text-zinc-500">
-            Escolha um username único para que amigos possam te encontrar
+            {t("usernameModal.subtitle")}
           </p>
         </div>
 
@@ -97,7 +99,7 @@ export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalP
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-                placeholder="seu_username"
+                placeholder={t("usernameModal.placeholder")}
                 maxLength={20}
                 className="w-full pl-8 pr-10 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary-500/50"
                 autoFocus
@@ -112,10 +114,10 @@ export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalP
               )}
             </div>
             <p className="text-xs text-zinc-500 mt-1.5">
-              3-20 caracteres, letras minúsculas, números e _
+              {t("usernameModal.rules")}
             </p>
             {status === "taken" && (
-              <p className="text-xs text-red-400 mt-1">Este username já está em uso</p>
+              <p className="text-xs text-red-400 mt-1">{t("usernameModal.taken")}</p>
             )}
           </div>
 
@@ -135,10 +137,10 @@ export function UsernamePromptModal({ isOpen, onComplete }: UsernamePromptModalP
             {saving ? (
               <>
                 <DotSpinner size="sm" />
-                Salvando...
+                {t("usernameModal.saving")}
               </>
             ) : (
-              "Definir Username"
+              t("usernameModal.submit")
             )}
           </button>
         </div>

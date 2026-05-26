@@ -5,6 +5,8 @@ import { DynamicBackground } from "@/components/ui/dynamic-background";
 import { ClientProviders } from "@/components/providers/client-providers";
 import { FacebookPixelWrapper } from "@/components/analytics/facebook-pixel";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
 import "./globals.css";
@@ -49,12 +51,13 @@ export default async function RootLayout({
 }>) {
   const session = await auth();
   const showAdmin = isAdmin(session?.user?.email);
+  const locale = await getLocale();
 
-  const themeScript = `(function(){try{var p=localStorage.getItem('lumeon-palette')||'violet';var m=localStorage.getItem('lumeon-color-mode')||'dark';document.documentElement.setAttribute('data-palette',p);document.documentElement.className=m+' ${inter.variable}';}catch(e){}})();`;
+  const themeScript = `(function(){try{var p=localStorage.getItem('lumeon-palette')||'violet';var m=localStorage.getItem('lumeon-color-mode')==='light'?'light':'dark';document.documentElement.setAttribute('data-palette',p);document.documentElement.className=m+' ${inter.variable}';}catch(e){document.documentElement.className='dark ${inter.variable}';}})();`;
   const chunkErrorScript = `(function(){var KEY='lumeon-chunk-reload';function reload(reason){try{var last=sessionStorage.getItem(KEY);var now=Date.now();if(!last||(now-parseInt(last))>30000){sessionStorage.setItem(KEY,String(now));console.warn('[lumeon] Recarregando por JS desatualizado:',reason);window.location.reload();}}catch(e){window.location.reload();}}window.addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var src=t.src||t.href||'';if(src.indexOf('/_next/')!==-1){reload('resource-404:'+src);return;}}var m=e.message||'';if(m.indexOf('ChunkLoadError')!==-1||m.indexOf('Loading chunk')!==-1||m.indexOf('Failed to find Server Action')!==-1){reload(m);}},true);window.addEventListener('unhandledrejection',function(e){var m=e.reason&&(e.reason.message||String(e.reason));if(m&&(m.indexOf('ChunkLoadError')!==-1||m.indexOf('Loading chunk')!==-1||m.indexOf('Failed to find Server Action')!==-1)){reload(m);}});})();`;
 
   return (
-    <html lang="pt-BR" className={`dark ${inter.variable}`} data-palette="violet" suppressHydrationWarning>
+    <html lang={locale} className={`dark ${inter.variable}`} data-palette="violet" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: chunkErrorScript }} />
@@ -72,11 +75,13 @@ export default async function RootLayout({
         <FacebookPixelWrapper />
         <GoogleAnalytics />
         <DynamicBackground />
-        <ClientProviders>
-          <AppChrome isAdmin={showAdmin}>
-            {children}
-          </AppChrome>
-        </ClientProviders>
+        <NextIntlClientProvider>
+          <ClientProviders userId={session?.user?.id}>
+            <AppChrome isAdmin={showAdmin}>
+              {children}
+            </AppChrome>
+          </ClientProviders>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

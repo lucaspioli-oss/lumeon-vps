@@ -1,0 +1,79 @@
+{
+  "fallbackUser": "User",
+  "fallbackTitle": "Beginner",
+
+  "badges": {
+    "title": "Achievements",
+    "unlockedCount": "{unlocked} of {total} unlocked",
+    "filterAll": "All",
+    "emptyCategory": "No achievements in this category yet."
+  },
+
+  "dropdown": {
+    "levelShort": "Lv. {level}",
+    "progressTo": "Progress to Lv. {level}",
+    "xpToNext": "{xp} XP to the next level",
+    "recentBadges": "Recent Achievements",
+    "seeAll": "See all",
+    "viewFullProfile": "View full profile",
+    "social": "Social",
+    "ranking": "Ranking",
+    "messages": "Messages",
+    "upgradeScheduled": "Upgrade scheduled",
+    "upgradeScheduledFor": "{plan} on {date}",
+    "renewal": "renewal",
+    "upgradeConfirmed": "Upgrade confirmed!",
+    "upgradeStartsFrom": "{plan} starting {date}",
+    "upgradeTitle": "Plan Upgrade",
+    "upgradeHint": "The change takes effect at the next renewal. You'll see the exact amount before confirming.",
+    "cancelUpgrade": "Cancel upgrade",
+    "settings": "Settings",
+    "supportBug": "Support / Report Bug",
+    "logout": "Log out",
+    "loadPlanError": "Could not load the plan details.",
+    "scheduleUpgradeError": "Could not schedule the upgrade.",
+    "connectionError": "Connection failed. Please try again."
+  },
+
+  "plans": {
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "annual": "Annual",
+    "quarterlyPer": "every 3 months",
+    "annualPer": "per year",
+    "monthlyPrice": "R$24.90/mo",
+    "annualMonthlyPrice": "R$19.90/mo"
+  },
+
+  "menu": {
+    "levelShort": "Level {level}",
+    "profile": "Profile"
+  },
+
+  "page": {
+    "level": "Level {level}",
+    "xp": "{xp} XP",
+    "coins": "{coins} coins",
+    "streakDays": "{count, plural, one {# day} other {# days}}",
+    "progressTo": "Progress to Level {level}",
+    "memberSince": "Member since {date}",
+    "roomCharacter": "Character: {name}",
+    "rankingTitle": "Ranking",
+    "rankingSubtitle": "See your position among all users",
+    "messagesTitle": "Messages",
+    "messagesSubtitle": "Chat with your friends",
+    "statCurrentStreak": "Current Streak",
+    "statActiveDays": "active days",
+    "statBestStreak": "Best Streak",
+    "statConsecutiveDays": "consecutive days",
+    "statPerfectDays": "Perfect Days",
+    "statCurrentSequence": "current streak",
+    "statShields": "Shields",
+    "statAvailable": "available",
+    "statActiveDaysTitle": "Active Days",
+    "statActiveDaysOf": "of {total} days",
+    "statHabits": "Habits",
+    "statCompleted": "completed",
+    "featuredBadges": "Featured achievements"
+  }
+}

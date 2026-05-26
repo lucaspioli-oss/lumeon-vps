@@ -1,0 +1,46 @@
+{
+  "title": "Messages",
+  "newConversation": "New conversation",
+  "userFallback": "User",
+  "emptyStateTitle": "Select a conversation",
+  "emptyStateBody": "Pick a friend from the list on the side to start chatting",
+  "list": {
+    "emptyTitle": "No conversations yet",
+    "emptyBody": "Send a message to a friend from their profile"
+  },
+  "preview": {
+    "image": "📷 Image",
+    "noMessage": "No messages"
+  },
+  "relativeTime": {
+    "now": "now",
+    "minutes": "{count}min",
+    "hours": "{count}h",
+    "yesterday": "yesterday",
+    "days": "{count}d"
+  },
+  "dateSeparator": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "chat": {
+    "loadOlder": "Load earlier messages",
+    "emptyTitle": "No messages yet",
+    "emptyBody": "Send the first message to start the conversation!"
+  },
+  "input": {
+    "captionPlaceholder": "Caption (optional)...",
+    "messagePlaceholder": "Type a message...",
+    "imagePreviewAlt": "Preview"
+  },
+  "newChat": {
+    "title": "New conversation",
+    "close": "Close",
+    "searchPlaceholder": "Search friend...",
+    "noFriendsFound": "No friends found",
+    "noFriends": "Add friends to start chatting",
+    "userFallback": "User",
+    "userMeta": "@{username} · Level {level}",
+    "online": "online"
+  }
+}

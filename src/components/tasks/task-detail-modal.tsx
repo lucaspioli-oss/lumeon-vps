@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { Button } from "@/components/ui/button";
 import { X, Clock, Repeat, Check, Trash2, Pencil, AlertTriangle, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,13 +19,7 @@ interface TaskDetailModalProps {
   onSubtaskToggle?: (taskId: string, subtaskId: string) => void;
 }
 
-const RECURRENCE_LABELS: Record<string, string> = {
-  daily: "Diariamente",
-  weekly: "Semanalmente",
-  monthly: "Mensalmente",
-};
-
-const WEEKDAY_NAMES = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"];
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 export function TaskDetailModal({
   task,
@@ -34,14 +30,22 @@ export function TaskDetailModal({
   onToggle,
   onSubtaskToggle,
 }: TaskDetailModalProps) {
+  const t = useTranslations("tasks");
+  const intlLocale = useIntlLocale();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!isOpen || !task) return null;
 
+  const RECURRENCE_LABELS: Record<string, string> = {
+    daily: t("recurrence.daily"),
+    weekly: t("recurrence.weekly"),
+    monthly: t("recurrence.monthly"),
+  };
+
   const priorityConfig = {
-    low: { emoji: "\u{1F7E2}", label: "Baixa", color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/20" },
-    medium: { emoji: "\u{1F7E1}", label: "Media", color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
-    high: { emoji: "\u{1F534}", label: "Alta", color: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/20" },
+    low: { emoji: "\u{1F7E2}", label: t("priority.low"), color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/20" },
+    medium: { emoji: "\u{1F7E1}", label: t("priority.medium"), color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
+    high: { emoji: "\u{1F534}", label: t("priority.high"), color: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/20" },
   }[task.priority];
 
   const subtasks = task.subtasks || [];
@@ -51,7 +55,7 @@ export function TaskDetailModal({
 
   const formatCreatedDate = (date: Date | string) => {
     const d = new Date(date);
-    return d.toLocaleDateString("pt-BR", {
+    return d.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "long",
       year: "numeric",
@@ -113,7 +117,7 @@ export function TaskDetailModal({
           <div className={cn("flex items-center gap-3 p-3 rounded-xl border", priorityConfig.bg, priorityConfig.border)}>
             <span className="text-lg flex-shrink-0">{priorityConfig.emoji}</span>
             <div>
-              <p className="text-xs text-zinc-500">Prioridade</p>
+              <p className="text-xs text-zinc-500">{t("detail.priority")}</p>
               <p className={cn("text-sm font-semibold", priorityConfig.color)}>{priorityConfig.label}</p>
             </div>
           </div>
@@ -123,7 +127,7 @@ export function TaskDetailModal({
             <div className="flex items-center gap-3 p-3 rounded-xl bg-blue-500/5 border border-blue-500/15">
               <Clock className="w-5 h-5 text-blue-400 flex-shrink-0" />
               <div>
-                <p className="text-xs text-zinc-500">Horario</p>
+                <p className="text-xs text-zinc-500">{t("detail.time")}</p>
                 <p className="text-sm font-bold text-blue-400">{task.time}</p>
               </div>
             </div>
@@ -134,12 +138,12 @@ export function TaskDetailModal({
             <div className="flex items-center gap-3 p-3 rounded-xl bg-violet-500/5 border border-violet-500/15">
               <Repeat className="w-5 h-5 text-violet-400 flex-shrink-0" />
               <div>
-                <p className="text-xs text-zinc-500">Recorrencia</p>
+                <p className="text-xs text-zinc-500">{t("detail.recurrence")}</p>
                 <p className="text-sm font-semibold text-violet-400">
                   {RECURRENCE_LABELS[task.recurrence.type] || task.recurrence.type}
                   {task.recurrence.weekdays && task.recurrence.weekdays.length > 0 && (
                     <span className="text-xs text-zinc-500 ml-2">
-                      ({task.recurrence.weekdays.sort((a, b) => a - b).map(d => WEEKDAY_NAMES[d]).join(", ")})
+                      ({task.recurrence.weekdays.sort((a, b) => a - b).map(d => t(`weekdays.${WEEKDAY_KEYS[d]}`)).join(", ")})
                     </span>
                   )}
                 </p>
@@ -155,7 +159,7 @@ export function TaskDetailModal({
                 style={{ backgroundColor: tagInfo.color }}
               />
               <div>
-                <p className="text-xs text-zinc-500">Tag</p>
+                <p className="text-xs text-zinc-500">{t("detail.tag")}</p>
                 <p className="text-sm font-semibold" style={{ color: tagInfo.color }}>{tagInfo.label}</p>
               </div>
             </div>
@@ -164,7 +168,7 @@ export function TaskDetailModal({
           {/* Description */}
           {task.description && (
             <div className="p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/50">
-              <p className="text-xs text-zinc-500 mb-1">Descricao</p>
+              <p className="text-xs text-zinc-500 mb-1">{t("detail.description")}</p>
               <p className="text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">{task.description}</p>
             </div>
           )}
@@ -174,7 +178,7 @@ export function TaskDetailModal({
             <div className="p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/50">
               <div className="flex items-center gap-2 mb-2">
                 <ListChecks className="w-4 h-4 text-zinc-500" />
-                <p className="text-xs text-zinc-500">Subtarefas ({completedSubtasks}/{subtasks.length})</p>
+                <p className="text-xs text-zinc-500">{t("detail.subtasks", { completed: completedSubtasks, total: subtasks.length })}</p>
               </div>
               <div className="space-y-1.5">
                 {subtasks.map((st) => (
@@ -212,7 +216,7 @@ export function TaskDetailModal({
 
           {/* Created date */}
           <p className="text-xs text-zinc-600">
-            Criado em {formatCreatedDate(task.createdAt)}
+            {t("detail.createdAt", { date: formatCreatedDate(task.createdAt) })}
           </p>
 
           {/* Action buttons */}
@@ -228,7 +232,7 @@ export function TaskDetailModal({
               )}
             >
               <Check className="w-3.5 h-3.5" />
-              {task.completed ? "Desfazer" : "Concluir"}
+              {task.completed ? t("detail.undo") : t("detail.complete")}
             </Button>
             {onEdit && !task.completed && (
               <Button
@@ -241,7 +245,7 @@ export function TaskDetailModal({
                 className="flex-1 gap-1.5"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                Editar
+                {t("detail.edit")}
               </Button>
             )}
             {onDelete && (
@@ -259,12 +263,12 @@ export function TaskDetailModal({
                 {confirmDelete ? (
                   <>
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Confirmar
+                    {t("detail.confirm")}
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    Excluir
+                    {t("detail.delete")}
                   </>
                 )}
               </Button>

@@ -1,0 +1,71 @@
+{
+  "addSheet": {
+    "title": "Add module",
+    "subtitle": "Expand your Lumeon with more features",
+    "close": "Close",
+    "allEnabledTitle": "All enabled!",
+    "allEnabledSubtitle": "You're already using every Lumeon module.",
+    "addError": "Failed to add module",
+    "footer": "You can disable any module in <highlight>Settings → My Modules</highlight>"
+  },
+  "guard": {
+    "disabledTitle": "{module} is disabled",
+    "disabledSubtitle": "{description}. Turn it on now to get started — you can switch it off anytime later.",
+    "activating": "Activating…",
+    "activate": "Enable {module}",
+    "activateError": "Failed to activate",
+    "backHome": "Back to home"
+  },
+  "list": {
+    "habitos": {
+      "label": "Habits",
+      "description": "Daily routine, tasks, reminders and Day System"
+    },
+    "agenda": {
+      "label": "Schedule",
+      "description": "Events, Google Calendar and appointments"
+    },
+    "financeiro": {
+      "label": "Finance",
+      "description": "Spending, accounts and Open Finance"
+    },
+    "refeicao": {
+      "label": "Meals",
+      "description": "Nutrition, macros, water and meal plan"
+    },
+    "ferramentas": {
+      "label": "Tools",
+      "description": "Pomodoro, work timer and focus"
+    },
+    "treino": {
+      "label": "Training",
+      "description": "Gym, exercises, plans and PRs"
+    },
+    "quarto": {
+      "label": "Room & Shop",
+      "description": "Customize your space, characters and items"
+    }
+  },
+  "profiles": {
+    "produtividade": {
+      "label": "Productivity",
+      "tagline": "Organize work, study and routine"
+    },
+    "saude": {
+      "label": "Health & Wellness",
+      "tagline": "Care for your body: food, training and habits"
+    },
+    "financeiro": {
+      "label": "Financial Life",
+      "tagline": "Control your spending and organize your money"
+    },
+    "completo": {
+      "label": "Full Lumeon",
+      "tagline": "I want to explore everything the app offers"
+    },
+    "personalizado": {
+      "label": "Custom",
+      "tagline": "I choose exactly what to turn on"
+    }
+  }
+}

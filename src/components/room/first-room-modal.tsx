@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import { Castle } from "lucide-react";
@@ -19,6 +20,7 @@ interface FirstRoomModalProps {
 }
 
 export function FirstRoomModal({ templates, onClaim }: FirstRoomModalProps) {
+  const t = useTranslations("room");
   const [selected, setSelected] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const config = ROOM_RARITY_CONFIG.common;
@@ -44,36 +46,36 @@ export function FirstRoomModal({ templates, onClaim }: FirstRoomModalProps) {
         {/* Title */}
         <div>
           <h1 className="text-xl font-bold text-zinc-100">
-            Escolha seu primeiro quarto!
+            {t("firstRoom.title")}
           </h1>
           <p className="text-sm text-zinc-500 mt-1">
-            Selecione um quarto para começar. Você poderá comprar outros na loja depois.
+            {t("firstRoom.subtitle")}
           </p>
         </div>
 
         {/* Grid */}
         <div className="grid grid-cols-2 gap-3">
-          {templates.map((t) => (
+          {templates.map((tpl) => (
             <button
-              key={t.id}
-              onClick={() => setSelected(t.id)}
+              key={tpl.id}
+              onClick={() => setSelected(tpl.id)}
               className={cn(
                 "relative rounded-xl overflow-hidden border-2 transition-all",
-                selected === t.id
+                selected === tpl.id
                   ? "border-primary-500 ring-2 ring-primary-500/30 scale-[1.02]"
                   : "border-zinc-700 hover:border-zinc-500"
               )}
             >
               <div className="aspect-square bg-zinc-900">
                 <img
-                  src={t.thumbnailUrl || t.previewUrl}
-                  alt={t.name}
+                  src={tpl.thumbnailUrl || tpl.previewUrl}
+                  alt={tpl.name}
                   className="w-full h-full object-cover"
                 />
               </div>
               <div className="p-2 bg-white dark:bg-surface-card">
                 <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                  {t.name}
+                  {tpl.name}
                 </p>
                 <span
                   className={cn(
@@ -81,11 +83,11 @@ export function FirstRoomModal({ templates, onClaim }: FirstRoomModalProps) {
                     config.colors.badge
                   )}
                 >
-                  Grátis
+                  {t("free")}
                 </span>
               </div>
 
-              {selected === t.id && (
+              {selected === tpl.id && (
                 <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center">
                   <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -110,7 +112,7 @@ export function FirstRoomModal({ templates, onClaim }: FirstRoomModalProps) {
           {claiming ? (
             <DotSpinner size="sm" className="mx-auto" />
           ) : (
-            "Confirmar Escolha"
+            t("firstRoom.confirm")
           )}
         </button>
       </div>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { format, isToday, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import type { EventOccurrence } from "@/types";
 
@@ -13,9 +13,18 @@ interface MonthCalendarProps {
   onEditEvent: (event: EventOccurrence) => void;
 }
 
-const DOW_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-
 export function MonthCalendar({ currentMonth, occurrences, onDayClick, onEditEvent }: MonthCalendarProps) {
+  const t = useTranslations("agenda");
+  const DOW_LABELS = [
+    t("weekdays.sun"),
+    t("weekdays.mon"),
+    t("weekdays.tue"),
+    t("weekdays.wed"),
+    t("weekdays.thu"),
+    t("weekdays.fri"),
+    t("weekdays.sat"),
+  ];
+
   // Build grid of weeks
   const weeks = useMemo(() => {
     const monthStart = startOfMonth(currentMonth);
@@ -65,7 +74,7 @@ export function MonthCalendar({ currentMonth, occurrences, onDayClick, onEditEve
         {!hasEvents && (
           <div className="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
             <CalendarDays className="w-10 h-10 text-zinc-700 mb-2" />
-            <p className="text-sm text-zinc-600">Sem eventos este mês</p>
+            <p className="text-sm text-zinc-600">{t("calendar.noEventsMonth")}</p>
           </div>
         )}
 
@@ -121,7 +130,7 @@ export function MonthCalendar({ currentMonth, occurrences, onDayClick, onEditEve
                             onEditEvent(occ);
                           }
                         }}
-                        title={occ.isAllDay ? `${occ.title} (dia inteiro)` : `${occ.startTime} ${occ.title}`}
+                        title={occ.isAllDay ? t("block.allDayTitle", { title: occ.title }) : `${occ.startTime} ${occ.title}`}
                       >
                         {!occ.isAllDay && (
                           <span className="opacity-60 flex-shrink-0">{occ.startTime.slice(0, 5)}</span>
@@ -131,7 +140,7 @@ export function MonthCalendar({ currentMonth, occurrences, onDayClick, onEditEve
                       </div>
                     ))}
                     {overflow > 0 && (
-                      <span className="text-[9px] text-zinc-500 font-medium pl-1">+{overflow} mais</span>
+                      <span className="text-[9px] text-zinc-500 font-medium pl-1">{t("calendar.moreCount", { count: overflow })}</span>
                     )}
                   </div>
                 </button>

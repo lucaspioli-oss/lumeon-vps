@@ -1,0 +1,9 @@
+{
+  "ariaLabel": "Tutorial",
+  "stepCounter": "{current} de {total}",
+  "closeTutorial": "Fechar tutorial",
+  "back": "Voltar",
+  "skip": "Pular",
+  "next": "Próximo",
+  "start": "Começar!"
+}

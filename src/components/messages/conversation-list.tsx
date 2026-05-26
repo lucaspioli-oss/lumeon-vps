@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { MessageCircle } from "lucide-react";
 import { ConversationItem } from "./conversation-item";
 import type { ConversationPreview } from "@/app/messages/messages-client";
@@ -12,6 +13,7 @@ interface ConversationListProps {
 }
 
 export function ConversationList({ conversations, activeId, onSelect, loading }: ConversationListProps) {
+  const t = useTranslations("messages");
   if (loading) {
     return (
       <div className="p-3 space-y-2">
@@ -35,10 +37,10 @@ export function ConversationList({ conversations, activeId, onSelect, loading }:
           <MessageCircle className="w-7 h-7 text-primary-400" />
         </div>
         <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200 mb-1">
-          Nenhuma conversa ainda
+          {t("list.emptyTitle")}
         </p>
         <p className="text-xs text-zinc-500">
-          Envie uma mensagem para um amigo pelo perfil dele
+          {t("list.emptyBody")}
         </p>
       </div>
     );

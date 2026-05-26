@@ -1,0 +1,102 @@
+{
+  "title": "Agenda",
+  "newEvent": "Novo Evento",
+  "viewWeek": "Semana",
+  "viewMonth": "Mês",
+  "google": {
+    "label": "Google Agenda",
+    "fallbackName": "Google",
+    "connectedTooltip": "Conectado: {email}",
+    "connected": "Google Agenda conectado!",
+    "disconnected": "Google Agenda desconectado",
+    "disconnectedReconnect": "Google Agenda desconectado. Reconecte para sincronizar.",
+    "connectError": "Erro ao conectar: {reason}",
+    "startConnectError": "Erro ao iniciar conexão",
+    "disconnectError": "Erro ao desconectar",
+    "openInGoogle": "Abrir no Google Agenda"
+  },
+  "calendar": {
+    "noEventsWeek": "Sem eventos esta semana",
+    "noEventsToday": "Sem eventos hoje",
+    "noEventsMonth": "Sem eventos este mês",
+    "allDayShort": "Dia",
+    "moreCount": "+{count} mais"
+  },
+  "block": {
+    "allDay": "Dia inteiro",
+    "allDayTitle": "{title} (dia inteiro)"
+  },
+  "weekdays": {
+    "sun": "Dom",
+    "mon": "Seg",
+    "tue": "Ter",
+    "wed": "Qua",
+    "thu": "Qui",
+    "fri": "Sex",
+    "sat": "Sáb"
+  },
+  "recurrence": {
+    "none": "Nenhuma",
+    "daily": "Diário",
+    "weekly": "Semanal",
+    "biweekly": "Quinzenal (15 em 15 dias)",
+    "monthly": "Mensal",
+    "yearly": "Anual"
+  },
+  "categories": {
+    "trabalho": "Trabalho",
+    "pessoal": "Pessoal",
+    "saude": "Saúde",
+    "educacao": "Educação",
+    "outro": "Outro"
+  },
+  "colors": {
+    "blue": "Azul",
+    "violet": "Violeta",
+    "pink": "Pink",
+    "emerald": "Esmeralda",
+    "amber": "Âmbar",
+    "red": "Vermelho",
+    "cyan": "Ciano"
+  },
+  "scope": {
+    "editTitle": "Editar evento recorrente",
+    "deleteTitle": "Excluir evento recorrente",
+    "prompt": "Este evento faz parte de uma série. O que deseja fazer?",
+    "single": "Este evento",
+    "following": "Este e os seguintes",
+    "all": "Todos os eventos",
+    "processing": "Processando..."
+  },
+  "form": {
+    "editTitle": "Editar Evento",
+    "duplicateTitle": "Duplicar Evento",
+    "newTitle": "Novo Evento",
+    "localRecurringNotice": "Alterações serão aplicadas a todas as ocorrências deste evento.",
+    "googleRecurringNotice": "Evento recorrente do Google Agenda. Ao salvar ou excluir, você poderá escolher o escopo.",
+    "title": "Título",
+    "titlePlaceholder": "Ex: Reunião com equipe, Consulta...",
+    "description": "Descrição",
+    "descriptionPlaceholder": "Detalhes do evento (opcional)",
+    "allDay": "Dia inteiro",
+    "date": "Data",
+    "start": "Início",
+    "startTime": "Hora início",
+    "end": "Fim",
+    "endTime": "Hora fim",
+    "color": "Cor",
+    "category": "Categoria",
+    "repeat": "Repetir",
+    "weekdaysLabel": "Dias da semana",
+    "weekdaysHint": "(opcional — padrão: mesmo dia do evento)",
+    "repeatUntil": "Repetir até",
+    "repeatUntilHint": "Deixe vazio para repetir indefinidamente",
+    "deleteEvent": "Excluir evento",
+    "duplicateEvent": "Duplicar evento",
+    "confirm": "Confirmar",
+    "saving": "Salvando...",
+    "save": "Salvar",
+    "createEvent": "Criar Evento",
+    "deleteError": "Erro ao excluir evento"
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 interface BalanceLineChartProps {
   data: { date: string; balance: number }[];
@@ -8,6 +9,7 @@ interface BalanceLineChartProps {
 }
 
 export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) {
+  const t = useTranslations("finance");
   const svgRef = useRef<SVGSVGElement>(null);
   const lineRef = useRef<SVGPathElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -148,11 +150,11 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
   // Tooltip human text
   const hoverBalanceText = hoverData
     ? hoverData.balance >= 0
-      ? `Ganhou ${formatCurrency(hoverData.balance)} a mais do que gastou`
-      : `Gastou ${formatCurrency(Math.abs(hoverData.balance))} a mais do que ganhou`
+      ? t("charts.earnedThanSpent", { amount: formatCurrency(hoverData.balance) })
+      : t("charts.spentThanEarned", { amount: formatCurrency(Math.abs(hoverData.balance)) })
     : "";
   const hoverAccumText = hoverData
-    ? `Padrão acumulado: ${formatCurrency(hoverData.balance)}`
+    ? t("charts.accumulatedPattern", { amount: formatCurrency(hoverData.balance) })
     : "";
 
   // Tooltip position (keep within bounds)
@@ -237,7 +239,7 @@ export function BalanceLineChart({ data, valuesHidden }: BalanceLineChartProps) 
             fontFamily="system-ui"
             textAnchor="end"
           >
-            Equilíbrio: gastou o mesmo que ganhou
+            {t("charts.balanced")}
           </text>
         </>
       )}

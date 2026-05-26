@@ -1,0 +1,13 @@
+{
+  "received": "Presente recebido!",
+  "enjoy": "Aproveite seus novos itens e moedas 🎉",
+  "specialGift": "Presente especial, {name}! 🎁",
+  "coins": "+{count} coins",
+  "chooseRoom": "Escolha 1 ambiente",
+  "chooseCharacter": "Escolha 1 personagem",
+  "processing": "Processando...",
+  "selectBoth": "Selecione 1 ambiente e 1 personagem",
+  "selectRoom": "Selecione 1 ambiente",
+  "selectCharacter": "Selecione 1 personagem",
+  "accept": "🎁 Aceitar Presente"
+}

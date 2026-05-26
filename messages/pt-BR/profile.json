@@ -1,0 +1,79 @@
+{
+  "fallbackUser": "Usuário",
+  "fallbackTitle": "Iniciante",
+
+  "badges": {
+    "title": "Conquistas",
+    "unlockedCount": "{unlocked} de {total} desbloqueadas",
+    "filterAll": "Todas",
+    "emptyCategory": "Nenhuma conquista nesta categoria ainda."
+  },
+
+  "dropdown": {
+    "levelShort": "Nv. {level}",
+    "progressTo": "Progresso para Nv. {level}",
+    "xpToNext": "{xp} XP para o próximo nível",
+    "recentBadges": "Conquistas Recentes",
+    "seeAll": "Ver todas",
+    "viewFullProfile": "Ver perfil completo",
+    "social": "Social",
+    "ranking": "Ranking",
+    "messages": "Mensagens",
+    "upgradeScheduled": "Upgrade agendado",
+    "upgradeScheduledFor": "{plan} em {date}",
+    "renewal": "renovação",
+    "upgradeConfirmed": "Upgrade confirmado!",
+    "upgradeStartsFrom": "{plan} a partir de {date}",
+    "upgradeTitle": "Upgrade de Plano",
+    "upgradeHint": "A troca acontece na próxima renovação. Você verá o valor exato antes de confirmar.",
+    "cancelUpgrade": "Cancelar upgrade",
+    "settings": "Configurações",
+    "supportBug": "Suporte / Relatar Bug",
+    "logout": "Sair",
+    "loadPlanError": "Não foi possível carregar os dados do plano.",
+    "scheduleUpgradeError": "Não foi possível agendar o upgrade.",
+    "connectionError": "Falha de conexão. Tente novamente."
+  },
+
+  "plans": {
+    "monthly": "Mensal",
+    "quarterly": "Trimestral",
+    "annual": "Anual",
+    "quarterlyPer": "a cada 3 meses",
+    "annualPer": "por ano",
+    "monthlyPrice": "R$24,90/mês",
+    "annualMonthlyPrice": "R$19,90/mês"
+  },
+
+  "menu": {
+    "levelShort": "Nível {level}",
+    "profile": "Perfil"
+  },
+
+  "page": {
+    "level": "Nível {level}",
+    "xp": "{xp} XP",
+    "coins": "{coins} moedas",
+    "streakDays": "{count, plural, one {# dia} other {# dias}}",
+    "progressTo": "Progresso para Nível {level}",
+    "memberSince": "Membro desde {date}",
+    "roomCharacter": "Personagem: {name}",
+    "rankingTitle": "Ranking",
+    "rankingSubtitle": "Veja sua posição entre todos os usuários",
+    "messagesTitle": "Mensagens",
+    "messagesSubtitle": "Converse com seus amigos",
+    "statCurrentStreak": "Sequência Atual",
+    "statActiveDays": "dias ativos",
+    "statBestStreak": "Melhor Streak",
+    "statConsecutiveDays": "dias consecutivos",
+    "statPerfectDays": "Dias Perfeitos",
+    "statCurrentSequence": "sequência atual",
+    "statShields": "Escudos",
+    "statAvailable": "disponíveis",
+    "statActiveDaysTitle": "Dias Ativos",
+    "statActiveDaysOf": "de {total} dias",
+    "statHabits": "Hábitos",
+    "statCompleted": "completados",
+    "featuredBadges": "Conquistas em destaque"
+  }
+}

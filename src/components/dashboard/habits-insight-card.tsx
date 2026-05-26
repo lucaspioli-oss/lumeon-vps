@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Target, TrendingUp, Flame, AlertTriangle, Star, Shield, Zap, Coins } from "lucide-react";
 import { getStreakMultiplier, getNextStreakTier, REWARDS, SHIELD_WEEKLY_LIMIT } from "@/lib/constants";
@@ -21,6 +22,7 @@ interface HabitsInsightCardProps {
 }
 
 export function HabitsInsightCard({ completed, total, streak, bestStreak, perfectStreak = 0, shields = 0, coins = 0, strugglingCount = 0, todayHasFullCompletion = false, onShieldBought }: HabitsInsightCardProps) {
+  const t = useTranslations("dashboard");
   const percentage = total > 0 ? (completed / total) * 100 : 0;
   const multiplier = getStreakMultiplier(streak);
   const nextTier = getNextStreakTier(streak);
@@ -44,7 +46,7 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
   const handleBuyShield = async () => {
     if (buying) return;
     if (!canBuyShield) {
-      showFeedback(`Moedas insuficientes (precisa de ${REWARDS.STREAK_SHIELD.coins})`, "error");
+      showFeedback(t("habitsInsight.insufficientCoins", { coins: REWARDS.STREAK_SHIELD.coins }), "error");
       return;
     }
     setBuying(true);
@@ -53,14 +55,14 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
       const data = await res.json();
       if (res.ok) {
         onShieldBought?.(data.streakShields, data.totalCoins);
-        showFeedback("Escudo comprado!", "success");
+        showFeedback(t("habitsInsight.shieldBought"), "success");
         if (data.newBadges?.length > 0) emitBadgeUnlock(data.newBadges);
       } else {
-        showFeedback(data.error || "Erro ao comprar escudo", "error");
+        showFeedback(data.error || t("habitsInsight.shieldError"), "error");
       }
     } catch (err) {
       console.error("Error buying shield:", err);
-      showFeedback("Erro de conexão", "error");
+      showFeedback(t("habitsInsight.connectionError"), "error");
     } finally {
       setBuying(false);
     }
@@ -71,7 +73,7 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Target className="w-5 h-5 text-primary-500" />
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Hábitos Hoje</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("habitsInsight.title")}</h3>
         </div>
 
         <div className="flex items-baseline gap-2">
@@ -91,9 +93,9 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
             <>
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-orange-500" />
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">Dias Ativos</span>
+                <span className="text-sm text-zinc-600 dark:text-zinc-400">{t("habitsInsight.activeDays")}</span>
                 <div className="flex items-center gap-1.5 ml-auto">
-                  <span className="text-sm font-bold text-orange-400">{streak} dias</span>
+                  <span className="text-sm font-bold text-orange-400">{t("habitsInsight.daysSuffix", { count: streak })}</span>
                   {multiplier > 1 && (
                     <span className="px-1.5 py-0.5 rounded-md text-xs font-bold bg-gradient-to-r from-primary-500/20 to-neon-pink/20 border border-primary-500/30 text-primary-300">
                       {multiplier}x
@@ -102,7 +104,7 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
                 </div>
               </div>
               <div className="text-[11px] text-zinc-500 pl-6">
-                Complete pelo menos 1 hábito por dia para manter
+                {t("habitsInsight.keepStreakHint")}
               </div>
             </>
           )}
@@ -110,34 +112,34 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
             <div className="flex items-center gap-2 px-2.5 py-1.5 bg-primary-500/10 border border-primary-500/20 rounded-lg">
               <Zap className="w-3.5 h-3.5 text-primary-400 flex-shrink-0" />
               <span className="text-xs text-primary-300">
-                Bônus de streak ativo: XP e moedas x{multiplier}
+                {t("habitsInsight.streakBonusActive", { multiplier })}
               </span>
             </div>
           )}
           {nextTier && streak > 0 && (
             <div className="text-xs text-zinc-500 pl-6">
-              Mais {nextTier.daysNeeded} dia{nextTier.daysNeeded > 1 ? 's' : ''} para {nextTier.label}
+              {t("habitsInsight.nextTier", { count: nextTier.daysNeeded, label: nextTier.label })}
             </div>
           )}
           {perfectStreak > 0 && (
             <div className="flex items-center gap-2">
               <Star className="w-4 h-4 text-yellow-500" />
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">Dias Perfeitos</span>
-              <span className="text-sm font-bold text-yellow-400 ml-auto">{perfectStreak} dias</span>
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">{t("habitsInsight.perfectDays")}</span>
+              <span className="text-sm font-bold text-yellow-400 ml-auto">{t("habitsInsight.daysSuffix", { count: perfectStreak })}</span>
             </div>
           )}
           {bestStreak !== undefined && bestStreak > 0 && (
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-green-500" />
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">Melhor Sequência</span>
-              <span className="text-sm font-bold text-green-400 ml-auto">{bestStreak} dias</span>
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">{t("habitsInsight.bestStreak")}</span>
+              <span className="text-sm font-bold text-green-400 ml-auto">{t("habitsInsight.daysSuffix", { count: bestStreak })}</span>
             </div>
           )}
 
           {/* Escudos + Comprar */}
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-cyan-500" />
-            <span className="text-sm text-zinc-600 dark:text-zinc-400">Escudos</span>
+            <span className="text-sm text-zinc-600 dark:text-zinc-400">{t("habitsInsight.shields")}</span>
             <div className="flex items-center gap-2 ml-auto">
               <span className="text-sm font-bold text-cyan-400">{shields}</span>
               <button
@@ -157,7 +159,7 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
             </div>
           </div>
           <div className="text-[11px] text-zinc-500 pl-6">
-            Protege seu streak se você perder 1 dia (máx {SHIELD_WEEKLY_LIMIT}/semana)
+            {t("habitsInsight.shieldHint", { limit: SHIELD_WEEKLY_LIMIT })}
           </div>
           {feedback && (
             <div className={`text-[11px] pl-6 font-medium transition-opacity ${feedback.type === "success" ? "text-green-400" : "text-red-400"}`}>
@@ -171,14 +173,14 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
               <div className="flex items-center gap-2 px-2.5 py-1.5 bg-orange-500/10 border border-orange-500/20 rounded-lg mt-1">
                 <Shield className="w-3.5 h-3.5 text-orange-400 flex-shrink-0" />
                 <span className="text-xs text-orange-300">
-                  Streak protegido por {shields} escudo{shields > 1 ? 's' : ''} — complete 1 hábito para não gastar!
+                  {t("habitsInsight.streakProtected", { count: shields })}
                 </span>
               </div>
             ) : (
               <div className="flex items-center gap-2 px-2.5 py-1.5 bg-red-500/10 border border-red-500/20 rounded-lg mt-1">
                 <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0 animate-pulse" />
                 <span className="text-xs text-red-300">
-                  Complete pelo menos 1 hábito para manter seu streak de {streak} dias!
+                  {t("habitsInsight.streakAtRisk", { count: streak })}
                 </span>
               </div>
             )
@@ -188,7 +190,7 @@ export function HabitsInsightCard({ completed, total, streak, bestStreak, perfec
             <div className="flex items-center gap-2 px-2.5 py-1.5 bg-orange-500/10 border border-orange-500/20 rounded-lg mt-1">
               <AlertTriangle className="w-3.5 h-3.5 text-orange-400 flex-shrink-0" />
               <span className="text-xs text-orange-300">
-                {strugglingCount} hábito{strugglingCount > 1 ? 's' : ''} abaixo do ritmo mensal
+                {t("habitsInsight.strugglingHabits", { count: strugglingCount })}
               </span>
             </div>
           )}

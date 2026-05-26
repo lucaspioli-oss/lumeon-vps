@@ -1,0 +1,15 @@
+{
+  "title": "Clasificación",
+  "fallbackUser": "Usuario",
+  "you": "Tú",
+  "usersCount": "{count, plural, one {# usuario} other {# usuarios}}",
+  "tabGlobal": "Global",
+  "tabFriends": "Amigos",
+  "loading": "Cargando clasificación...",
+  "emptyTitle": "Aún no tienes amigos",
+  "emptySubtitle": "Agrega amigos para comparar tu progreso",
+  "searchFriends": "Buscar amigos",
+  "levelShort": "Nv. {level}",
+  "podiumLevel": "Nv. {level} · {title}",
+  "rankSuffix": "{rank}º"
+}

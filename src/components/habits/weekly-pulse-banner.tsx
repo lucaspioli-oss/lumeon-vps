@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { TrendingUp, AlertTriangle } from "lucide-react";
 import type { HabitWithProgress } from "@/types";
@@ -10,6 +11,8 @@ interface WeeklyPulseBannerProps {
 }
 
 export function WeeklyPulseBanner({ habits, serverDate }: WeeklyPulseBannerProps) {
+  const t = useTranslations("habits");
+
   if (habits.length === 0) return null;
 
   const now = serverDate ? new Date(serverDate + "T12:00:00") : new Date();
@@ -35,10 +38,10 @@ export function WeeklyPulseBanner({ habits, serverDate }: WeeklyPulseBannerProps
   const monthPct = totalGoal > 0 ? Math.round((totalActual / totalGoal) * 100) : 0;
 
   const behindMessage = overallPct >= 70
-    ? "Quase lá, acelere!"
+    ? t("behindNearly")
     : overallPct >= 50
-      ? "Foco! Dá pra recuperar"
-      : "Cada dia conta. Bora!";
+      ? t("behindFocus")
+      : t("behindEveryDay");
 
   return (
     <div className={cn(
@@ -54,8 +57,8 @@ export function WeeklyPulseBanner({ habits, serverDate }: WeeklyPulseBannerProps
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
         )}
         <span className="truncate">
-          Semana {weekNumber} · {overallPct}% do ritmo ·{" "}
-          {isOnTrack ? "No ritmo!" : behindMessage}
+          {t("weekLabel", { week: weekNumber })} · {t("paceLabel", { pct: overallPct })} ·{" "}
+          {isOnTrack ? t("onTrack") : behindMessage}
         </span>
       </div>
       <div className="flex items-center gap-2.5">

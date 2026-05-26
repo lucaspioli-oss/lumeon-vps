@@ -125,7 +125,8 @@ export type BadgeCategory =
   | "social"
   | "treino"
   | "cardio"
-  | "territorio";
+  | "territorio"
+  | "estudos";
 
 export type BadgeCriteriaType =
   | "first_checkin"
@@ -182,7 +183,11 @@ export type BadgeCriteriaType =
   | "hex_owned_count"
   | "hex_stolen_count"
   | "hex_recaptured"
-  | "hex_area_domination";
+  | "hex_area_domination"
+  | "first_study_session"
+  | "study_session_count"
+  | "topic_mastered_count"
+  | "review_done_count";
 
 export interface BadgeDefinition {
   id: string;

@@ -2,6 +2,7 @@ import NextAuth from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { compare } from "bcryptjs"
 import { prisma } from "./db"
+import { getEffectivePlan } from "./plan/effective-plan"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -60,10 +61,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id as string },
-            select: { planStatus: true, planExpiresAt: true, onboardingCompleted: true },
+            select: {
+              plan: true,
+              planStatus: true,
+              planExpiresAt: true,
+              iapPlan: true,
+              iapPlanStatus: true,
+              iapPlanExpiresAt: true,
+              iapGracePeriodExpiresAt: true,
+              onboardingCompleted: true,
+            },
           })
-          const isExpired = dbUser?.planExpiresAt && new Date(dbUser.planExpiresAt) < new Date()
-          token.planStatus = isExpired ? "expired" : (dbUser?.planStatus || null)
+          const effective = getEffectivePlan(dbUser ?? {
+            plan: null, planStatus: null, planExpiresAt: null,
+            iapPlan: null, iapPlanStatus: null, iapPlanExpiresAt: null, iapGracePeriodExpiresAt: null,
+          })
+          token.planStatus = effective.status
           token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
           token.planRefreshedAt = now
         } catch (err) {

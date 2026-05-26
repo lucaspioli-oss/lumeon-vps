@@ -1,9 +1,11 @@
 import { Suspense } from "react"
+import { getTranslations } from "next-intl/server"
 import Link from "next/link"
 import Image from "next/image"
 import { ResetPasswordForm } from "@/components/auth/reset-password-form"
 
-export default function ResetPasswordPage() {
+export default async function ResetPasswordPage() {
+  const t = await getTranslations("common")
   return (
     <div className="min-h-screen bg-gradient-to-br from-surface-base via-surface-card to-surface-base flex flex-col">
       <header className="px-6 py-4">
@@ -14,7 +16,7 @@ export default function ResetPasswordPage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4">
-        <Suspense fallback={<div className="text-white">Carregando...</div>}>
+        <Suspense fallback={<div className="text-white">{t("loading")}</div>}>
           <ResetPasswordForm />
         </Suspense>
       </main>

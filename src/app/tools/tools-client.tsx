@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { PomodoroTimer } from "@/components/tools/pomodoro-timer";
 import { WorkTimer } from "@/components/tools/work-timer";
@@ -10,11 +11,12 @@ import { cn } from "@/lib/utils";
 type TimerMode = "pomodoro" | "stopwatch";
 
 export default function ToolsClient() {
+  const t = useTranslations("tools");
   const [mode, setMode] = useState<TimerMode>("pomodoro");
 
   return (
     <div className="min-h-screen">
-      <Header title="Ferramentas" />
+      <Header title={t("title")} />
 
       <main className="max-w-2xl mx-auto px-4 py-6 pb-24 space-y-6">
         {/* Timer section */}
@@ -31,7 +33,7 @@ export default function ToolsClient() {
               )}
             >
               <Timer className="w-4 h-4" />
-              Pomodoro
+              {t("mode.pomodoro")}
             </button>
             <button
               onClick={() => setMode("stopwatch")}
@@ -43,7 +45,7 @@ export default function ToolsClient() {
               )}
             >
               <Clock className="w-4 h-4" />
-              Cronômetro
+              {t("mode.stopwatch")}
             </button>
           </div>
 

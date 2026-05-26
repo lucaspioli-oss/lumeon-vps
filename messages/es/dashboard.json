@@ -1,0 +1,289 @@
+{
+  "sections": {
+    "habits": "Hábitos",
+    "medicines": "Medicamentos",
+    "tasks": "Tareas"
+  },
+  "habits": {
+    "manageTitle": "Gestionar hábitos",
+    "newHabit": "Nuevo hábito",
+    "empty": "Aún no has creado hábitos",
+    "createFirst": "Crear Primer Hábito"
+  },
+  "medicines": {
+    "newMedicine": "Nuevo medicamento"
+  },
+  "tasks": {
+    "yesterdayPending": "{count, plural, one {# tarea pendiente de antes} other {# tareas pendientes de antes}}",
+    "listView": "Lista",
+    "timelineView": "Cronología",
+    "newTask": "Nueva tarea",
+    "empty": "No hay tareas para hoy",
+    "createTask": "Crear Tarea",
+    "filterYesterday": "Ayer",
+    "filterToday": "Hoy",
+    "filterTomorrow": "Mañana",
+    "filterPlus2d": "+2d"
+  },
+  "toasts": {
+    "waterLogged": "¡Agua registrada!"
+  },
+  "addWidgets": {
+    "title": "Añadir Tarjetas",
+    "subtitle": "Selecciona tarjetas ocultas para añadirlas de nuevo al panel",
+    "closeAria": "Cerrar",
+    "noHidden": "No hay tarjetas ocultas",
+    "allVisible": "Todas las tarjetas están visibles en el panel",
+    "addToColumn": "Añadir en la columna:",
+    "columnLeft": "Izquierda",
+    "columnCenter": "Centro",
+    "columnRight": "Derecha"
+  },
+  "grid": {
+    "resetConfirm": "¿Quieres restaurar el diseño predeterminado? Esta acción no se puede deshacer.",
+    "addCards": "Añadir Tarjetas ({count})",
+    "reset": "Restablecer",
+    "saveLayout": "Guardar Diseño",
+    "editLayout": "Editar Diseño",
+    "editModeHint": "🎯 Modo de edición activado — Arrastra las tarjetas para reorganizar o elimina las que no quieras",
+    "dropHere": "Suelta las tarjetas aquí"
+  },
+  "sortableCard": {
+    "removeConfirm": "¿Quieres quitar esta tarjeta del panel?",
+    "dragAria": "Arrastra para reorganizar",
+    "drag": "Arrastrar",
+    "removeAria": "Quitar tarjeta"
+  },
+  "quickActions": {
+    "title": "Acciones Rápidas",
+    "tasksAndEvents": "Tareas y Eventos",
+    "addTransaction": "Añadir Transacción",
+    "logMeal": "Registrar Comida",
+    "logWater": "Registrar Agua",
+    "newReminder": "Nuevo Recordatorio",
+    "manageHabits": "Gestionar Hábitos"
+  },
+  "aiInsight": {
+    "generalTitle": "Insights Generales"
+  },
+  "activityFeed": {
+    "title": "Actividad Reciente",
+    "empty": "No hay actividad registrada hoy",
+    "checkInDone": "Check-in realizado",
+    "checkOutDone": "Check-out realizado",
+    "showLess": "Mostrar menos",
+    "showMore": "{count, plural, one {# actividad más} other {# actividades más}}"
+  },
+  "dailyScore": {
+    "title": "Puntuación del Día",
+    "checkInToStart": "Haz el check-in para empezar a puntuar",
+    "habits": "Hábitos",
+    "tasks": "Tareas",
+    "meals": "Comidas",
+    "water": "Agua"
+  },
+  "aiModal": {
+    "title": "Análisis General por IA",
+    "scoreGeneral": "Puntuación General",
+    "scoreExcellent": "¡Excelente!",
+    "scoreGood": "Bien, con margen para mejorar",
+    "scoreFair": "Aceptable, tiene potencial",
+    "scoreNeedsAttention": "Requiere atención",
+    "diagnosis": "Diagnóstico General",
+    "highlights": "Destacados",
+    "correlations": "Correlaciones Descubiertas",
+    "suggestionsToday": "Sugerencias para Hoy",
+    "nextStep": "Siguiente Paso",
+    "footerNote": "Generado por IA — visión general basada en los últimos 14 días",
+    "areas": {
+      "habitos": "Hábitos",
+      "financas": "Finanzas",
+      "alimentacao": "Alimentación",
+      "tarefas": "Tareas",
+      "agua": "Hidratación"
+    },
+    "types": {
+      "positivo": "Positivo",
+      "atencao": "Atención",
+      "neutro": "Neutral"
+    }
+  },
+  "focusScore": {
+    "title": "Enfoque y Productividad",
+    "empty": "No hay sesiones de enfoque registradas",
+    "today": "Hoy",
+    "sessions": "sesiones",
+    "pomos": "pomos",
+    "total7Days": "Total 7 días"
+  },
+  "habitsInsight": {
+    "title": "Hábitos de Hoy",
+    "shieldBought": "¡Escudo comprado!",
+    "shieldError": "Error al comprar el escudo",
+    "connectionError": "Error de conexión",
+    "insufficientCoins": "Monedas insuficientes (necesitas {coins})",
+    "activeDays": "Días Activos",
+    "daysSuffix": "{count, plural, one {# día} other {# días}}",
+    "keepStreakHint": "Completa al menos 1 hábito por día para mantenerla",
+    "streakBonusActive": "Bono de racha activo: XP y monedas x{multiplier}",
+    "nextTier": "{count, plural, one {# día más para {label}} other {# días más para {label}}}",
+    "perfectDays": "Días Perfectos",
+    "bestStreak": "Mejor Racha",
+    "shields": "Escudos",
+    "shieldHint": "Protege tu racha si pierdes 1 día (máx {limit}/semana)",
+    "streakProtected": "{count, plural, one {Racha protegida por # escudo — ¡completa 1 hábito para no gastarlo!} other {Racha protegida por # escudos — ¡completa 1 hábito para no gastarlos!}}",
+    "streakAtRisk": "¡Completa al menos 1 hábito para mantener tu racha de {count} días!",
+    "strugglingHabits": "{count, plural, one {# hábito por debajo del ritmo mensual} other {# hábitos por debajo del ritmo mensual}}"
+  },
+  "macros": {
+    "title": "Macros y Calorías",
+    "editGoals": "Editar Metas",
+    "setGoals": "Definir Metas",
+    "kcalToday": "kcal hoy",
+    "macroProtShort": "Prot",
+    "macroCarbShort": "Carb",
+    "macroFatShort": "Gras",
+    "trackHint": "Controla tus calorías y macros directamente desde el panel.",
+    "setGoalsManually": "Definir metas manualmente",
+    "createMealPlanAuto": "Crear plan alimenticio (auto)",
+    "dailyCalories": "Calorías diarias (kcal) *",
+    "caloriesPlaceholder": "ej: 2000",
+    "protein": "Proteína (g)",
+    "carbs": "Carbohidratos (g)",
+    "fat": "Grasa (g)",
+    "macrosOptional": "Los macros son opcionales. Si no los sabes, define solo las calorías.",
+    "clear": "Limpiar",
+    "remaining": "Faltan <amount>{kcal} kcal</amount>",
+    "remainingProtein": " y <amount>{grams}g de proteína</amount>",
+    "exceeded": "Excedido en {kcal} kcal",
+    "goalReached": "¡Meta de calorías alcanzada!",
+    "proteinLabel": "Proteína",
+    "carbsLabel": "Carbohidratos",
+    "fatLabel": "Grasa",
+    "byMeal": "Por comida",
+    "goalsFromPlan": "Metas del plan alimenticio",
+    "goalsManual": "Metas manuales",
+    "adjustGoalsPlan": "Ajustar metas (vía plan alimenticio)",
+    "editGoalsTitle": "Editar metas",
+    "mealTypes": {
+      "breakfast": "Desayuno",
+      "lunch": "Almuerzo",
+      "dinner": "Cena",
+      "snack": "Merienda"
+    }
+  },
+  "streakHeatmap": {
+    "title": "Mapa de Racha",
+    "less": "Menos",
+    "more": "Más"
+  },
+  "stats": {
+    "title": "Tu Progreso",
+    "xpToday": "+{xp} XP hoy",
+    "level": "Nivel",
+    "totalXp": "XP Total",
+    "nextLevel": "Nivel {level}",
+    "coins": "Monedas",
+    "coinsToday": "+{coins} hoy"
+  },
+  "training": {
+    "title": "Entrenamiento",
+    "thisWeek": "Esta semana",
+    "weekUnit": "semana",
+    "hexes": "hexes",
+    "startWorkout": "Iniciar Entrenamiento"
+  },
+  "upcomingEvents": {
+    "title": "Próximos Eventos",
+    "viewAgenda": "Ver agenda",
+    "empty": "No hay eventos en los próximos 7 días",
+    "today": "Hoy",
+    "tomorrow": "Mañana"
+  },
+  "voiceCommand": {
+    "title": "Asistente por Voz",
+    "hint": "Di <hot>\"Hey Lumeon\"</hot> y dile lo que quieras",
+    "tagTask": "Tarea",
+    "tagHabit": "Hábito",
+    "tagMeal": "Comida",
+    "tagExpense": "Gasto",
+    "tagChat": "Conversación"
+  },
+  "workTimer": {
+    "title": "Cronómetro",
+    "working": "Trabajando...",
+    "resting": "Descansando...",
+    "endShiftTitle": "Terminar turno",
+    "noActiveShift": "Sin turno activo",
+    "startShift": "Iniciar turno"
+  },
+  "room": {
+    "myRoom": "Mi Habitación",
+    "view": "Ver",
+    "chooseRoom": "Elige tu Habitación",
+    "chooseRoomSubtitle": "Monta y personaliza tu espacio virtual",
+    "explore": "Explorar"
+  },
+  "widgets": {
+    "ai-insights": { "title": "Insights IA", "description": "Análisis inteligente de tu día" },
+    "stats-insight": { "title": "Estadísticas", "description": "Visión general de XP, nivel y monedas" },
+    "habits-insight": { "title": "Insights de Hábitos", "description": "Resumen del progreso de hábitos" },
+    "mission": { "title": "Misión del Día", "description": "Check-in/out y progreso diario" },
+    "habits-list": { "title": "Lista de Hábitos", "description": "Marca y sigue tus hábitos" },
+    "finance-dashboard": { "title": "Finanzas", "description": "Resumen financiero y transacciones" },
+    "quick-actions": { "title": "Acciones Rápidas", "description": "Atajos para acciones comunes" },
+    "tasks-quick": { "title": "Tareas", "description": "Resumen de las tareas del día" },
+    "meals-quick": { "title": "Alimentación", "description": "Resumen de comidas" },
+    "macros": { "title": "Macros y Calorías", "description": "Seguimiento de macronutrientes y calorías" },
+    "water": { "title": "Hidratación", "description": "Meta diaria de consumo de agua" },
+    "reminders": { "title": "Recordatorios", "description": "Recordatorios pendientes y financieros" },
+    "work-timer": { "title": "Cronómetro", "description": "Temporizador de trabajo y descanso" },
+    "voice-command": { "title": "Comando por Voz", "description": "Crea tareas, comidas y más con la voz" },
+    "daily-score": { "title": "Puntuación del Día", "description": "Puntuación agregada de tu progreso diario" },
+    "upcoming-events": { "title": "Próximos Eventos", "description": "Agenda de los próximos días" },
+    "streak-heatmap": { "title": "Mapa de Racha", "description": "Visualización de 60 días de constancia" },
+    "activity-feed": { "title": "Actividad Reciente", "description": "Cronología de las acciones del día" },
+    "focus-score": { "title": "Enfoque y Productividad", "description": "Tiempo de trabajo y pomodoros" },
+    "room-preview": { "title": "Mi Habitación", "description": "Visualiza y personaliza tu habitación" },
+    "training": { "title": "Entrenamiento", "description": "Progreso semanal e iniciar entrenamiento" }
+  },
+  "month": {
+    "aiInsightsTitle": "Insights del Mes",
+    "dayStartedToast": "¡Día iniciado! ¡Vamos a darlo todo!",
+    "habitCompletedToast": "¡Hábito completado!",
+    "record": "Récord",
+    "streak": "Racha",
+    "streakCurrent": "Racha actual",
+    "perfectDaysShort": "{count}d perfectos",
+    "average": "Promedio",
+    "dailyAverage": "Promedio diario ({avg}/{total})",
+    "deltaVsMonth": "{delta}% vs {month}",
+    "performance": "Rendimiento",
+    "dayOfMonth": "Día {current} de {total}",
+    "previousMonth": "mes anterior",
+    "monthProgress": "Progreso del Mes",
+    "projection": "Proyección: {pct}% hasta el día {day}",
+    "projectionTooltip": "Proyección: {pct}%",
+    "goalAchievable": "¡Meta alcanzable!",
+    "weekShort": "S{number}",
+    "manageHabits": "Gestionar Hábitos",
+    "noHabitsTitle": "Aún no hay hábitos.",
+    "noHabitsSubtitle": "¡Añade hábitos para empezar a hacer seguimiento!",
+    "today": "HOY",
+    "habitColumn": "Hábito",
+    "summary": "Resumen",
+    "tooltipDay": "Día {day}",
+    "tooltipDayFreq": "Día {day} ({count}/{freq})",
+    "tooltipPoint": "Día {day}  ·  {value}/{total}  ·  {pct}%",
+    "daysSuffix": "{count, plural, one {día} other {días}}",
+    "daysCount": "{count, plural, one {# día} other {# días}}",
+    "dragAria": "Arrastra para reordenar",
+    "dowSun": "D",
+    "dowMon": "L",
+    "dowTue": "M",
+    "dowWed": "X",
+    "dowThu": "J",
+    "dowFri": "V",
+    "dowSat": "S"
+  }
+}

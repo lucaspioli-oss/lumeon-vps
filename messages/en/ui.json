@@ -1,0 +1,73 @@
+{
+  "errorAlert": {
+    "defaultMessage": "Failed to load data",
+    "retry": "Try again"
+  },
+  "aiInsight": {
+    "insufficientData": "Not enough data.",
+    "rateLimited": "Limit reached this month.",
+    "generateError": "Failed to generate analysis.",
+    "connectionError": "Connection error.",
+    "refresh": "Refresh analysis",
+    "viewFull": "View full analysis",
+    "subtitle": "Smart AI analysis of your data",
+    "remaining": " ({remaining}/{limit} left this month)",
+    "analyzing": "Analyzing...",
+    "generate": "Generate AI Insights"
+  },
+  "upgradeConfirm": {
+    "title": "Confirm plan change",
+    "subtitle": "Review the details before confirming.",
+    "current": "Current",
+    "new": "New",
+    "willBeCharged": "You will be charged",
+    "chargeDate": "Charge date",
+    "autoChargeOn": "Automatic charge on {card}",
+    "registeredCard": "saved card",
+    "cardFormat": "{brand} ending {last4}",
+    "warning": "You can cancel this scheduled change anytime before renewal from your profile menu. We'll notify you on WhatsApp 48h before the charge.",
+    "confirmCheckbox": "I understand I'll be charged <strong>{price}</strong> on <strong>{date}</strong> to my saved card.",
+    "scheduling": "Scheduling...",
+    "confirmUpgrade": "Confirm upgrade",
+    "cancel": "Cancel",
+    "planMonthly": "Monthly",
+    "planQuarterly": "Quarterly",
+    "planAnnual": "Annual",
+    "intervalMonthly": "per month",
+    "intervalQuarterly": "every 3 months",
+    "intervalAnnual": "per year"
+  },
+  "badgeUnlock": {
+    "title": "Achievement Unlocked!",
+    "continue": "Continue"
+  },
+  "levelUp": {
+    "title": "Level Up!",
+    "newTitleUnlocked": "New title unlocked:",
+    "message": "You're leveling up! Keep going on your journey to greatness.",
+    "continueJourney": "Continue Journey"
+  },
+  "checkInPrompt": {
+    "title": "Check-in Required",
+    "message": "You haven't started today's mission yet. Check in to start logging your habits and tasks.",
+    "startMission": "Start Mission",
+    "notNow": "Not now"
+  },
+  "missionCard": {
+    "titlePending": "Ready for another day?",
+    "titleActive": "Your day is active",
+    "titleCompleted": "Day completed!",
+    "streak": "Streak",
+    "todayProgress": "Today's progress",
+    "habitsProgress": "{completed} of {total} habits",
+    "allHabitsDone": "All habits completed! 🎉",
+    "dayDone": "Day completed!",
+    "youRocked": "You crushed it today! 🚀",
+    "readyToStart": "Ready to start?",
+    "habitsWaiting": "{count, plural, one {# habit waiting for you today} other {# habits waiting for you today}}",
+    "startDay": "Start the day",
+    "finishDay": "Finish the day",
+    "cancelCheckIn": "Cancel Check-in",
+    "notFinishedYet": "I haven't finished the day yet"
+  }
+}

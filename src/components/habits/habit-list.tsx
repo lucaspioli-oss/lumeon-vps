@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { HabitCard } from "./habit-card";
 import { SortableList } from "@/components/ui/sortable-list";
 import type { HabitWithProgress } from "@/types";
@@ -13,12 +14,14 @@ interface HabitListProps {
 }
 
 export function HabitList({ habits, onToggle, onReorder, disabled, serverDate }: HabitListProps) {
+  const t = useTranslations("habits");
+
   if (habits.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-zinc-500 dark:text-zinc-400">Nenhum hábito ainda.</p>
+        <p className="text-zinc-500 dark:text-zinc-400">{t("emptyTitle")}</p>
         <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-1">
-          Adicione alguns hábitos para começar a rastrear!
+          {t("emptySubtitle")}
         </p>
       </div>
     );

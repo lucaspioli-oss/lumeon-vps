@@ -1,0 +1,14 @@
+{
+  "upgrade": "Upgrade",
+  "settings": "Settings",
+  "messages": {
+    "title": "Messages",
+    "ariaLabel": "{count, plural, =0 {Messages} one {Messages, # unread} other {Messages, # unread}}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "ariaLabel": "{count, plural, =0 {Notifications} one {Notifications, # unread} other {Notifications, # unread}}",
+    "markAllRead": "Mark all as read",
+    "empty": "No notifications"
+  }
+}

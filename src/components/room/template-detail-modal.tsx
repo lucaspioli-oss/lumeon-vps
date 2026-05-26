@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import { X, Coins, Lock, ShoppingCart, Check, Shield } from "lucide-react";
@@ -37,6 +38,8 @@ export function TemplateDetailModal({
   onClose,
   purchasing,
 }: TemplateDetailModalProps) {
+  const t = useTranslations("room");
+  const tData = useTranslations("data");
   const rarity = template.rarity as RoomRarity;
   const config = ROOM_RARITY_CONFIG[rarity];
   const canAfford = userCoins >= template.priceCoins;
@@ -89,7 +92,7 @@ export function TemplateDetailModal({
             "absolute top-3 left-3 px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full border backdrop-blur-md z-10",
             config.colors.badge
           )}>
-            {config.label}
+            {tData(`roomRarity.${rarity}`)}
           </span>
 
           {/* Name overlay */}
@@ -113,15 +116,15 @@ export function TemplateDetailModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-zinc-400">
                 <Shield className="w-4 h-4" />
-                <span>Nível necessário</span>
+                <span>{t("requiredLevel")}</span>
               </div>
               <span className={cn(
                 "text-sm font-bold",
                 meetsLevel ? "text-green-400" : "text-red-400"
               )}>
-                Nível {template.requiredLevel}
+                {t("levelLabel", { level: template.requiredLevel })}
                 {!meetsLevel && (
-                  <span className="text-xs font-normal text-zinc-500 ml-1">(você: {userLevel})</span>
+                  <span className="text-xs font-normal text-zinc-500 ml-1">{t("youLevel", { level: userLevel })}</span>
                 )}
               </span>
             </div>
@@ -130,10 +133,10 @@ export function TemplateDetailModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-zinc-400">
                 <Coins className="w-4 h-4" />
-                <span>Preço</span>
+                <span>{t("price")}</span>
               </div>
               {template.priceCoins === 0 ? (
-                <span className="text-sm font-bold text-green-400">Grátis</span>
+                <span className="text-sm font-bold text-green-400">{t("free")}</span>
               ) : (
                 <span className={cn(
                   "flex items-center gap-1 text-sm font-bold",
@@ -141,7 +144,7 @@ export function TemplateDetailModal({
                 )}>
                   {template.priceCoins} <Coins className="w-3.5 h-3.5" />
                   {!canAfford && (
-                    <span className="text-xs font-normal text-zinc-500 ml-1">(você: {userCoins})</span>
+                    <span className="text-xs font-normal text-zinc-500 ml-1">{t("youCoins", { coins: userCoins })}</span>
                   )}
                 </span>
               )}
@@ -155,14 +158,14 @@ export function TemplateDetailModal({
               className="w-full py-3 text-sm font-semibold rounded-xl bg-primary-500/20 text-primary-300 cursor-default flex items-center justify-center gap-2"
             >
               <Check className="w-4 h-4" />
-              Equipado
+              {t("equipped")}
             </button>
           ) : owned ? (
             <button
               onClick={onSelect}
               className="w-full py-3 text-sm font-semibold rounded-xl bg-primary-600 hover:bg-primary-500 text-white transition-colors"
             >
-              Equipar
+              {t("equip")}
             </button>
           ) : !meetsLevel ? (
             <button
@@ -170,7 +173,7 @@ export function TemplateDetailModal({
               className="w-full py-3 text-sm font-semibold rounded-xl bg-zinc-800 text-zinc-500 cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Lock className="w-4 h-4" />
-              Nível {template.requiredLevel} necessário
+              {t("levelRequired", { level: template.requiredLevel })}
             </button>
           ) : !canAfford ? (
             <button
@@ -178,7 +181,7 @@ export function TemplateDetailModal({
               className="w-full py-3 text-sm font-semibold rounded-xl bg-zinc-800 text-zinc-500 cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Coins className="w-4 h-4" />
-              Moedas insuficientes
+              {t("insufficientCoins")}
             </button>
           ) : (
             <button
@@ -187,16 +190,16 @@ export function TemplateDetailModal({
               className="w-full py-3 text-sm font-semibold rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors flex items-center justify-center gap-2"
             >
               {purchasing ? (
-                "Comprando..."
+                t("buying")
               ) : template.priceCoins === 0 ? (
                 <>
                   <ShoppingCart className="w-4 h-4" />
-                  Obter Grátis
+                  {t("getFree")}
                 </>
               ) : (
                 <>
                   <ShoppingCart className="w-4 h-4" />
-                  Comprar por {template.priceCoins} <Coins className="w-3.5 h-3.5" />
+                  {t("buyFor", { price: template.priceCoins })} <Coins className="w-3.5 h-3.5" />
                 </>
               )}
             </button>

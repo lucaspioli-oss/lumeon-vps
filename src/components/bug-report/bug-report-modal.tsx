@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Bug, Send, CheckCircle, Headphones } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,30 +12,19 @@ interface BugReportModalProps {
   onClose: () => void;
 }
 
-const BUG_CATEGORIES = [
-  { value: "geral", label: "Geral" },
-  { value: "visual", label: "Visual/Interface" },
-  { value: "funcionalidade", label: "Funcionalidade" },
-  { value: "desempenho", label: "Desempenho" },
-  { value: "dados", label: "Dados incorretos" },
-];
+const BUG_CATEGORIES = ["geral", "visual", "funcionalidade", "desempenho", "dados"];
 
-const SUPPORT_CATEGORIES = [
-  { value: "conta", label: "Minha conta" },
-  { value: "pagamento", label: "Pagamento/Assinatura" },
-  { value: "funcionalidade", label: "Como usar" },
-  { value: "sugestao", label: "Sugestao" },
-  { value: "outro", label: "Outro" },
-];
+const SUPPORT_CATEGORIES = ["conta", "pagamento", "funcionalidade", "sugestao", "outro"];
 
 const SEVERITIES = [
-  { value: "baixo", label: "Baixo", color: "text-green-500", bg: "bg-green-500/10 border-green-500/40" },
-  { value: "medio", label: "Medio", color: "text-yellow-500", bg: "bg-yellow-500/10 border-yellow-500/40" },
-  { value: "alto", label: "Alto", color: "text-orange-500", bg: "bg-orange-500/10 border-orange-500/40" },
-  { value: "critico", label: "Critico", color: "text-red-500", bg: "bg-red-500/10 border-red-500/40" },
+  { value: "baixo", color: "text-green-500", bg: "bg-green-500/10 border-green-500/40" },
+  { value: "medio", color: "text-yellow-500", bg: "bg-yellow-500/10 border-yellow-500/40" },
+  { value: "alto", color: "text-orange-500", bg: "bg-orange-500/10 border-orange-500/40" },
+  { value: "critico", color: "text-red-500", bg: "bg-red-500/10 border-red-500/40" },
 ];
 
 export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
+  const t = useTranslations("bugReport");
   const [type, setType] = useState<"bug" | "suporte">("bug");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -83,6 +73,8 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
   };
 
   const categories = type === "bug" ? BUG_CATEGORIES : SUPPORT_CATEGORIES;
+  const categoryLabel = (value: string) =>
+    type === "bug" ? t(`bugCategories.${value}`) : t(`supportCategories.${value}`);
 
   const modal = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -96,7 +88,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
             )}>
               {type === "bug" ? <Bug className="w-4 h-4 text-orange-400" /> : <Headphones className="w-4 h-4 text-primary-400" />}
             </div>
-            <h2 className="font-semibold text-zinc-100">{type === "bug" ? "Relatar um Bug" : "Abrir Chamado"}</h2>
+            <h2 className="font-semibold text-zinc-100">{type === "bug" ? t("header.bug") : t("header.support")}</h2>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300 transition-colors">
             <X className="w-5 h-5" />
@@ -113,7 +105,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
             )}
           >
             <Bug className="w-3.5 h-3.5" />
-            Bug
+            {t("tabs.bug")}
           </button>
           <button
             onClick={() => { setType("suporte"); setCategory("conta"); }}
@@ -123,29 +115,29 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
             )}
           >
             <Headphones className="w-3.5 h-3.5" />
-            Suporte
+            {t("tabs.support")}
           </button>
         </div>
 
         {success ? (
           <div className="flex flex-col items-center gap-3 py-8">
             <CheckCircle className="w-12 h-12 text-green-400" />
-            <p className="text-zinc-200 font-medium">{type === "bug" ? "Bug relatado!" : "Chamado aberto!"}</p>
+            <p className="text-zinc-200 font-medium">{type === "bug" ? t("success.bugTitle") : t("success.supportTitle")}</p>
             <p className="text-sm text-zinc-400 text-center">
-              {type === "bug" ? "Obrigado por nos ajudar a melhorar o Lumeon." : "Vamos responder o mais rapido possivel."}
+              {type === "bug" ? t("success.bugMessage") : t("success.supportMessage")}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             <div>
               <label className="text-xs font-medium text-zinc-400 mb-1.5 block">
-                {type === "bug" ? "O que aconteceu?" : "Assunto"}
+                {type === "bug" ? t("fields.titleLabelBug") : t("fields.titleLabelSupport")}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={type === "bug" ? "Ex: Botao de habito nao responde" : "Ex: Duvida sobre o plano trimestral"}
+                placeholder={type === "bug" ? t("fields.titlePlaceholderBug") : t("fields.titlePlaceholderSupport")}
                 maxLength={255}
                 className="w-full px-3 py-2 rounded-lg bg-surface-elevated border border-zinc-700 text-zinc-100 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-primary-500 transition-colors"
               />
@@ -153,33 +145,33 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
 
             <div>
               <label className="text-xs font-medium text-zinc-400 mb-1.5 block">
-                {type === "bug" ? "Descreva o problema" : "Descreva sua duvida ou solicitacao"}
+                {type === "bug" ? t("fields.descriptionLabelBug") : t("fields.descriptionLabelSupport")}
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={type === "bug" ? "O que voce estava fazendo quando o bug ocorreu?" : "Como podemos te ajudar?"}
+                placeholder={type === "bug" ? t("fields.descriptionPlaceholderBug") : t("fields.descriptionPlaceholderSupport")}
                 rows={3}
                 className="w-full px-3 py-2 rounded-lg bg-surface-elevated border border-zinc-700 text-zinc-100 text-sm placeholder:text-zinc-500 focus:outline-none focus:border-primary-500 transition-colors resize-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Categoria</label>
+              <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("fields.categoryLabel")}</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-surface-elevated border border-zinc-700 text-zinc-100 text-sm focus:outline-none focus:border-primary-500 transition-colors"
               >
                 {categories.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c} value={c}>{categoryLabel(c)}</option>
                 ))}
               </select>
             </div>
 
             {type === "bug" && (
               <div>
-                <label className="text-xs font-medium text-zinc-400 mb-2 block">Gravidade</label>
+                <label className="text-xs font-medium text-zinc-400 mb-2 block">{t("fields.severityLabel")}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {SEVERITIES.map((s) => (
                     <button
@@ -190,7 +182,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
                         severity === s.value ? s.bg + " " + s.color : "border-zinc-700 text-zinc-500 hover:border-zinc-500"
                       )}
                     >
-                      {s.label}
+                      {t(`severities.${s.value}`)}
                     </button>
                   ))}
                 </div>
@@ -203,7 +195,7 @@ export function BugReportModal({ isOpen, onClose }: BugReportModalProps) {
               className="w-full gap-2"
             >
               <Send className="w-4 h-4" />
-              {loading ? "Enviando..." : type === "bug" ? "Enviar Relato" : "Enviar Chamado"}
+              {loading ? t("submit.sending") : type === "bug" ? t("submit.bug") : t("submit.support")}
             </Button>
           </div>
         )}

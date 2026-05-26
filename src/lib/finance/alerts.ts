@@ -1,7 +1,24 @@
 import { prisma } from "@/lib/db";
 import { listBudgetsWithProgress, ensureBudgetAlert } from "@/lib/finance/budgets";
 import { getServerDate } from "@/lib/server-date";
-import { sendTextMessage } from "@/lib/whatsapp";
+import { sendUserChannels } from "@/lib/user-channels";
+import { isInQuietHours } from "@/lib/notification-engine";
+import { AsyncMutex } from "@/lib/rate-limiter";
+
+// Mutex global por user — previne execuções concorrentes (cron + manual + boot)
+// que poderiam duplicar alertas em createIfFresh (find+create não atômico).
+const userAlertMutexes = new Map<string, AsyncMutex>();
+function mutexFor(userId: string): AsyncMutex {
+  let m = userAlertMutexes.get(userId);
+  if (!m) {
+    m = new AsyncMutex();
+    userAlertMutexes.set(userId, m);
+  }
+  return m;
+}
+
+// Mutex global da agregação multi-user — evita 2 ciclos sobrepostos.
+const allUsersMutex = new AsyncMutex();
 
 const fmtBRL = (v: number) =>
   new Intl.NumberFormat("pt-BR", {
@@ -118,9 +135,13 @@ export async function evaluateUnusualSpend(userId: string): Promise<number> {
   const lastDay = new Date(y, m, 0).getDate();
   const monthEnd = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
 
-  const threeMonthsAgo = new Date(y, m - 4, 1);
-  const baselineStart = `${threeMonthsAgo.getFullYear()}-${String(threeMonthsAgo.getMonth() + 1).padStart(2, "0")}-01`;
-  const baselineEnd = `${y}-${String(m - 1).padStart(2, "0")}-${String(new Date(y, m - 1, 0).getDate()).padStart(2, "0")}`;
+  // Baseline: 3 meses anteriores ao corrente.
+  // Ex: corrente=2026-01 → baseline 2025-10..2025-12.
+  // Date(y, m-1, 1) é o 1º dia do mês anterior; new Date(y, m-1, 0) é o último dia.
+  const baselineStartDate = new Date(y, m - 4, 1);
+  const baselineEndDate = new Date(y, m - 1, 0); // último dia do mês anterior
+  const baselineStart = `${baselineStartDate.getFullYear()}-${String(baselineStartDate.getMonth() + 1).padStart(2, "0")}-01`;
+  const baselineEnd = `${baselineEndDate.getFullYear()}-${String(baselineEndDate.getMonth() + 1).padStart(2, "0")}-${String(baselineEndDate.getDate()).padStart(2, "0")}`;
 
   // Agregação por categoria — atual e baseline
   const [currentCats, baselineCats] = await Promise.all([
@@ -130,6 +151,7 @@ export async function evaluateUnusualSpend(userId: string): Promise<number> {
         userId,
         type: "expense",
         date: { gte: monthStart, lte: monthEnd },
+        NOT: { sourceRef: "balance-adjustment" },
       },
       _sum: { amount: true },
     }),
@@ -139,6 +161,7 @@ export async function evaluateUnusualSpend(userId: string): Promise<number> {
         userId,
         type: "expense",
         date: { gte: baselineStart, lte: baselineEnd },
+        NOT: { sourceRef: "balance-adjustment" },
       },
       _sum: { amount: true },
     }),
@@ -177,24 +200,26 @@ export async function evaluateUnusualSpend(userId: string): Promise<number> {
 }
 
 /**
- * Despacha alertas críticos/warning recém-criados via WhatsApp,
- * respeitando opt-in, settings de cada tipo e rate limit (max 3/dia).
+ * Despacha alertas críticos/warning recém-criados via push (preferido) e
+ * WhatsApp (fallback). Respeita pausa de notificação, quiet hours, settings
+ * de cada tipo e rate limit (max 3/dia). sendUserChannels decide canal.
  */
 async function dispatchPendingWhatsAppAlerts(userId: string): Promise<void> {
   const settings = await prisma.settings.findUnique({
     where: { userId },
     select: {
-      whatsappPhone: true,
-      whatsappVerified: true,
-      whatsappOptIn: true,
       notifPausedReason: true,
       notifBudgetAlert: true,
       notifUnusualSpend: true,
+      notifQuietStart: true,
+      notifQuietEnd: true,
     },
   });
-  if (!settings || !settings.whatsappPhone || !settings.whatsappVerified) return;
-  if (!settings.whatsappOptIn) return;
+  if (!settings) return;
   if (settings.notifPausedReason) return;
+  // Respeita janela de silêncio (quiet hours) do usuário — alertas críticos
+  // ficam pendentes e voltam a ser despachados quando o usuário sair do quiet.
+  if (isInQuietHours(settings.notifQuietStart, settings.notifQuietEnd)) return;
 
   const since = new Date(Date.now() - 25 * 60 * 60 * 1000);
   // Pega alertas das últimas 25h ainda não enviados (metadata.whatsappSent != true)
@@ -226,9 +251,10 @@ async function dispatchPendingWhatsAppAlerts(userId: string): Promise<void> {
     if (alert.type === "budget_overrun" && !settings.notifBudgetAlert) continue;
     if (alert.type === "unusual_spend" && !settings.notifUnusualSpend) continue;
 
-    // Idempotência via metadata
+    // Idempotência via metadata. `notificationSent` é o novo flag canal-agnóstico;
+    // `whatsappSent` legado fica como fallback pra alertas criados antes da migração.
     const meta = (alert.metadata ?? {}) as Record<string, unknown>;
-    if (meta.whatsappSent === true) continue;
+    if (meta.notificationSent === true || meta.whatsappSent === true) continue;
 
     const dedupeKey = `${userId}:finance_alert:${alert.id}`;
     const exists = await prisma.notificationLog.findUnique({
@@ -255,18 +281,44 @@ async function dispatchPendingWhatsAppAlerts(userId: string): Promise<void> {
           : alert.severity === "warning"
           ? "🟡"
           : "🔵";
-      const body = `${emoji} *${alert.title}*\n\n${alert.message}\n\n_Você pode silenciar esses avisos em Configurações → Notificações._`;
-      await sendTextMessage(settings.whatsappPhone, body);
-      await prisma.notificationLog.update({
-        where: { id: log.id },
-        data: { status: "sent", sentAt: new Date() },
+      // Push: body curto. WhatsApp: body formatado com emoji + footer (cabe texto longo).
+      const whatsappBody = `${emoji} *${alert.title}*\n\n${alert.message}\n\n_Você pode silenciar esses avisos em Configurações → Notificações._`;
+      const dispatch = await sendUserChannels({
+        userId,
+        title: alert.title,
+        body: alert.message,
+        whatsappBody,
+        data: { actionUrl: "/finance", category: "finance_alert", alertId: alert.id },
+        mode: "prefer-push",
       });
-      await prisma.financialAlert.update({
-        where: { id: alert.id },
-        data: {
-          metadata: { ...meta, whatsappSent: true, whatsappSentAt: new Date().toISOString() },
-        },
-      });
+
+      const delivered = dispatch.pushSent || dispatch.whatsappSent;
+      if (delivered) {
+        await prisma.notificationLog.update({
+          where: { id: log.id },
+          data: { status: "sent", sentAt: new Date() },
+        });
+        await prisma.financialAlert.update({
+          where: { id: alert.id },
+          data: {
+            metadata: {
+              ...meta,
+              notificationSent: true,
+              notificationSentAt: new Date().toISOString(),
+              pushSent: dispatch.pushSent,
+              whatsappSent: dispatch.whatsappSent,
+            },
+          },
+        });
+      } else {
+        await prisma.notificationLog.update({
+          where: { id: log.id },
+          data: {
+            status: "failed",
+            errorMessage: dispatch.skipReason ?? "no_channel_delivered",
+          },
+        });
+      }
     } catch (err) {
       await prisma.notificationLog
         .update({
@@ -287,32 +339,47 @@ async function dispatchPendingWhatsAppAlerts(userId: string): Promise<void> {
  * Retorna contagem de alertas novos criados.
  */
 export async function evaluateAlertsForUser(userId: string): Promise<number> {
-  let total = 0;
-  try {
-    total += await evaluateBudgetAlerts(userId);
-  } catch (err) {
-    console.error("[evaluateBudgetAlerts]", userId, err);
-  }
-  try {
-    total += await evaluateUnusualSpend(userId);
-  } catch (err) {
-    console.error("[evaluateUnusualSpend]", userId, err);
-  }
-  // Despacho de WhatsApp para alertas pendentes
-  if (total > 0) {
+  // Serializa por user — sem isso, duas execuções concorrentes (cron + boot)
+  // podiam criar alertas duplicados em createIfFresh. runExclusive retorna null
+  // quando já há execução em curso para o mesmo user → tratamos como 0.
+  const result = await mutexFor(userId).runExclusive(async () => {
+    let total = 0;
     try {
-      await dispatchPendingWhatsAppAlerts(userId);
+      total += await evaluateBudgetAlerts(userId);
     } catch (err) {
-      console.error("[dispatchPendingWhatsAppAlerts]", userId, err);
+      console.error("[evaluateBudgetAlerts]", userId, err);
     }
-  }
-  return total;
+    try {
+      total += await evaluateUnusualSpend(userId);
+    } catch (err) {
+      console.error("[evaluateUnusualSpend]", userId, err);
+    }
+    if (total > 0) {
+      try {
+        await dispatchPendingWhatsAppAlerts(userId);
+      } catch (err) {
+        console.error("[dispatchPendingWhatsAppAlerts]", userId, err);
+      }
+    }
+    return total;
+  });
+  return result ?? 0;
 }
 
 /**
  * Roda avaliação para todos os usuários ativos (com transactions recentes).
+ * Protegido por mutex global — execuções sobrepostas viram no-op.
  */
 export async function evaluateAlertsForAllUsers(): Promise<{
+  users: number;
+  alerts: number;
+}> {
+  const result = await allUsersMutex.runExclusive(() => _evaluateAlertsForAllUsers());
+  // Mutex já em uso → ciclo concorrente, devolvemos contagem zero (no-op).
+  return result ?? { users: 0, alerts: 0 };
+}
+
+async function _evaluateAlertsForAllUsers(): Promise<{
   users: number;
   alerts: number;
 }> {

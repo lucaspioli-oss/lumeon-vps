@@ -1,8 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
 import { stripe, PRICE_IDS, PlanInterval } from "@/lib/stripe";
 import { prisma } from "@/lib/db";
 
 const VALID_PLANS: PlanInterval[] = ["monthly", "quarterly", "annual"];
+
+/**
+ * Resolve um Stripe Customer reusável para um email.
+ * Evita duplicar Customers quando o mesmo email passa pelo checkout múltiplas vezes
+ * (volta na LP, double-click, abas paralelas, abandono → retorno).
+ *
+ * Ordem de resolução:
+ *   1. DB: User com stripeCustomerId já vinculado.
+ *   2. Stripe: Customer existente com esse email (User sem vínculo OU User ainda não criado).
+ *   3. Cria explicitamente com idempotencyKey (evita race em requests concorrentes,
+ *      válido por 24h no Stripe — janela suficiente pra cobrir cliques duplicados).
+ */
+async function resolveCustomerId(email: string): Promise<string | null> {
+  try {
+    const dbUser = await prisma.user.findUnique({
+      where: { email },
+      select: { stripeCustomerId: true },
+    });
+
+    if (dbUser?.stripeCustomerId) return dbUser.stripeCustomerId;
+
+    const found = await stripe.customers.list({ email, limit: 1 });
+    let customerId: string | null = null;
+
+    if (found.data.length > 0) {
+      customerId = found.data[0].id;
+    } else {
+      const idempotencyKey = `lumeon-customer-${createHash("sha256").update(email).digest("hex").slice(0, 32)}`;
+      const created = await stripe.customers.create(
+        { email, metadata: { source: "embedded_checkout" } },
+        { idempotencyKey },
+      );
+      customerId = created.id;
+    }
+
+    // Vincula ao User no DB se já existir (não cria User aqui — quem cria é o webhook)
+    if (dbUser && customerId) {
+      await prisma.user
+        .update({ where: { email }, data: { stripeCustomerId: customerId } })
+        .catch((err) => console.error("[lp12-embedded] Failed to link stripeCustomerId to User:", err));
+    }
+
+    return customerId;
+  } catch (err) {
+    console.error("[lp12-embedded] resolveCustomerId failed:", err);
+    return null;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,6 +105,9 @@ export async function POST(request: NextRequest) {
 
     const hosted = body.hosted === true;
 
+    // Resolve Customer existente (DB → Stripe → cria) para evitar duplicatas no Stripe
+    const customerId = email ? await resolveCustomerId(email) : null;
+
     const checkoutSession = await stripe.checkout.sessions.create({
       ui_mode: hosted ? "hosted" : "embedded",
       mode: "subscription",
@@ -73,7 +125,11 @@ export async function POST(request: NextRequest) {
         metadata: { plan },
         ...(withTrial ? { trial_period_days: 7 } : {}),
       },
-      ...(email ? { customer_email: email } : {}),
+      ...(customerId
+        ? { customer: customerId, customer_update: { name: "auto", address: "auto" } }
+        : email
+          ? { customer_email: email }
+          : {}),
       // CPF/CNPJ obrigatório (campo fixo na tela) — necessário para emissão de NFS-e.
       // Validação de algoritmo é feita no webhook em src/lib/validate-tax-id.ts.
       custom_fields: [

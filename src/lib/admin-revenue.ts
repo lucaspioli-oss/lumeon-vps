@@ -71,6 +71,15 @@ export interface GlobalRevenue {
       cacIdeal: number | null; paybackIdeal: number | null;
     }>;
     history: Array<{ date: string; cumAds: number; cumSubs: number; cac: number | null }>;
+    // Recorte fixo dos últimos 30 dias — independente do filtro de período da UI.
+    // Útil pra decisões diárias de mídia, já que o histórico acumulado demora
+    // a refletir melhorias recentes (média ponderada carrega o passado).
+    last30Days: {
+      newPayers: number;
+      adSpendBrl: number;     // já inclui imposto Meta (13%)
+      cac: number | null;
+      payback: number | null; // CAC ÷ ARPU, em meses
+    };
   };
   trialFunnel: {
     totalStarted: number;
@@ -98,12 +107,24 @@ export interface GlobalRevenue {
     canceledRenewal: number;   // users que ativaram cancelamento de renovação no mês
     churnedPaid: number;       // pagantes reais que saíram (refunded + disputed) no mês
   }>;
+  // Histograma de retenção por meses cobrados.
+  // Para cada cliente, soma os meses pagos efetivamente (descontando refunds proporcionalmente):
+  //   monthly = 1 mês/cobrança, quarterly = 3 meses, annual = 12 meses
+  //   meses efetivos = floor((amount − amount_refunded) / amount × meses_do_plano)
+  // Permite ver "dos pagantes, quantos chegaram no mês 2, 3, ..., 12+".
+  billingCycles: Array<{
+    months: number;            // ciclos cobrados (1, 2, 3, ..., 12+ agrupa em 13)
+    users: number;             // qtd de clientes únicos nesse bucket
+  }>;
   // _raw: dados não-serializados para o consumidor cliente, mas necessários para computePeriod
   _raw: {
     activeSubs: ActiveSubMini[];
     excludedCustomerIds: string[];
     excludedRefundIds: string[];
     excludedFunnelEmails: string[];
+    // 1ª charge succeeded de cada cliente (all-time). Usado em computePeriod
+    // pra contar "novos pagantes" como aquisições reais (não renovações).
+    firstChargeByCustomer: Array<{ customer: string; created: number; refunded: boolean }>;
   };
 }
 
@@ -199,7 +220,7 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
       select: { stripeCustomerId: true },
     }),
     prisma.user.findMany({
-      where: { stripeCustomerId: { not: null }, canceledRenewal: true, ...EXCL_ADMIN },
+      where: { stripeCustomerId: { not: null }, canceledRenewal: true, planStatus: { not: "active" }, ...EXCL_ADMIN },
       select: { stripeCustomerId: true },
     }),
   ]);
@@ -282,8 +303,14 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
     { limit: 100 },
   ).then(charges => charges
     .filter(c => c.status === "succeeded")
-    .map(c => ({ customer: c.customer as string | null, created: c.created, refunded: c.amount_refunded > 0 }))
-  ).catch(() => [] as { customer: string | null; created: number; refunded: boolean }[]);
+    .map(c => ({
+      customer: c.customer as string | null,
+      created: c.created,
+      refunded: c.refunded,
+      amount: c.amount,
+      amountRefunded: c.amount_refunded,
+    }))
+  ).catch(() => [] as { customer: string | null; created: number; refunded: boolean; amount: number; amountRefunded: number }[]);
 
   const allRefundsPromise = paginateStripeList(
     p => stripe.refunds.list(p),
@@ -308,6 +335,21 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
 
   const paidCustomerIds = new Set(allChargesForChurn.map(c => c.customer).filter(Boolean) as string[]);
 
+  // 1ª charge succeeded por customer (all-time, excluindo admins/test).
+  // Usado em computePeriod pra distinguir "novo cliente" de "renovação".
+  const firstChargeMap = new Map<string, { created: number; refunded: boolean }>();
+  for (const c of allChargesForChurn) {
+    if (!c.customer) continue;
+    if (excludedCustomerIds.has(c.customer)) continue;
+    const cur = firstChargeMap.get(c.customer);
+    if (!cur || c.created < cur.created) {
+      firstChargeMap.set(c.customer, { created: c.created, refunded: c.refunded });
+    }
+  }
+  const firstChargeByCustomer = [...firstChargeMap.entries()].map(([customer, v]) => ({
+    customer, created: v.created, refunded: v.refunded,
+  }));
+
   // Reembolsados reais via charges (dedup contra DB)
   const dbRefundedSet = new Set(
     (await prisma.user.findMany({
@@ -320,19 +362,53 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
       .filter(c => c.refunded && c.customer && !excludedCustomerIds.has(c.customer))
       .map(c => c.customer as string)
   );
-  const stripeOnlyChurned = [...refundedCustomerIdsFromCharges].filter(id => !dbRefundedSet.has(id)).length;
-  effectiveTotalRefunded += stripeOnlyChurned;
 
   const realChurnedCount = churnedPaidUsers.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
   const canceledRenewalPaidCount = canceledRenewalPaid.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
   const dbChurnedCustomerSet = new Set(churnedPaidUsers.map(u => u.stripeCustomerId!));
   const canceledRenewalSet = new Set(canceledRenewalPaid.map(u => u.stripeCustomerId!));
+  const stripeOnlyChurned = [...refundedCustomerIdsFromCharges].filter(id =>
+    !dbRefundedSet.has(id) &&
+    !dbChurnedCustomerSet.has(id) &&
+    !canceledRenewalSet.has(id) &&
+    !disputeCustomerIds.has(id)
+  ).length;
+  effectiveTotalRefunded += stripeOnlyChurned;
   const disputeOnlyCount = [...disputeCustomerIds].filter(id => !dbChurnedCustomerSet.has(id) && !canceledRenewalSet.has(id)).length;
   const totalRealPaid = allUsersWithStripe.filter(u => paidCustomerIds.has(u.stripeCustomerId!)).length;
   const totalRealChurn = realChurnedCount + canceledRenewalPaidCount + disputeOnlyCount;
   const realChurnRate = totalRealPaid > 0 ? totalRealChurn / totalRealPaid : 0;
   const realChurnPct = Math.round(realChurnRate * 1000) / 10;
   const avgLifetimeMonths = realChurnRate > 0 ? Math.round(1 / realChurnRate * 10) / 10 : null;
+
+  // ── Histograma de retenção por meses cobrados ──
+  // Para cada charge succeeded, calcula meses cobrados proporcionalmente ao refundado.
+  // Soma por cliente e agrupa em histograma.
+  const monthsPerInvoiceBrl = (amountBrl: number): number =>
+    amountBrl >= 230 ? 12 : amountBrl >= 80 ? 3 : 1;
+  const allowedCustomerIds = new Set(allUsersWithStripe.map(u => u.stripeCustomerId!));
+  const monthsByCustomer = new Map<string, number>();
+  for (const c of allChargesForChurn) {
+    if (!c.customer) continue;
+    if (excludedCustomerIds.has(c.customer)) continue;
+    if (!allowedCustomerIds.has(c.customer)) continue;
+    const amountBrl = c.amount / 100;
+    const refundedBrl = c.amountRefunded / 100;
+    if (amountBrl <= 0) continue;
+    const fullMonths = monthsPerInvoiceBrl(amountBrl);
+    const paidProportion = (amountBrl - refundedBrl) / amountBrl;
+    const monthsBilled = Math.floor(paidProportion * fullMonths);
+    if (monthsBilled <= 0) continue;
+    monthsByCustomer.set(c.customer, (monthsByCustomer.get(c.customer) || 0) + monthsBilled);
+  }
+  const histogram = new Map<number, number>();
+  for (const months of monthsByCustomer.values()) {
+    const bucket = months >= 13 ? 13 : months; // agrupa 13+ no bucket "12+"
+    histogram.set(bucket, (histogram.get(bucket) || 0) + 1);
+  }
+  const billingCycles = [...histogram.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([months, users]) => ({ months, users }));
 
   // ── Saídas por mês (refunds, disputes, cancelamentos) ──
   // Agrega tudo por mês em UTC (YYYY-MM) usando a data do evento no Stripe.
@@ -389,7 +465,7 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
     // canceledRenewalPaid não tem updatedAt no select atual — buscar em batch
   }
   const canceledRenewalWithDate = await prisma.user.findMany({
-    where: { stripeCustomerId: { not: null }, canceledRenewal: true, ...EXCL_ADMIN },
+    where: { stripeCustomerId: { not: null }, canceledRenewal: true, planStatus: { not: "active" }, ...EXCL_ADMIN },
     select: { stripeCustomerId: true, updatedAt: true },
   });
   for (const u of canceledRenewalWithDate) {
@@ -410,11 +486,13 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
     }));
 
   // ── CAC histórico cumulativo all-time ──
-  const firstChargeByCustomer = new Map<string, number>();
+  // Renomeado para evitar shadow do `firstChargeByCustomer` (array exportado em _raw)
+  // declarado no mesmo escopo acima.
+  const firstChargeMapForCac = new Map<string, number>();
   for (const ch of allChargesForChurn) {
     if (!ch.customer) continue;
-    const prev = firstChargeByCustomer.get(ch.customer);
-    if (prev == null || ch.created < prev) firstChargeByCustomer.set(ch.customer, ch.created);
+    const prev = firstChargeMapForCac.get(ch.customer);
+    if (prev == null || ch.created < prev) firstChargeMapForCac.set(ch.customer, ch.created);
   }
 
   const adByDayAll = new Map<string, number>();
@@ -426,7 +504,7 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
   const newPayersByDay = new Map<string, number>();
   for (const u of allPaidUsersForHistory) {
     if (!u.stripeCustomerId) continue;
-    const ts = firstChargeByCustomer.get(u.stripeCustomerId);
+    const ts = firstChargeMapForCac.get(u.stripeCustomerId);
     if (ts == null) continue;
     const key = toBRT(new Date(ts * 1000));
     newPayersByDay.set(key, (newPayersByDay.get(key) || 0) + 1);
@@ -460,6 +538,24 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
   const allTimeAdSpendBrl = allTimeAdSpendAgg._sum.amountBrl || 0;
   const allTimeAdSpendWithTax = allTimeAdSpendBrl * (1 + META_TAX_RATE);
   const cacAllTime = allTimePaid > 0 && allTimeAdSpendWithTax > 0 ? allTimeAdSpendWithTax / allTimePaid : null;
+
+  // ── CAC dos últimos 30 dias (recorte fixo, independente do filtro da UI) ──
+  const last30Since = new Date(now);
+  last30Since.setUTCDate(last30Since.getUTCDate() - 30);
+  last30Since.setUTCHours(0, 0, 0, 0);
+  const last30SinceUnix = Math.floor(last30Since.getTime() / 1000);
+  const newPayersLast30 = firstChargeByCustomer.filter(f =>
+    f.created >= last30SinceUnix && !f.refunded
+  ).length;
+  let adSpendLast30Brl = 0;
+  for (const [dateStr, amount] of adByDayAll) {
+    const d = new Date(dateStr + "T00:00:00Z");
+    if (d >= last30Since) adSpendLast30Brl += amount;
+  }
+  const adSpendLast30WithTax = adSpendLast30Brl * (1 + META_TAX_RATE);
+  const cacLast30 = newPayersLast30 > 0 && adSpendLast30WithTax > 0
+    ? adSpendLast30WithTax / newPayersLast30
+    : null;
   const paybackAllTime = cacAllTime != null && arpu > 0 ? cacAllTime / arpu : null;
 
   // ── LTV scenarios ──
@@ -598,6 +694,12 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
       paybackIdeal,
       ltvScenarios,
       history: cacHistory,
+      last30Days: {
+        newPayers: newPayersLast30,
+        adSpendBrl: Math.round(adSpendLast30WithTax * 100) / 100,
+        cac: cacLast30 != null ? Math.round(cacLast30 * 100) / 100 : null,
+        payback: cacLast30 != null && arpu > 0 ? Math.round((cacLast30 / arpu) * 10) / 10 : null,
+      },
     },
     trialFunnel: {
       totalStarted: totalTrialStarted,
@@ -615,11 +717,13 @@ export async function computeGlobal(): Promise<GlobalRevenue> {
       cohortByWeek: [],
     },
     monthlyChurn,
+    billingCycles,
     _raw: {
       activeSubs: activeSubsRaw,
       excludedCustomerIds: [...excludedCustomerIds],
       excludedRefundIds: [...excludedRefundIds],
       excludedFunnelEmails: EXCL_FUNNEL_EMAILS,
+      firstChargeByCustomer,
     },
   };
 }
@@ -667,10 +771,12 @@ export async function computePeriod(
   const refundsRes = { data: refundsData };
 
   const excludedRefundIds = new Set(raw.excludedRefundIds);
-  const guessPlan = (amountBrl: number): string => amountBrl >= 230 ? "annual" : amountBrl >= 80 ? "quarterly" : "monthly";
+  // Thresholds baseados em PLAN_INVOICE_BRL: monthly=29.9, quarterly=74.9, annual=238.8.
+  // Usa ponto médio entre planos pra absorver pequenas variações (taxas, descontos).
+  const guessPlan = (amountBrl: number): string => amountBrl >= 150 ? "annual" : amountBrl >= 50 ? "quarterly" : "monthly";
 
   const stripeInvoices = chargesRes.data
-    .filter(c => c.status === "succeeded" && c.amount_refunded === 0)
+    .filter(c => c.status === "succeeded" && !c.refunded)
     .map(c => {
       const amountBrl = c.amount / 100;
       const fee = amountBrl * STRIPE_FEE_PCT + STRIPE_FEE_FIXED;
@@ -772,7 +878,15 @@ export async function computePeriod(
     converted: convertedByDayStripe.get(d.date) || 0,
   }));
 
-  const newSubsInPeriod = stripeInvoices.length;
+  // CAC só considera AQUISIÇÕES NOVAS: clientes cuja 1ª charge succeeded all-time
+  // caiu dentro deste período. Charges de renovação de clientes antigos NÃO contam
+  // aqui — senão o CAC fica artificialmente baixo. Refunds totais também são
+  // excluídos (cliente que voltou atrás não é aquisição efetiva).
+  const sinceUnix = Math.floor(since.getTime() / 1000);
+  const untilUnix = until ? Math.floor(until.getTime() / 1000) : Math.floor(Date.now() / 1000);
+  const newSubsInPeriod = raw.firstChargeByCustomer.filter(f =>
+    f.created >= sinceUnix && f.created <= untilUnix && !f.refunded
+  ).length;
   const cacPeriod = newSubsInPeriod > 0 && adSpendWithTax > 0 ? adSpendWithTax / newSubsInPeriod : null;
   const paybackPeriod = cacPeriod != null && global.arpu > 0 ? cacPeriod / global.arpu : null;
 

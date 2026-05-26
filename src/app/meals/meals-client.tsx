@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import type { UserStats } from "@/types";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import type { MealPlanOnboarding, MealPlanMeal, MealPlanOption } from "@/types/meal-plan";
 
 interface DailyMealData {
@@ -92,53 +93,56 @@ interface TodayMeal {
   items?: TodayMealItem[];
 }
 
-const TODAY_SECTIONS: PageSection[] = [
-  { id: "today-meals", title: "Refeições de Hoje", description: "O que você comeu hoje" },
-  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
-  { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
-  { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
-  { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
-];
-
-const ANALYTICS_SECTIONS: PageSection[] = [
-  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
-  { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
-  { id: "stats-cards", title: "Estatísticas", description: "Cards de resumo do período" },
-  { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
-  { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
-  { id: "calendar", title: "Calendário de Refeições", description: "Histórico diário de refeições" },
-  { id: "type-distribution", title: "Distribuição por Tipo", description: "Breakdown por tipo de refeição" },
-  { id: "quality-analysis", title: "Análise de Qualidade", description: "Breakdown de qualidade" },
-  { id: "insights", title: "Insights", description: "Dicas sobre alimentação" },
-];
-
-// Desktop column sections – Today view
-const TODAY_LEFT: PageSection[] = [
-  { id: "today-meals", title: "Refeições de Hoje", description: "O que você comeu hoje" },
-  { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
-];
-const TODAY_RIGHT: PageSection[] = [
-  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
-  { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
-  { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
-];
-
-// Desktop column sections – Analytics view
-const ANALYTICS_LEFT: PageSection[] = [
-  { id: "stats-cards", title: "Estatísticas", description: "Cards de resumo do período" },
-  { id: "calendar", title: "Calendário de Refeições", description: "Histórico diário de refeições" },
-  { id: "meal-plan", title: "Plano Alimentar", description: "Planejamento alimentar inteligente" },
-];
-const ANALYTICS_RIGHT: PageSection[] = [
-  { id: "ai-insights", title: "Insights IA", description: "Análise inteligente da alimentação" },
-  { id: "macros", title: "Macros & Calorias", description: "Resumo de macronutrientes" },
-  { id: "water", title: "Hidratação", description: "Meta de consumo de água" },
-  { id: "type-distribution", title: "Distribuição por Tipo", description: "Breakdown por tipo de refeição" },
-  { id: "quality-analysis", title: "Análise de Qualidade", description: "Breakdown de qualidade" },
-  { id: "insights", title: "Insights", description: "Dicas sobre alimentação" },
-];
-
 export default function MealsPage() {
+  const t = useTranslations("meals");
+  const dfLocale = useDateLocale();
+
+  const TODAY_SECTIONS: PageSection[] = [
+    { id: "today-meals", title: t("sections.todayMeals"), description: t("sections.todayMealsDesc") },
+    { id: "ai-insights", title: t("sections.aiInsights"), description: t("sections.aiInsightsDesc") },
+    { id: "macros", title: t("sections.macros"), description: t("sections.macrosDesc") },
+    { id: "water", title: t("sections.water"), description: t("sections.waterDesc") },
+    { id: "meal-plan", title: t("sections.mealPlan"), description: t("sections.mealPlanDesc") },
+  ];
+
+  const ANALYTICS_SECTIONS: PageSection[] = [
+    { id: "ai-insights", title: t("sections.aiInsights"), description: t("sections.aiInsightsDesc") },
+    { id: "meal-plan", title: t("sections.mealPlan"), description: t("sections.mealPlanDesc") },
+    { id: "stats-cards", title: t("sections.stats"), description: t("sections.statsDesc") },
+    { id: "water", title: t("sections.water"), description: t("sections.waterDesc") },
+    { id: "macros", title: t("sections.macros"), description: t("sections.macrosDesc") },
+    { id: "calendar", title: t("sections.calendar"), description: t("sections.calendarDesc") },
+    { id: "type-distribution", title: t("sections.typeDistribution"), description: t("sections.typeDistributionDesc") },
+    { id: "quality-analysis", title: t("sections.qualityAnalysis"), description: t("sections.qualityAnalysisDesc") },
+    { id: "insights", title: t("sections.insights"), description: t("sections.insightsDesc") },
+  ];
+
+  // Desktop column sections – Today view
+  const TODAY_LEFT: PageSection[] = [
+    { id: "today-meals", title: t("sections.todayMeals"), description: t("sections.todayMealsDesc") },
+    { id: "meal-plan", title: t("sections.mealPlan"), description: t("sections.mealPlanDesc") },
+  ];
+  const TODAY_RIGHT: PageSection[] = [
+    { id: "ai-insights", title: t("sections.aiInsights"), description: t("sections.aiInsightsDesc") },
+    { id: "macros", title: t("sections.macros"), description: t("sections.macrosDesc") },
+    { id: "water", title: t("sections.water"), description: t("sections.waterDesc") },
+  ];
+
+  // Desktop column sections – Analytics view
+  const ANALYTICS_LEFT: PageSection[] = [
+    { id: "stats-cards", title: t("sections.stats"), description: t("sections.statsDesc") },
+    { id: "calendar", title: t("sections.calendar"), description: t("sections.calendarDesc") },
+    { id: "meal-plan", title: t("sections.mealPlan"), description: t("sections.mealPlanDesc") },
+  ];
+  const ANALYTICS_RIGHT: PageSection[] = [
+    { id: "ai-insights", title: t("sections.aiInsights"), description: t("sections.aiInsightsDesc") },
+    { id: "macros", title: t("sections.macros"), description: t("sections.macrosDesc") },
+    { id: "water", title: t("sections.water"), description: t("sections.waterDesc") },
+    { id: "type-distribution", title: t("sections.typeDistribution"), description: t("sections.typeDistributionDesc") },
+    { id: "quality-analysis", title: t("sections.qualityAnalysis"), description: t("sections.qualityAnalysisDesc") },
+    { id: "insights", title: t("sections.insights"), description: t("sections.insightsDesc") },
+  ];
+
   const [stats, setStats] = useState<UserStats | null>(null);
   const [analytics, setAnalytics] = useState<MealAnalytics | null>(null);
   const [todayMeals, setTodayMeals] = useState<TodayMeal[]>([]);
@@ -189,17 +193,17 @@ export default function MealsPage() {
 
   const handleDismissMealPlan = useCallback(() => {
     setMealPlanDismissed(true);
-    setToastMsg("Caso queira ativar novamente, acesse a aba de Configurações");
+    setToastMsg(t("toast.dismissedHint"));
     setTimeout(() => setToastMsg(null), 4000);
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mealPlanDismissed: true }) });
-  }, []);
+  }, [t]);
 
   const handleDismissMacros = useCallback(() => {
     setMacrosDismissed(true);
-    setToastMsg("Caso queira ativar novamente, acesse a aba de Configurações");
+    setToastMsg(t("toast.dismissedHint"));
     setTimeout(() => setToastMsg(null), 4000);
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ macrosDismissed: true }) });
-  }, []);
+  }, [t]);
 
   const showToast = useCallback((msg: string, duration = 3000) => {
     setToastMsg(msg);
@@ -258,16 +262,17 @@ export default function MealsPage() {
     try {
       await mealPlan.generatePlan(payload);
       setIsWizardOpen(false);
-      showToast("Plano alimentar gerado com sucesso!");
-    } catch {
-      showToast("Erro ao gerar plano. Tente novamente.", 4000);
+      showToast(t("toast.planGenerated"));
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : t("toast.planGenerateError");
+      showToast(msg, 6000);
     }
   };
 
   const handleDelete = async (keepGoals?: boolean) => {
     const ok = await mealPlan.deletePlan(keepGoals);
     if (ok) {
-      showToast(keepGoals ? "Plano excluído. Metas mantidas." : "Plano e metas excluídos.");
+      showToast(keepGoals ? t("toast.planDeletedKeepGoals") : t("toast.planDeletedAll"));
     }
   };
 
@@ -275,9 +280,9 @@ export default function MealsPage() {
     try {
       await mealPlan.adjustPlan(text);
       setIsAdjustOpen(false);
-      showToast("Plano ajustado com sucesso!");
+      showToast(t("toast.planAdjusted"));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro ao ajustar plano.";
+      const msg = err instanceof Error ? err.message : t("toast.planAdjustError");
       showToast(msg, 4000);
     }
   };
@@ -313,19 +318,19 @@ export default function MealsPage() {
       });
 
       if (res.status === 409) {
-        showToast("Essa refeição já foi registrada hoje.", 4000);
+        showToast(t("toast.mealAlreadyLogged"), 4000);
         return;
       }
 
       if (!res.ok) {
-        throw new Error("Erro ao registrar");
+        throw new Error(t("toast.logError"));
       }
 
       const data = await res.json();
-      showToast(`Refeição registrada! +${data.xp} XP`);
+      showToast(t("toast.mealLoggedXp", { xp: data.xp }));
       loadData();
     } catch {
-      showToast("Erro ao registrar refeição.", 4000);
+      showToast(t("toast.mealLogError"), 4000);
     } finally {
       setQuickAddLoading(null);
     }
@@ -336,13 +341,13 @@ export default function MealsPage() {
     setSwappingKey(key);
     try {
       await mealPlan.swapOption(mealType, optionIndex);
-      showToast("Opção trocada com sucesso!");
+      showToast(t("toast.optionSwapped"));
     } catch {
-      showToast("Erro ao trocar opção.", 4000);
+      showToast(t("toast.optionSwapError"), 4000);
     } finally {
       setSwappingKey(null);
     }
-  }, [mealPlan, showToast]);
+  }, [mealPlan, showToast, t]);
 
   const handleOptionClick = useCallback((meal: MealPlanMeal, option: MealPlanOption, idx: number) => {
     setDetailModal({ meal, option, idx });
@@ -354,19 +359,19 @@ export default function MealsPage() {
   }, []);
 
   const handleDeleteMeal = useCallback(async (mealId: string) => {
-    if (!confirm("Tem certeza que deseja remover esta refeição?")) return;
+    if (!confirm(t("confirmRemoveMeal"))) return;
     try {
       const res = await fetch(`/api/meals/${mealId}`, { method: "DELETE" });
       if (res.ok) {
-        showToast("Refeição removida.");
+        showToast(t("toast.mealRemoved"));
         loadData();
       } else {
-        showToast("Erro ao remover refeição.", 4000);
+        showToast(t("toast.mealRemoveError"), 4000);
       }
     } catch {
-      showToast("Erro ao remover refeição.", 4000);
+      showToast(t("toast.mealRemoveError"), 4000);
     }
-  }, [showToast, loadData]);
+  }, [showToast, loadData, t]);
 
   const remainingAdjustments = mealPlan.data.monthlyRemaining ?? 3;
 
@@ -378,10 +383,10 @@ export default function MealsPage() {
   };
 
   const mealTypeLabels = {
-    breakfast: "Café",
-    lunch: "Almoço",
-    dinner: "Jantar",
-    snack: "Lanche",
+    breakfast: t("mealTypes.breakfastShort"),
+    lunch: t("mealTypes.lunch"),
+    dinner: t("mealTypes.dinner"),
+    snack: t("mealTypes.snack"),
   };
 
   const qualityColors = {
@@ -391,9 +396,9 @@ export default function MealsPage() {
   };
 
   const qualityLabels = {
-    healthy: "Saudável",
-    ok: "Normal",
-    heavy: "Pesado",
+    healthy: t("quality.healthy"),
+    ok: t("quality.ok"),
+    heavy: t("quality.heavy"),
   };
 
   if (loading) {
@@ -459,7 +464,7 @@ export default function MealsPage() {
   const sectionWidgets: Record<string, React.ReactNode> = {
     "ai-insights": (
       <AiInsightCard
-        title="Insights Nutricionais"
+        title={t("aiInsightCard.title")}
         apiEndpoint="/api/meals/ai-analysis"
         accentColor="green"
         onViewDetails={(analysis) => {
@@ -486,7 +491,7 @@ export default function MealsPage() {
           <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
             {analytics?.totalMeals || 0}
           </p>
-          <p className="text-xs text-zinc-500">Total de Refeições</p>
+          <p className="text-xs text-zinc-500">{t("stats.totalMeals")}</p>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between mb-2">
@@ -495,7 +500,7 @@ export default function MealsPage() {
           <p className="text-2xl font-bold text-green-600 dark:text-green-400">
             {analytics?.avgMealsPerDay || 0}
           </p>
-          <p className="text-xs text-zinc-500">Média por Dia</p>
+          <p className="text-xs text-zinc-500">{t("stats.avgPerDay")}</p>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between mb-2">
@@ -504,7 +509,7 @@ export default function MealsPage() {
           <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">
             {analytics?.currentStreak || 0}
           </p>
-          <p className="text-xs text-zinc-500">Sequência (dias)</p>
+          <p className="text-xs text-zinc-500">{t("stats.streakDays")}</p>
         </Card>
         <Card className="p-4">
           <div className="flex items-center justify-between mb-2">
@@ -513,7 +518,7 @@ export default function MealsPage() {
           <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
             {analytics?.qualityBreakdown.healthy || 0}
           </p>
-          <p className="text-xs text-zinc-500">Refeições Saudáveis</p>
+          <p className="text-xs text-zinc-500">{t("stats.healthyMeals")}</p>
         </Card>
       </div>
     ),
@@ -524,12 +529,12 @@ export default function MealsPage() {
         <div className="flex items-center gap-2 mb-4">
           <Clock className="w-5 h-5 text-primary-500" />
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Calendário de Refeições
+            {t("sections.calendar")}
           </h2>
         </div>
         {!analytics?.chartData || analytics.chartData.length === 0 ? (
           <div className="py-12 text-center text-zinc-500">
-            Nenhuma refeição registrada neste período
+            {t("calendar.empty")}
           </div>
         ) : (
           <div className="space-y-2">
@@ -540,9 +545,9 @@ export default function MealsPage() {
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                    {format(new Date(day.date + "T00:00:00"), "EEE, dd/MM", { locale: ptBR })}
+                    {format(new Date(day.date + "T00:00:00"), "EEE, dd/MM", { locale: dfLocale })}
                   </span>
-                  <span className="text-xs text-zinc-500">{day.total} refeições</span>
+                  <span className="text-xs text-zinc-500">{t("calendar.mealsCount", { count: day.total })}</span>
                 </div>
                 <div className="flex gap-2">
                   {Object.entries(mealTypeIcons).map(([type, Icon]) => (
@@ -582,11 +587,11 @@ export default function MealsPage() {
         <div className="flex items-center gap-2 mb-4">
           <UtensilsCrossed className="w-5 h-5 text-blue-500" />
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Distribuição por Tipo
+            {t("sections.typeDistribution")}
           </h2>
         </div>
         {analytics?.totalMeals === 0 ? (
-          <div className="py-12 text-center text-zinc-500">Nenhuma refeição registrada</div>
+          <div className="py-12 text-center text-zinc-500">{t("distribution.empty")}</div>
         ) : (
           <div className="space-y-3">
             {Object.entries(analytics?.typeBreakdown || {}).map(([type, count]) => {
@@ -620,10 +625,10 @@ export default function MealsPage() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Award className="w-5 h-5 text-green-500" />
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Análise de Qualidade</h2>
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t("sections.qualityAnalysis")}</h2>
         </div>
         {analytics?.totalMeals === 0 ? (
-          <div className="py-12 text-center text-zinc-500">Nenhuma refeição registrada</div>
+          <div className="py-12 text-center text-zinc-500">{t("distribution.empty")}</div>
         ) : (
           <div className="space-y-3">
             {Object.entries(analytics?.qualityBreakdown || {}).map(([quality, count]) => {
@@ -660,19 +665,19 @@ export default function MealsPage() {
         <div className="flex items-start gap-3">
           <Award className="w-5 h-5 text-green-600 dark:text-green-400 mt-0.5" />
           <div>
-            <h3 className="font-semibold text-green-900 dark:text-green-100 mb-1">Insights sobre sua Alimentação</h3>
+            <h3 className="font-semibold text-green-900 dark:text-green-100 mb-1">{t("insights.title")}</h3>
             <ul className="space-y-1 text-sm text-green-700 dark:text-green-300">
               {analytics && analytics.currentStreak > 0 && (
-                <li>Você está há <strong>{analytics.currentStreak} dias</strong> registrando suas refeições!</li>
+                <li>{t.rich("insights.streak", { days: analytics.currentStreak, strong: (chunks) => <strong>{chunks}</strong> })}</li>
               )}
               {analytics && analytics.avgMealsPerDay >= 3 && (
-                <li>Excelente! Você está registrando uma boa quantidade de refeições por dia.</li>
+                <li>{t("insights.goodAmount")}</li>
               )}
               {analytics && totalQuality > 0 && (analytics.qualityBreakdown.healthy / totalQuality) * 100 >= 60 && (
-                <li className="text-green-600 dark:text-green-400">Mais de 60% das suas refeições são saudáveis!</li>
+                <li className="text-green-600 dark:text-green-400">{t("insights.healthyMajority")}</li>
               )}
               {analytics && analytics.typeBreakdown.breakfast === 0 && (
-                <li className="text-orange-600 dark:text-orange-400">Tente registrar mais cafés da manhã.</li>
+                <li className="text-orange-600 dark:text-orange-400">{t("insights.moreBreakfasts")}</li>
               )}
             </ul>
           </div>
@@ -783,27 +788,27 @@ export default function MealsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Alimentação</h1>
+            <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{t("pageTitle")}</h1>
             <p className="text-sm text-zinc-500">
               {period === "day"
-                ? format(new Date(selectedDate + "T12:00:00"), "EEEE, dd 'de' MMMM", { locale: ptBR })
-                : format(new Date(), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+                ? format(new Date(selectedDate + "T12:00:00"), "EEEE, dd 'de' MMMM", { locale: dfLocale })
+                : format(new Date(), "EEEE, dd 'de' MMMM", { locale: dfLocale })}
             </p>
           </div>
           <Button onClick={() => { setEditingMeal(null); setIsFormOpen(true); }} className="gap-2">
             <Plus className="w-4 h-4" />
-            Nova Refeição
+            {t("newMeal")}
           </Button>
         </div>
 
         {/* Period Selector */}
         <div className="flex flex-wrap items-center gap-2 mb-6">
           {[
-            { value: "today" as const, label: "Hoje" },
-            { value: "yesterday" as const, label: "Ontem" },
-            { value: "day" as const, label: "Dia" },
-            { value: "week" as const, label: "Semana" },
-            { value: "month" as const, label: "Mês" },
+            { value: "today" as const, label: t("period.today") },
+            { value: "yesterday" as const, label: t("period.yesterday") },
+            { value: "day" as const, label: t("period.day") },
+            { value: "week" as const, label: t("period.week") },
+            { value: "month" as const, label: t("period.month") },
           ].map((p) => {
             const isYesterday = p.value === "yesterday";
             const isActive = isYesterday

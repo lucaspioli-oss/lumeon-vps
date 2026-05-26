@@ -6,8 +6,10 @@ export async function POST() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Limpa qualquer razão de pausa ("inactivity" do job ou "user_kept" do usuário),
+  // permitindo reativar tanto pelo aviso quanto pelas configurações.
   await prisma.settings.updateMany({
-    where: { userId: session.user.id, notifPausedReason: "inactivity" },
+    where: { userId: session.user.id, notifPausedReason: { not: null } },
     data: { notifPausedReason: null },
   });
 

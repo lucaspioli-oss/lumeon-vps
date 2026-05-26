@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { X, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function MealPlanAdjustModal({
   adjusting,
   remainingAdjustments,
 }: MealPlanAdjustModalProps) {
+  const t = useTranslations("meals");
   const [text, setText] = useState("");
 
   if (!isOpen) return null;
@@ -50,7 +52,7 @@ export function MealPlanAdjustModal({
           <div className="flex items-center gap-2">
             <Settings2 className="w-5 h-5 text-primary-500" />
             <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              Ajuste Fino
+              {t("adjust.title")}
             </h3>
           </div>
           <button
@@ -67,13 +69,13 @@ export function MealPlanAdjustModal({
         ) : (
           <>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-3">
-              Descreva o que deseja mudar no plano. Ex: &quot;tira banana que não gosto&quot;, &quot;adiciona mais proteína no café&quot;
+              {t("adjust.hint")}
             </p>
 
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="O que você gostaria de ajustar?"
+              placeholder={t("adjust.placeholder")}
               maxLength={500}
               rows={3}
               className={cn(
@@ -86,7 +88,7 @@ export function MealPlanAdjustModal({
               )}
             />
             <p className="text-xs text-zinc-500 mb-4">
-              {text.length}/500 &middot; {remainingAdjustments} ajuste{remainingAdjustments !== 1 ? "s" : ""} restante{remainingAdjustments !== 1 ? "s" : ""}
+              {t("adjust.remaining", { count: text.length, adjustments: remainingAdjustments })}
             </p>
 
             <Button
@@ -95,7 +97,7 @@ export function MealPlanAdjustModal({
               className="w-full gap-2 glow-sm"
             >
               <Settings2 className="w-4 h-4" />
-              Aplicar Ajuste
+              {t("adjust.apply")}
             </Button>
           </>
         )}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { ACTIVITY_TYPE_LABELS } from "@/types/training";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 
@@ -11,6 +12,8 @@ interface ManualCardioFormProps {
 }
 
 export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
   const [activityType, setActivityType] = useState("run");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [distanceKm, setDistanceKm] = useState("");
@@ -55,7 +58,7 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm">
       <div className="bg-surface-card rounded-t-2xl sm:rounded-2xl p-6 w-full max-w-md border border-zinc-800 max-h-[85vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-bold text-zinc-100">Nova Corrida</h3>
+          <h3 className="text-lg font-bold text-zinc-100">{t("cardio.form.title")}</h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400">
             <X className="w-5 h-5" />
           </button>
@@ -64,9 +67,9 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
         <div className="space-y-4">
           {/* Activity Type */}
           <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Tipo</label>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("cardio.form.typeLabel")}</label>
             <div className="grid grid-cols-5 gap-1">
-              {Object.entries(ACTIVITY_TYPE_LABELS).map(([key, label]) => (
+              {Object.keys(ACTIVITY_TYPE_LABELS).map((key) => (
                 <button
                   key={key}
                   onClick={() => setActivityType(key)}
@@ -76,7 +79,7 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
                       : "bg-zinc-900 text-zinc-500 border border-zinc-800 hover:text-zinc-300"
                   }`}
                 >
-                  {label}
+                  {t(`activityTypes.${key}`)}
                 </button>
               ))}
             </div>
@@ -84,7 +87,7 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
 
           {/* Date */}
           <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Data</label>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("cardio.form.dateLabel")}</label>
             <input
               type="date"
               value={date}
@@ -95,12 +98,12 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
 
           {/* Distance */}
           <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Distância (km)</label>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("cardio.form.distanceLabel")}</label>
             <input
               type="number"
               step="0.1"
               min="0"
-              placeholder="Ex: 5.2"
+              placeholder={t("cardio.form.distancePlaceholder")}
               value={distanceKm}
               onChange={(e) => setDistanceKm(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
@@ -109,12 +112,12 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
 
           {/* Duration */}
           <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Duração (min)</label>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("cardio.form.durationLabel")}</label>
             <input
               type="number"
               step="1"
               min="0"
-              placeholder="Ex: 28"
+              placeholder={t("cardio.form.durationPlaceholder")}
               value={durationMin}
               onChange={(e) => setDurationMin(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
@@ -123,9 +126,9 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
 
           {/* Notes */}
           <div>
-            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">Notas (opcional)</label>
+            <label className="text-xs font-medium text-zinc-400 mb-1.5 block">{t("cardio.form.notesLabel")}</label>
             <textarea
-              placeholder="Como foi a corrida?"
+              placeholder={t("cardio.form.notesPlaceholder")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
@@ -136,7 +139,7 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
           {/* Computed Pace */}
           {distanceKm && durationMin && parseFloat(distanceKm) > 0 && parseFloat(durationMin) > 0 && (
             <div className="bg-zinc-900/50 rounded-xl p-3 text-center">
-              <p className="text-xs text-zinc-500 mb-1">Pace calculado</p>
+              <p className="text-xs text-zinc-500 mb-1">{t("cardio.form.computedPace")}</p>
               <p className="text-lg font-bold text-primary-400">
                 {(() => {
                   const totalSec = (parseFloat(durationMin) * 60) / parseFloat(distanceKm);
@@ -157,10 +160,10 @@ export function ManualCardioForm({ onClose, onSave }: ManualCardioFormProps) {
             {saving ? (
               <>
                 <DotSpinner size="sm" />
-                Salvando...
+                {tCommon("saving")}
               </>
             ) : (
-              "Salvar"
+              tCommon("save")
             )}
           </button>
         </div>

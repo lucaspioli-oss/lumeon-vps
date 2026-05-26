@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { Button } from "@/components/ui/button";
 import { X, CalendarClock, DollarSign, FileText, Pencil, Trash2, Check, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,7 +17,15 @@ interface ReminderDetailModalProps {
   onResolve: (reminder: Reminder) => void;
 }
 
-function getDueDateInfo(dueDate: string) {
+type DueDateInfo = {
+  labelKey: "detailOverdue" | "detailDueToday" | "detailDueTomorrow" | "detailDaysRemaining";
+  labelParams?: Record<string, number>;
+  color: string;
+  bg: string;
+  border: string;
+};
+
+function getDueDateInfo(dueDate: string): DueDateInfo {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = new Date(dueDate + "T00:00:00");
@@ -25,7 +35,8 @@ function getDueDateInfo(dueDate: string) {
   if (diffDays < 0) {
     const absDays = Math.abs(diffDays);
     return {
-      label: `Atrasado ${absDays} dia${absDays > 1 ? "s" : ""}`,
+      labelKey: "detailOverdue",
+      labelParams: { days: absDays },
       color: "text-red-400",
       bg: "bg-red-500/10",
       border: "border-red-500/20",
@@ -33,7 +44,7 @@ function getDueDateInfo(dueDate: string) {
   }
   if (diffDays === 0) {
     return {
-      label: "Vence hoje",
+      labelKey: "detailDueToday",
       color: "text-amber-400",
       bg: "bg-amber-500/10",
       border: "border-amber-500/20",
@@ -41,14 +52,15 @@ function getDueDateInfo(dueDate: string) {
   }
   if (diffDays === 1) {
     return {
-      label: "Vence amanha",
+      labelKey: "detailDueTomorrow",
       color: "text-amber-400",
       bg: "bg-amber-500/10",
       border: "border-amber-500/20",
     };
   }
   return {
-    label: `${diffDays} dia${diffDays > 1 ? "s" : ""} restante${diffDays > 1 ? "s" : ""}`,
+    labelKey: "detailDaysRemaining",
+    labelParams: { days: diffDays },
     color: "text-zinc-400",
     bg: "bg-zinc-100 dark:bg-zinc-800/50",
     border: "border-zinc-200 dark:border-zinc-700/50",
@@ -63,6 +75,9 @@ export function ReminderDetailModal({
   onDelete,
   onResolve,
 }: ReminderDetailModalProps) {
+  const t = useTranslations("reminders");
+  const tCommon = useTranslations("common");
+  const intlLocale = useIntlLocale();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!isOpen || !reminder) return null;
@@ -71,7 +86,7 @@ export function ReminderDetailModal({
 
   const formatCreatedDate = (date: Date | string) => {
     const d = new Date(date);
-    return d.toLocaleDateString("pt-BR", {
+    return d.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "long",
       year: "numeric",
@@ -80,7 +95,7 @@ export function ReminderDetailModal({
 
   const formatDueDate = (dateStr: string) => {
     const d = new Date(dateStr + "T00:00:00");
-    return d.toLocaleDateString("pt-BR", {
+    return d.toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "long",
       year: "numeric",
@@ -128,7 +143,7 @@ export function ReminderDetailModal({
             <div className={cn("flex items-center gap-3 p-3 rounded-xl border", dueDateInfo.bg, dueDateInfo.border)}>
               <CalendarClock className={cn("w-5 h-5 flex-shrink-0", dueDateInfo.color)} />
               <div className="flex-1 min-w-0">
-                <p className={cn("text-sm font-semibold", dueDateInfo.color)}>{dueDateInfo.label}</p>
+                <p className={cn("text-sm font-semibold", dueDateInfo.color)}>{t(dueDateInfo.labelKey, dueDateInfo.labelParams)}</p>
                 <p className="text-xs text-zinc-500">{formatDueDate(reminder.dueDate)}</p>
               </div>
             </div>
@@ -139,7 +154,7 @@ export function ReminderDetailModal({
             <div className="flex items-center gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/15">
               <DollarSign className="w-5 h-5 text-amber-400 flex-shrink-0" />
               <div>
-                <p className="text-xs text-zinc-500">Valor</p>
+                <p className="text-xs text-zinc-500">{t("valueLabel")}</p>
                 <p className="text-sm font-bold text-amber-400">
                   R$ {reminder.amount.toFixed(2).replace(".", ",")}
                 </p>
@@ -152,7 +167,7 @@ export function ReminderDetailModal({
             <div className="flex items-start gap-3 p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800/30 border border-zinc-200 dark:border-zinc-700/50">
               <FileText className="w-5 h-5 text-zinc-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs text-zinc-500 mb-1">Observacao</p>
+                <p className="text-xs text-zinc-500 mb-1">{t("noteDetailLabel")}</p>
                 <p className="text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">{reminder.note}</p>
               </div>
             </div>
@@ -160,7 +175,7 @@ export function ReminderDetailModal({
 
           {/* Created date */}
           <p className="text-xs text-zinc-600">
-            Criado em {formatCreatedDate(reminder.createdAt)}
+            {t("createdAt", { date: formatCreatedDate(reminder.createdAt) })}
           </p>
 
           {/* Action buttons */}
@@ -171,7 +186,7 @@ export function ReminderDetailModal({
               className="flex-1 gap-1.5 bg-green-600 hover:bg-green-700"
             >
               <Check className="w-3.5 h-3.5" />
-              Resolver
+              {t("resolve")}
             </Button>
             <Button
               onClick={() => {
@@ -183,7 +198,7 @@ export function ReminderDetailModal({
               className="flex-1 gap-1.5"
             >
               <Pencil className="w-3.5 h-3.5" />
-              Editar
+              {tCommon("edit")}
             </Button>
             <Button
               onClick={handleDelete}
@@ -199,12 +214,12 @@ export function ReminderDetailModal({
               {confirmDelete ? (
                 <>
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Confirmar
+                  {t("confirm")}
                 </>
               ) : (
                 <>
                   <Trash2 className="w-3.5 h-3.5" />
-                  Excluir
+                  {tCommon("delete")}
                 </>
               )}
             </Button>

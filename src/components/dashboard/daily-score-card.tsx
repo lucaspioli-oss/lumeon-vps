@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Target, CheckCircle2, UtensilsCrossed, Droplets, ListChecks } from "lucide-react";
 import type { HabitWithProgress, Completion, Day } from "@/types";
@@ -28,6 +29,7 @@ interface CategoryScore {
 }
 
 export function DailyScoreCard({ habits, tasks, completionsToday, day, waterRefreshKey, mealRefreshKey }: DailyScoreCardProps) {
+  const t = useTranslations("dashboard");
   const [waterData, setWaterData] = useState<{ milliliters: number; goalMl: number } | null>(null);
   const [mealsCount, setMealsCount] = useState<number | null>(null);
 
@@ -83,12 +85,12 @@ export function DailyScoreCard({ habits, tasks, completionsToday, day, waterRefr
     const waterScore = waterData ? Math.min(waterData.milliliters / waterData.goalMl, 1) : 0;
 
     return [
-      { label: "Hábitos", score: habitsScore, weight: 0.4, icon: <CheckCircle2 className="w-3.5 h-3.5" />, color: "text-primary-400" },
-      { label: "Tarefas", score: tasksScore, weight: 0.25, icon: <ListChecks className="w-3.5 h-3.5" />, color: "text-blue-400" },
-      { label: "Refeições", score: mealsScore, weight: 0.2, icon: <UtensilsCrossed className="w-3.5 h-3.5" />, color: "text-orange-400" },
-      { label: "Água", score: waterScore, weight: 0.15, icon: <Droplets className="w-3.5 h-3.5" />, color: "text-cyan-400" },
+      { label: t("dailyScore.habits"), score: habitsScore, weight: 0.4, icon: <CheckCircle2 className="w-3.5 h-3.5" />, color: "text-primary-400" },
+      { label: t("dailyScore.tasks"), score: tasksScore, weight: 0.25, icon: <ListChecks className="w-3.5 h-3.5" />, color: "text-blue-400" },
+      { label: t("dailyScore.meals"), score: mealsScore, weight: 0.2, icon: <UtensilsCrossed className="w-3.5 h-3.5" />, color: "text-orange-400" },
+      { label: t("dailyScore.water"), score: waterScore, weight: 0.15, icon: <Droplets className="w-3.5 h-3.5" />, color: "text-cyan-400" },
     ];
-  }, [habits, tasks, mealsCount, waterData, day]);
+  }, [habits, tasks, mealsCount, waterData, day, t]);
 
   const totalScore = Math.round(categories.reduce((sum, c) => sum + c.score * c.weight, 0) * 100);
 
@@ -105,10 +107,10 @@ export function DailyScoreCard({ habits, tasks, completionsToday, day, waterRefr
       <Card className="p-4">
         <div className="flex items-center gap-2 mb-3">
           <Target className="w-5 h-5 text-primary-500" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Score do Dia</h3>
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("dailyScore.title")}</h3>
         </div>
         <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center py-4">
-          Faça o check-in para começar a pontuar
+          {t("dailyScore.checkInToStart")}
         </p>
       </Card>
     );

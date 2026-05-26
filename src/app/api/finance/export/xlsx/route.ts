@@ -34,7 +34,13 @@ export async function GET(request: NextRequest) {
     const end = `${monthYear}-${String(lastDay).padStart(2, "0")}`;
 
     const txs = await prisma.transaction.findMany({
-      where: { userId, date: { gte: start, lte: end } },
+      where: {
+        userId,
+        date: { gte: start, lte: end },
+        type: { in: ["income", "expense"] },
+        // Ajustes manuais de saldo não são fluxo de caixa — fora do relatório.
+        NOT: { sourceRef: "balance-adjustment" },
+      },
       include: { category: true, tags: { include: { tag: true } } },
       orderBy: { date: "asc" },
     });

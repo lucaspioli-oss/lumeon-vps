@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
@@ -25,57 +26,57 @@ interface MealPlanWizardModalProps {
   initialData?: MealPlanOnboarding | null;
 }
 
-const OBJECTIVES: { value: MealPlanObjective; label: string; emoji: string }[] = [
-  { value: "emagrecer", label: "Perder peso", emoji: "🏃" },
-  { value: "manter", label: "Manter peso", emoji: "⚖️" },
-  { value: "ganhar_massa", label: "Ganhar massa", emoji: "💪" },
-  { value: "energia", label: "Mais energia", emoji: "⚡" },
-  { value: "equilibrar", label: "Equilibrar", emoji: "🥗" },
+const OBJECTIVES: { value: MealPlanObjective; labelKey: string; emoji: string }[] = [
+  { value: "emagrecer", labelKey: "wizard.objectives.lose", emoji: "🏃" },
+  { value: "manter", labelKey: "wizard.objectives.maintain", emoji: "⚖️" },
+  { value: "ganhar_massa", labelKey: "wizard.objectives.gain", emoji: "💪" },
+  { value: "energia", labelKey: "wizard.objectives.energy", emoji: "⚡" },
+  { value: "equilibrar", labelKey: "wizard.objectives.balance", emoji: "🥗" },
 ];
 
-const MEALS_OPTIONS: { value: MealPlanMealsPerDay; label: string }[] = [
-  { value: 3, label: "3 refeições" },
-  { value: 4, label: "4 refeições" },
-  { value: 5, label: "5 refeições" },
+const MEALS_OPTIONS: { value: MealPlanMealsPerDay; labelKey: string }[] = [
+  { value: 3, labelKey: "wizard.mealsOptions.three" },
+  { value: 4, labelKey: "wizard.mealsOptions.four" },
+  { value: 5, labelKey: "wizard.mealsOptions.five" },
 ];
 
-const DIETARY_STYLES: { value: DietaryStyleOption; label: string; emoji: string }[] = [
-  { value: "simples", label: "Simples", emoji: "🍳" },
-  { value: "rapida", label: "Rápida", emoji: "⏱️" },
-  { value: "barata", label: "Econômica", emoji: "💰" },
-  { value: "variada", label: "Variada", emoji: "🌈" },
+const DIETARY_STYLES: { value: DietaryStyleOption; labelKey: string; emoji: string }[] = [
+  { value: "simples", labelKey: "wizard.dietaryStyles.simple", emoji: "🍳" },
+  { value: "rapida", labelKey: "wizard.dietaryStyles.fast", emoji: "⏱️" },
+  { value: "barata", labelKey: "wizard.dietaryStyles.cheap", emoji: "💰" },
+  { value: "variada", labelKey: "wizard.dietaryStyles.varied", emoji: "🌈" },
 ];
 
-const RESTRICTIONS: { value: RestrictionOption; label: string; emoji: string }[] = [
-  { value: "nenhuma", label: "Nenhuma", emoji: "✅" },
-  { value: "vegetariano", label: "Vegetariano", emoji: "🥬" },
-  { value: "vegano", label: "Vegano", emoji: "🌱" },
-  { value: "lactose", label: "Sem lactose", emoji: "🥛" },
-  { value: "gluten", label: "Sem glúten", emoji: "🌾" },
-  { value: "outra", label: "Outra", emoji: "📝" },
+const RESTRICTIONS: { value: RestrictionOption; labelKey: string; emoji: string }[] = [
+  { value: "nenhuma", labelKey: "wizard.restrictions.none", emoji: "✅" },
+  { value: "vegetariano", labelKey: "wizard.restrictions.vegetarian", emoji: "🥬" },
+  { value: "vegano", labelKey: "wizard.restrictions.vegan", emoji: "🌱" },
+  { value: "lactose", labelKey: "wizard.restrictions.lactose", emoji: "🥛" },
+  { value: "gluten", labelKey: "wizard.restrictions.gluten", emoji: "🌾" },
+  { value: "outra", labelKey: "wizard.restrictions.other", emoji: "📝" },
 ];
 
-const GENDERS: { value: Gender; label: string; emoji: string }[] = [
-  { value: "male", label: "Masculino", emoji: "♂️" },
-  { value: "female", label: "Feminino", emoji: "♀️" },
+const GENDERS: { value: Gender; labelKey: string; emoji: string }[] = [
+  { value: "male", labelKey: "wizard.genders.male", emoji: "♂️" },
+  { value: "female", labelKey: "wizard.genders.female", emoji: "♀️" },
 ];
 
-const ACTIVITY_LEVELS: { value: ActivityLevel; label: string; emoji: string }[] = [
-  { value: "sedentary", label: "Sedentário", emoji: "🪑" },
-  { value: "light", label: "Leve", emoji: "🚶" },
-  { value: "moderate", label: "Moderado", emoji: "🏃" },
-  { value: "active", label: "Ativo", emoji: "💪" },
-  { value: "very_active", label: "Muito ativo", emoji: "🏋️" },
+const ACTIVITY_LEVELS: { value: ActivityLevel; labelKey: string; emoji: string }[] = [
+  { value: "sedentary", labelKey: "wizard.activityLevels.sedentary", emoji: "🪑" },
+  { value: "light", labelKey: "wizard.activityLevels.light", emoji: "🚶" },
+  { value: "moderate", labelKey: "wizard.activityLevels.moderate", emoji: "🏃" },
+  { value: "active", labelKey: "wizard.activityLevels.active", emoji: "💪" },
+  { value: "very_active", labelKey: "wizard.activityLevels.veryActive", emoji: "🏋️" },
 ];
 
-const DEADLINE_OPTIONS: { value: number; label: string }[] = [
-  { value: 4, label: "1 mês" },
-  { value: 8, label: "2 meses" },
-  { value: 12, label: "3 meses" },
-  { value: 16, label: "4 meses" },
-  { value: 24, label: "6 meses" },
-  { value: 36, label: "9 meses" },
-  { value: 48, label: "1 ano" },
+const DEADLINE_OPTIONS: { value: number; labelKey: string }[] = [
+  { value: 4, labelKey: "wizard.deadlines.month1" },
+  { value: 8, labelKey: "wizard.deadlines.month2" },
+  { value: 12, labelKey: "wizard.deadlines.month3" },
+  { value: 16, labelKey: "wizard.deadlines.month4" },
+  { value: 24, labelKey: "wizard.deadlines.month6" },
+  { value: 36, labelKey: "wizard.deadlines.month9" },
+  { value: 48, labelKey: "wizard.deadlines.year1" },
 ];
 
 const TOTAL_STEPS = 4;
@@ -87,6 +88,7 @@ export function MealPlanWizardModal({
   generating,
   initialData,
 }: MealPlanWizardModalProps) {
+  const t = useTranslations("meals");
   const [step, setStep] = useState(0);
   const [objective, setObjective] = useState<MealPlanObjective>(
     initialData?.objective ?? "equilibrar"
@@ -181,25 +183,25 @@ export function MealPlanWizardModal({
       if (heightCm) {
         const h = Number(heightCm);
         if (isNaN(h) || h < 80 || h > 250) {
-          newErrors.heightCm = "Entre 80 e 250 cm";
+          newErrors.heightCm = t("wizard.validation.height");
         }
       }
       if (weightKg) {
         const w = Number(weightKg);
         if (isNaN(w) || w < 20 || w > 300) {
-          newErrors.weightKg = "Entre 20 e 300 kg";
+          newErrors.weightKg = t("wizard.validation.weight");
         }
       }
       if (age) {
         const a = Number(age);
         if (isNaN(a) || a < 10 || a > 120) {
-          newErrors.age = "Entre 10 e 120 anos";
+          newErrors.age = t("wizard.validation.age");
         }
       }
       if (goalWeightKg) {
         const g = Number(goalWeightKg);
         if (isNaN(g) || g < 20 || g > 300) {
-          newErrors.goalWeightKg = "Entre 20 e 300 kg";
+          newErrors.goalWeightKg = t("wizard.validation.weight");
         }
       }
     }
@@ -257,7 +259,7 @@ export function MealPlanWizardModal({
         {/* Header */}
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            Plano Alimentar
+            {t("wizard.title")}
           </h2>
           <button
             onClick={handleClose}
@@ -293,7 +295,7 @@ export function MealPlanWizardModal({
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
-                Qual é o seu objetivo?
+                {t("wizard.objectiveQuestion")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {OBJECTIVES.map((obj) => (
@@ -309,7 +311,7 @@ export function MealPlanWizardModal({
                     )}
                   >
                     <span className="mr-2">{obj.emoji}</span>
-                    {obj.label}
+                    {t(obj.labelKey)}
                   </button>
                 ))}
               </div>
@@ -317,7 +319,7 @@ export function MealPlanWizardModal({
 
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
-                Refeições por dia
+                {t("wizard.mealsPerDay")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {MEALS_OPTIONS.map((opt) => (
@@ -332,7 +334,7 @@ export function MealPlanWizardModal({
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                     )}
                   >
-                    {opt.label}
+                    {t(opt.labelKey)}
                   </button>
                 ))}
               </div>
@@ -344,13 +346,13 @@ export function MealPlanWizardModal({
         {!generating && step === 1 && (
           <div className="space-y-4">
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Preencha para calcular suas metas de calorias e macros.
+              {t("wizard.biometricsHint")}
             </p>
 
             {/* Gender */}
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Sexo biológico (opcional)
+                {t("wizard.genderLabel")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {GENDERS.map((g) => (
@@ -366,7 +368,7 @@ export function MealPlanWizardModal({
                     )}
                   >
                     <span className="mr-1.5">{g.emoji}</span>
-                    {g.label}
+                    {t(g.labelKey)}
                   </button>
                 ))}
               </div>
@@ -375,7 +377,7 @@ export function MealPlanWizardModal({
             {/* Activity Level */}
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Nível de atividade
+                {t("wizard.activityLabel")}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {ACTIVITY_LEVELS.map((al) => (
@@ -391,7 +393,7 @@ export function MealPlanWizardModal({
                     )}
                   >
                     <span className="mr-1">{al.emoji}</span>
-                    {al.label}
+                    {t(al.labelKey)}
                   </button>
                 ))}
               </div>
@@ -399,17 +401,17 @@ export function MealPlanWizardModal({
 
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Idade"
+                label={t("wizard.age")}
                 type="number"
-                placeholder="Ex: 25"
+                placeholder={t("wizard.agePlaceholder")}
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 error={errors.age}
               />
               <Input
-                label="Altura (cm)"
+                label={t("wizard.height")}
                 type="number"
-                placeholder="Ex: 175"
+                placeholder={t("wizard.heightPlaceholder")}
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
                 error={errors.heightCm}
@@ -417,17 +419,17 @@ export function MealPlanWizardModal({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Peso atual (kg)"
+                label={t("wizard.currentWeight")}
                 type="number"
-                placeholder="Ex: 67"
+                placeholder={t("wizard.currentWeightPlaceholder")}
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
                 error={errors.weightKg}
               />
               <Input
-                label="Peso meta (kg)"
+                label={t("wizard.goalWeight")}
                 type="number"
-                placeholder="Ex: 71"
+                placeholder={t("wizard.goalWeightPlaceholder")}
                 value={goalWeightKg}
                 onChange={(e) => setGoalWeightKg(e.target.value)}
                 error={errors.goalWeightKg}
@@ -438,7 +440,7 @@ export function MealPlanWizardModal({
             {needsDeadline && Number(weightKg) > 0 && Number(goalWeightKg) > 0 && Number(weightKg) !== Number(goalWeightKg) && (
               <div>
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                  Em quanto tempo quer atingir {Number(goalWeightKg)}kg?
+                  {t("wizard.deadlineQuestion", { weight: Number(goalWeightKg) })}
                 </label>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
                   {DEADLINE_OPTIONS.map((opt) => (
@@ -453,7 +455,7 @@ export function MealPlanWizardModal({
                           : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
                       )}
                     >
-                      {opt.label}
+                      {t(opt.labelKey)}
                     </button>
                   ))}
                 </div>
@@ -476,7 +478,7 @@ export function MealPlanWizardModal({
                         onClick={() => setDeadlineWeeks(deadlineValidation.suggestedWeeks)}
                         className="ml-2 underline hover:text-zinc-800 dark:hover:text-zinc-100 transition-colors"
                       >
-                        Usar {deadlineValidation.suggestedWeeks} sem
+                        {t("wizard.useWeeks", { weeks: deadlineValidation.suggestedWeeks })}
                       </button>
                     )}
                   </div>
@@ -487,7 +489,7 @@ export function MealPlanWizardModal({
             {/* TDEE Preview */}
             {tdeePreview && (
               <div className="bg-primary-500/10 border border-primary-500/30 rounded-xl p-3">
-                <p className="text-xs font-semibold text-primary-400 mb-1.5">Meta diária estimada</p>
+                <p className="text-xs font-semibold text-primary-400 mb-1.5">{t("wizard.dailyTargetEstimated")}</p>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-center">
                   <div>
                     <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{tdeePreview.dailyCalories}</p>
@@ -495,15 +497,15 @@ export function MealPlanWizardModal({
                   </div>
                   <div>
                     <p className="text-lg font-bold text-blue-400">{tdeePreview.dailyProteinG}g</p>
-                    <p className="text-[10px] text-zinc-400">proteína</p>
+                    <p className="text-[10px] text-zinc-400">{t("wizard.protein")}</p>
                   </div>
                   <div>
                     <p className="text-lg font-bold text-yellow-400">{tdeePreview.dailyCarbsG}g</p>
-                    <p className="text-[10px] text-zinc-400">carbs</p>
+                    <p className="text-[10px] text-zinc-400">{t("wizard.carbs")}</p>
                   </div>
                   <div>
                     <p className="text-lg font-bold text-orange-400">{tdeePreview.dailyFatG}g</p>
-                    <p className="text-[10px] text-zinc-400">gordura</p>
+                    <p className="text-[10px] text-zinc-400">{t("wizard.fat")}</p>
                   </div>
                 </div>
               </div>
@@ -516,7 +518,7 @@ export function MealPlanWizardModal({
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
-                Estilo de alimentação preferido
+                {t("wizard.dietaryStyleLabel")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {DIETARY_STYLES.map((style) => (
@@ -532,16 +534,16 @@ export function MealPlanWizardModal({
                     )}
                   >
                     <span className="mr-2">{style.emoji}</span>
-                    {style.label}
+                    {t(style.labelKey)}
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-zinc-500 mt-2">Selecione quantos quiser</p>
+              <p className="text-xs text-zinc-500 mt-2">{t("wizard.selectAsMany")}</p>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
-                Restrições alimentares
+                {t("wizard.restrictionsLabel")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {RESTRICTIONS.map((r) => (
@@ -557,7 +559,7 @@ export function MealPlanWizardModal({
                     )}
                   >
                     <span className="mr-2">{r.emoji}</span>
-                    {r.label}
+                    {t(r.labelKey)}
                   </button>
                 ))}
               </div>
@@ -570,12 +572,12 @@ export function MealPlanWizardModal({
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
-                Observações (opcional)
+                {t("wizard.notesLabel")}
               </label>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex: Prefiro alimentos sem açúcar, gosto de ovos no café..."
+                placeholder={t("wizard.notesPlaceholder")}
                 maxLength={500}
                 rows={3}
                 className={cn(
@@ -593,78 +595,78 @@ export function MealPlanWizardModal({
             {/* Summary */}
             <div className="bg-zinc-50 dark:bg-zinc-800/50 rounded-xl p-4 space-y-2">
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
-                Resumo
+                {t("wizard.summary")}
               </h3>
               <div className="text-sm text-zinc-600 dark:text-zinc-400 space-y-1">
                 <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-200">Objetivo:</span>{" "}
-                  {OBJECTIVES.find((o) => o.value === objective)?.label}
+                  <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryObjective")}</span>{" "}
+                  {(() => { const k = OBJECTIVES.find((o) => o.value === objective)?.labelKey; return k ? t(k) : ""; })()}
                 </p>
                 <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-200">Refeições:</span>{" "}
-                  {mealsPerDay} por dia
+                  <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryMeals")}</span>{" "}
+                  {t("wizard.summaryMealsValue", { count: mealsPerDay })}
                 </p>
                 {gender && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Sexo:</span>{" "}
-                    {GENDERS.find((g) => g.value === gender)?.label}
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryGender")}</span>{" "}
+                    {(() => { const k = GENDERS.find((g) => g.value === gender)?.labelKey; return k ? t(k) : ""; })()}
                   </p>
                 )}
                 <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-200">Atividade:</span>{" "}
-                  {ACTIVITY_LEVELS.find((al) => al.value === activityLevel)?.label}
+                  <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryActivity")}</span>{" "}
+                  {(() => { const k = ACTIVITY_LEVELS.find((al) => al.value === activityLevel)?.labelKey; return k ? t(k) : ""; })()}
                 </p>
                 {age && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Idade:</span>{" "}
-                    {age} anos
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryAge")}</span>{" "}
+                    {t("wizard.summaryAgeValue", { age })}
                   </p>
                 )}
                 {heightCm && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Altura:</span>{" "}
-                    {heightCm} cm
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryHeight")}</span>{" "}
+                    {t("wizard.summaryHeightValue", { height: heightCm })}
                   </p>
                 )}
                 {weightKg && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Peso atual:</span>{" "}
-                    {weightKg} kg
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryCurrentWeight")}</span>{" "}
+                    {t("wizard.summaryCurrentWeightValue", { weight: weightKg })}
                   </p>
                 )}
                 {goalWeightKg && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Peso meta:</span>{" "}
-                    {goalWeightKg} kg
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryGoalWeight")}</span>{" "}
+                    {t("wizard.summaryGoalWeightValue", { weight: goalWeightKg })}
                   </p>
                 )}
                 {needsDeadline && deadlineWeeks && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Prazo:</span>{" "}
-                    {DEADLINE_OPTIONS.find((d) => d.value === deadlineWeeks)?.label ?? `${deadlineWeeks} semanas`}
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryDeadline")}</span>{" "}
+                    {(() => { const k = DEADLINE_OPTIONS.find((d) => d.value === deadlineWeeks)?.labelKey; return k ? t(k) : t("wizard.summaryDeadlineWeeks", { weeks: deadlineWeeks }); })()}
                     {deadlineValidation && (
                       <span className={cn(
                         "ml-2 text-xs",
                         deadlineValidation.status === "healthy" ? "text-green-400" :
                         deadlineValidation.status === "aggressive" ? "text-yellow-400" : "text-red-400"
                       )}>
-                        ({deadlineValidation.ratePerWeek} kg/sem)
+                        {t("wizard.summaryRate", { rate: deadlineValidation.ratePerWeek })}
                       </span>
                     )}
                   </p>
                 )}
                 {dietaryStyle.length > 0 && (
                   <p>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-200">Estilo:</span>{" "}
+                    <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryStyle")}</span>{" "}
                     {dietaryStyle
-                      .map((s) => DIETARY_STYLES.find((d) => d.value === s)?.label)
+                      .map((s) => { const k = DIETARY_STYLES.find((d) => d.value === s)?.labelKey; return k ? t(k) : ""; })
                       .join(", ")}
                   </p>
                 )}
                 <p>
-                  <span className="font-medium text-zinc-900 dark:text-zinc-200">Restrições:</span>{" "}
+                  <span className="font-medium text-zinc-900 dark:text-zinc-200">{t("wizard.summaryRestrictions")}</span>{" "}
                   {restrictions
-                    .map((r) => RESTRICTIONS.find((re) => re.value === r)?.label)
+                    .map((r) => { const k = RESTRICTIONS.find((re) => re.value === r)?.labelKey; return k ? t(k) : ""; })
                     .join(", ")}
                 </p>
               </div>
@@ -672,7 +674,7 @@ export function MealPlanWizardModal({
               {/* TDEE in summary */}
               {tdeePreview && (
                 <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-700">
-                  <p className="text-xs font-semibold text-primary-400 mb-1">Meta diária</p>
+                  <p className="text-xs font-semibold text-primary-400 mb-1">{t("wizard.dailyTarget")}</p>
                   <p className="text-sm text-zinc-600 dark:text-zinc-300">
                     ~{tdeePreview.dailyCalories} kcal | {tdeePreview.dailyProteinG}g prot | {tdeePreview.dailyCarbsG}g carb | {tdeePreview.dailyFatG}g fat
                   </p>
@@ -692,7 +694,7 @@ export function MealPlanWizardModal({
                 className="gap-1"
               >
                 <ChevronLeft className="w-4 h-4" />
-                Voltar
+                {t("wizard.back")}
               </Button>
             ) : (
               <div />
@@ -700,7 +702,7 @@ export function MealPlanWizardModal({
 
             {step < TOTAL_STEPS - 1 ? (
               <Button onClick={handleNext} className="gap-1">
-                Próximo
+                {t("wizard.next")}
                 <ChevronRight className="w-4 h-4" />
               </Button>
             ) : (
@@ -709,7 +711,7 @@ export function MealPlanWizardModal({
                 className="gap-2 glow-sm"
               >
                 <Sparkles className="w-4 h-4" />
-                Gerar Plano
+                {t("wizard.generatePlan")}
               </Button>
             )}
           </div>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import { X, Save, Loader2 } from "lucide-react";
+import { useEscapeKey } from "@/hooks/use-escape-key";
 
 interface Category {
   id: string;
@@ -19,7 +21,6 @@ export interface BudgetFormData {
   period: "monthly" | "weekly" | "yearly";
   startMonth: string;
   endMonth: string | null;
-  rolloverEnabled: boolean;
   active: boolean;
 }
 
@@ -43,6 +44,8 @@ export function BudgetFormModal({
   onClose,
   onSaved,
 }: BudgetFormModalProps) {
+  const t = useTranslations("finance");
+  const tc = useTranslations("common");
   const [form, setForm] = useState<BudgetFormData>({
     categoryId: null,
     name: null,
@@ -50,7 +53,6 @@ export function BudgetFormModal({
     period: "monthly",
     startMonth: fallbackMonth(),
     endMonth: null,
-    rolloverEnabled: false,
     active: true,
   });
   const [saving, setSaving] = useState(false);
@@ -66,10 +68,11 @@ export function BudgetFormModal({
       period: initialData?.period ?? "monthly",
       startMonth: initialData?.startMonth ?? fallbackMonth(),
       endMonth: initialData?.endMonth ?? null,
-      rolloverEnabled: initialData?.rolloverEnabled ?? false,
       active: initialData?.active ?? true,
     });
   }, [open, initialData]);
+
+  useEscapeKey(onClose, open);
 
   if (!open) return null;
   if (typeof document === "undefined") return null;
@@ -79,11 +82,11 @@ export function BudgetFormModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (form.amount <= 0) {
-      setError("Informe um valor maior que zero");
+      setError(t("budgetForm.errorAmount"));
       return;
     }
     if (!/^\d{4}-\d{2}$/.test(form.startMonth)) {
-      setError("Mês de início inválido");
+      setError(t("budgetForm.errorStartMonth"));
       return;
     }
     setSaving(true);
@@ -103,18 +106,17 @@ export function BudgetFormModal({
           period: form.period,
           startMonth: form.startMonth,
           endMonth: form.endMonth,
-          rolloverEnabled: form.rolloverEnabled,
           active: form.active,
         }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(json?.error ?? "Falha ao salvar");
+        throw new Error(json?.error ?? t("budgetForm.errorSave"));
       }
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      setError(err instanceof Error ? err.message : t("budgetForm.errorSave"));
     } finally {
       setSaving(false);
     }
@@ -129,12 +131,12 @@ export function BudgetFormModal({
         />
         <div className="relative flex items-center justify-between border-b border-zinc-800/70 p-4">
           <h2 className="text-base font-semibold text-zinc-100">
-            {isEdit ? "Editar orçamento" : "Novo orçamento"}
+            {isEdit ? t("budgetForm.editTitle") : t("budgetForm.newTitle")}
           </h2>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-200"
-            aria-label="Fechar"
+            aria-label={tc("close")}
           >
             <X size={18} />
           </button>
@@ -143,7 +145,7 @@ export function BudgetFormModal({
         <form onSubmit={handleSubmit} className="space-y-4 p-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Categoria
+              {t("budgetForm.category")}
             </label>
             <select
               value={form.categoryId ?? ""}
@@ -152,7 +154,7 @@ export function BudgetFormModal({
               }
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
             >
-              <option value="">Todas as categorias (orçamento total)</option>
+              <option value="">{t("budgetForm.allCategories")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.emoji} {c.name}
@@ -163,7 +165,7 @@ export function BudgetFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-400">
-              Nome (opcional)
+              {t("budgetForm.nameOptional")}
             </label>
             <input
               type="text"
@@ -171,7 +173,7 @@ export function BudgetFormModal({
               onChange={(e) =>
                 setForm({ ...form, name: e.target.value || null })
               }
-              placeholder="Ex: Comida fora, Lazer fim de semana"
+              placeholder={t("budgetForm.namePlaceholder")}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-violet-500 focus:outline-none"
             />
           </div>
@@ -179,7 +181,7 @@ export function BudgetFormModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Valor (R$)
+                {t("budgetForm.amount")}
               </label>
               <input
                 type="number"
@@ -195,7 +197,7 @@ export function BudgetFormModal({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Período
+                {t("budgetForm.period")}
               </label>
               <select
                 value={form.period}
@@ -207,9 +209,9 @@ export function BudgetFormModal({
                 }
                 className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm text-zinc-200 focus:border-violet-500 focus:outline-none"
               >
-                <option value="monthly">Mensal</option>
-                <option value="weekly">Semanal</option>
-                <option value="yearly">Anual</option>
+                <option value="monthly">{t("budgetForm.periodMonthly")}</option>
+                <option value="weekly">{t("budgetForm.periodWeekly")}</option>
+                <option value="yearly">{t("budgetForm.periodYearly")}</option>
               </select>
             </div>
           </div>
@@ -217,7 +219,7 @@ export function BudgetFormModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Vigência inicial
+                {t("budgetForm.startMonth")}
               </label>
               <input
                 type="month"
@@ -231,7 +233,7 @@ export function BudgetFormModal({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-400">
-                Vigência final (opc.)
+                {t("budgetForm.endMonth")}
               </label>
               <input
                 type="month"
@@ -253,7 +255,7 @@ export function BudgetFormModal({
               }
               className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-violet-500 focus:ring-violet-500"
             />
-            Ativo
+            {t("budgetForm.active")}
           </label>
 
           {error && (
@@ -268,7 +270,7 @@ export function BudgetFormModal({
               onClick={onClose}
               className="rounded-xl border border-zinc-700 bg-zinc-900/40 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-600"
             >
-              Cancelar
+              {tc("cancel")}
             </button>
             <button
               type="submit"
@@ -280,7 +282,7 @@ export function BudgetFormModal({
               ) : (
                 <Save size={14} />
               )}
-              {isEdit ? "Salvar" : "Criar"}
+              {isEdit ? tc("save") : tc("create")}
             </button>
           </div>
         </form>

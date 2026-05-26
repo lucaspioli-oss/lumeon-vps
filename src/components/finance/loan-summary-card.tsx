@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { Card } from "@/components/ui/card";
 import { Landmark, CalendarClock, AlertTriangle } from "lucide-react";
 
@@ -26,6 +28,8 @@ interface LoanSummaryCardProps {
 }
 
 export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardProps) {
+  const t = useTranslations("finance");
+  const intlLocale = useIntlLocale();
   const [loans, setLoans] = useState<LoanData[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +55,7 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
 
   const formatDate = (d: string | null) => {
     if (!d) return "—";
-    return new Date(d).toLocaleDateString("pt-BR", {
+    return new Date(d).toLocaleDateString(intlLocale, {
       day: "2-digit",
       month: "2-digit",
       year: "2-digit",
@@ -74,10 +78,10 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
       <Card className="p-5 border border-zinc-800/50">
         <div className="flex items-center gap-2 mb-3">
           <Landmark className="w-5 h-5 text-amber-500" />
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Empréstimos</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("loanSummary.title")}</h3>
         </div>
         <p className="text-sm text-zinc-500 text-center py-6">
-          Nenhum empréstimo encontrado
+          {t("loanSummary.empty")}
         </p>
       </Card>
     );
@@ -93,12 +97,12 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Landmark className="w-5 h-5 text-amber-500" />
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">Empréstimos</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100">{t("loanSummary.title")}</h3>
         </div>
         {hasOverdue && (
           <div className="flex items-center gap-1 text-xs text-red-400">
             <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Parcelas atrasadas</span>
+            <span>{t("loanSummary.overdueInstallments")}</span>
           </div>
         )}
       </div>
@@ -106,11 +110,11 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div className="p-3 rounded-xl bg-amber-900/20 border border-amber-800/40">
-          <p className="text-[11px] text-amber-400/70 uppercase tracking-wider mb-1">Saldo Devedor</p>
+          <p className="text-[11px] text-amber-400/70 uppercase tracking-wider mb-1">{t("loanSummary.outstandingBalance")}</p>
           <p className="text-lg font-bold text-amber-400">{formatCurrency(totalOutstanding)}</p>
         </div>
         <div className="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/30">
-          <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-1">Parcela Mensal</p>
+          <p className="text-[11px] text-zinc-500 uppercase tracking-wider mb-1">{t("loanSummary.monthlyPayment")}</p>
           <p className="text-lg font-bold text-zinc-700 dark:text-zinc-200">{formatCurrency(totalMonthly)}</p>
         </div>
       </div>
@@ -147,9 +151,9 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
               {total > 0 && (
                 <div className="mb-2">
                   <div className="flex items-center justify-between text-[10px] text-zinc-500 mb-1">
-                    <span>{paid}/{total} parcelas pagas</span>
+                    <span>{t("loanSummary.installmentsPaid", { paid, total })}</span>
                     {overdue > 0 && (
-                      <span className="text-red-400">{overdue} atrasada{overdue > 1 ? "s" : ""}</span>
+                      <span className="text-red-400">{t("loanSummary.overdue", { count: overdue })}</span>
                     )}
                   </div>
                   <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden flex">
@@ -170,16 +174,16 @@ export function LoanSummaryCard({ refreshKey, valuesHidden }: LoanSummaryCardPro
               {/* Details row */}
               <div className="flex items-center gap-3 text-[11px] text-zinc-500">
                 {loan.monthlyPayment != null && (
-                  <span>Parcela: <span className="text-zinc-600 dark:text-zinc-300">{formatCurrency(loan.monthlyPayment)}</span></span>
+                  <span>{t("loanSummary.installment")} <span className="text-zinc-600 dark:text-zinc-300">{formatCurrency(loan.monthlyPayment)}</span></span>
                 )}
                 {loan.dueDate && (
                   <span className="flex items-center gap-1">
                     <CalendarClock className="w-3 h-3" />
-                    Vence: {formatDate(loan.dueDate)}
+                    {t("loanSummary.dueDate", { date: formatDate(loan.dueDate) })}
                   </span>
                 )}
                 {loan.CET != null && (
-                  <span>CET: {(loan.CET * 100).toFixed(1)}% a.a.</span>
+                  <span>{t("loanSummary.cetPerYear", { value: (loan.CET * 100).toFixed(1) })}</span>
                 )}
               </div>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, AlertCircle, Info, CheckCircle2, Bell } from "lucide-react";
 
 interface FinanceAlert {
@@ -37,22 +38,23 @@ const severityConfig = {
   },
 } as const;
 
-const formatRelativeTime = (iso: string) => {
-  const ms = Date.now() - new Date(iso).getTime();
-  const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "agora";
-  if (minutes < 60) return `${minutes}min atrás`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h atrás`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d atrás`;
-  const months = Math.floor(days / 30);
-  return `${months}m atrás`;
-};
-
-export function AlertsFeed({ limit = 5 }: { limit?: number }) {
+export function AlertsFeed({ limit = 5, refreshKey }: { limit?: number; refreshKey?: number }) {
+  const t = useTranslations("finance");
   const [alerts, setAlerts] = useState<FinanceAlert[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const formatRelativeTime = (iso: string) => {
+    const ms = Date.now() - new Date(iso).getTime();
+    const minutes = Math.floor(ms / 60000);
+    if (minutes < 1) return t("alerts.now");
+    if (minutes < 60) return t("alerts.minutesAgo", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t("alerts.hoursAgo", { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 30) return t("alerts.daysAgo", { count: days });
+    const months = Math.floor(days / 30);
+    return t("alerts.monthsAgo", { count: months });
+  };
 
   const load = async () => {
     setLoading(true);
@@ -72,7 +74,8 @@ export function AlertsFeed({ limit = 5 }: { limit?: number }) {
 
   useEffect(() => {
     load();
-  }, [limit]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit, refreshKey]);
 
   const handleAck = async (id: string) => {
     setAlerts((prev) => prev.filter((a) => a.id !== id));
@@ -107,9 +110,9 @@ export function AlertsFeed({ limit = 5 }: { limit?: number }) {
         </div>
         <div>
           <h3 className="text-sm font-semibold text-zinc-100">
-            Alertas ({alerts.length})
+            {t("alerts.title", { count: alerts.length })}
           </h3>
-          <p className="text-[11px] text-zinc-500">Pontos de atenção identificados</p>
+          <p className="text-[11px] text-zinc-500">{t("alerts.subtitle")}</p>
         </div>
       </div>
 
@@ -139,7 +142,7 @@ export function AlertsFeed({ limit = 5 }: { limit?: number }) {
                 <button
                   onClick={() => handleAck(alert.id)}
                   className="shrink-0 rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-800/40 hover:text-zinc-200"
-                  aria-label="Marcar como lido"
+                  aria-label={t("alerts.markAsRead")}
                 >
                   <CheckCircle2 size={14} />
                 </button>

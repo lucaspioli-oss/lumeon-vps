@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { useTutorial } from "@/contexts/tutorial-context";
 import { ChevronLeft, ChevronRight, X, Sparkles } from "lucide-react";
 
@@ -18,6 +19,7 @@ const TOOLTIP_GAP = 12; // gap between highlight and tooltip
 const VIEWPORT_MARGIN = 16; // min distance from viewport edges
 
 export function TutorialOverlay() {
+  const t = useTranslations("tutorial");
   const {
     isTutorialActive,
     currentStep,
@@ -39,15 +41,31 @@ export function TutorialOverlay() {
   const measureTarget = useCallback(() => {
     if (!currentStep) return;
 
-    const el = document.getElementById(currentStep.targetId);
-    if (!el) {
-      // If element not found, show tooltip centered
+    // Pode haver múltiplos elementos com o mesmo ID (variantes mobile vs desktop
+    // ocultas por lg:hidden / hidden lg:block). getElementById sempre retorna
+    // o primeiro do DOM, podendo cair no oculto. Pegamos o primeiro com área
+    // > 0 (visível no breakpoint atual).
+    const candidates = document.querySelectorAll<HTMLElement>(
+      `[id="${CSS.escape(currentStep.targetId)}"]`,
+    );
+    let el: HTMLElement | null = null;
+    let rect: DOMRect | null = null;
+    for (const candidate of candidates) {
+      const r = candidate.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) {
+        el = candidate;
+        rect = r;
+        break;
+      }
+    }
+
+    if (!el || !rect) {
+      // Nenhum variante visível — centraliza o card.
       setTargetRect(null);
       setTooltipPlacement("bottom");
       return;
     }
 
-    const rect = el.getBoundingClientRect();
     setTargetRect({
       top: rect.top + window.scrollY,
       left: rect.left + window.scrollX,
@@ -254,7 +272,7 @@ export function TutorialOverlay() {
       style={{ pointerEvents: "auto" }}
       aria-live="polite"
       role="dialog"
-      aria-label="Tutorial"
+      aria-label={t("ariaLabel")}
     >
       {/* Dark overlay with cutout */}
       <svg
@@ -352,13 +370,13 @@ export function TutorialOverlay() {
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary-400" />
                 <span className="text-xs font-semibold text-primary-400 tracking-wide uppercase">
-                  {currentStepIndex + 1} de {totalSteps}
+                  {t("stepCounter", { current: currentStepIndex + 1, total: totalSteps })}
                 </span>
               </div>
               <button
                 onClick={skipTutorial}
                 className="text-zinc-500 hover:text-zinc-300 transition-colors p-1 -mr-1"
-                aria-label="Fechar tutorial"
+                aria-label={t("closeTutorial")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -399,7 +417,7 @@ export function TutorialOverlay() {
                     className="flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200 transition-colors px-2 py-1.5 rounded-lg hover:bg-slate-800"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    Voltar
+                    {t("back")}
                   </button>
                 )}
               </div>
@@ -410,7 +428,7 @@ export function TutorialOverlay() {
                     onClick={skipTutorial}
                     className="text-sm text-zinc-500 hover:text-zinc-300 transition-colors"
                   >
-                    Pular
+                    {t("skip")}
                   </button>
                 )}
                 <button
@@ -421,7 +439,7 @@ export function TutorialOverlay() {
                       : "bg-primary-600 hover:bg-primary-500 text-white"
                   }`}
                 >
-                  {isLastStep ? "Começar!" : "Próximo"}
+                  {isLastStep ? t("start") : t("next")}
                   {!isLastStep && <ChevronRight className="w-4 h-4" />}
                 </button>
               </div>

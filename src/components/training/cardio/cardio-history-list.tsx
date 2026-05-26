@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ACTIVITY_TYPE_LABELS } from "@/types/training";
 import type { CardioSession } from "@/types/training";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface CardioHistoryListProps {
   sessions: CardioSession[];
@@ -39,18 +41,20 @@ const TYPE_ICONS: Record<string, string> = {
 };
 
 export function CardioHistoryList({ sessions }: CardioHistoryListProps) {
+  const t = useTranslations("training");
+  const intlLocale = useIntlLocale();
   // Group by week
   const grouped = groupByWeek(sessions);
 
   return (
     <div className="space-y-5">
       <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
-        Histórico
+        {t("cardio.history.title")}
       </h3>
 
       {grouped.map((group) => (
-        <div key={group.label} className="space-y-2">
-          <p className="text-[11px] font-medium text-zinc-500 pl-1">{group.label}</p>
+        <div key={group.labelKey} className="space-y-2">
+          <p className="text-[11px] font-medium text-zinc-500 pl-1">{t(`cardio.history.${group.labelKey}`)}</p>
           {group.sessions.map((session) => (
             <div
               key={session.id}
@@ -64,10 +68,10 @@ export function CardioHistoryList({ sessions }: CardioHistoryListProps) {
               {/* Info */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-zinc-200 truncate">
-                  {session.title || ACTIVITY_TYPE_LABELS[session.activityType] || "Atividade"}
+                  {session.title || (ACTIVITY_TYPE_LABELS[session.activityType] ? t(`activityTypes.${session.activityType}`) : t("cardio.history.activityFallback"))}
                 </p>
                 <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                  <span>{new Date(session.startedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span>
+                  <span>{new Date(session.startedAt).toLocaleDateString(intlLocale, { day: "2-digit", month: "short" })}</span>
                   {session.source === "strava" && (
                     <span className="text-[#FC4C02]">Strava</span>
                   )}
@@ -94,7 +98,7 @@ export function CardioHistoryList({ sessions }: CardioHistoryListProps) {
 }
 
 function groupByWeek(sessions: CardioSession[]) {
-  const groups: Array<{ label: string; sessions: CardioSession[] }> = [];
+  const groups: Array<{ labelKey: string; sessions: CardioSession[] }> = [];
   const now = new Date();
   const thisWeekStart = getWeekStart(now);
   const lastWeekStart = new Date(thisWeekStart);
@@ -115,9 +119,9 @@ function groupByWeek(sessions: CardioSession[]) {
     }
   }
 
-  if (thisWeek.length > 0) groups.push({ label: "Esta semana", sessions: thisWeek });
-  if (lastWeek.length > 0) groups.push({ label: "Semana passada", sessions: lastWeek });
-  if (older.length > 0) groups.push({ label: "Anteriores", sessions: older });
+  if (thisWeek.length > 0) groups.push({ labelKey: "thisWeek", sessions: thisWeek });
+  if (lastWeek.length > 0) groups.push({ labelKey: "lastWeek", sessions: lastWeek });
+  if (older.length > 0) groups.push({ labelKey: "older", sessions: older });
 
   return groups;
 }

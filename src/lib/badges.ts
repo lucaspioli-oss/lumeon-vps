@@ -1,7 +1,53 @@
 import { prisma } from "@/lib/db";
-import { BADGES } from "@/lib/constants";
+import { BADGES, BADGE_MAP } from "@/lib/constants";
 import { logAudit } from "@/lib/audit";
 import type { BadgeCriteriaType, BadgeDefinition, NewBadgeUnlock } from "@/types";
+
+/**
+ * i18n helper para nomes/descrições de badges.
+ *
+ * Os textos PT em `@/lib/constants` (BADGES) permanecem como fallback canônico.
+ * As traduções vivem no namespace next-intl "gamification" sob a chave
+ * `badges.<id>.name` / `badges.<id>.description` (messages/{pt-BR,en,es}/gamification.json).
+ *
+ * `t` é o tradutor do namespace "gamification" (de useTranslations/getTranslations).
+ * Se uma chave não existir, caímos no texto PT do badge — nenhum id/criteria é tocado.
+ */
+type GamificationTranslator = ((key: string) => string) & {
+  has?: (key: string) => boolean;
+};
+
+export function getBadgeName(
+  badgeId: string,
+  t: GamificationTranslator,
+  fallback?: string
+): string {
+  const fb = fallback ?? BADGE_MAP.get(badgeId)?.name ?? badgeId;
+  const key = `badges.${badgeId}.name`;
+  try {
+    if (typeof t.has === "function" && !t.has(key)) return fb;
+    const translated = t(key);
+    return translated && translated !== key ? translated : fb;
+  } catch {
+    return fb;
+  }
+}
+
+export function getBadgeDescription(
+  badgeId: string,
+  t: GamificationTranslator,
+  fallback?: string
+): string {
+  const fb = fallback ?? BADGE_MAP.get(badgeId)?.description ?? "";
+  const key = `badges.${badgeId}.description`;
+  try {
+    if (typeof t.has === "function" && !t.has(key)) return fb;
+    const translated = t(key);
+    return translated && translated !== key ? translated : fb;
+  } catch {
+    return fb;
+  }
+}
 
 // Mapeia trigger -> criteriaTypes relevantes para evitar checar todos os 51 badges
 const TRIGGER_CRITERIA_MAP: Record<string, BadgeCriteriaType[]> = {
@@ -29,6 +75,7 @@ const TRIGGER_CRITERIA_MAP: Record<string, BadgeCriteriaType[]> = {
   cardio:             ["first_cardio", "cardio_distance", "cardio_streak_weeks", "cardio_total_km"],
   strava:             ["strava_connected"],
   territory:          ["first_hex_capture", "hex_owned_count", "hex_stolen_count", "hex_recaptured", "hex_area_domination"],
+  estudos:            ["first_study_session", "study_session_count", "topic_mastered_count", "review_done_count", "xp_total", "level_reached"],
 };
 
 // Criteria que precisam de userStats — pré-buscamos uma vez para economizar queries
@@ -644,6 +691,25 @@ async function evaluateBadge(
       }
       case "hex_area_domination": {
         return context?.areaDominated === true;
+      }
+
+      case "first_study_session": {
+        const count = await prisma.studySession.count({ where: { userId } });
+        return count >= 1;
+      }
+      case "study_session_count": {
+        const count = await prisma.studySession.count({ where: { userId } });
+        return count >= (badge.criteriaValue ?? 0);
+      }
+      case "topic_mastered_count": {
+        const count = await prisma.studyTopic.count({
+          where: { status: "mastered", subject: { plan: { userId } } },
+        });
+        return count >= (badge.criteriaValue ?? 0);
+      }
+      case "review_done_count": {
+        const count = await prisma.studyReview.count({ where: { userId, status: "done" } });
+        return count >= (badge.criteriaValue ?? 0);
       }
 
       default:

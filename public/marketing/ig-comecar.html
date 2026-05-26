@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Lumeon · Por onde começar · Carrossel IG v4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --violet: #8B5CF6; --violet-bright: #A78BFA; --cyan: #00E5FF; --magenta: #FF2E9F; --green: #2BE08A; --gold: #FFB347;
+    --ink: #F5F6FA; --mut: #8A8F9C;
+    --display: 'Bricolage Grotesque', sans-serif; --mono: 'JetBrains Mono', monospace;
+    --base: linear-gradient(165deg, #0B0F1A 0%, #080B12 62%, #06080E 100%);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #04060B; color: var(--ink); font-family: var(--display);
+    display: flex; flex-direction: column; align-items: center; gap: 44px; padding: 44px 20px; }
+
+  .slide { position: relative; width: 1080px; height: 1350px; overflow: hidden; border-radius: 10px;
+    background: var(--base); box-shadow: 0 50px 110px rgba(0,0,0,0.7); }
+  .amb { position: absolute; inset: 0; z-index: 0; }
+  .grid { position: absolute; inset: 0; z-index: 1;
+    background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 76px 76px;
+    mask-image: radial-gradient(ellipse 82% 82% at 50% 45%, black 18%, transparent 92%); }
+  .vig { position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 240px 60px rgba(0,0,0,0.55); }
+  .noise { position: absolute; inset: 0; z-index: 2; opacity: 0.4; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E"); }
+  .corner { position: absolute; width: 40px; height: 40px; border: 2px solid rgba(255,255,255,0.14); z-index: 3; }
+  .corner.tl { top: 40px; left: 40px; border-right: none; border-bottom: none; }
+  .corner.br { bottom: 40px; right: 40px; border-left: none; border-top: none; }
+
+  .pad { position: relative; z-index: 4; height: 100%; padding: 80px 80px; display: flex; flex-direction: column; }
+
+  .hud { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono);
+    font-size: 19px; font-weight: 700; letter-spacing: 0.22em; color: var(--mut); }
+  .hud .b { color: var(--ink); display: inline-flex; align-items: center; gap: 12px; }
+  .hud .b i { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .progress { margin-top: 20px; height: 4px; width: 100%; background: rgba(255,255,255,0.08); border-radius: 9px; overflow: hidden; }
+  .progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--cyan)); box-shadow: 0 0 14px var(--cyan); }
+
+  .kicker { font-family: var(--mono); font-size: 22px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); }
+  .kicker.m { color: var(--magenta); } .kicker.v { color: var(--violet-bright); } .kicker.g { color: var(--green); }
+
+  .h { font-family: var(--display); font-weight: 800; line-height: 0.86; letter-spacing: -0.035em; text-transform: uppercase; color: white; }
+  .xl { font-size: 164px; }
+  .lg { font-size: 128px; }
+  .md { font-size: 108px; }
+  .grad { background: linear-gradient(118deg, var(--violet-bright) 0%, var(--magenta) 52%, var(--cyan) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; padding-bottom: 0.07em; }
+  .stroke { color: transparent; -webkit-text-stroke: 3px var(--cyan); }
+
+  .lead { font-size: 37px; font-weight: 500; line-height: 1.34; color: #C9CDD8; max-width: 700px; }
+  .lead b { color: white; font-weight: 700; }
+  .spc { flex: 1; }
+
+  .bignum { position: absolute; font-family: var(--display); font-weight: 800; line-height: 0.74; letter-spacing: -0.06em; z-index: 1; user-select: none; }
+
+  /* mockup de celular — moldura polida com tela interna */
+  .phone { position: absolute; border-radius: 56px; z-index: 3;
+    background: linear-gradient(150deg, #2a3043 0%, #11141e 52%, #1c2234 100%);
+    box-shadow: 0 60px 100px rgba(0,0,0,0.62), 0 0 0 1px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.10); }
+  .phone .scr { position: absolute; inset: 13px; border-radius: 44px; overflow: hidden; background: #05070d; }
+  .phone .scr img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .phone .glass { position: absolute; inset: 13px; border-radius: 44px; z-index: 4; background: linear-gradient(125deg, rgba(255,255,255,0.12), transparent 36%); pointer-events: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 15px; max-width: 720px; }
+  .chip { padding: 16px 28px; border-radius: 15px; font-size: 27px; font-weight: 700; border: 1.5px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); color: #E7E9F0; }
+  .chip.core { border-color: var(--cyan); color: white; background: rgba(0,229,255,0.10); box-shadow: 0 0 24px rgba(0,229,255,0.20); }
+
+  .tag { font-family: var(--mono); font-weight: 700; font-size: 23px; padding: 13px 20px; border-radius: 13px; background: rgba(11,13,20,0.85); border: 1.5px solid rgba(255,255,255,0.16); white-space: nowrap; }
+  .tag .d { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: middle; }
+
+  /* ranking (slide 6) */
+  .rank { width: 500px; border: 1.5px solid rgba(255,255,255,0.12); border-radius: 22px; background: rgba(14,17,26,0.7); padding: 26px 26px; text-align: left; }
+  .rank-h { font-family: var(--mono); font-size: 19px; letter-spacing: 0.16em; color: var(--mut); text-transform: uppercase; margin-bottom: 16px; }
+  .rank-row { display: flex; align-items: center; gap: 16px; padding: 13px 0; }
+  .rank-row .pos { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--mut); width: 30px; }
+  .rank-row .av { width: 46px; height: 46px; border-radius: 50%; background: #232838; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; color: #fff; }
+  .rank-row .nm { flex: 1; font-size: 26px; font-weight: 700; color: #E7E9F0; }
+  .rank-row .xp { font-family: var(--mono); font-weight: 700; font-size: 23px; color: var(--mut); }
+  .rank-row.me { background: linear-gradient(90deg, rgba(139,92,246,0.20), transparent); border-radius: 14px; margin: 0 -12px; padding: 13px 12px; }
+  .rank-row.me .pos { color: var(--cyan); }
+  .rank-row.me .nm { color: white; }
+  .rank-row.me .xp { color: var(--cyan); }
+  .rank-row.me .av { background: linear-gradient(135deg, var(--violet), var(--cyan)); color: #06080e; }
+
+  /* chat WhatsApp (slide 5) */
+  .wa { width: 100%; height: 100%; background: #0b141a; display: flex; flex-direction: column; }
+  .wa-status { display: flex; justify-content: space-between; align-items: center; padding: 18px 26px 6px; background: #1f2c34; font-family: var(--display); font-weight: 700; font-size: 21px; color: #e9edef; }
+  .wa-status .r { display: flex; align-items: center; gap: 8px; }
+  .wa-status .bat { width: 30px; height: 15px; border: 2px solid #e9edef; border-radius: 4px; position: relative; }
+  .wa-status .bat::after { content: ""; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 70%; background: #e9edef; border-radius: 1px; }
+  .wa-status .sig { font-size: 17px; letter-spacing: 1px; }
+  .wa-top { background: #1f2c34; display: flex; align-items: center; gap: 13px; padding: 8px 20px 16px; }
+  .wa-av { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--violet), var(--cyan)); color: #06080e; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 25px; }
+  .wa-id b { display: block; color: #e9edef; font-size: 25px; font-weight: 700; line-height: 1.1; }
+  .wa-id span { color: #8fd3c4; font-size: 17px; }
+  .wa-body { flex: 1; padding: 24px 18px; display: flex; flex-direction: column; gap: 14px; background: #0b141a; }
+  .wa-msg { max-width: 82%; padding: 14px 17px; border-radius: 14px; font-size: 23px; line-height: 1.32; color: #e9edef; }
+  .wa-msg.in { align-self: flex-start; background: #202c33; border-top-left-radius: 4px; }
+  .wa-msg.out { align-self: flex-end; background: #005c4b; border-top-right-radius: 4px; }
+  .wa-msg b { font-weight: 700; }
+  .vnrow { display: flex; align-items: center; gap: 12px; min-width: 230px; }
+  .vnrow .pl { color: #d9fdd3; font-size: 24px; }
+  .vnrow .wv { flex: 1; height: 24px; background: repeating-linear-gradient(90deg, #8fd3c4 0 3px, transparent 3px 8px); opacity: .75; border-radius: 3px; }
+  .vnrow .dur { font-family: var(--mono); font-size: 17px; color: #b9c8c2; }
+  .wa-bar { background: #1f2c34; padding: 18px 22px; color: #6b7c85; font-size: 21px; }
+
+  .cta { display: inline-flex; align-items: center; gap: 16px; padding: 26px 44px; border-radius: 999px;
+    background: linear-gradient(118deg, var(--violet), var(--magenta)); font-family: var(--display); font-weight: 800; font-size: 38px; color: white; box-shadow: 0 24px 60px rgba(139,92,246,0.45); }
+  .urlchip { font-family: var(--mono); font-size: 27px; font-weight: 700; color: var(--cyan); letter-spacing: 0.04em; }
+
+  .swipe { position: absolute; right: 80px; bottom: 70px; z-index: 5; font-family: var(--mono); font-size: 21px; font-weight: 700; color: var(--violet-bright); letter-spacing: 0.14em; display: flex; align-items: center; gap: 12px; }
+  .swipe .ar { font-size: 30px; }
+
+  .toolbar { position: fixed; top: 16px; right: 16px; z-index: 100; }
+  .toolbar .info { padding: 10px 16px; background: rgba(0,0,0,0.6); color: #ccc; border-radius: 8px; font-size: 12px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div class="toolbar"><span class="info">7 slides · 1080×1350 · v4</span></div>
+
+<!-- ===== SLIDE 1 — CAPA ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 75% 60% at 8% 6%, rgba(139,92,246,0.20), transparent 58%), radial-gradient(ellipse 55% 45% at 96% 102%, rgba(255,46,159,0.07), transparent 60%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner tl"></div>
+  <div class="pad">
+    <div class="hud"><span class="b"><i></i>LUMEON</span><span>INÍCIO</span></div>
+    <div class="progress"><span style="width:14%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker v">Novo por aqui?</div>
+    <h1 class="h xl" style="margin-top:18px">Por onde</h1>
+    <h1 class="h xl grad">começar?</h1>
+    <p class="lead" style="margin-top:38px">Seu primeiro dia no Lumeon, <b>em 4 passos.</b></p>
+    <div class="spc"></div>
+  </div>
+  <div class="phone" style="right:-105px; bottom:-250px; width:384px; height:832px; transform:rotate(-8deg);">
+    <div class="scr"><img src="../screenshots/app-home.png" alt=""></div><div class="glass"></div>
+  </div>
+</div>
+
+<!-- ===== SLIDE 2 — O QUE É ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 60% 55% at 95% 18%, rgba(0,229,255,0.13), transparent 58%), radial-gradient(ellipse 55% 50% at 2% 98%, rgba(139,92,246,0.10), transparent 60%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner tl"></div>
+  <div class="pad">
+    <div class="hud"><span class="b"><i></i>LUMEON</span><span>O QUE É</span></div>
+    <div class="progress"><span style="width:28%"></span></div>
+    <h1 class="h lg" style="margin-top:50px">Tudo num</h1>
+    <h1 class="h lg grad">lugar só.</h1>
+    <p class="lead" style="margin-top:28px; max-width:520px">Hábitos, finanças, treino, refeições e agenda, tudo conectado. E a <b>Lu</b> te lembra de tudo no WhatsApp.</p>
+    <div style="display:flex; flex-wrap:wrap; gap:14px; max-width:530px; margin-top:42px;">
+      <div class="tag" style="border-color:var(--violet);"><span class="d" style="background:var(--violet)"></span>Hábitos</div>
+      <div class="tag" style="border-color:var(--green);"><span class="d" style="background:var(--green)"></span>Finanças</div>
+      <div class="tag" style="border-color:var(--cyan);"><span class="d" style="background:var(--cyan)"></span>Treino</div>
+      <div class="tag" style="border-color:var(--magenta);"><span class="d" style="background:var(--magenta)"></span>Agenda</div>
+      <div class="tag" style="border-color:var(--violet-bright);"><span class="d" style="background:var(--violet-bright)"></span>Refeições</div>
+      <div class="tag" style="border-color:var(--gold);"><span class="d" style="background:var(--gold)"></span>Comunidade</div>
+    </div>
+    <div class="spc"></div>
+  </div>
+  <div class="phone" style="right:88px; bottom:118px; width:352px; height:762px; transform:rotate(5deg);">
+    <div class="scr"><img src="../screenshots/app-home.png" alt=""></div><div class="glass"></div>
+  </div>
+  <div class="swipe"><span>arraste</span><span class="ar">→</span></div>
+</div>
+
+<!-- ===== SLIDE 3 — PASSO 1 ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 65% 55% at 98% 4%, rgba(255,46,159,0.15), transparent 58%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner tl"></div>
+  <div class="bignum stroke" style="bottom:-130px; right:-50px; font-size:720px; -webkit-text-stroke-color:var(--magenta); opacity:0.8;">1</div>
+  <div class="pad">
+    <div class="hud"><span class="b"><i></i>LUMEON</span><span>PASSO 01</span></div>
+    <div class="progress"><span style="width:43%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker m">Passo 01</div>
+    <h1 class="h md" style="margin-top:16px">Escolha</h1>
+    <h1 class="h md grad">seu foco</h1>
+    <p class="lead" style="margin-top:28px; max-width:640px">No onboarding você ativa <b>só os módulos</b> que importam pra você:</p>
+    <div class="chips" style="margin-top:38px">
+      <span class="chip core">Hábitos</span>
+      <span class="chip">Finanças</span>
+      <span class="chip">Treino</span>
+      <span class="chip">Refeições</span>
+      <span class="chip">Agenda</span>
+      <span class="chip">Ferramentas</span>
+    </div>
+    <div class="spc"></div>
+  </div>
+  <div class="swipe"><span>arraste</span><span class="ar">→</span></div>
+</div>
+
+<!-- ===== SLIDE 4 — PASSO 2 ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 60% 55% at 2% 96%, rgba(0,229,255,0.13), transparent 58%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner br"></div>
+  <div class="bignum stroke" style="top:50px; left:-50px; font-size:640px; -webkit-text-stroke-color:var(--cyan); opacity:0.62;">2</div>
+  <div class="pad" style="align-items:flex-end; text-align:right;">
+    <div class="hud" style="width:100%"><span class="b"><i></i>LUMEON</span><span>PASSO 02</span></div>
+    <div class="progress"><span style="width:57%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker">Passo 02</div>
+    <h1 class="h md" style="margin-top:16px">Monte sua</h1>
+    <h1 class="h md grad">rotina</h1>
+    <p class="lead" style="margin-top:28px; max-width:540px; margin-left:auto">Crie seus hábitos e tarefas, e acompanhe seu progresso todos os dias.</p>
+    <div class="spc"></div>
+  </div>
+  <div class="phone" style="left:84px; bottom:130px; width:352px; height:762px; transform:rotate(-6deg);">
+    <div class="scr"><img src="../screenshots/month-mobile.png" alt=""></div><div class="glass"></div>
+  </div>
+  <div class="swipe"><span>arraste</span><span class="ar">→</span></div>
+</div>
+
+<!-- ===== SLIDE 5 — PASSO 3 (LU / WHATSAPP) ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 55% 50% at 2% 4%, rgba(139,92,246,0.13), transparent 60%), radial-gradient(ellipse 50% 45% at 98% 98%, rgba(43,224,138,0.07), transparent 62%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner tl"></div>
+  <div class="bignum stroke" style="bottom:-140px; left:-40px; font-size:700px; -webkit-text-stroke-color:var(--violet); opacity:0.55;">3</div>
+  <div class="pad">
+    <div class="hud"><span class="b"><i></i>LUMEON</span><span>PASSO 03</span></div>
+    <div class="progress"><span style="width:71%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker g">Passo 03</div>
+    <h1 class="h md" style="margin-top:16px">Fale com</h1>
+    <h1 class="h md grad">a Lu</h1>
+    <p class="lead" style="margin-top:28px; max-width:380px">Sua IA por <b>voz e texto</b> no WhatsApp. Sem nem abrir o app.</p>
+    <div class="spc"></div>
+  </div>
+  <div class="phone" style="right:78px; bottom:118px; width:382px; height:816px; transform:rotate(-3deg);">
+    <div class="scr">
+      <div class="wa">
+        <div class="wa-status"><span>9:41</span><span class="r"><span class="sig">▮▮▮</span><span class="bat"></span></span></div>
+        <div class="wa-top">
+          <span class="wa-av">L</span>
+          <div class="wa-id"><b>Lu</b><span>online</span></div>
+        </div>
+        <div class="wa-body">
+          <div class="wa-msg out"><div class="vnrow"><span class="pl">▶</span><span class="wv"></span><span class="dur">0:08</span></div></div>
+          <div class="wa-msg in">Feito! ✅ Marquei <b>treino</b> e registrei R$ 32 no mercado. Falta 1 hábito hoje 💪</div>
+          <div class="wa-msg out">e meu resumo de hoje?</div>
+          <div class="wa-msg in">4/5 hábitos ✅ · treino feito 💪 · R$ 48 gastos. Tá voando! 🚀</div>
+        </div>
+        <div class="wa-bar">Mensagem</div>
+      </div>
+    </div>
+    <div class="glass"></div>
+  </div>
+  <div class="swipe"><span>arraste</span><span class="ar">→</span></div>
+</div>
+
+<!-- ===== SLIDE 6 — PASSO 4 (EVOLUIR / RANKING) ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 60% 55% at 98% 4%, rgba(255,46,159,0.13), transparent 58%), radial-gradient(ellipse 55% 50% at 2% 98%, rgba(139,92,246,0.10), transparent 60%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner br"></div>
+  <div class="bignum stroke" style="top:40px; right:-50px; font-size:600px; -webkit-text-stroke-color:var(--magenta); opacity:0.55;">4</div>
+  <div class="pad" style="align-items:flex-end; text-align:right;">
+    <div class="hud" style="width:100%"><span class="b"><i></i>LUMEON</span><span>PASSO 04</span></div>
+    <div class="progress"><span style="width:86%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker m">Passo 04</div>
+    <h1 class="h md" style="margin-top:16px">Evolua</h1>
+    <h1 class="h md grad">e ganhe</h1>
+    <p class="lead" style="margin-top:26px; max-width:520px; margin-left:auto">Cada ação vira XP e te faz subir no ranking. Disciplina vira jogo.</p>
+    <div class="rank" style="margin-top:34px; margin-left:auto">
+      <div class="rank-h">Ranking da semana</div>
+      <div class="rank-row me"><span class="pos">1</span><span class="av">V</span><span class="nm">Você</span><span class="xp">2.480 XP</span></div>
+      <div class="rank-row"><span class="pos">2</span><span class="av">M</span><span class="nm">Marina</span><span class="xp">2.310 XP</span></div>
+      <div class="rank-row"><span class="pos">3</span><span class="av">R</span><span class="nm">Rafa</span><span class="xp">1.890 XP</span></div>
+    </div>
+    <div class="spc"></div>
+  </div>
+  <div class="phone" style="left:74px; bottom:150px; width:336px; height:728px; transform:rotate(-7deg);">
+    <div class="scr"><img src="../screenshots/room-mobile.png" alt=""></div><div class="glass"></div>
+  </div>
+  <div class="swipe"><span>arraste</span><span class="ar">→</span></div>
+</div>
+
+<!-- ===== SLIDE 7 — CTA (TESTE GRÁTIS) ===== -->
+<div class="slide">
+  <div class="amb" style="background: radial-gradient(ellipse 70% 50% at 50% -6%, rgba(139,92,246,0.18), transparent 60%), radial-gradient(ellipse 50% 45% at 100% 100%, rgba(0,229,255,0.08), transparent 62%);"></div>
+  <div class="grid"></div><div class="vig"></div><div class="noise"></div><div class="corner tl"></div>
+  <div class="pad">
+    <div class="hud"><span class="b"><i></i>LUMEON</span><span>COMECE</span></div>
+    <div class="progress"><span style="width:100%"></span></div>
+    <div class="spc"></div>
+    <div class="kicker">Comece hoje</div>
+    <h1 class="h lg" style="margin-top:18px">Comece seu</h1>
+    <h1 class="h lg grad">teste grátis</h1>
+    <p class="lead" style="margin-top:30px; max-width:600px">7 dias pra experimentar o Lumeon completo. Sem compromisso.</p>
+    <div style="margin-top:44px; display:flex; align-items:center; gap:34px; flex-wrap:wrap;">
+      <span class="cta">Testar 7 dias →</span>
+      <span class="urlchip">lumeonapp.com</span>
+    </div>
+    <div class="spc"></div>
+    <div style="font-family:var(--mono); font-size:22px; color:var(--mut); letter-spacing:0.14em;">↗ LINK NA BIO</div>
+  </div>
+  <div class="phone" style="right:-130px; bottom:-200px; width:384px; height:832px; transform:rotate(9deg); opacity:0.92;">
+    <div class="scr"><img src="../screenshots/app-financas.png" style="object-position:center;" alt=""></div><div class="glass"></div>
+  </div>
+</div>
+
+</body>
+</html>

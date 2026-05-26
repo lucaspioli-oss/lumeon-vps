@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import { Coins, Check, Lock, Shield } from "lucide-react";
@@ -31,6 +32,8 @@ export function CharacterTemplateCard({
   userLevel,
   onPress,
 }: CharacterTemplateCardProps) {
+  const t = useTranslations("room");
+  const tData = useTranslations("data");
   const rarity = character.rarity as RoomRarity;
   const config = ROOM_RARITY_CONFIG[rarity];
   const canAfford = userCoins >= character.priceCoins;
@@ -63,7 +66,7 @@ export function CharacterTemplateCard({
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
             <div className="flex flex-col items-center gap-1">
               <Lock className="w-5 h-5 text-zinc-400" />
-              <span className="text-[10px] font-bold text-zinc-400">Nv. {character.requiredLevel}</span>
+              <span className="text-[10px] font-bold text-zinc-400">{t("levelShort", { level: character.requiredLevel })}</span>
             </div>
           </div>
         )}
@@ -78,11 +81,11 @@ export function CharacterTemplateCard({
               config.colors.badge
             )}
           >
-            {config.label}
+            {tData(`roomRarity.${rarity}`)}
           </span>
           {isActive && (
             <span className="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/30">
-              <Check className="w-2.5 h-2.5 inline" /> Ativo
+              <Check className="w-2.5 h-2.5 inline" /> {t("active")}
             </span>
           )}
         </div>
@@ -98,12 +101,12 @@ export function CharacterTemplateCard({
             meetsLevel || owned ? "text-zinc-500" : "text-red-400"
           )}>
             <Shield className="w-3 h-3" />
-            Nv.{character.requiredLevel}
+            {t("levelShort", { level: character.requiredLevel })}
           </span>
 
           {!owned && (
             character.priceCoins === 0 ? (
-              <span className="text-green-400 font-semibold">Grátis</span>
+              <span className="text-green-400 font-semibold">{t("free")}</span>
             ) : (
               <span className={cn(
                 "flex items-center gap-0.5 font-semibold",
@@ -115,7 +118,7 @@ export function CharacterTemplateCard({
           )}
 
           {owned && !isActive && (
-            <span className="text-zinc-500 font-medium">Na coleção</span>
+            <span className="text-zinc-500 font-medium">{t("inCollection")}</span>
           )}
         </div>
       </div>

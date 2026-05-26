@@ -2,16 +2,26 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { fbq, PLAN_PRICES } from "@/components/analytics/facebook-pixel";
 import { getUtmCookie } from "@/lib/utm";
 import {
-  Eye, EyeOff, ArrowRight, Check, Target, Utensils, Dumbbell,
-  DollarSign, Calendar, Timer, Pill, MessageCircle, Sparkles,
-  ChevronDown, Pencil, Phone, Send, PartyPopper, User, Castle,
+  Eye, EyeOff, ArrowRight, ArrowLeft, Check, MessageCircle, Sparkles,
+  Pencil, Send, Lock, Palette,
 } from "lucide-react";
+import {
+  ALL_MODULE_IDS,
+  MODULES,
+  PROFILES,
+  PROFILE_ORDER,
+  getModulesForProfile,
+  type ModuleId,
+  type ProfileId,
+} from "@/lib/modules";
+import { useTheme, type Palette as PaletteId } from "@/contexts/theme-context";
 
 /* ------------------------------------------------------------------ */
 /*  COUNTRY CODES                                                      */
@@ -35,7 +45,7 @@ const COUNTRY_CODES = [
 /* ------------------------------------------------------------------ */
 /*  TYPES                                                              */
 /* ------------------------------------------------------------------ */
-type Step = "account" | "features" | "whatsapp" | "character" | "room" | "done";
+type Step = "account" | "profile" | "modules" | "whatsapp" | "tema" | "done";
 
 type UserInfo = {
   userId: string;
@@ -44,27 +54,22 @@ type UserInfo = {
   onboardingCompleted: boolean;
 };
 
-type StarterCharacter = {
-  id: string;
-  name: string;
-  previewUrl: string;
+type PaletteOption = {
+  id: PaletteId;
+  labelKey: "violet" | "blue" | "green" | "rose" | "amber";
+  swatchClass: string;
+  swatchHex: string;
 };
 
-type CommonRoom = {
-  id: string;
-  name: string;
-  previewUrl: string;
-};
+const PALETTE_OPTIONS: PaletteOption[] = [
+  { id: "violet", labelKey: "violet", swatchClass: "bg-violet-500",  swatchHex: "#8B5CF6" },
+  { id: "blue",   labelKey: "blue",   swatchClass: "bg-blue-500",    swatchHex: "#3B82F6" },
+  { id: "green",  labelKey: "green",  swatchClass: "bg-emerald-500", swatchHex: "#10B981" },
+  { id: "rose",   labelKey: "rose",   swatchClass: "bg-rose-500",    swatchHex: "#F43F5E" },
+  { id: "amber",  labelKey: "amber",  swatchClass: "bg-amber-500",   swatchHex: "#F59E0B" },
+];
 
-const FEATURES = [
-  { id: "habitos", label: "Hábitos & Rotina", icon: Target, color: "text-green-400", bg: "bg-green-500/10", border: "border-green-500/30", desc: "Rastreie hábitos diários com streaks e gamificação" },
-  { id: "nutricao", label: "Nutrição", icon: Utensils, color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/30", desc: "Registre refeições com IA e acompanhe macros" },
-  { id: "treino", label: "Treino", icon: Dumbbell, color: "text-cyan-400", bg: "bg-cyan-500/10", border: "border-cyan-500/30", desc: "Fichas de treino personalizadas com IA" },
-  { id: "financas", label: "Finanças", icon: DollarSign, color: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/30", desc: "Controle gastos e conecte contas bancárias" },
-  { id: "agenda", label: "Agenda", icon: Calendar, color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/30", desc: "Eventos, Google Calendar e lembretes" },
-  { id: "produtividade", label: "Produtividade", icon: Timer, color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/30", desc: "Pomodoro, cronômetro e foco" },
-  { id: "remedios", label: "Remédios", icon: Pill, color: "text-rose-400", bg: "bg-rose-500/10", border: "border-rose-500/30", desc: "Controle de medicamentos e lembretes" },
-] as const;
+/* FEATURES legado removido — agora usamos PROFILES + MODULES de @/lib/modules */
 
 /* ------------------------------------------------------------------ */
 /*  PROGRESS BAR                                                       */
@@ -91,6 +96,9 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
 export default function BemVindoPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const t = useTranslations("onboarding");
+  const tCommon = useTranslations("common");
+  const tMod = useTranslations("modules");
   const sessionId = searchParams.get("session_id");
 
   // Global state
@@ -110,8 +118,9 @@ export default function BemVindoPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [accountSaving, setAccountSaving] = useState(false);
 
-  // Step 2: Features
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
+  // Step 2: Profile + Modules
+  const [selectedProfile, setSelectedProfile] = useState<ProfileId | null>(null);
+  const [selectedFeatures, setSelectedFeatures] = useState<ModuleId[]>([]);
 
   // Step 3: WhatsApp
   const [wppPhone, setWppPhone] = useState("");
@@ -130,21 +139,12 @@ export default function BemVindoPage() {
   const [notifDailySummary, setNotifDailySummary] = useState(true);
   const [notifSaving, setNotifSaving] = useState(false);
 
-  // Step 4: Character
-  const [starterCharacters, setStarterCharacters] = useState<StarterCharacter[]>([]);
-  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
-  const [selectedCharacterName, setSelectedCharacterName] = useState<string | null>(null);
-  const [characterLoading, setCharacterLoading] = useState(false);
-  const [characterClaiming, setCharacterClaiming] = useState(false);
-  const [characterError, setCharacterError] = useState("");
-
-  // Step 5: Room
-  const [commonRooms, setCommonRooms] = useState<CommonRoom[]>([]);
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [selectedRoomName, setSelectedRoomName] = useState<string | null>(null);
-  const [roomLoading, setRoomLoading] = useState(false);
-  const [roomClaiming, setRoomClaiming] = useState(false);
-  const [roomError, setRoomError] = useState("");
+  // Step 4: Tema (paleta + modo)
+  const { palette, setPalette } = useTheme();
+  const handleSelectPalette = useCallback(
+    (p: PaletteId) => setPalette(p),
+    [setPalette],
+  );
 
   // Initialize
   useEffect(() => {
@@ -166,7 +166,7 @@ export default function BemVindoPage() {
               setUserInfo({ userId: "", email: profile.email, name: profile.name || "", onboardingCompleted: false });
               setName(profile.name || "");
               setEmail(profile.email);
-              setStep("features");
+              setStep("profile");
               setLoading(false);
             });
           }
@@ -232,59 +232,24 @@ export default function BemVindoPage() {
           }
         }
       })
-      .catch(() => setError("Erro ao carregar dados"))
+      .catch(() => setError(t("account.errorLoadData")))
       .finally(() => setLoading(false));
-  }, [sessionId, router]);
-
-  // Fetch shop data when entering character step
-  const fetchShopData = useCallback(async () => {
-    setCharacterLoading(true);
-    setRoomLoading(true);
-    try {
-      const res = await fetch("/api/onboarding/starters");
-      if (!res.ok) throw new Error("Failed to fetch starters");
-      const data = await res.json();
-
-      const starters: StarterCharacter[] = (data.characters || []).map(
-        (c: { id: string; name: string; previewUrl: string }) => ({
-          id: c.id,
-          name: c.name,
-          previewUrl: c.previewUrl,
-        })
-      );
-      setStarterCharacters(starters);
-
-      const commons: CommonRoom[] = (data.rooms || []).map(
-        (t: { id: string; name: string; previewUrl: string }) => ({
-          id: t.id,
-          name: t.name,
-          previewUrl: t.previewUrl,
-        })
-      );
-      setCommonRooms(commons);
-    } catch {
-      setCharacterError("Erro ao carregar personagens");
-      setRoomError("Erro ao carregar quartos");
-    } finally {
-      setCharacterLoading(false);
-      setRoomLoading(false);
-    }
-  }, []);
+  }, [sessionId, router, t]);
 
   // Step 1: Save account
   const handleAccountSave = useCallback(async () => {
     setError("");
 
     if (!name.trim()) {
-      setError("Informe seu nome");
+      setError(t("account.errorName"));
       return;
     }
     if (password.length < 8) {
-      setError("Senha deve ter pelo menos 8 caracteres");
+      setError(t("account.errorPasswordLength"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("As senhas não conferem");
+      setError(t("account.errorPasswordMatch"));
       return;
     }
 
@@ -303,7 +268,7 @@ export default function BemVindoPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Erro ao salvar conta");
+        setError(data.error || t("account.errorSaveAccount"));
         return;
       }
 
@@ -316,29 +281,44 @@ export default function BemVindoPage() {
       });
 
       if (signInResult?.error) {
-        setError("Conta criada! Faça login manualmente.");
+        setError(t("account.errorAccountCreated"));
         router.replace("/login");
         return;
       }
 
       setIsLoggedIn(true);
       setEmail(finalEmail);
-      setStep("features");
+      setStep("profile");
     } catch {
-      setError("Erro ao salvar. Tente novamente.");
+      setError(t("account.errorSaveRetry"));
     } finally {
       setAccountSaving(false);
     }
-  }, [sessionId, name, password, confirmPassword, editingEmail, newEmail, email, router]);
+  }, [sessionId, name, password, confirmPassword, editingEmail, newEmail, email, router, t]);
 
-  // Step 2: Save features
-  const handleFeaturesSave = useCallback(async () => {
+  // Step 2a: Profile selection
+  const handleProfileSelect = useCallback((profileId: ProfileId) => {
+    setSelectedProfile(profileId);
+    setSelectedFeatures(getModulesForProfile(profileId));
+    setStep("modules");
+  }, []);
+
+  // Step 2b: Modules confirmation/customization
+  const handleModulesBack = useCallback(() => {
+    setStep("profile");
+  }, []);
+
+  const handleModulesContinue = useCallback(() => {
     setStep("whatsapp");
   }, []);
 
-  const handleFeaturesSkip = useCallback(() => {
-    setSelectedFeatures(FEATURES.map((f) => f.id));
-    setStep("whatsapp");
+  const toggleModule = useCallback((moduleId: ModuleId) => {
+    if (MODULES[moduleId].alwaysOn) return; // habitos e quarto não podem ser desativados
+    setSelectedFeatures((prev) =>
+      prev.includes(moduleId)
+        ? prev.filter((id) => id !== moduleId)
+        : [...prev, moduleId],
+    );
   }, []);
 
   // Step 3: WhatsApp
@@ -355,16 +335,16 @@ export default function BemVindoPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setWppError(data.error || "Erro ao enviar código");
+        setWppError(data.error || t("whatsapp.errorSendCode"));
         return;
       }
       setWppStep("verify");
     } catch {
-      setWppError("Erro ao enviar código");
+      setWppError(t("whatsapp.errorSendCode"));
     } finally {
       setWppSending(false);
     }
-  }, [wppPhone, wppCountryCode]);
+  }, [wppPhone, wppCountryCode, t]);
 
   const handleVerifyCode = useCallback(async () => {
     setWppSending(true);
@@ -377,21 +357,24 @@ export default function BemVindoPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setWppError(data.error || "Erro ao verificar");
+        setWppError(data.error || t("whatsapp.errorVerify"));
         return;
       }
       setWppStep("done");
     } catch {
-      setWppError("Erro ao verificar código");
+      setWppError(t("whatsapp.errorVerifyCode"));
     } finally {
       setWppSending(false);
     }
-  }, [wppCode]);
+  }, [wppCode, t]);
 
   const handleWhatsAppNext = useCallback(() => {
-    fetchShopData();
-    setStep("character");
-  }, [fetchShopData]);
+    setStep("tema");
+  }, []);
+
+  const handleTemaNext = useCallback(() => {
+    setStep("done");
+  }, []);
 
   const handleSaveNotifications = useCallback(async () => {
     setNotifSaving(true);
@@ -415,111 +398,70 @@ export default function BemVindoPage() {
     }
   }, [notifCheckIn, notifCheckOut, notifHabitReminder, notifStreakRisk, notifDailySummary, handleWhatsAppNext]);
 
-  // Step 4: Character claim
-  const handleClaimCharacter = useCallback(async () => {
-    if (!selectedCharacterId) return;
-    setCharacterClaiming(true);
-    setCharacterError("");
-    try {
-      const res = await fetch("/api/shop/claim-free-character", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characterId: selectedCharacterId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setCharacterError(data.error || "Erro ao escolher personagem");
-        return;
-      }
-      setSelectedCharacterName(data.character?.name || null);
-      setStep("room");
-    } catch {
-      setCharacterError("Erro ao escolher personagem");
-    } finally {
-      setCharacterClaiming(false);
-    }
-  }, [selectedCharacterId]);
-
-  const handleCharacterSkip = useCallback(() => {
-    setSelectedCharacterId(null);
-    setSelectedCharacterName(null);
-    setStep("room");
-  }, []);
-
-  // Step 5: Room claim
-  const handleClaimRoom = useCallback(async () => {
-    if (!selectedRoomId) return;
-    setRoomClaiming(true);
-    setRoomError("");
-    try {
-      const res = await fetch("/api/shop/claim-free", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId: selectedRoomId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setRoomError(data.error || "Erro ao escolher quarto");
-        return;
-      }
-      setSelectedRoomName(data.template?.name || null);
-      setStep("done");
-    } catch {
-      setRoomError("Erro ao escolher quarto");
-    } finally {
-      setRoomClaiming(false);
-    }
-  }, [selectedRoomId]);
-
-  const handleRoomSkip = useCallback(() => {
-    setSelectedRoomId(null);
-    setSelectedRoomName(null);
-    setStep("done");
-  }, []);
-
   // Finish onboarding
   const [finishLoading, setFinishLoading] = useState(false);
   const handleFinish = useCallback(async () => {
     setFinishLoading(true);
     try {
-      const res = await fetch("/api/onboarding/preferences", {
+      const prefsRes = await fetch("/api/onboarding/preferences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ selectedFeatures }),
+        body: JSON.stringify({
+          profile: selectedProfile,
+          modules: selectedFeatures,
+        }),
       });
-      if (!res.ok) throw new Error("Falha ao salvar preferências");
-      // Força o JWT cookie a ser atualizado com onboardingCompleted=true
-      // O JWT callback Node.js re-lê o DB e seta o novo cookie na resposta
-      // Sem isso, o middleware (Edge) ainda vê o valor cacheado = false → loop
-      await fetch("/api/auth/session");
-    } catch {
-      // Se falhar, tenta continuar mesmo assim
+      if (!prefsRes.ok) {
+        // 401 = sessão perdida. Manda pro login pra recuperar (NÃO pra LP).
+        if (prefsRes.status === 401) {
+          window.location.href = "/login?reason=session_lost&next=/dash";
+          return;
+        }
+        throw new Error(t("errors.savePreferences"));
+      }
+
+      // Força o JWT cookie a ser atualizado com onboardingCompleted=true.
+      // O JWT callback Node.js re-lê o DB e seta o novo cookie na resposta.
+      // Sem isso, o middleware (Edge) ainda vê o valor cacheado = false → loop.
+      const sessionRes = await fetch("/api/auth/session");
+      if (sessionRes.ok) {
+        const sessionData = await sessionRes.json().catch(() => null);
+        // Se não há user na sessão (cookie inválido / expirado), manda pro login.
+        if (!sessionData?.user) {
+          window.location.href = "/login?reason=session_lost&next=/dash";
+          return;
+        }
+      }
+    } catch (err) {
+      // Falha não-401 (rede, server error) — log e tenta seguir mesmo assim.
+      // Caso /dash detecte sessão inválida, o redirect lá vai pra /login (não LP).
+      console.error("[onboarding/handleFinish] erro:", err);
     }
     window.location.href = "/dash";
-  }, [selectedFeatures]);
+  }, [selectedProfile, selectedFeatures, t]);
 
   // Step index for progress bar
-  // With session_id (not logged in): account(0) → features(1) → whatsapp(2) → character(3) → room(4) → done(5) = 6 steps
-  // Without session_id (logged in):  features(0) → whatsapp(1) → character(2) → room(3) → done(4) = 5 steps
+  // With session_id (not logged in): account(0) → profile(1) → modules(2) → whatsapp(3) → tema(4) → done(5) = 6 steps
+  // Without session_id (logged in):  profile(0) → modules(1) → whatsapp(2) → tema(3) → done(4) = 5 steps
   const hasAccountStep = !!(sessionId && !isLoggedIn);
 
   const stepIndex = (() => {
     if (hasAccountStep) {
       switch (step) {
         case "account": return 0;
-        case "features": return 1;
-        case "whatsapp": return 2;
-        case "character": return 3;
-        case "room": return 4;
+        case "profile": return 1;
+        case "modules": return 2;
+        case "whatsapp": return 3;
+        case "tema": return 4;
         case "done": return 5;
       }
     } else {
       switch (step) {
         case "account": return 0;
-        case "features": return 0;
-        case "whatsapp": return 1;
-        case "character": return 2;
-        case "room": return 3;
+        case "profile": return 0;
+        case "modules": return 1;
+        case "whatsapp": return 2;
+        case "tema": return 3;
         case "done": return 4;
       }
     }
@@ -551,14 +493,14 @@ export default function BemVindoPage() {
         {step === "account" && (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
             <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2">Bem-vindo ao Lumeon!</h1>
-              <p className="text-sm text-[#8A8F98]">Configure sua conta para começar.</p>
+              <h1 className="text-2xl font-bold mb-2">{t("account.title")}</h1>
+              <p className="text-sm text-[#8A8F98]">{t("account.subtitle")}</p>
             </div>
 
             <div className="space-y-4">
               {/* Email */}
               <div>
-                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Seu email</label>
+                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("account.emailLabel")}</label>
                 {!editingEmail ? (
                   <div className="flex items-center gap-2">
                     <div className="flex-1 px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm text-[#8A8F98]">
@@ -577,7 +519,7 @@ export default function BemVindoPage() {
                       type="email"
                       value={newEmail}
                       onChange={(e) => setNewEmail(e.target.value)}
-                      placeholder="novo@email.com"
+                      placeholder={t("account.emailPlaceholder")}
                       className="w-full px-4 py-3 rounded-xl bg-surface-card border border-primary-500/40 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                       autoFocus
                     />
@@ -586,7 +528,7 @@ export default function BemVindoPage() {
                         onClick={() => setEditingEmail(false)}
                         className="text-xs text-[#8A8F98] hover:text-white"
                       >
-                        Cancelar
+                        {tCommon("cancel")}
                       </button>
                     </div>
                   </div>
@@ -595,25 +537,25 @@ export default function BemVindoPage() {
 
               {/* Name */}
               <div>
-                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Seu nome</label>
+                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("account.nameLabel")}</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Como quer ser chamado?"
+                  placeholder={t("account.namePlaceholder")}
                   className="w-full px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
               {/* Password */}
               <div>
-                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Crie sua senha</label>
+                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("account.passwordLabel")}</label>
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder={t("account.passwordPlaceholder")}
                     className="w-full px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 pr-12"
                   />
                   <button
@@ -628,12 +570,12 @@ export default function BemVindoPage() {
 
               {/* Confirm Password */}
               <div>
-                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Confirme a senha</label>
+                <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("account.confirmPasswordLabel")}</label>
                 <input
                   type={showPassword ? "text" : "password"}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Repita a senha"
+                  placeholder={t("account.confirmPasswordPlaceholder")}
                   className="w-full px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
@@ -654,7 +596,7 @@ export default function BemVindoPage() {
                 {accountSaving ? (
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <>Continuar <ArrowRight size={16} /></>
+                  <>{tCommon("continue")} <ArrowRight size={16} /></>
                 )}
               </button>
             </div>
@@ -662,72 +604,177 @@ export default function BemVindoPage() {
         )}
 
         {/* ============================================ */}
-        {/*  STEP 2: FEATURES                            */}
+        {/*  STEP 2a: PROFILE — pergunta de intenção     */}
         {/* ============================================ */}
-        {step === "features" && (
+        {step === "profile" && (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2">O que você quer organizar?</h1>
-              <p className="text-sm text-[#8A8F98]">Selecione tudo que te interessa. Isso personaliza seu tutorial.</p>
+            <div className="text-center mb-7">
+              <h1 className="text-2xl font-bold mb-2">
+                {name ? t("profile.titleWithName", { name: name.split(" ")[0] }) : t("profile.title")}
+              </h1>
+              <p className="text-sm text-[#8A8F98] max-w-sm mx-auto">
+                {t("profile.subtitle")}
+              </p>
             </div>
 
-            <div className="space-y-2.5 mb-8">
-              {FEATURES.map((feature) => {
-                const selected = selectedFeatures.includes(feature.id);
-                const Icon = feature.icon;
+            <div className="space-y-2.5 mb-6">
+              {PROFILE_ORDER.map((profileId) => {
+                const profile = PROFILES[profileId];
+                const isSelected = selectedProfile === profileId;
+                const moduleCount = profile.modules.length;
                 return (
                   <button
-                    key={feature.id}
-                    onClick={() =>
-                      setSelectedFeatures((prev) =>
-                        selected ? prev.filter((f) => f !== feature.id) : [...prev, feature.id],
-                      )
-                    }
+                    key={profile.id}
+                    onClick={() => handleProfileSelect(profile.id)}
                     className={cn(
-                      "w-full flex items-center gap-3 p-3.5 rounded-xl border transition-all duration-200 text-left",
-                      selected
-                        ? `${feature.bg} ${feature.border} ring-1 ring-inset`
-                        : "bg-surface-card border-slate-700/60 hover:border-slate-600",
+                      "group w-full flex items-center gap-4 p-4 rounded-xl border text-left",
+                      "transition-all duration-200 active:scale-[0.99]",
+                      isSelected
+                        ? "bg-primary-500/10 border-primary-500/50 ring-1 ring-primary-500/30 shadow-lg shadow-primary-500/10"
+                        : "bg-surface-card border-slate-700/60 hover:border-primary-500/30 hover:bg-surface-elevated",
                     )}
-                    style={selected ? { ringColor: feature.border.replace("border-", "").replace("/30", "/50") } : undefined}
                   >
-                    <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center shrink-0", feature.bg)}>
-                      <Icon size={20} className={feature.color} />
+                    <div
+                      className={cn(
+                        "w-12 h-12 rounded-xl flex items-center justify-center shrink-0 text-2xl transition-transform",
+                        "bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/60",
+                        "group-hover:scale-105",
+                      )}
+                    >
+                      {profile.emoji}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{feature.label}</p>
-                      <p className="text-xs text-[#8A8F98] truncate">{feature.desc}</p>
+                      <p className="text-sm font-semibold mb-0.5">{tMod(`profiles.${profile.id}.label`)}</p>
+                      <p className="text-xs text-[#8A8F98] mb-1.5 truncate">
+                        {tMod(`profiles.${profile.id}.tagline`)}
+                      </p>
+                      {profile.id !== "personalizado" && (
+                        <p className="text-[10px] text-[#5C636E] uppercase tracking-wider">
+                          {t("profile.modulesActive", { count: moduleCount })}
+                        </p>
+                      )}
+                      {profile.id === "personalizado" && (
+                        <p className="text-[10px] text-[#5C636E] uppercase tracking-wider">
+                          {t("profile.youChoose")}
+                        </p>
+                      )}
+                    </div>
+                    <ArrowRight
+                      size={16}
+                      className="text-[#5C636E] group-hover:text-primary-400 group-hover:translate-x-0.5 transition-all shrink-0"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-center text-[11px] text-[#5C636E]">
+              <Sparkles size={11} className="inline mr-1" />
+              {t("profile.coreNote")}
+            </p>
+          </div>
+        )}
+
+        {/* ============================================ */}
+        {/*  STEP 2b: MODULES — confirmação/customização */}
+        {/* ============================================ */}
+        {step === "modules" && (
+          <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+            <div className="text-center mb-6">
+              {selectedProfile && selectedProfile !== "personalizado" && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-500/10 border border-primary-500/30 mb-3">
+                  <span className="text-sm">{PROFILES[selectedProfile].emoji}</span>
+                  <span className="text-xs font-medium text-primary-300">
+                    {tMod(`profiles.${selectedProfile}.label`)}
+                  </span>
+                </div>
+              )}
+              <h1 className="text-2xl font-bold mb-2">{t("modules.title")}</h1>
+              <p className="text-sm text-[#8A8F98] max-w-sm mx-auto">
+                {t("modules.subtitle")}
+              </p>
+            </div>
+
+            <div className="space-y-2 mb-5">
+              {ALL_MODULE_IDS.map((moduleId) => {
+                const mod = MODULES[moduleId];
+                const isEnabled = selectedFeatures.includes(moduleId);
+                const Icon = mod.icon;
+                const locked = mod.alwaysOn;
+                return (
+                  <button
+                    key={mod.id}
+                    onClick={() => toggleModule(mod.id)}
+                    disabled={locked}
+                    className={cn(
+                      "w-full flex items-center gap-3 p-3.5 rounded-xl border transition-all duration-200 text-left",
+                      isEnabled
+                        ? `${mod.accent.bg} ${mod.accent.border} ring-1 ring-inset`
+                        : "bg-surface-card border-slate-700/60 hover:border-slate-600",
+                      locked && "cursor-default",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "w-10 h-10 rounded-lg flex items-center justify-center shrink-0",
+                        mod.accent.bg,
+                      )}
+                    >
+                      <Icon size={20} className={mod.accent.text} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-medium">{tMod(`list.${mod.id}.label`)}</p>
+                        {locked && (
+                          <Lock size={11} className="text-[#5C636E] shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-xs text-[#8A8F98] truncate">
+                        {locked ? t("modules.alwaysOn") : tMod(`list.${mod.id}.description`)}
+                      </p>
                     </div>
                     <div
                       className={cn(
-                        "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all",
-                        selected ? "bg-primary-500 border-primary-500" : "border-slate-600",
+                        "relative w-10 h-6 rounded-full transition-colors shrink-0",
+                        isEnabled ? "bg-primary-500" : "bg-slate-700",
+                        locked && "opacity-60",
                       )}
                     >
-                      {selected && <Check size={12} className="text-white" />}
+                      <div
+                        className={cn(
+                          "absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all duration-200",
+                          isEnabled ? "left-[18px]" : "left-0.5",
+                        )}
+                      />
                     </div>
                   </button>
                 );
               })}
             </div>
 
+            <div className="mb-5 p-3 rounded-xl bg-primary-500/5 border border-primary-500/20">
+              <p className="text-xs text-primary-200/90 leading-relaxed">
+                <Sparkles size={12} className="inline mr-1.5 -mt-0.5" />
+                <strong className="font-semibold">{t("modules.changedMind")}</strong> {t("modules.changedMindHint")} <span className="text-primary-300 font-medium">{t("modules.settingsPath")}</span>.
+              </p>
+            </div>
+
             <div className="flex gap-3">
               <button
-                onClick={handleFeaturesSkip}
-                className="flex-1 py-3 rounded-xl text-sm font-medium text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-slate-600 transition-colors"
+                onClick={handleModulesBack}
+                className="px-4 py-3 rounded-xl text-sm font-medium text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-slate-600 transition-colors flex items-center gap-1.5"
               >
-                Pular
+                <ArrowLeft size={14} /> {tCommon("back")}
               </button>
               <button
-                onClick={handleFeaturesSave}
-                disabled={selectedFeatures.length === 0}
+                onClick={handleModulesContinue}
                 className={cn(
                   "flex-1 py-3 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2",
                   "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25",
-                  "active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed",
+                  "active:scale-[0.98]",
                 )}
               >
-                Continuar <ArrowRight size={16} />
+                {tCommon("continue")} <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -742,16 +789,16 @@ export default function BemVindoPage() {
               <div className="w-14 h-14 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center mx-auto mb-4">
                 <MessageCircle size={24} className="text-green-400" />
               </div>
-              <h1 className="text-2xl font-bold mb-2">Lembretes no WhatsApp</h1>
+              <h1 className="text-2xl font-bold mb-2">{t("whatsapp.title")}</h1>
               <p className="text-sm text-[#8A8F98]">
-                Receba check-in diário, resumo do dia, lembretes de hábitos e eventos direto no WhatsApp.
+                {t("whatsapp.subtitle")}
               </p>
             </div>
 
             {wppStep === "input" && (
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Seu número de WhatsApp</label>
+                  <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("whatsapp.phoneLabel")}</label>
                   <div className="relative flex gap-2">
                     {/* Country code selector */}
                     <div className="relative shrink-0">
@@ -788,7 +835,7 @@ export default function BemVindoPage() {
                       inputMode="numeric"
                       value={wppPhone}
                       onChange={(e) => setWppPhone(e.target.value.replace(/\D/g, ""))}
-                      placeholder="11999999999"
+                      placeholder={t("whatsapp.phonePlaceholder")}
                       className="flex-1 px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                       maxLength={11}
                     />
@@ -811,7 +858,7 @@ export default function BemVindoPage() {
                   ) : (
                     <>
                       <Send size={16} />
-                      Enviar código de verificação
+                      {t("whatsapp.sendCode")}
                     </>
                   )}
                 </button>
@@ -820,7 +867,7 @@ export default function BemVindoPage() {
                   onClick={handleWhatsAppNext}
                   className="w-full py-3 rounded-xl text-sm text-[#8A8F98] hover:text-white transition-colors"
                 >
-                  Configurar depois
+                  {t("whatsapp.configureLater")}
                 </button>
               </div>
             )}
@@ -829,17 +876,17 @@ export default function BemVindoPage() {
               <div className="space-y-4">
                 <div className="p-3 rounded-xl bg-green-500/5 border border-green-500/20 text-center">
                   <p className="text-sm text-green-400">
-                    Código enviado para {wppCountryCode}{wppPhone}
+                    {t("whatsapp.codeSent", { phone: `${wppCountryCode}${wppPhone}` })}
                   </p>
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">Digite o código de 6 dígitos</label>
+                  <label className="text-xs font-medium text-[#8A8F98] mb-1.5 block">{t("whatsapp.codeLabel")}</label>
                   <input
                     type="text"
                     value={wppCode}
                     onChange={(e) => setWppCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="000000"
+                    placeholder={t("whatsapp.codePlaceholder")}
                     className="w-full px-4 py-3 rounded-xl bg-surface-card border border-slate-700/60 text-sm text-center text-lg tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-primary-500"
                     maxLength={6}
                     autoFocus
@@ -860,7 +907,7 @@ export default function BemVindoPage() {
                   {wppSending ? (
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <>Verificar</>
+                    <>{t("whatsapp.verify")}</>
                   )}
                 </button>
 
@@ -868,7 +915,7 @@ export default function BemVindoPage() {
                   onClick={() => { setWppStep("input"); setWppCode(""); setWppError(""); }}
                   className="w-full text-center text-xs text-[#8A8F98] hover:text-white transition-colors"
                 >
-                  Reenviar código / Trocar número
+                  {t("whatsapp.resendOrChange")}
                 </button>
               </div>
             )}
@@ -877,8 +924,8 @@ export default function BemVindoPage() {
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/30 text-center">
                   <Check size={24} className="text-green-400 mx-auto mb-2" />
-                  <p className="text-sm font-medium text-green-400">WhatsApp verificado!</p>
-                  <p className="text-xs text-[#8A8F98] mt-1">Agora escolha quais lembretes quer receber.</p>
+                  <p className="text-sm font-medium text-green-400">{t("whatsapp.verified")}</p>
+                  <p className="text-xs text-[#8A8F98] mt-1">{t("whatsapp.chooseReminders")}</p>
                 </div>
 
                 <button
@@ -889,22 +936,22 @@ export default function BemVindoPage() {
                     "active:scale-[0.98]",
                   )}
                 >
-                  Configurar notificações <ArrowRight size={16} />
+                  {t("whatsapp.configureNotifications")} <ArrowRight size={16} />
                 </button>
               </div>
             )}
 
             {wppStep === "notifications" && (
               <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                <p className="text-sm text-[#8A8F98] text-center">Ative ou desative cada tipo de lembrete. Você pode mudar isso depois nas configurações.</p>
+                <p className="text-sm text-[#8A8F98] text-center">{t("whatsapp.notificationsIntro")}</p>
 
                 <div className="space-y-2">
                   {[
-                    { label: "Check-in diário", desc: "Lembrete para iniciar seu dia no app", value: notifCheckIn, set: setNotifCheckIn },
-                    { label: "Check-out diário", desc: "Lembrete para encerrar o dia", value: notifCheckOut, set: setNotifCheckOut },
-                    { label: "Lembretes de hábitos", desc: "Notificações para completar seus hábitos", value: notifHabitReminder, set: setNotifHabitReminder },
-                    { label: "Risco de streak", desc: "Aviso quando seu streak está em perigo", value: notifStreakRisk, set: setNotifStreakRisk },
-                    { label: "Resumo diário", desc: "Resumo das suas conquistas do dia", value: notifDailySummary, set: setNotifDailySummary },
+                    { label: t("whatsapp.notif.checkInLabel"), desc: t("whatsapp.notif.checkInDesc"), value: notifCheckIn, set: setNotifCheckIn },
+                    { label: t("whatsapp.notif.checkOutLabel"), desc: t("whatsapp.notif.checkOutDesc"), value: notifCheckOut, set: setNotifCheckOut },
+                    { label: t("whatsapp.notif.habitReminderLabel"), desc: t("whatsapp.notif.habitReminderDesc"), value: notifHabitReminder, set: setNotifHabitReminder },
+                    { label: t("whatsapp.notif.streakRiskLabel"), desc: t("whatsapp.notif.streakRiskDesc"), value: notifStreakRisk, set: setNotifStreakRisk },
+                    { label: t("whatsapp.notif.dailySummaryLabel"), desc: t("whatsapp.notif.dailySummaryDesc"), value: notifDailySummary, set: setNotifDailySummary },
                   ].map(({ label, desc, value, set }) => (
                     <button
                       key={label}
@@ -944,7 +991,7 @@ export default function BemVindoPage() {
                   {notifSaving ? (
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <>Salvar e continuar <ArrowRight size={16} /></>
+                    <>{t("whatsapp.saveAndContinue")} <ArrowRight size={16} /></>
                   )}
                 </button>
               </div>
@@ -953,193 +1000,80 @@ export default function BemVindoPage() {
         )}
 
         {/* ============================================ */}
-        {/*  STEP 4: CHARACTER                           */}
+        {/*  STEP 4: TEMA — paleta + modo claro/escuro   */}
         {/* ============================================ */}
-        {step === "character" && (
+        {step === "tema" && (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <div className="text-center mb-8">
+            <div className="text-center mb-7">
               <div className="w-14 h-14 rounded-full bg-primary-500/10 border border-primary-500/30 flex items-center justify-center mx-auto mb-4">
-                <User size={24} className="text-primary-400" />
+                <Palette size={24} className="text-primary-400" />
               </div>
-              <h1 className="text-2xl font-bold mb-2">Escolha seu personagem</h1>
-              <p className="text-sm text-[#8A8F98]">
-                Seu primeiro personagem é grátis! Ele aparecerá no seu quarto.
+              <h1 className="text-2xl font-bold mb-2">{t("theme.title")}</h1>
+              <p className="text-sm text-[#8A8F98] max-w-sm mx-auto">
+                {t("theme.subtitle")}
               </p>
             </div>
 
-            {characterLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : starterCharacters.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-sm text-[#8A8F98]">Nenhum personagem disponível no momento.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 mb-6">
-                {starterCharacters.map((character) => {
-                  const isSelected = selectedCharacterId === character.id;
+            {/* Paleta */}
+            <div className="mb-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#8A8F98] mb-2.5">
+                {t("theme.paletteLabel")}
+              </p>
+              <div className="grid grid-cols-5 gap-2">
+                {PALETTE_OPTIONS.map((opt) => {
+                  const selected = palette === opt.id;
                   return (
                     <button
-                      key={character.id}
-                      onClick={() => setSelectedCharacterId(character.id)}
+                      key={opt.id}
+                      onClick={() => handleSelectPalette(opt.id)}
+                      aria-label={t(`theme.palette.${opt.labelKey}`)}
                       className={cn(
-                        "relative rounded-xl border overflow-hidden transition-all duration-200 text-left",
-                        isSelected
-                          ? "border-primary-500 ring-2 ring-primary-500/40 bg-surface-card"
-                          : "border-slate-700/60 bg-surface-card hover:border-slate-600",
+                        "group flex flex-col items-center gap-1.5 p-2.5 rounded-xl border transition-all duration-200 active:scale-[0.95]",
+                        selected
+                          ? "border-white/40 ring-2 ring-white/30 bg-surface-card"
+                          : "border-slate-700/60 bg-surface-card hover:border-slate-500",
                       )}
                     >
-                      {/* Video preview */}
-                      <div className="aspect-square bg-surface-base relative overflow-hidden">
-                        <video
-                          autoPlay
-                          muted
-                          loop
-                          playsInline
-                          className="w-full h-full object-cover"
-                          src={character.previewUrl}
-                        />
-                        {/* Selected checkmark */}
-                        {isSelected && (
-                          <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center">
-                            <Check size={14} className="text-white" />
+                      <div
+                        className={cn(
+                          "w-9 h-9 rounded-full relative transition-transform",
+                          opt.swatchClass,
+                          "group-hover:scale-110",
+                        )}
+                        style={{ boxShadow: `0 0 18px ${opt.swatchHex}55` }}
+                      >
+                        {selected && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <Check size={16} className="text-white drop-shadow" />
                           </div>
                         )}
-                        {/* Grátis badge */}
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-green-500/90 text-[10px] font-bold text-white">
-                          Grátis
-                        </div>
                       </div>
-                      {/* Name */}
-                      <div className="p-3">
-                        <p className="text-sm font-medium truncate">{character.name}</p>
-                      </div>
+                      <span className="text-[10px] font-medium text-zinc-300">
+                        {t(`theme.palette.${opt.labelKey}`)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            )}
-
-            {characterError && <p className="text-sm text-red-400 text-center mb-4">{characterError}</p>}
-
-            <div className="flex gap-3">
-              <button
-                onClick={handleCharacterSkip}
-                className="flex-1 py-3 rounded-xl text-sm font-medium text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-slate-600 transition-colors"
-              >
-                Pular
-              </button>
-              <button
-                onClick={handleClaimCharacter}
-                disabled={!selectedCharacterId || characterClaiming}
-                className={cn(
-                  "flex-1 py-3 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2",
-                  "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25",
-                  "active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                {characterClaiming ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>Escolher <ArrowRight size={16} /></>
-                )}
-              </button>
             </div>
-          </div>
-        )}
 
-        {/* ============================================ */}
-        {/*  STEP 5: ROOM                                */}
-        {/* ============================================ */}
-        {step === "room" && (
-          <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <div className="text-center mb-8">
-              <div className="w-14 h-14 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mx-auto mb-4">
-                <Castle size={24} className="text-cyan-400" />
-              </div>
-              <h1 className="text-2xl font-bold mb-2">Escolha seu quarto</h1>
-              <p className="text-sm text-[#8A8F98]">
-                Seu primeiro quarto é grátis! Você pode trocar depois na loja.
+            <div className="mb-5 p-3 rounded-xl bg-primary-500/5 border border-primary-500/20">
+              <p className="text-xs text-primary-200/90 leading-relaxed">
+                <Sparkles size={12} className="inline mr-1.5 -mt-0.5" />
+                {t("theme.liveNote")}
               </p>
             </div>
 
-            {roomLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : commonRooms.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-sm text-[#8A8F98]">Nenhum quarto disponível no momento.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 mb-6">
-                {commonRooms.map((room) => {
-                  const isSelected = selectedRoomId === room.id;
-                  return (
-                    <button
-                      key={room.id}
-                      onClick={() => setSelectedRoomId(room.id)}
-                      className={cn(
-                        "relative rounded-xl border overflow-hidden transition-all duration-200 text-left",
-                        isSelected
-                          ? "border-primary-500 ring-2 ring-primary-500/40 bg-surface-card"
-                          : "border-slate-700/60 bg-surface-card hover:border-slate-600",
-                      )}
-                    >
-                      {/* Image preview */}
-                      <div className="aspect-video bg-surface-base relative overflow-hidden">
-                        <img
-                          src={room.previewUrl}
-                          alt={room.name}
-                          className="w-full h-full object-cover"
-                        />
-                        {/* Selected checkmark */}
-                        {isSelected && (
-                          <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center">
-                            <Check size={14} className="text-white" />
-                          </div>
-                        )}
-                        {/* Grátis badge */}
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-green-500/90 text-[10px] font-bold text-white">
-                          Grátis
-                        </div>
-                      </div>
-                      {/* Name */}
-                      <div className="p-3">
-                        <p className="text-sm font-medium truncate">{room.name}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {roomError && <p className="text-sm text-red-400 text-center mb-4">{roomError}</p>}
-
-            <div className="flex gap-3">
-              <button
-                onClick={handleRoomSkip}
-                className="flex-1 py-3 rounded-xl text-sm font-medium text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-slate-600 transition-colors"
-              >
-                Pular
-              </button>
-              <button
-                onClick={handleClaimRoom}
-                disabled={!selectedRoomId || roomClaiming}
-                className={cn(
-                  "flex-1 py-3 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2",
-                  "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25",
-                  "active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                {roomClaiming ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>Escolher <ArrowRight size={16} /></>
-                )}
-              </button>
-            </div>
+            <button
+              onClick={handleTemaNext}
+              className={cn(
+                "w-full py-3.5 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2",
+                "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25",
+                "active:scale-[0.98]",
+              )}
+            >
+              {tCommon("continue")} <ArrowRight size={16} />
+            </button>
           </div>
         )}
 
@@ -1149,49 +1083,65 @@ export default function BemVindoPage() {
         {step === "done" && (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
             <div className="text-center mb-8">
-              <div className="w-20 h-20 rounded-full bg-primary-500/10 border-2 border-primary-500/30 flex items-center justify-center mx-auto mb-6">
+              <div className="w-20 h-20 rounded-full bg-primary-500/10 border-2 border-primary-500/30 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-primary-500/20">
                 <Sparkles size={32} className="text-primary-400" />
               </div>
-              <h1 className="text-2xl font-bold mb-2">Tudo pronto!</h1>
-              <p className="text-sm text-[#8A8F98]">Seu Lumeon está configurado e pronto para uso.</p>
+              <h1 className="text-2xl font-bold mb-2">
+                {name ? t("done.titleWithName", { name: name.split(" ")[0] }) : t("done.title")}
+              </h1>
+              <p className="text-sm text-[#8A8F98] max-w-sm mx-auto">
+                {selectedProfile && selectedProfile !== "personalizado"
+                  ? t("done.subtitleProfile", { profile: tMod(`profiles.${selectedProfile}.label`) })
+                  : t("done.subtitle")}
+              </p>
             </div>
 
             {/* Summary */}
             <div className="space-y-2 mb-8">
               <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
                 <Check size={16} className="text-green-400 shrink-0" />
-                <span className="text-sm">Conta criada</span>
+                <span className="text-sm">{t("done.accountCreated")}</span>
               </div>
 
               {selectedFeatures.length > 0 && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
-                  <Check size={16} className="text-green-400 shrink-0" />
-                  <span className="text-sm">
-                    {selectedFeatures.length} {selectedFeatures.length === 1 ? "módulo selecionado" : "módulos selecionados"}
-                  </span>
+                <div className="flex items-start gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
+                  <Check size={16} className="text-green-400 shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm">
+                      {t("done.modulesActive", { count: selectedFeatures.length })}
+                    </p>
+                    <p className="text-[11px] text-[#8A8F98] mt-1 truncate">
+                      {selectedFeatures
+                        .map((id) => `${MODULES[id].emoji} ${tMod(`list.${id}.label`)}`)
+                        .join(" · ")}
+                    </p>
+                  </div>
                 </div>
               )}
 
               {wppStep === "done" && (
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
                   <Check size={16} className="text-green-400 shrink-0" />
-                  <span className="text-sm">WhatsApp configurado</span>
+                  <span className="text-sm">{t("done.whatsappConfigured")}</span>
                 </div>
               )}
 
-              {selectedCharacterName && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
-                  <Check size={16} className="text-green-400 shrink-0" />
-                  <span className="text-sm">Personagem: {selectedCharacterName}</span>
-                </div>
-              )}
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
+                <Check size={16} className="text-green-400 shrink-0" />
+                <span className="text-sm">
+                  {t("done.paletteSummary", {
+                    palette: (() => {
+                      const opt = PALETTE_OPTIONS.find((p) => p.id === palette);
+                      return opt ? t(`theme.palette.${opt.labelKey}`).toLowerCase() : palette;
+                    })(),
+                  })}
+                </span>
+              </div>
 
-              {selectedRoomName && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
-                  <Check size={16} className="text-green-400 shrink-0" />
-                  <span className="text-sm">Quarto: {selectedRoomName}</span>
-                </div>
-              )}
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-card border border-slate-700/40">
+                <Check size={16} className="text-green-400 shrink-0" />
+                <span className="text-sm">{t("done.charactersDelivered")}</span>
+              </div>
             </div>
 
             <button
@@ -1206,7 +1156,7 @@ export default function BemVindoPage() {
               {finishLoading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <>Começar a usar o Lumeon <ArrowRight size={18} /></>
+                <>{t("done.startUsing")} <ArrowRight size={18} /></>
               )}
             </button>
           </div>

@@ -2,6 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useTranslations } from "next-intl";
 import { GripVertical, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WidgetId } from "./widget-types";
@@ -21,6 +22,7 @@ export function SortableWidgetCard({
   onRemove,
   className,
 }: SortableWidgetCardProps) {
+  const t = useTranslations("dashboard");
   const {
     attributes,
     listeners,
@@ -37,7 +39,7 @@ export function SortableWidgetCard({
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (onRemove && confirm("Deseja remover este card do dashboard?")) {
+    if (onRemove && confirm(t("sortableCard.removeConfirm"))) {
       onRemove(id);
     }
   };
@@ -67,10 +69,10 @@ export function SortableWidgetCard({
             "cursor-grab active:cursor-grabbing",
             "hover:bg-primary-600 transition-colors"
           )}
-          aria-label="Arrastar para reorganizar"
+          aria-label={t("sortableCard.dragAria")}
         >
           <GripVertical className="w-4 h-4" />
-          <span className="text-xs font-medium">Arrastar</span>
+          <span className="text-xs font-medium">{t("sortableCard.drag")}</span>
         </div>
       )}
 
@@ -85,7 +87,7 @@ export function SortableWidgetCard({
             "hover:bg-red-600 transition-colors",
             "pointer-events-auto"
           )}
-          aria-label="Remover card"
+          aria-label={t("sortableCard.removeAria")}
         >
           <X className="w-4 h-4" />
         </button>

@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { getTranslations, getLocale } from "next-intl/server";
+import { getIntlLocale } from "@/lib/date-locale";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getLevelInfo } from "@/lib/levels";
@@ -14,6 +16,8 @@ import { cn } from "@/lib/utils";
 import type { BadgeWithStatus, BadgeRarity, RoomRarity } from "@/types";
 
 export default async function ProfilePage() {
+  const t = await getTranslations("profile");
+  const intlLocale = getIntlLocale(await getLocale());
   const session = await auth();
 
   if (!session?.user?.id) {
@@ -103,7 +107,7 @@ export default async function ProfilePage() {
         <div className="max-w-4xl mx-auto px-6 py-12">
           <div className="space-y-6">
             <ProfileEditor
-              initialName={user.name || "Usuário"}
+              initialName={user.name || t("fallbackUser")}
               initialImage={user.image || null}
               level={levelInfo.level}
               xpProgress={levelInfo.progressPercentage}
@@ -116,17 +120,17 @@ export default async function ProfilePage() {
               {/* Badges rápidos */}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-6">
                 <div className="px-3 py-1.5 rounded-full bg-yellow-500/20 border border-yellow-500/30">
-                  <span className="text-sm font-bold text-yellow-400">Nível {levelInfo.level}</span>
+                  <span className="text-sm font-bold text-yellow-400">{t("page.level", { level: levelInfo.level })}</span>
                 </div>
                 <div className="px-3 py-1.5 rounded-full bg-purple-500/20 border border-purple-500/30">
-                  <span className="text-sm font-bold text-purple-400">{user.stats.totalXp} XP</span>
+                  <span className="text-sm font-bold text-purple-400">{t("page.xp", { xp: user.stats.totalXp })}</span>
                 </div>
                 <div className="px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-500/30">
-                  <span className="text-sm font-bold text-blue-400">{user.stats.totalCoins} moedas</span>
+                  <span className="text-sm font-bold text-blue-400">{t("page.coins", { coins: user.stats.totalCoins })}</span>
                 </div>
                 {user.stats.globalStreak > 0 && (
                   <div className="px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/30">
-                    <span className="text-sm font-bold text-orange-400">🔥 {user.stats.globalStreak} dias</span>
+                    <span className="text-sm font-bold text-orange-400">🔥 {t("page.streakDays", { count: user.stats.globalStreak })}</span>
                   </div>
                 )}
               </div>
@@ -134,7 +138,7 @@ export default async function ProfilePage() {
               {/* XP Progress */}
               <div>
                 <div className="flex items-center justify-between text-sm text-zinc-400 mb-2">
-                  <span>Progresso para Nível {levelInfo.level + 1}</span>
+                  <span>{t("page.progressTo", { level: levelInfo.level + 1 })}</span>
                   <span className="font-mono">{levelInfo.xpProgress}/{levelInfo.xpNeeded} XP</span>
                 </div>
                 <div className="h-3 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
@@ -147,7 +151,7 @@ export default async function ProfilePage() {
 
               {/* Membro desde */}
               <p className="text-xs text-zinc-500 mt-3">
-                Membro desde {new Date(user.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                {t("page.memberSince", { date: new Date(user.createdAt).toLocaleDateString(intlLocale, { month: "long", year: "numeric" }) })}
               </p>
             </div>
           </div>
@@ -203,7 +207,7 @@ export default async function ProfilePage() {
                       </div>
                       {userRoom.character && (
                         <p className="text-sm text-white/70">
-                          Personagem: {userRoom.character.name}
+                          {t("page.roomCharacter", { name: userRoom.character.name })}
                         </p>
                       )}
                     </div>
@@ -228,8 +232,8 @@ export default async function ProfilePage() {
           <div className="flex items-center gap-3">
             <Trophy className="w-5 h-5 text-yellow-400" />
             <div>
-              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">Ranking</p>
-              <p className="text-xs text-zinc-500">Veja sua posição entre todos os usuários</p>
+              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{t("page.rankingTitle")}</p>
+              <p className="text-xs text-zinc-500">{t("page.rankingSubtitle")}</p>
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
@@ -243,8 +247,8 @@ export default async function ProfilePage() {
           <div className="flex items-center gap-3">
             <MessageCircle className="w-5 h-5 text-primary-400" />
             <div>
-              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">Mensagens</p>
-              <p className="text-xs text-zinc-500">Converse com seus amigos</p>
+              <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{t("page.messagesTitle")}</p>
+              <p className="text-xs text-zinc-500">{t("page.messagesSubtitle")}</p>
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-zinc-500" />
@@ -255,55 +259,55 @@ export default async function ProfilePage() {
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Flame className="w-4 h-4 text-orange-400" />
-              <span className="text-xs text-zinc-500">Sequência Atual</span>
+              <span className="text-xs text-zinc-500">{t("page.statCurrentStreak")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.globalStreak}</p>
-            <p className="text-xs text-zinc-600">dias ativos</p>
+            <p className="text-xs text-zinc-600">{t("page.statActiveDays")}</p>
           </div>
 
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-4 h-4 text-green-400" />
-              <span className="text-xs text-zinc-500">Melhor Streak</span>
+              <span className="text-xs text-zinc-500">{t("page.statBestStreak")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.bestStreak}</p>
-            <p className="text-xs text-zinc-600">dias consecutivos</p>
+            <p className="text-xs text-zinc-600">{t("page.statConsecutiveDays")}</p>
           </div>
 
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Star className="w-4 h-4 text-yellow-400" />
-              <span className="text-xs text-zinc-500">Dias Perfeitos</span>
+              <span className="text-xs text-zinc-500">{t("page.statPerfectDays")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.perfectStreak}</p>
-            <p className="text-xs text-zinc-600">sequência atual</p>
+            <p className="text-xs text-zinc-600">{t("page.statCurrentSequence")}</p>
           </div>
 
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Shield className="w-4 h-4 text-cyan-400" />
-              <span className="text-xs text-zinc-500">Escudos</span>
+              <span className="text-xs text-zinc-500">{t("page.statShields")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{user.stats.streakShields}</p>
-            <p className="text-xs text-zinc-600">disponíveis</p>
+            <p className="text-xs text-zinc-600">{t("page.statAvailable")}</p>
           </div>
 
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Calendar className="w-4 h-4 text-blue-400" />
-              <span className="text-xs text-zinc-500">Dias Ativos</span>
+              <span className="text-xs text-zinc-500">{t("page.statActiveDaysTitle")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.completedDays}</p>
-            <p className="text-xs text-zinc-600">de {profileStats.totalDays} dias</p>
+            <p className="text-xs text-zinc-600">{t("page.statActiveDaysOf", { total: profileStats.totalDays })}</p>
           </div>
 
           <div className="bg-white dark:bg-surface-card border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Star className="w-4 h-4 text-purple-400" />
-              <span className="text-xs text-zinc-500">Hábitos</span>
+              <span className="text-xs text-zinc-500">{t("page.statHabits")}</span>
             </div>
             <p className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">{profileStats.totalHabitsCompleted}</p>
-            <p className="text-xs text-zinc-600">completados</p>
+            <p className="text-xs text-zinc-600">{t("page.statCompleted")}</p>
           </div>
         </div>
 
@@ -311,7 +315,7 @@ export default async function ProfilePage() {
         {featuredBadges.length > 0 && (
           <div className="mb-8">
             <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">
-              Conquistas em destaque
+              {t("page.featuredBadges")}
             </h3>
             <div className="flex gap-3">
               {featuredBadges.map(badge => {

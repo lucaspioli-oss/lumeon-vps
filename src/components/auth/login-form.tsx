@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,6 +11,7 @@ import { Card } from "@/components/ui/card"
 import { Eye, EyeOff } from "lucide-react"
 
 export function LoginForm() {
+  const t = useTranslations("auth")
   const router = useRouter()
   const searchParams = useSearchParams()
   const registered = searchParams.get("registered")
@@ -28,14 +30,22 @@ export function LoginForm() {
     setIsLoading(true)
     setError("")
 
-    const result = await signIn("credentials", {
-      email: formData.email,
-      password: formData.password,
-      redirect: false,
-    })
+    let result
+    try {
+      result = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      })
+    } catch {
+      // NextAuth pode lançar "Invalid URL" em browsers embarcados (Instagram/FB in-app)
+      setError(t("embeddedBrowserError"))
+      setIsLoading(false)
+      return
+    }
 
     if (result?.error) {
-      setError("Email ou senha incorretos")
+      setError(t("invalidCredentials"))
       setIsLoading(false)
       return
     }
@@ -47,40 +57,40 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-md p-8 bg-surface-card/80 border-slate-700/60">
       <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">Bem-vindo de volta!</h1>
-        <p className="text-zinc-400">Continue sua jornada de evolução</p>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">{t("loginTitle")}</h1>
+        <p className="text-zinc-400">{t("loginSubtitle")}</p>
       </div>
 
       {checkoutSuccess && (
         <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl text-green-400 text-sm text-center">
-          🎉 Pagamento confirmado! Faça login para acessar o Lumeon.
+          {t("checkoutSuccess")}
         </div>
       )}
 
       {registered && (
         <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-xl text-green-400 text-sm text-center">
-          Conta criada com sucesso! Faça login para continuar.
+          {t("registeredSuccess")}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="E-mail"
+          label={t("emailLabel")}
           type="email"
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          placeholder="seu@email.com"
+          placeholder={t("emailPlaceholder")}
           autoComplete="email"
           required
         />
 
         <div className="relative">
           <Input
-            label="Senha"
+            label={t("passwordLabel")}
             type={showPassword ? "text" : "password"}
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            placeholder="********"
+            placeholder={t("passwordPlaceholder")}
             autoComplete="current-password"
             required
           />
@@ -99,7 +109,7 @@ export function LoginForm() {
 
         <div className="text-right">
           <Link href="/reset-password" className="text-sm text-primary-500 hover:text-primary-400 font-medium">
-            Esqueci minha senha
+            {t("forgotPassword")}
           </Link>
         </div>
 
@@ -110,14 +120,14 @@ export function LoginForm() {
           className="w-full"
           disabled={isLoading}
         >
-          {isLoading ? "Entrando..." : "Entrar"}
+          {isLoading ? t("signingIn") : t("signIn")}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-zinc-400">
-        Não tem conta?{" "}
+        {t("noAccount")}{" "}
         <Link href="/" className="text-primary-500 hover:text-primary-400 font-medium">
-          Criar conta
+          {t("createAccount")}
         </Link>
       </p>
     </Card>

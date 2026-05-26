@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Search, X, Plus, Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { MUSCLE_GROUP_LABELS, EQUIPMENT_LABELS } from "@/types/training";
 import type { ExerciseCatalog } from "@/types/training";
@@ -19,18 +20,19 @@ interface ExercisePickerModalProps {
   selectedIds?: Set<string>;
 }
 
+// `labelKey` resolves at render via picker.muscleGroups.* in the training namespace.
 const MUSCLE_GROUPS = [
-  { value: "", label: "Todos" },
-  { value: "peito", label: "Peito" },
-  { value: "costas", label: "Costas" },
-  { value: "ombros", label: "Ombros" },
-  { value: "biceps", label: "Biceps" },
-  { value: "triceps", label: "Triceps" },
-  { value: "pernas", label: "Pernas" },
-  { value: "gluteos", label: "Gluteos" },
-  { value: "abdomen", label: "Abdomen" },
-  { value: "cardio", label: "Cardio" },
-  { value: "corpo_inteiro", label: "Corpo Inteiro" },
+  { value: "", labelKey: "all" },
+  { value: "peito", labelKey: "peito" },
+  { value: "costas", labelKey: "costas" },
+  { value: "ombros", labelKey: "ombros" },
+  { value: "biceps", labelKey: "biceps" },
+  { value: "triceps", labelKey: "triceps" },
+  { value: "pernas", labelKey: "pernas" },
+  { value: "gluteos", labelKey: "gluteos" },
+  { value: "abdomen", labelKey: "abdomen" },
+  { value: "cardio", labelKey: "cardio" },
+  { value: "corpo_inteiro", labelKey: "corpo_inteiro" },
 ];
 
 export function ExercisePickerModal({
@@ -39,6 +41,8 @@ export function ExercisePickerModal({
   onSelect,
   selectedIds,
 }: ExercisePickerModalProps) {
+  const t = useTranslations("training");
+  const tCommon = useTranslations("common");
   const [query, setQuery] = useState("");
   const [muscleGroup, setMuscleGroup] = useState("");
   const [exercises, setExercises] = useState<ExerciseCatalog[]>([]);
@@ -112,7 +116,7 @@ export function ExercisePickerModal({
         {/* Header */}
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
           <h3 className="text-base font-bold text-zinc-100">
-            Adicionar exercício
+            {t("picker.title")}
           </h3>
           <button
             onClick={onClose}
@@ -128,7 +132,7 @@ export function ExercisePickerModal({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
             <input
               type="text"
-              placeholder="Buscar exercício..."
+              placeholder={t("picker.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
@@ -153,7 +157,7 @@ export function ExercisePickerModal({
                     : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                 )}
               >
-                {mg.label}
+                {t(`picker.muscleGroups.${mg.labelKey}`)}
               </button>
             ))}
           </div>
@@ -167,7 +171,7 @@ export function ExercisePickerModal({
             </div>
           ) : exercises.length === 0 ? (
             <p className="text-sm text-zinc-500 text-center py-10">
-              Nenhum exercício encontrado
+              {t("picker.noResults")}
             </p>
           ) : (
             <div className="divide-y divide-zinc-800/50">
@@ -201,15 +205,17 @@ export function ExercisePickerModal({
                       </span>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-xs text-zinc-500">
-                          {MUSCLE_GROUP_LABELS[exercise.muscleGroup] ||
-                            exercise.muscleGroup}
+                          {MUSCLE_GROUP_LABELS[exercise.muscleGroup]
+                            ? t(`muscleGroups.${exercise.muscleGroup}`)
+                            : exercise.muscleGroup}
                         </span>
                         {exercise.equipment && exercise.equipment !== "nenhum" && (
                           <>
                             <span className="text-zinc-700">|</span>
                             <span className="text-xs text-zinc-500">
-                              {EQUIPMENT_LABELS[exercise.equipment] ||
-                                exercise.equipment}
+                              {EQUIPMENT_LABELS[exercise.equipment]
+                                ? t(`equipmentTypes.${exercise.equipment}`)
+                                : exercise.equipment}
                             </span>
                           </>
                         )}
@@ -235,13 +241,13 @@ export function ExercisePickerModal({
               className="w-full text-center text-xs font-medium text-primary-400 hover:text-primary-300 transition-colors"
             >
               <Plus className="w-3 h-3 inline mr-1" />
-              Criar exercício personalizado
+              {t("picker.createCustom")}
             </button>
           ) : (
             <div className="space-y-2">
               <input
                 type="text"
-                placeholder="Nome do exercício"
+                placeholder={t("picker.newNamePlaceholder")}
                 value={newExerciseName}
                 onChange={(e) => setNewExerciseName(e.target.value)}
                 className={cn(
@@ -258,7 +264,7 @@ export function ExercisePickerModal({
                 >
                   {MUSCLE_GROUPS.filter((mg) => mg.value).map((mg) => (
                     <option key={mg.value} value={mg.value}>
-                      {mg.label}
+                      {t(`picker.muscleGroups.${mg.labelKey}`)}
                     </option>
                   ))}
                 </select>
@@ -274,7 +280,7 @@ export function ExercisePickerModal({
                   {creating ? (
                     <DotSpinner size="sm" />
                   ) : (
-                    "Criar"
+                    tCommon("create")
                   )}
                 </button>
               </div>
@@ -285,7 +291,7 @@ export function ExercisePickerModal({
                 }}
                 className="w-full text-center text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
               >
-                Cancelar
+                {tCommon("cancel")}
               </button>
             </div>
           )}

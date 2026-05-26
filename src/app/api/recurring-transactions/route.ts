@@ -65,6 +65,11 @@ export const POST = withValidation(
           userId,
           active: data.active ?? true,
           lastGenerated: currentMonth,
+          frequency: data.frequency ?? "monthly",
+          weekDay: data.weekDay ?? null,
+          monthWeek: data.monthWeek ?? null,
+          startDate: data.startDate ?? null,
+          endDate: data.endDate ?? null,
         },
         include: { category: true },
       });
@@ -83,11 +88,29 @@ const recurringPutSchema = recurringUpdateSchema.extend({
 // PUT /api/recurring-transactions — Toggle ativo/inativo ou editar
 export const PUT = withValidation(recurringPutSchema, async (data, session) => {
   try {
+    const userId = session.user.id;
     const existing = await prisma.recurringTransaction.findFirst({
-      where: { id: data.id, userId: session.user.id },
+      where: { id: data.id, userId },
     });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    // Se mudando categoria, garante que pertence ao user (ou é default).
+    if (data.categoryId !== undefined && data.categoryId !== existing.categoryId) {
+      const category = await prisma.category.findFirst({
+        where: {
+          id: data.categoryId,
+          OR: [{ userId }, { isDefault: true }],
+        },
+        select: { id: true },
+      });
+      if (!category) {
+        return NextResponse.json(
+          { error: "Categoria não encontrada" },
+          { status: 404 },
+        );
+      }
     }
 
     const updated = await prisma.recurringTransaction.update({
@@ -103,6 +126,11 @@ export const PUT = withValidation(recurringPutSchema, async (data, session) => {
         ...(data.dayOfMonth !== undefined
           ? { dayOfMonth: data.dayOfMonth }
           : {}),
+        ...(data.frequency !== undefined ? { frequency: data.frequency } : {}),
+        ...(data.weekDay !== undefined ? { weekDay: data.weekDay } : {}),
+        ...(data.monthWeek !== undefined ? { monthWeek: data.monthWeek } : {}),
+        ...(data.startDate !== undefined ? { startDate: data.startDate } : {}),
+        ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
       },
       include: { category: true },
     });

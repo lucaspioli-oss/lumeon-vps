@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   X,
   Flame,
@@ -35,6 +36,7 @@ export function MealOptionDetailModal({
   quickAddLoading,
   swapping,
 }: MealOptionDetailModalProps) {
+  const t = useTranslations("meals");
   if (!isOpen || !option || !meal) return null;
 
   return (
@@ -71,25 +73,25 @@ export function MealOptionDetailModal({
               <div className="bg-orange-950/20 border border-orange-800/20 rounded-lg p-2 text-center">
                 <Flame className="w-3.5 h-3.5 text-orange-400 mx-auto mb-0.5" />
                 <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{option.estimatedCalories}</p>
-                <p className="text-[10px] text-zinc-500">kcal</p>
+                <p className="text-[10px] text-zinc-500">{t("optionDetail.kcal")}</p>
               </div>
             )}
             {option.estimatedProteinG != null && (
               <div className="bg-blue-950/20 border border-blue-800/20 rounded-lg p-2 text-center">
                 <p className="text-sm font-bold text-blue-300">{option.estimatedProteinG}g</p>
-                <p className="text-[10px] text-zinc-500">proteína</p>
+                <p className="text-[10px] text-zinc-500">{t("optionDetail.protein")}</p>
               </div>
             )}
             {option.estimatedCarbsG != null && (
               <div className="bg-yellow-950/20 border border-yellow-800/20 rounded-lg p-2 text-center">
                 <p className="text-sm font-bold text-yellow-300">{option.estimatedCarbsG}g</p>
-                <p className="text-[10px] text-zinc-500">carbs</p>
+                <p className="text-[10px] text-zinc-500">{t("optionDetail.carbs")}</p>
               </div>
             )}
             {option.estimatedFatG != null && (
               <div className="bg-purple-950/20 border border-purple-800/20 rounded-lg p-2 text-center">
                 <p className="text-sm font-bold text-purple-300">{option.estimatedFatG}g</p>
-                <p className="text-[10px] text-zinc-500">gordura</p>
+                <p className="text-[10px] text-zinc-500">{t("optionDetail.fat")}</p>
               </div>
             )}
           </div>
@@ -107,7 +109,7 @@ export function MealOptionDetailModal({
             {option.servings != null && (
               <span className="flex items-center gap-1">
                 <Users className="w-3.5 h-3.5" />
-                {option.servings} {option.servings === 1 ? "porção" : "porções"}
+                {t("optionDetail.servings", { count: option.servings })}
               </span>
             )}
           </div>
@@ -115,7 +117,7 @@ export function MealOptionDetailModal({
 
         {/* Ingredients */}
         <div className="mb-4">
-          <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 mb-2">Ingredientes</h3>
+          <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 mb-2">{t("optionDetail.ingredients")}</h3>
           <ul className="space-y-1.5">
             {option.items.map((item, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-300">
@@ -134,7 +136,7 @@ export function MealOptionDetailModal({
         {/* Recipe steps */}
         {option.recipe && option.recipe.length > 0 && (
           <div className="mb-4">
-            <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 mb-2">Modo de Preparo</h3>
+            <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 mb-2">{t("optionDetail.preparation")}</h3>
             <ol className="space-y-2">
               {option.recipe.map((step) => (
                 <li key={step.order} className="flex items-start gap-3 text-sm">
@@ -172,7 +174,7 @@ export function MealOptionDetailModal({
               ) : (
                 <Plus className="w-4 h-4" />
               )}
-              Registrar Refeição
+              {t("optionDetail.logMeal")}
             </button>
           )}
           {onSwap && (
@@ -190,7 +192,7 @@ export function MealOptionDetailModal({
               ) : (
                 <RefreshCw className="w-4 h-4" />
               )}
-              Trocar
+              {t("optionDetail.swap")}
             </button>
           )}
         </div>

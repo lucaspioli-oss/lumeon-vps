@@ -67,6 +67,7 @@ export const MEAL_ANALYSIS_MONTHLY_LIMIT = 5;
 export const DASHBOARD_ANALYSIS_MONTHLY_LIMIT = 5;
 export const TRAINING_PLAN_MONTHLY_LIMIT = 3;
 export const MONTH_HABITS_MONTHLY_LIMIT = 5;
+export const STUDY_PLAN_MONTHLY_LIMIT = 3;
 
 export async function canUseMealPlanAi(userId: string): Promise<{
   allowed: boolean;
@@ -246,6 +247,32 @@ export async function canUseTrainingPlanAi(userId: string): Promise<{
     allowed: used < TRAINING_PLAN_MONTHLY_LIMIT,
     used,
     limit: TRAINING_PLAN_MONTHLY_LIMIT,
+    remaining,
+  };
+}
+
+export async function canUseStudyPlanAi(userId: string): Promise<{
+  allowed: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+}> {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const used = await prisma.aiUsageLog.count({
+    where: {
+      userId,
+      type: { in: ["study_plan_generate", "study_plan_adjust"] },
+      createdAt: { gte: startOfMonth },
+    },
+  });
+
+  const remaining = Math.max(0, STUDY_PLAN_MONTHLY_LIMIT - used);
+  return {
+    allowed: used < STUDY_PLAN_MONTHLY_LIMIT,
+    used,
+    limit: STUDY_PLAN_MONTHLY_LIMIT,
     remaining,
   };
 }

@@ -27,18 +27,22 @@ import { ActivityFeedCard } from "@/components/dashboard/activity-feed-card";
 import { FocusScoreCard } from "@/components/dashboard/focus-score-card";
 import { RoomWidget } from "@/components/dashboard/room-widget";
 import { TrainingWidget } from "@/components/dashboard/training-widget";
+import { EstudosWidget } from "@/components/dashboard/estudos-widget";
 import { DayTimeline } from "@/components/tasks/day-timeline";
 import { Plus, DollarSign, UtensilsCrossed, CheckSquare, Target, Bell, List, Clock, MessageSquare, X, Settings } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { DashboardState } from "@/hooks/use-dashboard";
 
 export function DashboardDesktop({ d }: { d: DashboardState }) {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
   return (
     <div className="hidden lg:block">
       <DashboardGrid
         widgets={{
           "ai-insights": (
             <AiInsightCard
-              title="Insights Gerais"
+              title={t("aiInsight.generalTitle")}
               apiEndpoint="/api/dashboard/ai-insights"
               accentColor="primary"
               onViewDetails={(analysis) => {
@@ -48,14 +52,16 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
             />
           ),
           "stats-insight": (
-            <StatsInsightCard
-              totalXp={d.stats?.totalXp || 0}
-              totalCoins={d.stats?.totalCoins || 0}
-              level={d.stats?.level || 1}
-              title={d.stats?.title || "Iniciante"}
-              xpToday={d.xpToday}
-              coinsToday={d.coinsToday}
-            />
+            <div id="tutorial-stats">
+              <StatsInsightCard
+                totalXp={d.stats?.totalXp || 0}
+                totalCoins={d.stats?.totalCoins || 0}
+                level={d.stats?.level || 1}
+                title={d.stats?.title || "Iniciante"}
+                xpToday={d.xpToday}
+                coinsToday={d.coinsToday}
+              />
+            </div>
           ),
           "habits-insight": (
             <HabitsInsightCard
@@ -91,14 +97,14 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                   <div className="flex items-center gap-2">
                     <CheckSquare className="w-4 h-4 text-orange-400 flex-shrink-0" />
                     <span className="text-sm font-medium text-orange-300">
-                      {d.tasksYesterday.length} tarefa{d.tasksYesterday.length > 1 ? 's' : ''} pendente{d.tasksYesterday.length > 1 ? 's' : ''} de antes
+                      {t("tasks.yesterdayPending", { count: d.tasksYesterday.length })}
                     </span>
                   </div>
                   {d.tasksYesterday.map(task => (
                     <div key={task.id} className="flex items-center gap-2 pl-6">
                       <span className="text-sm text-zinc-600 dark:text-zinc-300 truncate flex-1">{task.title}</span>
                       <Button size="sm" variant="ghost" onClick={() => d.handleAddYesterdayTask(task)} className="text-xs text-orange-400 hover:text-orange-300 px-2 h-7 flex-shrink-0">
-                        Adicionar
+                        {tc("add")}
                       </Button>
                       <button onClick={() => d.handleDismissYesterdayTask(task.id)} className="text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 p-1 flex-shrink-0">
                         ✕
@@ -112,12 +118,12 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
             </div>
           ),
           "habits-list": (
-            <div className="space-y-5">
+            <div id="tutorial-habits" className="space-y-5">
               {/* Habits Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-base">🎯</span>
-                  <h3 className="text-sm font-bold text-zinc-100">Hábitos</h3>
+                  <h3 className="text-sm font-bold text-zinc-100">{t("sections.habits")}</h3>
                   <span className="px-1.5 py-0.5 rounded-full bg-primary-900/30 text-[11px] font-semibold text-primary-400">
                     {d.completedCount}/{d.totalCount}
                   </span>
@@ -126,14 +132,14 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                   <button
                     onClick={() => d.setIsHabitManagementOpen(true)}
                     className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                    title="Gerenciar hábitos"
+                    title={t("habits.manageTitle")}
                   >
                     <Settings className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => d.setIsHabitFormOpen(true)}
                     className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                    title="Novo hábito"
+                    title={t("habits.newHabit")}
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -143,10 +149,10 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
               {d.totalCount === 0 ? (
                 <Card className="p-8 text-center">
                   <Target className="w-12 h-12 text-zinc-700 mx-auto mb-3" />
-                  <p className="text-zinc-500 mb-4">Nenhum hábito criado ainda</p>
+                  <p className="text-zinc-500 mb-4">{t("habits.empty")}</p>
                   <Button variant="secondary" size="sm" className="gap-2" onClick={() => d.setIsHabitFormOpen(true)}>
                     <Plus className="w-4 h-4" />
-                    Criar Primeiro Hábito
+                    {t("habits.createFirst")}
                   </Button>
                 </Card>
               ) : (
@@ -175,7 +181,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-base">💊</span>
-                      <h3 className="text-sm font-bold text-zinc-100">Remédios</h3>
+                      <h3 className="text-sm font-bold text-zinc-100">{t("sections.medicines")}</h3>
                       <span className="px-1.5 py-0.5 rounded-full bg-blue-900/30 text-[11px] font-semibold text-blue-400">
                         {d.medicineHabits.filter(m => m.completedToday).length}/{d.medicineHabits.length}
                       </span>
@@ -183,7 +189,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                     <button
                       onClick={() => { d.setDefaultHabitCategory("medicine"); d.setIsHabitFormOpen(true); }}
                       className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                      title="Novo remédio"
+                      title={t("medicines.newMedicine")}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -208,7 +214,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-base">☑️</span>
-                    <h3 className="text-sm font-bold text-zinc-100">Tarefas</h3>
+                    <h3 className="text-sm font-bold text-zinc-100">{t("sections.tasks")}</h3>
                     {d.tasksToday.length > 0 && (
                       <span className="px-1.5 py-0.5 rounded-full bg-primary-900/30 text-[11px] font-semibold text-primary-400">
                         {d.tasksToday.filter(t => t.completed).length}/{d.tasksToday.length}
@@ -217,10 +223,10 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                     {/* Filtro de data */}
                     <div className="flex items-center gap-0.5 ml-1">
                       {[
-                        { label: "Ontem", offset: -1 },
-                        { label: "Hoje", offset: 0 },
-                        { label: "Amanhã", offset: 1 },
-                        { label: "+2d", offset: 2 },
+                        { label: t("tasks.filterYesterday"), offset: -1 },
+                        { label: t("tasks.filterToday"), offset: 0 },
+                        { label: t("tasks.filterTomorrow"), offset: 1 },
+                        { label: t("tasks.filterPlus2d"), offset: 2 },
                       ].map(({ label, offset }) => {
                         const target = new Date();
                         target.setDate(target.getDate() + offset);
@@ -228,7 +234,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                         const isActive = offset === 0 ? !d.taskDateFilter : d.taskDateFilter === targetStr;
                         return (
                           <button
-                            key={label}
+                            key={offset}
                             onClick={() => d.setTaskDateFilter(offset === 0 ? null : targetStr)}
                             className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium transition-colors ${
                               isActive
@@ -248,14 +254,14 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                         <button
                           onClick={() => d.setTaskViewMode("list")}
                           className={`p-1.5 rounded-lg transition-colors ${d.taskViewMode === "list" ? "bg-primary-950/30 text-primary-400" : "text-zinc-500 hover:text-zinc-300"}`}
-                          title="Lista"
+                          title={t("tasks.listView")}
                         >
                           <List className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => d.setTaskViewMode("timeline")}
                           className={`p-1.5 rounded-lg transition-colors ${d.taskViewMode === "timeline" ? "bg-primary-950/30 text-primary-400" : "text-zinc-500 hover:text-zinc-300"}`}
-                          title="Timeline"
+                          title={t("tasks.timelineView")}
                         >
                           <Clock className="w-3.5 h-3.5" />
                         </button>
@@ -264,7 +270,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                     <button
                       onClick={() => d.setIsTaskFormOpen(true)}
                       className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                      title="Nova tarefa"
+                      title={t("tasks.newTask")}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -309,10 +315,10 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                   </div>
                 ) : (
                   <Card className="p-5 text-center">
-                    <p className="text-sm text-zinc-500 mb-3">Nenhuma tarefa para hoje</p>
+                    <p className="text-sm text-zinc-500 mb-3">{t("tasks.empty")}</p>
                     <Button variant="secondary" size="sm" className="gap-2" onClick={() => d.setIsTaskFormOpen(true)}>
                       <Plus className="w-4 h-4" />
-                      Criar Tarefa
+                      {t("tasks.createTask")}
                     </Button>
                   </Card>
                 )}
@@ -329,49 +335,49 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
           ),
           "quick-actions": (
             <Card className="p-4">
-              <h3 className="font-semibold text-zinc-800 dark:text-zinc-100 mb-3 text-sm">Ações Rápidas</h3>
+              <h3 className="font-semibold text-zinc-800 dark:text-zinc-100 mb-3 text-sm">{t("quickActions.title")}</h3>
               <div className="space-y-2">
                 <button
                   onClick={() => d.setIsTaskFormOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <CheckSquare className="w-4 h-4 text-primary-400" />
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Tarefas e Eventos</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.tasksAndEvents")}</span>
                 </button>
                 <button
                   onClick={() => d.setIsTransactionFormOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <DollarSign className="w-4 h-4 text-green-400" />
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Adicionar Transação</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.addTransaction")}</span>
                 </button>
                 <button
                   onClick={() => d.setIsMealFormOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <UtensilsCrossed className="w-4 h-4 text-orange-400" />
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Registrar Refeição</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.logMeal")}</span>
                 </button>
                 <button
                   onClick={() => d.setIsWaterModalOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <span className="text-lg">💧</span>
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Registrar Água</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.logWater")}</span>
                 </button>
                 <button
                   onClick={() => d.setIsReminderFormOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <Bell className="w-4 h-4 text-amber-400" />
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Novo Lembrete</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.newReminder")}</span>
                 </button>
                 <button
                   onClick={() => d.setIsHabitManagementOpen(true)}
                   className="w-full p-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-3"
                 >
                   <Target className="w-4 h-4 text-purple-400" />
-                  <span className="text-sm text-zinc-800 dark:text-zinc-100">Gerenciar Hábitos</span>
+                  <span className="text-sm text-zinc-800 dark:text-zinc-100">{t("quickActions.manageHabits")}</span>
                 </button>
               </div>
             </Card>
@@ -404,7 +410,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
               onNavigate={() => d.setActiveTab("meals")}
               onXpGain={(xp, coins) => {
                 d.playRewardSound();
-                d.addToast("Água registrada!", xp, coins);
+                d.addToast(t("toasts.waterLogged"), xp, coins);
               }}
             />
           ),
@@ -449,6 +455,7 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
           "focus-score": <FocusScoreCard />,
           "room-preview": <RoomWidget prefetchedRoom={d.roomData} prefetchedHasRoom={d.roomLoaded ? d.hasRoom : undefined} />,
           "training": <TrainingWidget onNavigate={() => d.setActiveTab("training")} />,
+          "estudos": <EstudosWidget onNavigate={() => d.setActiveTab("estudos")} />,
         }}
       />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 interface WorkoutSetRowProps {
@@ -30,6 +31,7 @@ export function WorkoutSetRow({
   onUpdate,
   onComplete,
 }: WorkoutSetRowProps) {
+  const t = useTranslations("training");
   const isPR =
     isCompleted &&
     !isWarmup &&
@@ -48,7 +50,7 @@ export function WorkoutSetRow({
       <div className="w-8 flex-shrink-0 text-center">
         {isWarmup ? (
           <span className="text-[10px] font-bold text-amber-400 uppercase">
-            Aq.
+            {t("setRow.warmup")}
           </span>
         ) : (
           <span
@@ -77,7 +79,7 @@ export function WorkoutSetRow({
       <input
         type="number"
         inputMode="numeric"
-        placeholder={targetReps || (previousReps?.toString() ?? "reps")}
+        placeholder={targetReps || (previousReps?.toString() ?? t("setRow.repsPlaceholder"))}
         value={reps ?? ""}
         onChange={(e) => {
           const val = e.target.value;
@@ -132,7 +134,7 @@ export function WorkoutSetRow({
       {/* PR indicator */}
       {isPR && (
         <span className="text-[10px] font-black text-amber-400 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded-full animate-bounce flex-shrink-0">
-          PR!
+          {t("setRow.pr")}
         </span>
       )}
     </div>

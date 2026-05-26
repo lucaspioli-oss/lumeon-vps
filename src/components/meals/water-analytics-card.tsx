@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Droplet, Trophy, TrendingUp, Target, Droplets, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 
 interface WaterAnalyticsProps {
   period: "week" | "month";
@@ -27,17 +29,19 @@ interface WaterAnalyticsData {
   periodDays: number;
 }
 
-function formatDateShort(dateStr: string) {
+function formatDateShort(dateStr: string, locale: string) {
   const d = new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+  return d.toLocaleDateString(locale, { day: "2-digit", month: "short" }).replace(".", "");
 }
 
-function formatDateDay(dateStr: string) {
+function formatDateDay(dateStr: string, locale: string) {
   const d = new Date(dateStr + "T00:00:00");
-  return d.toLocaleDateString("pt-BR", { day: "2-digit" });
+  return d.toLocaleDateString(locale, { day: "2-digit" });
 }
 
 export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
+  const t = useTranslations("meals");
+  const intlLocale = useIntlLocale();
   const [data, setData] = useState<WaterAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -111,31 +115,31 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
   // Health warnings
   const warnings: string[] = [];
   if (isCriticallyLow) {
-    warnings.push(`Sua média de ${avgLiters}L/dia está muito abaixo do mínimo saudável (1.5L). A desidratação crônica pode causar fadiga, dor de cabeça e problemas renais.`);
+    warnings.push(t("waterAnalytics.warningCriticallyLow", { avg: avgLiters }));
   } else if (isBelowHealthy) {
-    warnings.push(`Sua média de ${avgLiters}L/dia está abaixo do mínimo recomendado (1.5L). Tente aumentar gradualmente.`);
+    warnings.push(t("waterAnalytics.warningBelowHealthy", { avg: avgLiters }));
   }
   if (hasManySkippedDays && data.daysTracked > 0) {
-    warnings.push(`Você não registrou água em ${daysWithoutWater} de ${data.periodDays} dias. Manter o registro ajuda a criar o hábito.`);
+    warnings.push(t("waterAnalytics.warningSkippedDays", { skipped: daysWithoutWater, total: data.periodDays }));
   }
 
   // Positive insight
   let insight = "";
   if (data.daysTracked === 0) {
-    insight = "Nenhum registro de água neste período. Comece a rastrear para acompanhar sua hidratação!";
+    insight = t("waterAnalytics.insightNoRecord");
   } else if (data.goalReachedRate >= 80) {
-    insight = `Excelente! Meta atingida em ${data.goalReachedRate}% dos dias. Sua hidratação está ótima!`;
+    insight = t("waterAnalytics.insightExcellent", { rate: data.goalReachedRate });
   } else if (data.goalReachedRate >= 50) {
-    insight = `Bom progresso — meta em ${data.goalReachedRate}% dos dias. Tente manter a constância.`;
+    insight = t("waterAnalytics.insightGood", { rate: data.goalReachedRate });
   } else if (avgPercentage >= 60) {
-    insight = `Você está chegando perto da meta na maioria dos dias. Um pouco mais de esforço faz diferença!`;
+    insight = t("waterAnalytics.insightClose");
   } else if (data.goalReachedRate > 0) {
-    insight = `Meta batida em ${data.daysGoalReached} de ${data.periodDays} dias. Tente beber água com mais regularidade.`;
+    insight = t("waterAnalytics.insightSomeReached", { reached: data.daysGoalReached, total: data.periodDays });
   } else if (data.daysTracked > 0) {
-    insight = `Você registrou água em ${data.daysTracked} dia${data.daysTracked > 1 ? "s" : ""}, mas não atingiu a meta em nenhum. Aumente gradualmente!`;
+    insight = t("waterAnalytics.insightNoneReached", { days: data.daysTracked });
   }
 
-  const periodLabel = period === "week" ? "7 dias" : "30 dias";
+  const periodLabel = period === "week" ? t("waterAnalytics.days7") : t("waterAnalytics.days30");
 
   return (
     <Card className="p-5">
@@ -145,8 +149,8 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
           <Droplet className="w-5 h-5 text-cyan-400" />
         </div>
         <div>
-          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">Hidratação</h3>
-          <p className="text-xs text-zinc-500 dark:text-[#8A8F98]">Últimos {periodLabel}</p>
+          <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-100">{t("waterAnalytics.title")}</h3>
+          <p className="text-xs text-zinc-500 dark:text-[#8A8F98]">{t("waterAnalytics.lastDays", { label: periodLabel })}</p>
         </div>
       </div>
 
@@ -156,7 +160,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
         <div className="p-3 rounded-xl bg-surface-skeleton/50 space-y-2">
           <div className="flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="text-[11px] text-zinc-400 font-medium">Média diária</span>
+            <span className="text-[11px] text-zinc-400 font-medium">{t("waterAnalytics.avgDaily")}</span>
           </div>
           <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
             {avgLiters}L
@@ -179,11 +183,11 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
         <div className="p-3 rounded-xl bg-surface-skeleton/50 space-y-2">
           <div className="flex items-center gap-1.5">
             <Target className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-[11px] text-zinc-400 font-medium">Meta batida</span>
+            <span className="text-[11px] text-zinc-400 font-medium">{t("waterAnalytics.goalReached")}</span>
           </div>
           <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
             {data.daysGoalReached}
-            <span className="text-xs text-zinc-500 font-normal ml-1">/ {data.periodDays} dias</span>
+            <span className="text-xs text-zinc-500 font-normal ml-1">{t("waterAnalytics.daysSuffix", { days: data.periodDays })}</span>
           </p>
           <div className="h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
             <div
@@ -204,7 +208,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
         <div className="p-3 rounded-xl bg-surface-skeleton/50 space-y-1">
           <div className="flex items-center gap-1.5">
             <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="text-[11px] text-zinc-400 font-medium">Total</span>
+            <span className="text-[11px] text-zinc-400 font-medium">{t("waterAnalytics.total")}</span>
           </div>
           <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">{totalLiters}L</p>
         </div>
@@ -213,14 +217,14 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
         <div className="p-3 rounded-xl bg-surface-skeleton/50 space-y-1">
           <div className="flex items-center gap-1.5">
             <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-[11px] text-zinc-400 font-medium">Melhor dia</span>
+            <span className="text-[11px] text-zinc-400 font-medium">{t("waterAnalytics.bestDay")}</span>
           </div>
           {data.bestDay ? (
             <>
               <p className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
                 {(data.bestDay.milliliters / 1000).toFixed(1)}L
               </p>
-              <p className="text-[10px] text-zinc-500">{formatDateShort(data.bestDay.date)}</p>
+              <p className="text-[10px] text-zinc-500">{formatDateShort(data.bestDay.date, intlLocale)}</p>
             </>
           ) : (
             <p className="text-sm text-zinc-600">—</p>
@@ -230,7 +234,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
 
       {/* Mini bar chart */}
       <div className="mb-4">
-        <p className="text-[11px] text-zinc-500 font-medium mb-2">Consumo diário</p>
+        <p className="text-[11px] text-zinc-500 font-medium mb-2">{t("waterAnalytics.dailyConsumption")}</p>
         <div className="relative">
           {/* Goal line */}
           <div
@@ -238,7 +242,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
             style={{ bottom: `${(data.goalMl / maxMl) * 100}%` }}
           >
             <span className="absolute -top-3 right-0 text-[9px] text-cyan-500/60 font-medium">
-              meta
+              {t("waterAnalytics.goalLine")}
             </span>
           </div>
 
@@ -271,7 +275,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
                   {/* Tooltip on hover */}
                   <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block z-20">
                     <div className="bg-zinc-900 border border-zinc-700 rounded-md px-2 py-1 text-[10px] text-zinc-300 whitespace-nowrap shadow-lg">
-                      {(day.ml / 1000).toFixed(1)}L — {formatDateShort(day.date)}
+                      {(day.ml / 1000).toFixed(1)}L — {formatDateShort(day.date, intlLocale)}
                     </div>
                   </div>
                 </div>
@@ -284,7 +288,7 @@ export function WaterAnalyticsCard({ period }: WaterAnalyticsProps) {
             <div className="flex gap-1.5 mt-1">
               {chartDays.map((day) => (
                 <div key={day.date} className="flex-1 text-center">
-                  <span className="text-[9px] text-zinc-600">{formatDateDay(day.date)}</span>
+                  <span className="text-[9px] text-zinc-600">{formatDateDay(day.date, intlLocale)}</span>
                 </div>
               ))}
             </div>

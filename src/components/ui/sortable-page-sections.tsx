@@ -39,6 +39,34 @@ interface SortablePageLayout {
 
 // ─── Persistence ───
 
+/**
+ * Mescla seções que o user ainda não tem no layout salvo, inserindo cada uma na
+ * posição relativa que o desenvolvedor definiu em `allIds` — não empurra pro fim.
+ *
+ * Ex: salvo=[A, C, E], allIds=[A, B, C, D, E] → resultado=[A, B, C, D, E].
+ * B entra antes de C (próxima referência conhecida); D entra antes de E.
+ */
+function mergeMissingPreservingPosition(savedOrder: string[], allIds: string[]): string[] {
+  const result = [...savedOrder];
+  const present = new Set(savedOrder);
+  for (let i = 0; i < allIds.length; i++) {
+    const id = allIds[i];
+    if (present.has(id)) continue;
+    let insertAt = result.length;
+    for (let j = i + 1; j < allIds.length; j++) {
+      const nextId = allIds[j];
+      const idx = result.indexOf(nextId);
+      if (idx >= 0) {
+        insertAt = idx;
+        break;
+      }
+    }
+    result.splice(insertAt, 0, id);
+    present.add(id);
+  }
+  return result;
+}
+
 function loadPageLayout(storageKey: string, allIds: string[]): SortablePageLayout {
   try {
     const stored = localStorage.getItem(storageKey);
@@ -55,10 +83,9 @@ function loadPageLayout(storageKey: string, allIds: string[]): SortablePageLayou
         seen.add(id);
         return true;
       });
-      // Add missing sections to order
-      const missing = allIds.filter((id) => !seen.has(id));
-      order.push(...missing);
-      return { order, hidden };
+      // Mescla missing respeitando a posição original do dev
+      const fullOrder = mergeMissingPreservingPosition(order, allIds.filter((id) => !hidden.includes(id)));
+      return { order: fullOrder, hidden };
     }
   } catch {}
   return { order: [...allIds], hidden: [] };
@@ -242,16 +269,24 @@ interface SortablePageSectionsProps {
   storageKey: string;
   sections: PageSection[];
   children: Record<string, React.ReactNode>;
+  /** Quando fornecido, o modo de edição é controlado pelo parent (botão único
+   *  "Personalizar" da página). Usado junto com `hideToggle`. */
+  externalEditMode?: boolean;
+  /** Esconde o botão interno Editar/Salvar (o parent controla via externalEditMode). */
+  hideToggle?: boolean;
 }
 
 export function SortablePageSections({
   storageKey,
   sections,
   children,
+  externalEditMode,
+  hideToggle,
 }: SortablePageSectionsProps) {
   const allIds = sections.map((s) => s.id);
   const [layout, setLayout] = useState<SortablePageLayout>({ order: allIds, hidden: [] });
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [internalEdit, setInternalEdit] = useState(false);
+  const isEditMode = hideToggle ? !!externalEditMode : internalEdit;
   const [showAddModal, setShowAddModal] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -277,9 +312,12 @@ export function SortablePageSections({
           seen.add(id);
           return true;
         });
-        const missing = allIds.filter((id) => !seen.has(id));
-        order.push(...missing);
-        const validLayout = { order, hidden };
+        // Mescla missing respeitando a posição original do dev
+        const fullOrder = mergeMissingPreservingPosition(
+          order,
+          allIds.filter((id) => !hidden.includes(id)),
+        );
+        const validLayout = { order: fullOrder, hidden };
 
         setLayout(validLayout);
         // Update localStorage cache
@@ -356,48 +394,52 @@ export function SortablePageSections({
   return (
     <>
       {/* Edit controls */}
-      <div className="flex justify-end items-center gap-2 mb-2">
-        {isEditMode && (
-          <>
-            <Button
-              onClick={() => setShowAddModal(true)}
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-primary-400 hover:text-primary-300"
-            >
-              <Plus className="w-4 h-4" />
-              Seções ({layout.hidden.length})
-            </Button>
-            <Button
-              onClick={handleReset}
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Resetar
-            </Button>
-          </>
-        )}
-        <Button
-          onClick={() => setIsEditMode(!isEditMode)}
-          variant={isEditMode ? "primary" : "secondary"}
-          size="sm"
-          className="gap-1.5"
-        >
-          {isEditMode ? (
+      {(isEditMode || !hideToggle) && (
+        <div className="flex justify-end items-center gap-2 mb-2">
+          {isEditMode && (
             <>
-              <Check className="w-4 h-4" />
-              Salvar
-            </>
-          ) : (
-            <>
-              <Edit3 className="w-4 h-4" />
-              Editar
+              <Button
+                onClick={() => setShowAddModal(true)}
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-primary-400 hover:text-primary-300"
+              >
+                <Plus className="w-4 h-4" />
+                Seções ({layout.hidden.length})
+              </Button>
+              <Button
+                onClick={handleReset}
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Resetar
+              </Button>
             </>
           )}
-        </Button>
-      </div>
+          {!hideToggle && (
+            <Button
+              onClick={() => setInternalEdit(!internalEdit)}
+              variant={isEditMode ? "primary" : "secondary"}
+              size="sm"
+              className="gap-1.5"
+            >
+              {isEditMode ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  Salvar
+                </>
+              ) : (
+                <>
+                  <Edit3 className="w-4 h-4" />
+                  Editar
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      )}
 
       {isEditMode && (
         <div className="mb-4 p-3 bg-primary-500/10 border border-primary-500/30 rounded-lg">

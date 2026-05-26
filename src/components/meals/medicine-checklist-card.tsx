@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Check, Clock } from "lucide-react";
@@ -12,6 +13,7 @@ interface MedicineChecklistCardProps {
 }
 
 export function MedicineChecklistCard({ medicines, onToggle, disabled }: MedicineChecklistCardProps) {
+  const t = useTranslations("meals");
   if (medicines.length === 0) return null;
 
   const allDone = medicines.every((m) => m.completedToday);
@@ -23,7 +25,7 @@ export function MedicineChecklistCard({ medicines, onToggle, disabled }: Medicin
       <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800/30">
         <div className="flex items-center gap-2.5">
           <span className="text-xl">💊</span>
-          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100 text-sm">Meus Remédios</h3>
+          <h3 className="font-semibold text-zinc-800 dark:text-zinc-100 text-sm">{t("medicine.title")}</h3>
         </div>
         <span className={cn(
           "text-xs font-bold px-2.5 py-1 rounded-full",
@@ -31,7 +33,7 @@ export function MedicineChecklistCard({ medicines, onToggle, disabled }: Medicin
             ? "bg-green-900/30 text-green-400"
             : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400"
         )}>
-          {allDone ? "Tudo em dia!" : `${doneCount}/${medicines.length}`}
+          {allDone ? t("medicine.allDone") : `${doneCount}/${medicines.length}`}
         </span>
       </div>
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { useIntlLocale } from "@/lib/hooks/use-date-locale";
 import { cn } from "@/lib/utils";
 import { Trophy, Lock } from "lucide-react";
 import { BADGE_RARITY_CONFIG, BADGE_CATEGORY_CONFIG, BADGES } from "@/lib/constants";
@@ -14,7 +16,23 @@ interface BadgeGridProps {
 const categories = Object.entries(BADGE_CATEGORY_CONFIG)
   .sort(([, a], [, b]) => a.order - b.order) as [BadgeCategory, typeof BADGE_CATEGORY_CONFIG[keyof typeof BADGE_CATEGORY_CONFIG]][];
 
+// Resolve nome/descrição localizados de um badge pelo id estável,
+// caindo no texto PT do badge quando a chave não existir no namespace.
+function localizeBadge(
+  badge: BadgeWithStatus,
+  tg: ReturnType<typeof useTranslations>
+): { name: string; description: string } {
+  const nameKey = `badges.${badge.id}.name`;
+  const descKey = `badges.${badge.id}.description`;
+  return {
+    name: tg.has(nameKey) ? tg(nameKey) : badge.name,
+    description: tg.has(descKey) ? tg(descKey) : badge.description,
+  };
+}
+
 export function BadgeGrid({ badges, totalUnlocked }: BadgeGridProps) {
+  const t = useTranslations("profile");
+  const tg = useTranslations("gamification");
   const [selectedCategory, setSelectedCategory] = useState<BadgeCategory | "all">("all");
 
   const filtered = selectedCategory === "all"
@@ -37,8 +55,8 @@ export function BadgeGrid({ badges, totalUnlocked }: BadgeGridProps) {
           <Trophy className="w-5 h-5 text-yellow-500" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">Conquistas</h2>
-          <p className="text-sm text-zinc-500">{totalUnlocked} de {BADGES.length} desbloqueadas</p>
+          <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">{t("badges.title")}</h2>
+          <p className="text-sm text-zinc-500">{t("badges.unlockedCount", { unlocked: totalUnlocked, total: BADGES.length })}</p>
         </div>
       </div>
 
@@ -53,7 +71,7 @@ export function BadgeGrid({ badges, totalUnlocked }: BadgeGridProps) {
               : "bg-zinc-800/50 border-zinc-700/50 text-zinc-400 hover:text-zinc-300"
           )}
         >
-          Todas
+          {t("badges.filterAll")}
         </button>
         {categories.map(([key, config]) => (
           <button
@@ -74,21 +92,22 @@ export function BadgeGrid({ badges, totalUnlocked }: BadgeGridProps) {
       {/* Badge grid */}
       <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3">
         {sorted.map((badge) => (
-          <BadgeCard key={badge.id} badge={badge} />
+          <BadgeCard key={badge.id} badge={badge} {...localizeBadge(badge, tg)} />
         ))}
       </div>
 
       {sorted.length === 0 && (
         <p className="text-center text-zinc-500 text-sm py-8">
-          Nenhuma conquista nesta categoria ainda.
+          {t("badges.emptyCategory")}
         </p>
       )}
     </div>
   );
 }
 
-function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
+function BadgeCard({ badge, name, description }: { badge: BadgeWithStatus; name: string; description: string }) {
   const [showTooltip, setShowTooltip] = useState(false);
+  const intlLocale = useIntlLocale();
   const rarityConfig = BADGE_RARITY_CONFIG[badge.rarity];
 
   if (!badge.unlocked) {
@@ -103,7 +122,7 @@ function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
         ) : (
           <>
             <Lock className="w-5 h-5 text-zinc-600 mb-1" />
-            <span className="text-[10px] text-zinc-600 text-center leading-tight">{badge.name}</span>
+            <span className="text-[10px] text-zinc-600 text-center leading-tight">{name}</span>
           </>
         )}
 
@@ -111,8 +130,8 @@ function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
         {showTooltip && !badge.secret && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 w-48 pointer-events-none">
             <div className="bg-surface-base border border-zinc-700 rounded-lg px-3 py-2 shadow-lg">
-              <p className="text-xs font-medium text-zinc-100 mb-1">{badge.name}</p>
-              <p className="text-[10px] text-zinc-400">{badge.description}</p>
+              <p className="text-xs font-medium text-zinc-100 mb-1">{name}</p>
+              <p className="text-[10px] text-zinc-400">{description}</p>
               <p className={cn("text-[10px] mt-1 font-medium", {
                 "text-zinc-400": badge.rarity === "comum",
                 "text-blue-400": badge.rarity === "raro",
@@ -144,14 +163,14 @@ function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
       onMouseLeave={() => setShowTooltip(false)}
     >
       <span className="text-3xl mb-1">{badge.icon}</span>
-      <p className="text-[10px] font-medium text-zinc-200 text-center leading-tight">{badge.name}</p>
+      <p className="text-[10px] font-medium text-zinc-200 text-center leading-tight">{name}</p>
 
       {/* Tooltip */}
       {showTooltip && (
         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 w-48 pointer-events-none">
           <div className="bg-surface-base border border-zinc-700 rounded-lg px-3 py-2 shadow-lg">
-            <p className="text-xs font-medium text-zinc-100 mb-1">{badge.name}</p>
-            <p className="text-[10px] text-zinc-400 mb-1">{badge.description}</p>
+            <p className="text-xs font-medium text-zinc-100 mb-1">{name}</p>
+            <p className="text-[10px] text-zinc-400 mb-1">{description}</p>
             <div className="flex items-center justify-between">
               <span className={cn("text-[10px] font-medium", {
                 "text-zinc-400": badge.rarity === "comum",
@@ -163,7 +182,7 @@ function BadgeCard({ badge }: { badge: BadgeWithStatus }) {
               </span>
               {badge.unlockedAt && (
                 <span className="text-[10px] text-zinc-500">
-                  {new Date(badge.unlockedAt).toLocaleDateString("pt-BR")}
+                  {new Date(badge.unlockedAt).toLocaleDateString(intlLocale)}
                 </span>
               )}
             </div>

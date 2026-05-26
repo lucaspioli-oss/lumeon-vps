@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { CalendarDays, ChevronRight, Globe } from "lucide-react";
 import { format, addDays, isToday, isTomorrow, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 
 interface CalendarEvent {
   id: string;
@@ -96,6 +97,8 @@ interface UpcomingEventsCardProps {
 }
 
 export function UpcomingEventsCard({ onNavigate, refreshKey }: UpcomingEventsCardProps) {
+  const t = useTranslations("dashboard");
+  const dfLocale = useDateLocale();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -177,9 +180,9 @@ export function UpcomingEventsCard({ onNavigate, refreshKey }: UpcomingEventsCar
 
   function formatEventDate(dateStr: string): string {
     const date = parseISO(dateStr);
-    if (isToday(date)) return "Hoje";
-    if (isTomorrow(date)) return "Amanhã";
-    return format(date, "EEE, d MMM", { locale: ptBR });
+    if (isToday(date)) return t("upcomingEvents.today");
+    if (isTomorrow(date)) return t("upcomingEvents.tomorrow");
+    return format(date, "EEE, d MMM", { locale: dfLocale });
   }
 
   if (loading) {
@@ -208,14 +211,14 @@ export function UpcomingEventsCard({ onNavigate, refreshKey }: UpcomingEventsCar
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <CalendarDays className="w-5 h-5 text-primary-500" />
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Próximos Eventos</h3>
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("upcomingEvents.title")}</h3>
         </div>
         {onNavigate && (
           <button
             onClick={onNavigate}
             className="flex items-center gap-1 text-xs text-primary-400 hover:text-primary-300 transition-colors"
           >
-            Ver agenda
+            {t("upcomingEvents.viewAgenda")}
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
