@@ -30,6 +30,12 @@ type AccessReason =
   | "in_grace"
   | null;
 
+interface AppUpdateInfo {
+  minBuild: number; // piso bloqueante (hard). 0 = desligado
+  latestBuild: number; // recomendado (soft). 0 = desligado
+  storeUrl: string | null; // deep link da loja
+}
+
 interface AccessResponse {
   canAccessApp: boolean;
   paywallRequired: boolean;
@@ -45,6 +51,7 @@ interface AccessResponse {
     isAdmin: boolean;
     onboardingCompleted: boolean;
   };
+  update: AppUpdateInfo | null;
 }
 
 function reasonFromEffective(
@@ -63,13 +70,35 @@ function reasonFromEffective(
   return status;
 }
 
+/**
+ * Resolve a política de versão (force-update) pra plataforma do app.
+ * Fonte: env vars (sem storage). Fail-open: sem nada configurado → null.
+ *
+ * ⚠️ minBuild/latestBuild só podem referenciar build JÁ PUBLICADO na loja.
+ * Setar um build que só existe em TestFlight/beta prende a base na tela
+ * bloqueante sem saída (a loja oferece o build antigo de volta).
+ */
+function updateFor(platform: string | null): AppUpdateInfo | null {
+  const ios = platform === "ios";
+  const min =
+    Number(ios ? process.env.APP_MIN_BUILD_IOS : process.env.APP_MIN_BUILD_ANDROID) || 0;
+  const latest =
+    Number(ios ? process.env.APP_LATEST_BUILD_IOS : process.env.APP_LATEST_BUILD_ANDROID) || 0;
+  const storeUrl =
+    (ios ? process.env.APP_STORE_URL_IOS : process.env.APP_STORE_URL_ANDROID) || null;
+  if (!min && !latest) return null; // nada configurado → fail-open
+  return { minBuild: min, latestBuild: latest, storeUrl };
+}
+
 function noStoreJson<T>(body: T, status = 200): NextResponse {
   const res = NextResponse.json(body, { status });
   res.headers.set("Cache-Control", "private, no-store, max-age=0");
   return res;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const platform = new URL(request.url).searchParams.get("platform");
+
   const session = await auth();
   if (!session?.user?.id) {
     return noStoreJson({ error: "Unauthorized" }, 401);
@@ -119,6 +148,7 @@ export async function GET() {
         isAdmin: true,
         onboardingCompleted: user.onboardingCompleted,
       },
+      update: updateFor(platform),
     };
     return noStoreJson(body);
   }
@@ -143,6 +173,7 @@ export async function GET() {
       isAdmin: false,
       onboardingCompleted: user.onboardingCompleted,
     },
+    update: updateFor(platform),
   };
 
   return noStoreJson(body);

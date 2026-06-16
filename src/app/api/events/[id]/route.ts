@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { syncEventToGoogle, deleteGoogleEvent } from "@/lib/google-calendar";
+import { cancelAlertsForSource } from "@/server/estudos/cancel-activity-alerts";
 
 export async function PUT(
   request: NextRequest,
@@ -138,6 +139,9 @@ export async function DELETE(
         where: { userId: session.user.id, category: "event_reminder", processed: false, qualifier: { startsWith: `${id}:` } },
       }),
     ]);
+    // Se este evento materializa uma entrega/prova Moodle (opt-in), cancela os alertas
+    // push agendados dela (no-op para eventos comuns).
+    await cancelAlertsForSource(session.user.id, existing.sourceType, existing.sourceId);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting event:", error);

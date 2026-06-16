@@ -19,23 +19,27 @@ export async function GET() {
           include: { exercise: true },
           orderBy: { position: "asc" },
         },
-        _count: { select: { sessions: true } },
+        // Conta apenas sessões concluídas — abandonadas/ativas não entram no total exibido.
+        _count: { select: { sessions: { where: { status: "completed" } } } },
         sessions: {
           where: { status: "completed" },
           orderBy: { finishedAt: "desc" },
           take: 1,
-          select: { date: true },
+          select: { date: true, finishedAt: true },
         },
       },
       orderBy: { position: "asc" },
     });
 
-    // Add lastSessionDate and remove raw sessions array
+    // Add lastSessionDate/lastSessionAt and remove raw sessions array.
+    // lastSessionAt é o timestamp real de conclusão (evita o bug de fuso ao formatar
+    // tempo relativo a partir de uma data YYYY-MM-DD interpretada como meia-noite UTC).
     const templatesWithLastSession = templates.map((t) => {
       const { sessions, ...rest } = t;
       return {
         ...rest,
         lastSessionDate: sessions[0]?.date ?? null,
+        lastSessionAt: sessions[0]?.finishedAt ?? null,
       };
     });
 

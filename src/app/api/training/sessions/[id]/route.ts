@@ -39,6 +39,37 @@ export async function GET(
   }
 }
 
+// DELETE — descarta a sessão por completo (sair sem salvar).
+// Remove a sessão e suas séries (cascade). Usado pelo botão "voltar/sair sem salvar".
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const userId = session.user.id;
+    const { id } = await params;
+
+    const existing = await prisma.workoutSession.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    await prisma.workoutSession.delete({ where: { id } });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[Training] Error deleting session:", error);
+    return NextResponse.json({ error: "Failed to delete session" }, { status: 500 });
+  }
+}
+
 // PUT — update session (finish or abandon)
 export async function PUT(
   request: NextRequest,

@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
         topic: {
           select: {
             name: true,
+            notes: true,
             subject: { select: { name: true, color: true } },
           },
         },
@@ -33,16 +34,21 @@ export async function GET(request: NextRequest) {
       take: 100,
     });
 
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
     return NextResponse.json({
       reviews: reviews.map((r) => ({
         id: r.id,
         topicId: r.topicId,
         topicName: r.topic.name,
+        topicNotes: r.topic.notes,
         subjectName: r.topic.subject?.name ?? null,
         subjectColor: r.topic.subject?.color ?? null,
         scheduledFor: r.scheduledFor.toISOString(),
         intervalDays: r.intervalDays,
         stage: r.stage,
+        overdue: r.scheduledFor < startOfToday,
       })),
     });
   } catch (error) {

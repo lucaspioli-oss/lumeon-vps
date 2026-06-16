@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SortablePageSections } from "@/components/ui/sortable-page-sections";
@@ -865,7 +864,6 @@ export default function FinancePage() {
 
   return (
     <>
-      <Header stats={stats} userName={userName} userImage={userImage} />
       <TransactionManagementModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}

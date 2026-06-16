@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEnabledModules } from "@/lib/hooks/use-enabled-modules";
+import { ALL_MODULE_IDS } from "@/lib/modules";
 
 interface MenuItem {
   href: string;
@@ -146,7 +147,7 @@ function SeuLumeonCard() {
   };
 
   const activeCount = enabled.length;
-  const totalCount = 7;
+  const totalCount = ALL_MODULE_IDS.length;
 
   return (
     <Card className="p-4">

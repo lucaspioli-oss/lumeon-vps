@@ -1229,7 +1229,7 @@ export function VoiceFab() {
     <>
     {/* ── Modal de permissão negada ── */}
     {permErrorModal && (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setPermErrorModal(null)}>
+      <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
         <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-6 max-w-sm w-full shadow-2xl" onClick={e => e.stopPropagation()}>
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center shrink-0">
@@ -1273,7 +1273,7 @@ export function VoiceFab() {
 
     {/* ── Modal de Suporte ── */}
     {showSupportModal && (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowSupportModal(false)}>
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
         <div className="w-full max-w-sm bg-surface-card border border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl" onClick={e => e.stopPropagation()}>
           <div className="text-center space-y-2">
             <div className="mx-auto w-12 h-12 rounded-full bg-primary-500/15 flex items-center justify-center">

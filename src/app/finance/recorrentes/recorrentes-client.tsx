@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Header } from "@/components/layout/header";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { RecurringSection } from "@/components/finance/recurring-section";
@@ -21,7 +20,6 @@ export function RecorrentesClient() {
 
   return (
     <>
-      <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4 sm:pb-6">
         <div className="mb-4 flex items-center gap-3">
           <Link

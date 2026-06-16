@@ -1,5 +1,6 @@
 import { proto } from "@whiskeysockets/baileys";
 import { prisma } from "@/lib/db";
+import { isAgentAdminPhone, tryForwardToAgent } from "@/lib/agent-bridge";
 import { sendMessageToJid, downloadAudio, downloadImage } from "@/lib/whatsapp";
 import { analyzePhoto, type PhotoAnalysisResult, type AnalyzedMealData, type AnalyzedReceiptData } from "@/server/whatsapp/analyze-photo";
 import { getUserContext, getSystemPrompt, generateTextResponse, resolveWeekdayInActions, resolveRelativeDateInActions } from "@/lib/user-context";
@@ -19,6 +20,9 @@ import {
   shouldAutoCreateCategory,
 } from "@/lib/finance-engine";
 import { estimateFromText } from "@/server/meals/estimateFromText";
+import { recordStudySession } from "@/server/estudos/record-session";
+import { computeStudyQueue, startOfWeekBrt, computeStreakDays } from "@/server/estudos/cycle-core";
+import type { SessionKind } from "@/types/estudos";
 
 // Per-user message queue with debounce for multi-message support
 interface UserQueue {
@@ -124,6 +128,15 @@ export async function handleIncomingMessage(msg: proto.IWebMessageInfo, jid: str
   if (hasContent && msgId && wasAlreadyProcessed(msgId)) {
     console.log(`[whatsapp-bot] Skipping duplicate message ${msgId} from ${phone}`);
     return;
+  }
+
+  // Agent bridge: mensagens do administrador podem ser desviadas para o
+  // Agent Gateway ("modo agente"). Se o gateway tratar, paramos aqui; se
+  // estiver em modo lumeon (ou fora do ar), o fluxo normal continua.
+  if (hasContent && isAgentAdminPhone(phone)) {
+    const kind = text && text.trim().length > 0 ? "text" : audioMsg ? "audio" : "image";
+    const handledByAgent = await tryForwardToAgent(phone, text?.trim() || "", kind);
+    if (handledByAgent) return;
   }
 
   if (text && text.trim().length > 0) {
@@ -968,6 +981,14 @@ async function executeAction(action: Record<string, unknown>, userId: string): P
         return await execAdjustBalance(userId, action);
       case "query_finance":
         return await execQueryFinance(userId, action);
+      case "query_training":
+        return await execQueryTraining(userId, action);
+      case "log_workout":
+        return await execLogWorkout(userId, action);
+      case "query_study":
+        return await execQueryStudy(userId, action);
+      case "log_study":
+        return await execLogStudy(userId, action);
       case "transfer":
         return await execTransfer(userId, action);
       case "delete_meal":
@@ -2457,6 +2478,449 @@ async function execQueryFinance(userId: string, action: Record<string, unknown>)
   const countSuffix = ` · ${txs.length} lançamento${txs.length > 1 ? "s" : ""}`;
   const header = metric === "income_total" ? "📥 Receitas" : "📤 Despesas";
   return `${header}${catLabel} ${periodLabel}: R$ ${formatted}${countSuffix}`;
+}
+
+// ─────────── execQueryTraining ───────────
+async function execQueryTraining(userId: string, action: Record<string, unknown>): Promise<string> {
+  const metric = (action.metric as string) || "templates";
+  const exerciseQuery = (action.exercise as string | undefined)?.trim() || null;
+
+  switch (metric) {
+    case "today_workout": {
+      const plan = await prisma.trainingPlan.findUnique({ where: { userId } });
+      if (!plan) {
+        const templates = await prisma.workoutTemplate.findMany({
+          where: { userId, isActive: true },
+          select: { name: true, label: true },
+          orderBy: { position: "asc" },
+        });
+        if (templates.length === 0) return "Você ainda não tem plano de treino nem fichas montadas. Monta a sua em https://lumeonapp.com/training 💪";
+        const list = templates.map(t => `  • ${t.label ? t.label + " — " : ""}${t.name}`).join("\n");
+        return `Você não tem cronograma semanal definido, mas tem estas fichas:\n${list}\n\nEscolhe uma e bora! 💪`;
+      }
+      const planJson = plan.planJson as unknown as {
+        weeklySchedule?: { day: string; templateLabel: string | null }[];
+        templates?: { label: string; name: string; exercises: { exerciseName: string; sets: number; reps: string }[] }[];
+      };
+      const DAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+      const todayName = DAY_NAMES[new Date(getServerDate() + "T12:00:00").getDay()];
+      const entry = (planJson.weeklySchedule || []).find(d => d.day === todayName);
+      if (!entry || !entry.templateLabel) {
+        return `Hoje (${todayName}) é dia de descanso no seu plano. 😌 Aproveita pra recuperar!`;
+      }
+      const tpl = (planJson.templates || []).find(t => t.label === entry.templateLabel || t.name === entry.templateLabel);
+      if (!tpl) return `Hoje (${todayName}) é treino *${entry.templateLabel}*. Vê os detalhes em https://lumeonapp.com/training 💪`;
+      const lines = [`🏋️ *Treino de hoje (${todayName}): ${tpl.name}*`];
+      for (const ex of tpl.exercises) lines.push(`  • ${ex.exerciseName} — ${ex.sets}x${ex.reps}`);
+      return lines.join("\n");
+    }
+
+    case "last_session": {
+      const last = await prisma.workoutSession.findFirst({
+        where: { userId, status: "completed" },
+        orderBy: { startedAt: "desc" },
+        include: { sets: { where: { isWarmup: false }, orderBy: [{ exerciseName: "asc" }, { setNumber: "asc" }] } },
+      });
+      if (!last) return "Não encontrei nenhum treino finalizado ainda. Bora começar? 💪";
+      const lines = [`🏋️ *Último treino — ${last.templateName || "Treino"} (${formatTrainingDate(last.date)})*`];
+      const byExercise = new Map<string, { reps: number | null; weightKg: number | null }[]>();
+      for (const s of last.sets) {
+        if (!byExercise.has(s.exerciseName)) byExercise.set(s.exerciseName, []);
+        byExercise.get(s.exerciseName)!.push({ reps: s.reps, weightKg: s.weightKg });
+      }
+      for (const [name, sets] of byExercise) {
+        const summary = sets.map(s => `${s.weightKg != null ? s.weightKg + "kg" : "—"}×${s.reps ?? "?"}`).join(", ");
+        lines.push(`  • ${name}: ${summary}`);
+      }
+      if (last.durationSec) lines.push(`\n⏱️ Duração: ${Math.round(last.durationSec / 60)}min`);
+      return lines.join("\n");
+    }
+
+    case "exercise_history": {
+      if (!exerciseQuery) return "Qual exercício você quer consultar? Ex: \"qual minha carga no supino?\"";
+      const resolved = await resolveExerciseName(userId, exerciseQuery);
+      if (!resolved) return `Não encontrei registros de "${exerciseQuery}". Quando treinar, me manda "fiz ${exerciseQuery} 3x10 com Xkg" que eu anoto! 💪`;
+      const sets = await prisma.workoutSet.findMany({
+        where: { session: { userId, status: "completed" }, exerciseName: resolved, isWarmup: false, weightKg: { not: null } },
+        orderBy: { completedAt: "desc" },
+        take: 30,
+        select: { reps: true, weightKg: true, session: { select: { date: true } } },
+      });
+      if (sets.length === 0) return `Você tem "${resolved}" mas ainda sem cargas registradas. 💪`;
+      const max = Math.max(...sets.map(s => s.weightKg!));
+      const byDate = new Map<string, { reps: number | null; weightKg: number | null }[]>();
+      for (const s of sets) {
+        const d = s.session.date;
+        if (!byDate.has(d)) byDate.set(d, []);
+        if (byDate.get(d)!.length < 5) byDate.get(d)!.push({ reps: s.reps, weightKg: s.weightKg });
+      }
+      const lines = [`🏋️ *${resolved}*`, `🏅 Recorde (PR): ${max}kg`];
+      let shown = 0;
+      for (const [date, ds] of byDate) {
+        if (shown >= 3) break;
+        const summary = ds.map(s => `${s.weightKg}kg×${s.reps ?? "?"}`).join(", ");
+        lines.push(`  ${formatTrainingDate(date)}: ${summary}`);
+        shown++;
+      }
+      return lines.join("\n");
+    }
+
+    case "pr": {
+      if (exerciseQuery) {
+        const resolved = await resolveExerciseName(userId, exerciseQuery);
+        if (!resolved) return `Não encontrei registros de "${exerciseQuery}" pra calcular seu recorde. 💪`;
+        const agg = await prisma.workoutSet.aggregate({
+          where: { session: { userId, status: "completed" }, exerciseName: resolved, isWarmup: false, weightKg: { not: null } },
+          _max: { weightKg: true },
+        });
+        if (agg._max.weightKg == null) return `Ainda sem carga registrada em "${resolved}". 💪`;
+        return `🏅 Seu recorde no *${resolved}* é ${agg._max.weightKg}kg! 🔥`;
+      }
+      const grouped = await prisma.workoutSet.groupBy({
+        by: ["exerciseName"],
+        where: { session: { userId, status: "completed" }, isWarmup: false, weightKg: { not: null } },
+        _max: { weightKg: true },
+      });
+      if (grouped.length === 0) return "Você ainda não tem recordes registrados. Bora treinar! 💪";
+      const sorted = grouped
+        .filter(g => g._max.weightKg != null)
+        .sort((a, b) => b._max.weightKg! - a._max.weightKg!)
+        .slice(0, 10);
+      const lines = ["🏅 *Seus recordes (PRs):*"];
+      for (const g of sorted) lines.push(`  • ${g.exerciseName}: ${g._max.weightKg}kg`);
+      return lines.join("\n");
+    }
+
+    case "frequency": {
+      const { from, to, label } = trainingPeriodRange((action.period as string) || "this_week");
+      const count = await prisma.workoutSession.count({
+        where: { userId, status: "completed", date: { gte: from, lte: to } },
+      });
+      if (count === 0) return `Você não registrou treinos ${label}. Bora mudar isso? 💪`;
+      return `🏋️ Você treinou *${count}x* ${label}! ${count >= 3 ? "Tá voando! 🔥" : "Bora manter o ritmo! 💪"}`;
+    }
+
+    case "templates":
+    default: {
+      const templates = await prisma.workoutTemplate.findMany({
+        where: { userId, isActive: true },
+        select: { name: true, label: true, _count: { select: { exercises: true } } },
+        orderBy: { position: "asc" },
+      });
+      if (templates.length === 0) return "Você ainda não montou nenhuma ficha de treino. Cria a sua em https://lumeonapp.com/training 💪";
+      const lines = ["🏋️ *Suas fichas de treino:*"];
+      for (const t of templates) lines.push(`  • ${t.label ? t.label + " — " : ""}${t.name} (${t._count.exercises} exercícios)`);
+      return lines.join("\n");
+    }
+  }
+}
+
+// ─────────── execLogWorkout ───────────
+async function execLogWorkout(userId: string, action: Record<string, unknown>): Promise<string> {
+  const exerciseName = (action.exercise as string | undefined)?.trim();
+  if (!exerciseName) return "Qual exercício você fez? Ex: \"fiz supino 4x10 com 40kg\"";
+
+  // Normaliza séries — aceita array explícito ou forma compacta (setCount/reps/weightKg)
+  let sets: { reps: number | null; weightKg: number | null }[] = [];
+  if (Array.isArray(action.sets)) {
+    sets = (action.sets as Record<string, unknown>[]).map(s => ({
+      reps: typeof s.reps === "number" ? s.reps : null,
+      weightKg: typeof s.weightKg === "number" ? s.weightKg : null,
+    }));
+  } else if (typeof action.setCount === "number") {
+    const reps = typeof action.reps === "number" ? action.reps : null;
+    const weightKg = typeof action.weightKg === "number" ? action.weightKg : null;
+    sets = Array.from({ length: action.setCount as number }, () => ({ reps, weightKg }));
+  }
+  if (sets.length === 0) return "Não entendi as séries. Me manda assim: \"fiz supino 4x10 com 40kg\" 💪";
+
+  const date = getServerDate();
+  const now = new Date();
+
+  // Reaproveita a sessão do dia (ativa ou não) ou cria uma nova
+  let session = await prisma.workoutSession.findFirst({
+    where: { userId, date },
+    orderBy: { startedAt: "desc" },
+  });
+  if (!session) {
+    session = await prisma.workoutSession.create({
+      data: { userId, date, startedAt: now, status: "active", templateName: "Treino via WhatsApp" },
+    });
+  }
+  const sessionId = session.id;
+
+  // Resolve o exercício na biblioteca (best-effort) pra vincular exerciseId e padronizar o nome
+  const resolvedName = (await resolveExerciseName(userId, exerciseName)) || exerciseName;
+  const exercise = await prisma.exercise.findFirst({
+    where: { nameNormalized: normalize(resolvedName), OR: [{ isGlobal: true }, { createdByUserId: userId }] },
+    select: { id: true, name: true },
+  });
+  const finalName = exercise?.name || resolvedName;
+
+  // Continua a numeração de séries desse exercício na sessão
+  const existing = await prisma.workoutSet.count({
+    where: { sessionId, exerciseName: finalName },
+  });
+
+  await prisma.workoutSet.createMany({
+    data: sets.map((s, i) => ({
+      sessionId,
+      exerciseName: finalName,
+      exerciseId: exercise?.id || null,
+      setNumber: existing + i + 1,
+      reps: s.reps,
+      weightKg: s.weightKg,
+    })),
+  });
+
+  const summary = sets.map(s => `${s.weightKg != null ? s.weightKg + "kg" : "peso livre"}×${s.reps ?? "?"}`).join(", ");
+
+  // Detecta novo recorde (compara com sessões finalizadas anteriores)
+  let prNote = "";
+  const maxThis = Math.max(...sets.map(s => s.weightKg ?? 0));
+  if (maxThis > 0) {
+    const prev = await prisma.workoutSet.aggregate({
+      where: { session: { userId, status: "completed" }, exerciseName: finalName, isWarmup: false, weightKg: { not: null }, NOT: { sessionId } },
+      _max: { weightKg: true },
+    });
+    if (prev._max.weightKg == null || maxThis > prev._max.weightKg) {
+      prNote = `\n🏅 Novo recorde em ${finalName}: ${maxThis}kg! 🔥`;
+    }
+  }
+
+  return `✅ Anotei ${sets.length} série${sets.length > 1 ? "s" : ""} de *${finalName}*: ${summary}${prNote}`;
+}
+
+// Resolve um nome livre de exercício para um nome já registrado pelo usuário ou existente na biblioteca.
+async function resolveExerciseName(userId: string, query: string): Promise<string | null> {
+  const logged = await prisma.workoutSet.findMany({
+    where: { session: { userId } },
+    select: { exerciseName: true },
+    distinct: ["exerciseName"],
+  });
+  const match = findBestMatch(logged.map((s, i) => ({ id: String(i), name: s.exerciseName })), query);
+  if (match) return match.name;
+
+  const lib = await prisma.exercise.findMany({
+    where: { OR: [{ isGlobal: true }, { createdByUserId: userId }] },
+    select: { name: true },
+  });
+  const libMatch = findBestMatch(lib.map((e, i) => ({ id: String(i), name: e.name })), query);
+  return libMatch?.name || null;
+}
+
+// ─────────── execQueryStudy ───────────
+async function execQueryStudy(userId: string, action: Record<string, unknown>): Promise<string> {
+  const metric = (action.metric as string) || "today";
+
+  const plan = await prisma.studyPlan.findFirst({
+    where: { userId, status: "active" },
+    orderBy: { createdAt: "desc" },
+    include: {
+      subjects: {
+        orderBy: { position: "asc" },
+        select: { id: true, name: true, color: true, weight: true, position: true, topics: { select: { status: true } } },
+      },
+    },
+  });
+  if (!plan) {
+    return "Você ainda não tem um plano de estudos! Crie o seu em https://lumeonapp.com/estudos — a IA monta tudo a partir do seu objetivo. 📚";
+  }
+
+  const now = new Date();
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+
+  if (metric === "reviews") {
+    const reviews = await prisma.studyReview.findMany({
+      where: { userId, status: "pending", scheduledFor: { lte: endOfToday } },
+      orderBy: { scheduledFor: "asc" },
+      take: 6,
+      include: { topic: { select: { name: true, subject: { select: { name: true } } } } },
+    });
+    if (reviews.length === 0) return "Nenhuma revisão pendente para hoje. Tudo em dia! 🎉";
+    const lines = reviews
+      .slice(0, 5)
+      .map((r) => `• ${r.topic.name}${r.topic.subject?.name ? ` (${r.topic.subject.name})` : ""} — ${r.intervalDays}d`);
+    const extra = reviews.length > 5 ? "\n…e tem mais!" : "";
+    return `🔁 Revisões de hoje:\n${lines.join("\n")}${extra}\n\nResolve em https://lumeonapp.com/estudos e me conta! 💪`;
+  }
+
+  if (metric === "progress") {
+    const topics = plan.subjects.flatMap((s) => s.topics);
+    const done = topics.filter((t) => t.status === "done" || t.status === "mastered").length;
+    const pct = topics.length ? Math.round((done / topics.length) * 100) : 0;
+    const weekStart = startOfWeekBrt(now);
+    const [weekAgg, streakSessions] = await Promise.all([
+      prisma.studySession.aggregate({
+        where: { userId, planId: plan.id, date: { gte: weekStart } },
+        _sum: { durationSec: true },
+      }),
+      prisma.studySession.findMany({
+        where: { userId, date: { gte: new Date(now.getTime() - 120 * 24 * 3600 * 1000) } },
+        select: { date: true },
+      }),
+    ]);
+    const weekH = Math.round(((weekAgg._sum.durationSec ?? 0) / 3600) * 10) / 10;
+    const streak = computeStreakDays(streakSessions.map((s) => s.date), now);
+    const goalLine = plan.weeklyHours ? ` de ${plan.weeklyHours}h da meta` : "";
+    const streakLine = streak > 1 ? `\n🔥 Streak de estudo: ${streak} dias` : "";
+    return `📚 *${plan.title}*\n✅ ${done}/${topics.length} tópicos concluídos (${pct}%)\n⏱️ Essa semana: ${weekH}h${goalLine}${streakLine}`;
+  }
+
+  if (metric === "frequency") {
+    const weekStart = startOfWeekBrt(now);
+    const agg = await prisma.studySession.aggregate({
+      where: { userId, date: { gte: weekStart } },
+      _sum: { durationSec: true },
+      _count: true,
+    });
+    const h = Math.round(((agg._sum.durationSec ?? 0) / 3600) * 10) / 10;
+    if (!agg._count) return "Você ainda não estudou essa semana. Que tal uma sessão agora? 📚";
+    return `Essa semana você estudou ${h}h em ${agg._count} ${agg._count === 1 ? "sessão" : "sessões"}. 📚`;
+  }
+
+  // metric === "today" (padrão): fila do ciclo + revisões
+  const weekStart = startOfWeekBrt(now);
+  const [weekPerSubject, reviewsDue] = await Promise.all([
+    prisma.studySession.groupBy({
+      by: ["subjectId"],
+      where: { userId, planId: plan.id, subjectId: { not: null }, date: { gte: weekStart } },
+      _sum: { durationSec: true },
+    }),
+    prisma.studyReview.count({ where: { userId, status: "pending", scheduledFor: { lte: endOfToday } } }),
+  ]);
+  const weekSecMap = new Map(weekPerSubject.map((p) => [p.subjectId, p._sum.durationSec ?? 0]));
+  const queue = computeStudyQueue(
+    plan.subjects.map((s) => ({
+      id: s.id,
+      name: s.name,
+      color: s.color,
+      weight: s.weight,
+      position: s.position,
+      weekSeconds: weekSecMap.get(s.id) ?? 0,
+    })),
+  );
+  if (queue.length === 0) {
+    return `Seu plano *${plan.title}* ainda não tem matérias. Adicione em https://lumeonapp.com/estudos 📚`;
+  }
+  const first = queue[0];
+  const next = queue.slice(1, 3).map((q) => q.name);
+  const reasonText =
+    first.reason === "no_study_yet"
+      ? "ainda sem estudo essa semana"
+      : first.reason === "behind_target"
+        ? "abaixo da fatia ideal da semana"
+        : "em dia";
+  const nextLine = next.length ? `\nDepois: ${next.join(", ")}` : "";
+  const reviewLine = reviewsDue > 0 ? `\n🔁 ${reviewsDue} ${reviewsDue === 1 ? "revisão esperando" : "revisões esperando"} hoje` : "";
+  return `📚 Agora no ciclo: *${first.name}* (${reasonText})${nextLine}${reviewLine}\n\nQuando terminar, me fala "estudei X minutos de ${first.name}" que eu registro! ✍️`;
+}
+
+// ─────────── execLogStudy ───────────
+async function execLogStudy(userId: string, action: Record<string, unknown>): Promise<string> {
+  const subjectQuery = (action.subject as string | undefined)?.trim();
+  const minutes = typeof action.minutes === "number" ? Math.round(action.minutes) : 0;
+  if (minutes < 1) return 'Quanto tempo você estudou? Ex: "estudei 50 minutos de matemática"';
+  if (minutes > 720) return "Mais de 12 horas? 👀 Me manda o tempo real da sessão que eu registro.";
+
+  const plan = await prisma.studyPlan.findFirst({
+    where: { userId, status: "active" },
+    orderBy: { createdAt: "desc" },
+    include: {
+      subjects: {
+        orderBy: { position: "asc" },
+        select: { id: true, name: true, topics: { select: { id: true, name: true } } },
+      },
+    },
+  });
+  if (!plan) {
+    return "Você ainda não tem um plano de estudos! Crie em https://lumeonapp.com/estudos e depois é só me contar o que estudou. 📚";
+  }
+
+  // Resolve a matéria por fuzzy match; sem match claro, lista as opções
+  let subject: { id: string; name: string; topics: { id: string; name: string }[] } | null = null;
+  if (subjectQuery && plan.subjects.length > 0) {
+    const match = findBestMatch(
+      plan.subjects.map((s) => ({ id: s.id, name: s.name })),
+      subjectQuery,
+    );
+    subject = match ? plan.subjects.find((s) => s.id === match.id) ?? null : null;
+    if (!subject) {
+      const names = plan.subjects.map((s) => s.name).join(", ");
+      return `Não achei a matéria "${subjectQuery}" no seu plano. Suas matérias: ${names}. De qual delas foi o estudo?`;
+    }
+  }
+
+  // Tópico (opcional) dentro da matéria — é ele que liga à revisão espaçada
+  let topicId: string | null = null;
+  let topicNote = "";
+  const topicQuery = (action.topic as string | undefined)?.trim();
+  if (topicQuery && subject) {
+    const tMatch = findBestMatch(subject.topics, topicQuery);
+    if (tMatch) topicId = tMatch.id;
+    else topicNote = `\n(não achei o tópico "${topicQuery}" no plano — registrei na matéria)`;
+  }
+
+  const KINDS: SessionKind[] = ["theory", "exercises", "review", "simulation"];
+  const kind: SessionKind = KINDS.includes(action.kind as SessionKind) ? (action.kind as SessionKind) : "theory";
+
+  const result = await recordStudySession({
+    userId,
+    planId: plan.id,
+    subjectId: subject?.id ?? null,
+    topicId,
+    durationSec: minutes * 60,
+    kind,
+    planWeeklyHours: plan.weeklyHours,
+  });
+
+  const where = subject ? ` de *${subject.name}*` : "";
+  const extras: string[] = [];
+  if (result.reviewCompleted) extras.push("revisão do tópico concluída ✓");
+  else if (result.reviewScheduled) extras.push("1ª revisão agendada pra amanhã 🔁");
+  if (result.weekGoalReached) extras.push("🎯 meta semanal batida!");
+  if (result.leveledUp) extras.push(`⬆️ Level ${result.newLevel}: ${result.newTitle}!`);
+  for (const b of result.newBadges) extras.push(`🏅 Badge: ${b.badge.name}`);
+  const extraLine = extras.length ? `\n${extras.join(" · ")}` : "";
+
+  return `✅ Sessão registrada: ${minutes} min${where} (+${result.xp} XP, +${result.coins} 🪙)${extraLine}${topicNote}`;
+}
+
+function formatTrainingDate(date: string): string {
+  const today = getServerDate();
+  if (date === today) return "hoje";
+  const y = new Date(today + "T12:00:00");
+  y.setDate(y.getDate() - 1);
+  if (date === y.toISOString().slice(0, 10)) return "ontem";
+  return new Date(date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+}
+
+function trainingPeriodRange(period: string): { from: string; to: string; label: string } {
+  const today = getServerDate();
+  const todayDate = new Date(today + "T12:00:00");
+  switch (period) {
+    case "last_7_days": {
+      const s = new Date(todayDate); s.setDate(s.getDate() - 6);
+      return { from: s.toISOString().slice(0, 10), to: today, label: "nos últimos 7 dias" };
+    }
+    case "month": {
+      const s = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+      return { from: s.toISOString().slice(0, 10), to: today, label: "neste mês" };
+    }
+    case "last_month": {
+      const s = new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1);
+      const e = new Date(todayDate.getFullYear(), todayDate.getMonth(), 0);
+      return { from: s.toISOString().slice(0, 10), to: e.toISOString().slice(0, 10), label: "no mês passado" };
+    }
+    case "this_week":
+    default: {
+      const s = new Date(todayDate);
+      const dow = s.getDay() || 7;
+      s.setDate(s.getDate() - dow + 1);
+      return { from: s.toISOString().slice(0, 10), to: today, label: "esta semana" };
+    }
+  }
 }
 
 // ─────────── execTransfer ───────────

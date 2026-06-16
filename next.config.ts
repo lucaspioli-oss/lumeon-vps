@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
     "@whiskeysockets/baileys",
     "qrcode",
     "xlsx",
+    // Extração de texto Moodle (B2) — server-only, pesadas; não bundlar (evita
+    // tropeço do webpack com worker do pdf.js etc.). Carregadas via import() dinâmico.
+    "pdf-parse",
+    "mammoth",
+    "officeparser",
   ],
   async redirects() {
     return [

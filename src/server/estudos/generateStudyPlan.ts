@@ -49,7 +49,13 @@ Regras:
 - Dê mais peso e mais presença no ciclo às matérias de maior peso e às que o estudante tem dificuldade.
 - Seja realista com a quantidade de matérias para o tempo semanal disponível.`;
 
-function buildUserPrompt(input: StudyWizardInput): string {
+/** Ajuste sobre um rascunho já gerado ("refaz priorizando X"). */
+export interface StudyPlanAdjust {
+  instruction: string;
+  previousPlan: GeneratedStudyPlan;
+}
+
+function buildUserPrompt(input: StudyWizardInput, adjust?: StudyPlanAdjust): string {
   const lines: string[] = [];
   lines.push(`PERFIL: ${STUDENT_TYPE_LABELS[input.studentType]}`);
   lines.push(`OBJETIVO: ${input.goal}`);
@@ -60,6 +66,12 @@ function buildUserPrompt(input: StudyWizardInput): string {
   if (input.subjects?.length) lines.push(`MATÉRIAS INFORMADAS: ${input.subjects.join(", ")}`);
   if (input.weakSubjects?.length) lines.push(`DIFICULDADES (dar mais peso): ${input.weakSubjects.join(", ")}`);
   if (input.editalText) lines.push(`EDITAL (extraia disciplinas e tópicos):\n${input.editalText.slice(0, 4000)}`);
+  if (adjust) {
+    lines.push(
+      `\nPLANO ANTERIOR (ajuste-o conforme a instrução, mantendo o que não foi pedido para mudar):\n${JSON.stringify(adjust.previousPlan)}`,
+    );
+    lines.push(`INSTRUÇÃO DE AJUSTE DO ESTUDANTE: ${adjust.instruction.slice(0, 500)}`);
+  }
   return lines.join("\n");
 }
 
@@ -74,12 +86,15 @@ function isValid(plan: unknown): plan is GeneratedStudyPlan {
   );
 }
 
-export async function generateStudyPlan(input: StudyWizardInput): Promise<{
+export async function generateStudyPlan(
+  input: StudyWizardInput,
+  adjust?: StudyPlanAdjust,
+): Promise<{
   plan: GeneratedStudyPlan;
   inputTokens: number;
   outputTokens: number;
 }> {
-  const userPrompt = buildUserPrompt(input);
+  const userPrompt = buildUserPrompt(input, adjust);
   let totalInput = 0;
   let totalOutput = 0;
   let plan: GeneratedStudyPlan | null = null;

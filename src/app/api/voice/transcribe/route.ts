@@ -4,6 +4,7 @@ import { toFile } from "openai";
 import { openai } from "@/lib/openai";
 import { logAiUsage } from "@/lib/ai-usage";
 import { checkRateLimit } from "@/lib/rate-limiter";
+import { transcribeAudio } from "@/lib/voice-transcribe";
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,14 +33,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ext = audioFile.type.includes("mp4") ? "mp4" : "webm";
-    const file = await toFile(audioFile, `audio.${ext}`);
-
-    const transcription = await openai.audio.transcriptions.create({
-      file,
-      model: "whisper-1",
-      language: "pt",
-    });
+    const buf = Buffer.from(await audioFile.arrayBuffer());
+    const text = await transcribeAudio(buf, audioFile.type);
 
     // Log usage (non-blocking)
     logAiUsage({
@@ -50,7 +45,7 @@ export async function POST(request: NextRequest) {
       metadata: { audioSizeBytes: audioFile.size },
     }).catch(() => {});
 
-    return NextResponse.json({ ok: true, text: transcription.text });
+    return NextResponse.json({ ok: true, text });
   } catch (error) {
     console.error("Voice transcribe error:", error);
     return NextResponse.json({ error: "Failed to transcribe" }, { status: 500 });

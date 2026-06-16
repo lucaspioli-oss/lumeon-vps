@@ -1,4 +1,9 @@
 {
+  "whatsappConnect": {
+    "title": "Conecte seu WhatsApp",
+    "description": "Conecte seu número para receber lembretes, check-ins e notificações personalizadas — e comandar tudo por áudio direto no WhatsApp.",
+    "cta": "Conectar WhatsApp"
+  },
   "sections": {
     "habits": "Hábitos",
     "medicines": "Remédios",

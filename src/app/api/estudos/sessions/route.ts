@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { REWARDS } from "@/lib/constants";
-import { checkBadges } from "@/lib/badges";
-import { logAudit } from "@/lib/audit";
-import { getLevelInfo, checkLevelUp } from "@/lib/levels";
-import { scheduleReviewsForTopic } from "@/server/estudos/reviews";
+import { recordStudySession } from "@/server/estudos/record-session";
 import type { SessionKind } from "@/types/estudos";
 
 const KINDS: SessionKind[] = ["theory", "exercises", "review", "simulation"];
@@ -75,9 +71,14 @@ export async function POST(request: NextRequest) {
     const sessionKind: SessionKind = KINDS.includes(kind) ? kind : "theory";
 
     // Valida ownership do que veio referenciado
+    let planWeeklyHours: number | null = null;
     if (planId) {
-      const plan = await prisma.studyPlan.findFirst({ where: { id: planId, userId }, select: { id: true } });
+      const plan = await prisma.studyPlan.findFirst({
+        where: { id: planId, userId },
+        select: { id: true, weeklyHours: true },
+      });
       if (!plan) return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
+      planWeeklyHours = plan.weeklyHours;
     }
     if (topicId) {
       const topic = await prisma.studyTopic.findFirst({
@@ -87,90 +88,32 @@ export async function POST(request: NextRequest) {
       if (!topic) return NextResponse.json({ error: "Tópico não encontrado" }, { status: 404 });
     }
 
-    const created = await prisma.studySession.create({
-      data: {
-        userId,
-        planId: planId || null,
-        subjectId: subjectId || null,
-        topicId: topicId || null,
-        durationSec: dur,
-        kind: sessionKind,
-        questionsTotal: typeof questionsTotal === "number" ? questionsTotal : null,
-        questionsCorrect: typeof questionsCorrect === "number" ? questionsCorrect : null,
-        notes: typeof notes === "string" && notes.trim() ? notes.trim() : null,
-        status: "completed",
-        finishedAt: new Date(),
-      },
-    });
-
-    // Agenda revisões espaçadas se a sessão estava ligada a um tópico (Fase 3)
-    if (topicId && sessionKind !== "review") {
-      await scheduleReviewsForTopic(userId, topicId).catch(() => {});
-    }
-
-    // ---- XP / coins ----
-    const xpEarned = REWARDS.STUDY_SESSION_COMPLETE.xp;
-    const coinsEarned = REWARDS.STUDY_SESSION_COMPLETE.coins;
-
-    const stats = await prisma.userStats.findUnique({ where: { userId } });
-    const prevXp = stats?.totalXp ?? 0;
-    const newXp = prevXp + xpEarned;
-    const levelInfo = getLevelInfo(newXp);
-    const levelUp = checkLevelUp(prevXp, newXp);
-
-    await prisma.userStats.upsert({
-      where: { userId },
-      create: {
-        userId,
-        totalXp: xpEarned,
-        totalCoins: coinsEarned,
-        level: levelInfo.level,
-        title: levelInfo.title,
-        globalStreak: 0,
-      },
-      update: {
-        totalXp: { increment: xpEarned },
-        totalCoins: { increment: coinsEarned },
-        level: levelInfo.level,
-        title: levelInfo.title,
-      },
-    });
-
-    logAudit({
+    // Toda a regra de negócio (revisões, XP proporcional, meta semanal, badges)
+    // vive em recordStudySession — compartilhada com o bot do WhatsApp.
+    const result = await recordStudySession({
       userId,
-      action: "xp_earn",
-      amount: xpEarned,
-      field: "totalXp",
-      before: prevXp,
-      after: newXp,
-      source: "estudos",
-      detail: `Sessão de estudo (${Math.round(dur / 60)} min)`,
-    }).catch(() => {});
-
-    if (levelUp.leveledUp) {
-      logAudit({
-        userId,
-        action: "level_up",
-        amount: levelUp.newLevel,
-        field: "level",
-        before: stats?.level ?? 1,
-        after: levelUp.newLevel,
-        source: "estudos",
-        detail: `Level ${levelUp.newLevel}: ${levelUp.newTitle}`,
-        snapshot: true,
-      }).catch(() => {});
-    }
-
-    const newBadges = await checkBadges(userId, "estudos");
+      planId: planId || null,
+      subjectId: subjectId || null,
+      topicId: topicId || null,
+      durationSec: dur,
+      kind: sessionKind,
+      questionsTotal: typeof questionsTotal === "number" ? questionsTotal : null,
+      questionsCorrect: typeof questionsCorrect === "number" ? questionsCorrect : null,
+      notes: typeof notes === "string" ? notes : null,
+      planWeeklyHours,
+    });
 
     return NextResponse.json({
-      session: { id: created.id },
-      xp: xpEarned,
-      coins: coinsEarned,
-      leveledUp: levelUp.leveledUp,
-      newLevel: levelUp.newLevel,
-      newTitle: levelUp.newTitle,
-      newBadges: newBadges.map((u) => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
+      session: { id: result.sessionId },
+      xp: result.xp,
+      coins: result.coins,
+      reviewScheduled: result.reviewScheduled,
+      reviewCompleted: result.reviewCompleted,
+      weekGoalReached: result.weekGoalReached,
+      leveledUp: result.leveledUp,
+      newLevel: result.newLevel,
+      newTitle: result.newTitle,
+      newBadges: result.newBadges.map((u) => ({ ...u.badge, unlockedAt: u.unlockedAt.toISOString() })),
     });
   } catch (error) {
     console.error("[Estudos] Erro ao registrar sessão:", error);

@@ -1834,10 +1834,10 @@ export function LandingClientJ() {
       <StarryBackground />
       <BackgroundOrbs />
 
-      {/* Nav — login link (Jacob's Law: familiar pattern) */}
-      <div className="hidden lg:flex fixed top-4 right-6 z-50 items-center gap-3">
-        <a href="/login" className="text-xs text-[#8A8F98] hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">
-          Ja tenho conta
+      {/* Nav — login (visível em mobile e desktop) */}
+      <div className="fixed top-4 right-4 sm:right-6 z-50 flex items-center">
+        <a href="/login" className="text-xs text-[#8A8F98] hover:text-white transition-colors px-3.5 py-1.5 rounded-full border border-white/10 bg-[#0B0F1A]/70 backdrop-blur-md hover:bg-white/5">
+          Já tenho conta
         </a>
       </div>
 
@@ -2927,7 +2927,7 @@ export function LandingClientJ() {
       {/*  EXIT-INTENT POPUP                                              */}
       {/* ============================================================ */}
       {showExitIntent && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={() => setShowExitIntent(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
           <div className="relative max-w-md w-full rounded-2xl bg-surface-card border border-primary-500/30 p-8 shadow-2xl shadow-primary-500/20" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setShowExitIntent(false)} className="absolute top-4 right-4 text-[#8A8F98] hover:text-white transition-colors">

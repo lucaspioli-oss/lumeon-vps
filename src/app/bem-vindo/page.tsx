@@ -10,7 +10,7 @@ import { fbq, PLAN_PRICES } from "@/components/analytics/facebook-pixel";
 import { getUtmCookie } from "@/lib/utm";
 import {
   Eye, EyeOff, ArrowRight, ArrowLeft, Check, MessageCircle, Sparkles,
-  Pencil, Send, Lock, Palette,
+  Pencil, Send, Lock, Palette, Smartphone,
 } from "lucide-react";
 import {
   ALL_MODULE_IDS,
@@ -22,6 +22,11 @@ import {
   type ProfileId,
 } from "@/lib/modules";
 import { useTheme, type Palette as PaletteId } from "@/contexts/theme-context";
+
+/* ------------------------------------------------------------------ */
+/*  APP STORE                                                          */
+/* ------------------------------------------------------------------ */
+const APP_STORE_URL = "https://apps.apple.com/app/id6764142153";
 
 /* ------------------------------------------------------------------ */
 /*  COUNTRY CODES                                                      */
@@ -1143,6 +1148,23 @@ export default function BemVindoPage() {
                 <span className="text-sm">{t("done.charactersDelivered")}</span>
               </div>
             </div>
+
+            {/* CTA: app iOS na App Store */}
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 p-4 rounded-xl bg-primary-500/10 border border-primary-500/30 mb-8 -mt-4 hover:bg-primary-500/15 transition-colors group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center shrink-0">
+                <Smartphone size={20} className="text-primary-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">{t("done.appStoreTitle")}</p>
+                <p className="text-[11px] text-[#8A8F98] mt-0.5">{t("done.appStoreSubtitle")}</p>
+              </div>
+              <ArrowRight size={16} className="text-primary-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            </a>
 
             <button
               onClick={handleFinish}

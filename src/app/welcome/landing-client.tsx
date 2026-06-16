@@ -875,6 +875,13 @@ export function LandingClient12() {
       {/* Starry Background */}
       <StarryBackground />
 
+      {/* Nav — login (visível em mobile e desktop) */}
+      <div className="fixed top-4 right-4 sm:right-6 z-50 flex items-center">
+        <a href="/login" className="text-xs text-[#8A8F98] hover:text-white transition-colors px-3.5 py-1.5 rounded-full border border-white/10 bg-[#0B0F1A]/70 backdrop-blur-md hover:bg-white/5">
+          Já tenho conta
+        </a>
+      </div>
+
 
 
 

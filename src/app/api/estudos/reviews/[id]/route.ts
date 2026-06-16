@@ -5,9 +5,11 @@ import { REWARDS } from "@/lib/constants";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { getLevelInfo, checkLevelUp } from "@/lib/levels";
-import { completeReview } from "@/server/estudos/reviews";
+import { completeReview, snoozeReview } from "@/server/estudos/reviews";
 
-// PATCH — conclui (ou pula) uma revisão; concede XP quando concluída
+// PATCH — conclui ou adia uma revisão; concede XP quando concluída.
+// Qualquer outcome diferente de "done" (later/skipped) vira snooze para amanhã:
+// o antigo "pular" encerrava a cadeia de revisões do tópico silenciosamente.
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -21,15 +23,19 @@ export async function PATCH(
     const { id } = await params;
 
     const body = await request.json().catch(() => ({}));
-    const outcome: "done" | "skipped" = body.outcome === "skipped" ? "skipped" : "done";
-
-    const ok = await completeReview(userId, id, outcome);
-    if (!ok) {
-      return NextResponse.json({ error: "Revisão não encontrada" }, { status: 404 });
-    }
+    const outcome: string = typeof body.outcome === "string" ? body.outcome : "done";
 
     if (outcome !== "done") {
-      return NextResponse.json({ ok: true, xp: 0 });
+      const snoozedTo = await snoozeReview(userId, id);
+      if (!snoozedTo) {
+        return NextResponse.json({ error: "Revisão não encontrada" }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, xp: 0, snoozedTo: snoozedTo.toISOString() });
+    }
+
+    const ok = await completeReview(userId, id, "done");
+    if (!ok) {
+      return NextResponse.json({ error: "Revisão não encontrada" }, { status: 404 });
     }
 
     // XP/coins por revisão concluída

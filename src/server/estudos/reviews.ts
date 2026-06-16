@@ -21,13 +21,14 @@ function addDays(base: Date, days: number): Date {
 /**
  * Agenda a primeira revisão de um tópico, se ainda não houver nenhuma pendente.
  * Idempotente: não cria duplicatas enquanto houver uma revisão pendente.
+ * Retorna `true` quando uma nova revisão foi de fato agendada.
  */
-export async function scheduleReviewsForTopic(userId: string, topicId: string): Promise<void> {
+export async function scheduleReviewsForTopic(userId: string, topicId: string): Promise<boolean> {
   const pending = await prisma.studyReview.findFirst({
     where: { userId, topicId, status: "pending" },
     select: { id: true },
   });
-  if (pending) return;
+  if (pending) return false;
 
   // Quantas revisões já foram concluídas define o próximo estágio
   const doneCount = await prisma.studyReview.count({
@@ -46,6 +47,47 @@ export async function scheduleReviewsForTopic(userId: string, topicId: string): 
       status: "pending",
     },
   });
+  return true;
+}
+
+/**
+ * Adia uma revisão pendente para amanhã (snooze), mantendo a cadeia viva.
+ * Substitui o antigo "pular" destrutivo: pular silenciosamente encerrava as
+ * revisões do tópico para sempre. Retorna a nova data, ou null se não achou.
+ */
+export async function snoozeReview(userId: string, reviewId: string): Promise<Date | null> {
+  const review = await prisma.studyReview.findFirst({
+    where: { id: reviewId, userId, status: "pending" },
+    select: { id: true },
+  });
+  if (!review) return null;
+
+  const tomorrow = addDays(new Date(), 1);
+  await prisma.studyReview.update({
+    where: { id: reviewId },
+    data: { scheduledFor: tomorrow },
+  });
+  return tomorrow;
+}
+
+/**
+ * Completa automaticamente a revisão pendente (devida até o fim de hoje) de um
+ * tópico — usada quando o usuário registra uma sessão do tipo "review" daquele
+ * tópico pela aba Estudar, para que os dois fluxos conversem.
+ * Retorna `true` se havia revisão devida e ela foi concluída (agenda a próxima).
+ */
+export async function completeDueReviewForTopic(userId: string, topicId: string): Promise<boolean> {
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+
+  const due = await prisma.studyReview.findFirst({
+    where: { userId, topicId, status: "pending", scheduledFor: { lte: endOfToday } },
+    orderBy: { scheduledFor: "asc" },
+    select: { id: true },
+  });
+  if (!due) return false;
+
+  return completeReview(userId, due.id, "done");
 }
 
 /**

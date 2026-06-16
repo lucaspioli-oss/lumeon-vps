@@ -20,9 +20,12 @@ export async function GET(request: NextRequest) {
     if (date) {
       where.date = date;
     }
-    if (status === "active") {
-      where.status = "active";
+    if (status && ["active", "completed", "abandoned"].includes(status)) {
+      where.status = status;
     }
+
+    const limitParam = parseInt(searchParams.get("limit") || "0", 10);
+    const take = limitParam > 0 ? Math.min(limitParam, 100) : undefined;
 
     const sessions = await prisma.workoutSession.findMany({
       where,
@@ -32,6 +35,7 @@ export async function GET(request: NextRequest) {
         },
       },
       orderBy: { startedAt: "desc" },
+      ...(take ? { take } : {}),
     });
 
     return NextResponse.json({ sessions });

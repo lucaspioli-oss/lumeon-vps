@@ -22,7 +22,15 @@ interface Stats {
   totalSessions: number;
   weekSeconds: number;
   weekSessions: number;
-  perSubject: { subjectId: string | null; name: string; color: string | null; seconds: number }[];
+  perSubject: {
+    subjectId: string | null;
+    name: string;
+    color: string | null;
+    seconds: number;
+    questionsTotal: number;
+    questionsCorrect: number;
+    accuracyPct: number | null;
+  }[];
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -88,7 +96,17 @@ export function StudyHistory({ planId }: { planId: string }) {
               <div key={s.subjectId ?? s.name}>
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="text-zinc-300">{s.name}</span>
-                  <span className="text-zinc-500">{fmtDur(s.seconds)}</span>
+                  <span className="text-zinc-500">
+                    {s.accuracyPct != null && (
+                      <span
+                        className={s.accuracyPct >= 70 ? "text-emerald-400/90" : "text-amber-400/90"}
+                        title={`${s.questionsCorrect}/${s.questionsTotal} questões`}
+                      >
+                        {s.accuracyPct}% acerto ·{" "}
+                      </span>
+                    )}
+                    {fmtDur(s.seconds)}
+                  </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${(s.seconds / maxSubjectSec) * 100}%`, backgroundColor: s.color ?? "#8B5CF6" }} />

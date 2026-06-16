@@ -3,6 +3,7 @@ import { getActiveDate } from "@/lib/server-date";
 import { format, startOfMonth, endOfMonth, subDays } from "date-fns";
 import { getUserHistoricalData } from "@/lib/lu-history";
 import { isAdmin } from "@/lib/admin";
+import { computeStudyQueue, startOfWeekBrt } from "@/server/estudos/cycle-core";
 
 // ────────────────────────────────────────────────────────
 // Deterministic weekday extraction from Portuguese text
@@ -608,7 +609,58 @@ TIPOS DE AÇÃO:
   "passei 200 da Carteira para a Poupança" → { "type": "transfer", "amount": 200, "fromAccount": "Carteira", "toAccount": "Poupança" }
   "movi 1000 do salário pra investimento" → { "type": "transfer", "amount": 1000, "fromAccount": "salário", "toAccount": "investimento" }
 
-39. NÃO IDENTIFICADO:
+39. CONSULTA DE TREINO — qualquer pergunta sobre treino/academia: ficha do dia, carga de um exercício, recorde (PR), último treino, frequência, fichas montadas:
+{ "type": "query_training", "metric": "today_workout" | "last_session" | "exercise_history" | "pr" | "frequency" | "templates", "exercise": "nome do exercício ou null", "period": "this_week" | "last_7_days" | "month" | "last_month" | null }
+- "metric" define O QUE consultar:
+  → "today_workout"   — "qual meu treino de hoje?", "o que treino hoje?", "qual a ficha de hoje?" (usa o cronograma do plano)
+  → "last_session"    — "como foi meu último treino?", "meu treino de ontem", "última sessão"
+  → "exercise_history"— "qual minha carga no supino?", "quanto eu levanto no agachamento?", "minha evolução no leg press" (OBRIGATÓRIO preencher "exercise")
+  → "pr"              — "qual meu recorde no supino?", "meu PR de agachamento", "meus recordes" (preencha "exercise" se citado; null = lista geral)
+  → "frequency"       — "quantas vezes treinei essa semana?", "treinei quanto esse mês?"
+  → "templates"       — "quais minhas fichas?", "meus treinos montados", "que treinos eu tenho?"
+- "period" só para "frequency" (padrão "this_week"). Demais métricas: null.
+- SEMPRE use query_training para perguntas de treino — NUNCA tente responder de cabeça. O sistema busca os dados reais do banco.
+- Exemplos:
+  "qual minha carga no supino?" → { "type": "query_training", "metric": "exercise_history", "exercise": "supino" }
+  "qual meu PR de agachamento?" → { "type": "query_training", "metric": "pr", "exercise": "agachamento" }
+  "qual meu treino de hoje?" → { "type": "query_training", "metric": "today_workout", "exercise": null }
+  "quantas vezes treinei essa semana?" → { "type": "query_training", "metric": "frequency", "period": "this_week" }
+  "como foi meu último treino?" → { "type": "query_training", "metric": "last_session" }
+
+40. REGISTRO DE TREINO — registrar séries/cargas executadas na academia ("computar a carga"):
+{ "type": "log_workout", "exercise": "nome do exercício", "sets": [{ "reps": number, "weightKg": number ou null }] }
+- Expanda a notação "SÉRIESxREPS com PESO" em um item por série. Ex: "supino 4x10 com 40kg" → 4 objetos { "reps": 10, "weightKg": 40 }.
+- Se as séries tiverem cargas/reps diferentes, liste cada uma: "agachamento 60kg 12, 70kg 10, 80kg 8" → 3 objetos com reps/peso respectivos.
+- Se não houver peso (peso corporal), use weightKg null. Ex: "fiz 3x15 de flexão" → 3 objetos { "reps": 15, "weightKg": null }.
+- ⚠️ SÓ registre com verbo no PASSADO ou IMPERATIVO: "fiz", "treinei", "registra", "computa", "anota". "vou treinar"/"vou fazer supino" é INTENÇÃO → use "chat" encorajando, NÃO log_workout.
+- Exemplos:
+  "fiz supino 4x10 com 40kg" → { "type": "log_workout", "exercise": "supino", "sets": [{"reps":10,"weightKg":40},{"reps":10,"weightKg":40},{"reps":10,"weightKg":40},{"reps":10,"weightKg":40}] }
+  "registra agachamento 3 séries de 12 com 60kg" → { "type": "log_workout", "exercise": "agachamento", "sets": [{"reps":12,"weightKg":60},{"reps":12,"weightKg":60},{"reps":12,"weightKg":60}] }
+  "anota leg press 80kg 15, 90kg 12, 100kg 10" → { "type": "log_workout", "exercise": "leg press", "sets": [{"reps":15,"weightKg":80},{"reps":12,"weightKg":90},{"reps":10,"weightKg":100}] }
+
+41. CONSULTA DE ESTUDOS — qualquer pergunta sobre o plano de estudos: o que estudar agora, revisões de hoje, progresso, tempo estudado:
+{ "type": "query_study", "metric": "today" | "reviews" | "progress" | "frequency" }
+- "metric" define O QUE consultar:
+  → "today"     — "o que eu estudo hoje/agora?", "qual matéria estudar?", "qual a próxima do ciclo?"
+  → "reviews"   — "tenho revisão hoje?", "quais revisões pendentes?", "o que revisar?"
+  → "progress"  — "como tá meu plano de estudos?", "quanto falta?", "meu progresso nos estudos"
+  → "frequency" — "quanto estudei essa semana?", "quantas horas de estudo?"
+- SEMPRE use query_study para perguntas de estudos — NUNCA responda de cabeça. O sistema busca os dados reais.
+- Exemplos:
+  "o que eu estudo agora?" → { "type": "query_study", "metric": "today" }
+  "tenho revisão hoje?" → { "type": "query_study", "metric": "reviews" }
+  "quanto estudei essa semana?" → { "type": "query_study", "metric": "frequency" }
+
+42. REGISTRO DE ESTUDO — registrar uma sessão de estudo já feita ("estudei X de Y"):
+{ "type": "log_study", "subject": "nome da matéria", "minutes": number, "topic": "tópico estudado ou null", "kind": "theory" | "exercises" | "review" | "simulation" }
+- "minutes" em minutos ("1h" → 60, "1h30" → 90). "kind" padrão "theory"; "fiz exercícios/questões" → "exercises"; "revisei" → "review"; "fiz simulado" → "simulation".
+- ⚠️ SÓ registre com verbo no PASSADO ou IMPERATIVO ("estudei", "registra"). "vou estudar" é INTENÇÃO → "chat" encorajando.
+- Exemplos:
+  "estudei 1h de matemática" → { "type": "log_study", "subject": "matemática", "minutes": 60, "topic": null, "kind": "theory" }
+  "fiz 40 min de exercícios de física sobre cinemática" → { "type": "log_study", "subject": "física", "minutes": 40, "topic": "cinemática", "kind": "exercises" }
+  "revisei crase por meia hora" → { "type": "log_study", "subject": "português", "minutes": 30, "topic": "crase", "kind": "review" }
+
+43. NÃO IDENTIFICADO:
 { "type": "unknown", "text": "transcrição original" }
 
 CONHECIMENTO DO APP (verdade absoluta — NUNCA invente nada fora desta lista):
@@ -633,14 +685,14 @@ Módulos disponíveis (17 — não invente outros):
 11. Bot do WhatsApp (você, a Lu — comandos por texto e áudio)
 12. Voz "Lu" (no navegador — wake word + TTS)
 13. Treino (academia, exercícios, plano IA, cardio, PRs)
-14. Território/PvP (mapa H3, captura de hexágonos, ranking)
+14. Estudos (plano de estudos manual ou por IA, ciclo de matérias, cronômetro, revisão espaçada 1·7·30·90 dias)
 15. Quarto/Loja 3D (personagens, raridade, loja de coins)
 16. Social (amigos, mensagens, perfis públicos, ranking)
 17. Badges (conquistas desbloqueáveis)
 
 Páginas reais do app (use SOMENTE estas — NUNCA invente):
 - Públicas: /welcome, /login, /cadastro, /onboarding, /u/[username]
-- Protegidas: /dash, /month, /finance, /meals, /analytics, /room, /tools, /profile, /settings, /agenda, /training, /ranking, /social, /messages
+- Protegidas: /dash, /month, /finance, /meals, /analytics, /room, /tools, /profile, /settings, /agenda, /training, /estudos, /ranking, /social, /messages
 - Sub-rotas finance: /finance/contas, /finance/cartoes
 
 Suporte humano: https://wa.me/5511940887781 (atendimento real, NÃO é o bot da Lu).
@@ -892,6 +944,9 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
     recurring,
     budgets,
     goals,
+    studyPlan,
+    studyReviewsDue,
+    studyWeekBySubject,
   ] = await Promise.all([
     prisma.userStats.findUnique({ where: { userId } }),
     prisma.habit.findMany({ where: { userId }, select: { id: true, name: true, icon: true, dailyFrequency: true } }),
@@ -934,6 +989,39 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
       where: { userId, status: "active" },
       orderBy: { createdAt: "desc" },
       take: 10,
+    }),
+    // Estudos: plano ativo (fila do ciclo), revisões devidas e tempo da semana
+    prisma.studyPlan.findFirst({
+      where: { userId, status: "active" },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        weeklyHours: true,
+        subjects: {
+          orderBy: { position: "asc" },
+          select: {
+            id: true,
+            name: true,
+            color: true,
+            weight: true,
+            position: true,
+            topics: { select: { status: true } },
+          },
+        },
+      },
+    }),
+    prisma.studyReview.count({
+      where: {
+        userId,
+        status: "pending",
+        scheduledFor: { lte: (() => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; })() },
+      },
+    }),
+    prisma.studySession.groupBy({
+      by: ["subjectId"],
+      where: { userId, subjectId: { not: null }, date: { gte: startOfWeekBrt() } },
+      _sum: { durationSec: true },
     }),
   ]);
 
@@ -1095,6 +1183,36 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
 
   const userIsAdmin = isAdmin(user?.email);
 
+  // Estudos: fila do ciclo (o que estudar agora) + progresso + revisões
+  const studyLines: string[] = [];
+  if (studyPlan) {
+    const studyWeekMap = new Map(studyWeekBySubject.map((p) => [p.subjectId, p._sum.durationSec ?? 0]));
+    const studyQueue = computeStudyQueue(
+      studyPlan.subjects.map((s) => ({
+        id: s.id,
+        name: s.name,
+        color: s.color,
+        weight: s.weight,
+        position: s.position,
+        weekSeconds: studyWeekMap.get(s.id) ?? 0,
+      })),
+    );
+    const studyTopics = studyPlan.subjects.flatMap((s) => s.topics);
+    const studyDone = studyTopics.filter((t) => t.status === "done" || t.status === "mastered").length;
+    const studyWeekSec = studyWeekBySubject.reduce((acc, p) => acc + (p._sum.durationSec ?? 0), 0);
+    const studyWeekH = Math.round((studyWeekSec / 3600) * 10) / 10;
+    studyLines.push(
+      `📚 ESTUDOS (plano "${studyPlan.title}"):`,
+      `   Progresso: ${studyDone}/${studyTopics.length} tópicos concluídos`,
+      `   Semana: ${studyWeekH}h estudadas${studyPlan.weeklyHours ? ` (meta ${studyPlan.weeklyHours}h)` : ""}`,
+      `   Revisões devidas hoje: ${studyReviewsDue}`,
+      ...(studyQueue.length > 0
+        ? [`   Próxima do ciclo: ${studyQueue[0].name}${studyQueue.slice(1, 3).length ? ` (depois: ${studyQueue.slice(1, 3).map((q) => q.name).join(", ")})` : ""}`]
+        : []),
+      ``,
+    );
+  }
+
   const lines = [
     ...(userIsAdmin ? [`🔑 ADMIN: Sim — pode usar "admin_todo" para adicionar itens na lista do projeto`] : []),
     `📊 STATS: Nível ${stats?.level ?? 1} ("${stats?.title ?? "Iniciante"}"), ${stats?.totalXp ?? 0} XP, ${stats?.totalCoins ?? 0} moedas`,
@@ -1127,6 +1245,7 @@ export async function getUserContext(userId: string, includeHistory: boolean = f
     ``,
     ...(budgetLines.length > 0 ? [`🎯 ORÇAMENTOS (mês):`, ...budgetLines, ``] : []),
     ...(goalLines.length > 0 ? [`🏆 METAS ATIVAS:`, ...goalLines, ``] : []),
+    ...studyLines,
     `🏠 QUARTO:`,
     `   Quarto atual: ${userRoom?.template?.name ?? "Nenhum"}`,
     `   Personagem atual: ${userRoom?.character?.name ?? "Nenhum"}`,

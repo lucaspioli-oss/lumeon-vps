@@ -74,7 +74,7 @@ export function NewChatModal({ onClose, onSelectConversation }: NewChatModalProp
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60" />
       <div className="relative w-full max-w-md max-h-[80vh] bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
           <h2 className="text-base font-bold text-zinc-800 dark:text-zinc-100">{t("newChat.title")}</h2>

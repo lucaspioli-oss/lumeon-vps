@@ -9,6 +9,7 @@ import { getLevelInfo, formatXp } from "@/lib/levels";
 import { UserProfileMenu } from "@/components/profile/user-profile-menu";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { MessageBell } from "@/components/layout/message-bell";
+import { LanguageSwitcherCompact } from "@/components/layout/language-switcher-compact";
 import type { UserStats } from "@/types";
 
 interface HeaderProps {
@@ -75,6 +76,7 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
                 {t("upgrade")}
               </Link>
             )}
+            <LanguageSwitcherCompact />
             <MessageBell />
             <NotificationBell />
             {userProfileData && <UserProfileMenu user={userProfileData} />}
@@ -103,6 +105,7 @@ export function Header({ stats, title, streakAtRisk = false, userName, userImage
                   {t("upgrade")}
                 </Link>
               )}
+              <LanguageSwitcherCompact />
               {userProfileData && <UserProfileMenu user={userProfileData} />}
             </div>
           </div>

@@ -1,12 +1,14 @@
 // XP and Coins rewards
+// NOTA: coins de recompensa foram dobrados (jun/2026). STREAK_SHIELD é CUSTO de
+// compra (não recompensa) e por isso permanece inalterado.
 export const REWARDS = {
   HABIT_COMPLETE: {
     xp: 5,
-    coins: 1,
+    coins: 2,
   },
   ALL_HABITS_BONUS: {
     xp: 10,
-    coins: 2,
+    coins: 4,
   },
   TRANSACTION_REGISTER: {
     xp: 2,
@@ -18,7 +20,7 @@ export const REWARDS = {
   },
   ALL_MEALS_BONUS: {
     xp: 5,
-    coins: 1,
+    coins: 2,
   },
   TASK_COMPLETE: {
     xp: 3,
@@ -30,7 +32,7 @@ export const REWARDS = {
   },
   WATER_GOAL_REACHED: {
     xp: 5,
-    coins: 1,
+    coins: 2,
   },
   REMINDER_RESOLVE: {
     xp: 3,
@@ -41,29 +43,41 @@ export const REWARDS = {
   },
   WORKOUT_COMPLETE: {
     xp: 8,
-    coins: 1,
+    coins: 2,
   },
   WORKOUT_ALL_SETS_BONUS: {
     xp: 5,
-    coins: 1,
+    coins: 2,
   },
-  CARDIO_COMPLETE: { xp: 6, coins: 1 },
+  CARDIO_COMPLETE: { xp: 6, coins: 2 },
   CARDIO_5K: { xp: 3, coins: 0 },
-  CARDIO_10K: { xp: 5, coins: 1 },
+  CARDIO_10K: { xp: 5, coins: 2 },
   TERRITORY_CAPTURE_10: { xp: 2, coins: 0 },
-  TERRITORY_CAPTURE_50: { xp: 5, coins: 1 },
-  TERRITORY_STEAL: { xp: 3, coins: 1 },
+  TERRITORY_CAPTURE_50: { xp: 5, coins: 2 },
+  TERRITORY_STEAL: { xp: 3, coins: 2 },
   // Metas financeiras — proporcionais ao engajamento, não ao valor monetário
   GOAL_CONTRIBUTION: { xp: 2, coins: 0 },
-  GOAL_MILESTONE_25: { xp: 5, coins: 1 },
-  GOAL_MILESTONE_50: { xp: 10, coins: 2 },
-  GOAL_MILESTONE_75: { xp: 15, coins: 3 },
-  GOAL_COMPLETED: { xp: 50, coins: 10 },
+  GOAL_MILESTONE_25: { xp: 5, coins: 2 },
+  GOAL_MILESTONE_50: { xp: 10, coins: 4 },
+  GOAL_MILESTONE_75: { xp: 15, coins: 6 },
+  GOAL_COMPLETED: { xp: 50, coins: 20 },
   // Estudos
-  STUDY_SESSION_COMPLETE: { xp: 6, coins: 1 },
-  STUDY_TOPIC_DONE: { xp: 4, coins: 1 },
-  STUDY_REVIEW_DONE: { xp: 5, coins: 1 },
+  STUDY_SESSION_COMPLETE: { xp: 4, coins: 2 }, // base; bônus por duração via studySessionXp()
+  STUDY_TOPIC_DONE: { xp: 4, coins: 2 },
+  STUDY_REVIEW_DONE: { xp: 5, coins: 2 },
+  STUDY_GOAL_WEEK: { xp: 15, coins: 6 },
 } as const;
+
+/**
+ * XP de sessão de estudo proporcional à duração: base + 1 XP a cada 15 min
+ * completos, com teto. Evita que sessões de 30s valham o mesmo que 2h e
+ * desincentiva spam de sessões curtas.
+ */
+export function studySessionXp(durationSec: number): number {
+  const base = REWARDS.STUDY_SESSION_COMPLETE.xp;
+  const bonus = Math.floor(durationSec / (15 * 60));
+  return Math.min(base + bonus, 12);
+}
 
 // ==================== META DE ÁGUA ====================
 

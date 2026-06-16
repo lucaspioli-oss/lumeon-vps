@@ -11,7 +11,8 @@ import { DashboardDesktopSkeleton, DashboardMobileSkeleton } from "@/components/
 import { DashboardDesktop } from "@/components/dashboard/dashboard-desktop";
 import { DashboardMobile } from "@/components/dashboard/dashboard-mobile";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { AlertTriangle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 // Lazy-load modais raramente usados (só baixam JS no primeiro click)
 const HabitManagementModal = dynamic(() => import("@/components/habits/habit-management-modal").then(m => ({ default: m.HabitManagementModal })), { ssr: false });
@@ -26,6 +27,7 @@ const GiftModal = dynamic(() => import("@/components/gift/gift-modal").then(m =>
 
 export default function TodayPage() {
   const d = useDashboard();
+  const t = useTranslations("dashboard");
   const [pendingGift, setPendingGift] = useState<null | { id: string; coins: number; message: string | null; roomChoices: number; charChoices: number }>(null);
   const [giftRooms, setGiftRooms] = useState<any[]>([]);
   const [giftChars, setGiftChars] = useState<any[]>([]);
@@ -79,25 +81,24 @@ export default function TodayPage() {
       {/* Community announcement (lançamento da feature) — dismissible */}
       <CommunityAnnouncementBanner />
 
-      {/* WhatsApp Reconnect Banner — GLOBAL, above everything */}
+      {/* WhatsApp Connect Banner — convida o usuário a conectar o WhatsApp */}
       {d.showWppBanner && (
         <div className="max-w-md lg:max-w-7xl mx-auto px-5 lg:px-4 pt-6">
           <div className="p-5 bg-emerald-500/15 border-2 border-emerald-500/40 rounded-2xl">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
-                <AlertTriangle size={24} className="text-emerald-400" />
+                <MessageCircle size={24} className="text-emerald-400" />
               </div>
               <div className="flex-1">
-                <p className="text-base font-bold text-emerald-300">WhatsApp disponível novamente!</p>
+                <p className="text-base font-bold text-emerald-300">{t("whatsappConnect.title")}</p>
                 <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
-                  A funcionalidade do WhatsApp está de volta ao ar com melhorias de estabilidade e entrega.
-                  Reconecte seu número para voltar a receber lembretes, check-ins e notificações personalizadas.
+                  {t("whatsappConnect.description")}
                 </p>
                 <button
                   onClick={() => d.router.push("/settings")}
                   className="mt-3 px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition-colors"
                 >
-                  Reconectar WhatsApp
+                  {t("whatsappConnect.cta")}
                 </button>
               </div>
             </div>

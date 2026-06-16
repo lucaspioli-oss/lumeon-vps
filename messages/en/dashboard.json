@@ -1,4 +1,9 @@
 {
+  "whatsappConnect": {
+    "title": "Connect your WhatsApp",
+    "description": "Connect your number to get reminders, check-ins and personalized notifications — and control everything by voice right in WhatsApp.",
+    "cta": "Connect WhatsApp"
+  },
   "sections": {
     "habits": "Habits",
     "medicines": "Medications",

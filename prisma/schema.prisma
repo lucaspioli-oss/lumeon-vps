@@ -111,6 +111,19 @@ model User {
   studySessions StudySession[]
   studyReviews  StudyReview[]
 
+  // Integração Moodle
+  moodleConnections MoodleConnection[]
+
+  // Modo Foco (iOS) — compra de minutos de acesso com coins
+  focusMinutesPurchases FocusMinutesPurchase[]
+
+  // Biblioteca de Alimentos (página Comida)
+  foods            Food[]
+  foodFavorites    FoodFavorite[]
+  foodUsages       FoodUsage[]
+  nutritionReports NutritionReport[]
+  barcodeOverrides UserBarcodeOverride[]
+
   // Comunidade (Comunidades)
   dismissedCommunityAnnouncement Boolean                @default(false)
   communityMemberships           CommunityMember[]
@@ -722,10 +735,12 @@ model MealItemEstimate {
   proteinG     Float?
   carbsG       Float?
   fatG         Float?
+  foodId       String? // opcional: alimento da biblioteca (alimenta FoodUsage / filtro "recent")
   createdAt    DateTime @default(now())
   meal         Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
 
   @@index([mealId])
+  @@index([foodId])
 }
 
 model WaterIntake {
@@ -791,6 +806,14 @@ model Task {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   subtasks     Subtask[]
 
+  // Origem externa (integração Moodle opt-in — espelha o `Reminder`). Null em tasks
+  // manuais. Idempotência da materialização de atividades (item 6): mesma (sourceType,
+  // sourceId) ⇒ upsert, não duplica. sourceId = "{connectionId}:{moodleInstanceId}".
+  sourceType String? // ex: "moodle_activity:assignment" | "moodle_activity:quiz"
+  sourceId   String? // ex: "{connectionId}:{moodleInstanceId}"
+  sourceUrl  String? // deeplink pro item original no Moodle
+
+  @@unique([userId, sourceType, sourceId])
   @@index([userId])
   @@index([userId, date])
   @@index([userId, completed])
@@ -822,6 +845,12 @@ model Reminder {
   dueDate    String?
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Origem externa (integração Moodle e futuras). Null em reminders manuais.
+  sourceType String? // ex: "moodle_assignment" | "moodle_event"
+  sourceId   String? // ex: "{connectionId}:{moodleAssignmentId}"
+  sourceUrl  String? // deeplink pro item original no Moodle
+
+  @@unique([userId, sourceType, sourceId])
   @@index([userId])
   @@index([userId, resolved])
   @@index([userId, dueDate])
@@ -1052,6 +1081,115 @@ model BarcodeProduct {
   @@index([barcode])
 }
 
+// ── Tabela nutricional: report de correção + ajuste pessoal (barcode) ──────
+// A base global (BarcodeProduct) é read-only pro usuário. Correção do usuário
+// vira um override pessoal + um report pra moderação admin. Base global só muda
+// via admin/nutrition-reports/[id]/resolve.
+model NutritionReport {
+  id           String    @id @default(cuid())
+  barcode      String
+  name         String
+  brand        String?
+  servingSize  String?
+  per100g      Boolean   @default(false)
+  caloriesKcal Int
+  proteinG     Float
+  carbsG       Float
+  fatG         Float
+  fiberG       Float?
+  sugarG       Float?
+  sodiumMg     Float?
+  calciumMg    Float?
+  ironMg       Float?
+  photoUrl     String    @db.Text // foto da tabela enviada (base64 data URL, padrão do projeto)
+  status       String    @default("pending") // pending | approved | rejected
+  userId       String
+  reviewedById String?
+  reviewedAt   DateTime?
+  adminNote    String?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([barcode])
+}
+
+model UserBarcodeOverride {
+  id           String   @id @default(cuid())
+  userId       String
+  barcode      String
+  name         String
+  brand        String?
+  servingSize  String?
+  per100g      Boolean  @default(false)
+  caloriesKcal Int
+  proteinG     Float
+  carbsG       Float
+  fatG         Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, barcode])
+  @@index([userId])
+}
+
+// ── Biblioteca de Alimentos (página "Comida") ──────────────────────────────
+// Macros sempre por PORÇÃO BASE (portionQty + unit). O cliente escala por
+// quantidade / portionQty. kcal validado no servidor via 4/4/9 quando ausente.
+model Food {
+  id           String        @id @default(cuid())
+  userId       String? // dono; null = global/verificado (pesquisável por todos)
+  name         String
+  brand        String?
+  unit         String        @default("g") // "g" | "ml" | "unidade" | ...
+  portionQty   Float         @default(100) // tamanho da porção base
+  caloriesKcal Int // por porção base
+  proteinG     Float
+  carbsG       Float
+  fatG         Float
+  fiberG       Float?
+  sugarG       Float?
+  sodiumMg     Float?
+  calciumMg    Float?
+  ironMg       Float?
+  source       String        @default("user") // "user" | "barcode" | "openfoodfacts" | "seed"
+  barcode      String?
+  verified     Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favorites    FoodFavorite[]
+  usages       FoodUsage[]
+
+  @@index([userId])
+  @@index([name])
+  @@index([barcode])
+}
+
+model FoodFavorite {
+  userId    String
+  foodId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food      Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@id([userId, foodId])
+  @@index([userId])
+}
+
+model FoodUsage {
+  userId     String
+  foodId     String
+  lastUsedAt DateTime @default(now())
+  useCount   Int      @default(1)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food       Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@id([userId, foodId])
+  @@index([userId, lastUsedAt])
+}
+
 model Event {
   id            String   @id @default(cuid())
   title         String
@@ -1073,6 +1211,14 @@ model Event {
   userId        String
   User          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Origem externa (integração Moodle opt-in — espelha o `Reminder`). Null em eventos
+  // manuais. Idempotência da materialização de atividades (item 6): mesma (sourceType,
+  // sourceId) ⇒ upsert, não duplica. sourceId = "{connectionId}:{moodleInstanceId}".
+  sourceType String? // ex: "moodle_activity:assignment" | "moodle_activity:quiz"
+  sourceId   String? // ex: "{connectionId}:{moodleInstanceId}"
+  sourceUrl  String? // deeplink pro item original no Moodle
+
+  @@unique([userId, sourceType, sourceId])
   @@index([userId])
   @@index([userId, startDate])
 }
@@ -1183,6 +1329,7 @@ enum AiUsageType {
   month_habits_analysis
   study_plan_generate
   study_plan_adjust
+  moodle_doc_analyze
 }
 
 // ==================== SISTEMA SOCIAL ====================
@@ -1848,6 +1995,22 @@ model AdminConfig {
   updatedAt DateTime @updatedAt
 }
 
+// Snapshot do saldo devedor com a Meta, capturado a cada sync de ads.
+// balanceBrl = spend que já rodou mas ainda NÃO foi cobrado no cartão (a pagar).
+// Usado na sociedade para separar ads "pago" vs "a pagar" (FIFO reverso) e,
+// como é histórico, permite saber o saldo em aberto no fim de cada período filtrado.
+model MetaBalanceSnapshot {
+  id             String   @id @default(cuid())
+  platform       String   @default("facebook")
+  capturedAt     DateTime @default(now())
+  balanceBrl     Float // saldo devedor no momento (a pagar)
+  amountSpentBrl Float? // amount_spent do ciclo de faturamento (informativo)
+  currency       String? // moeda retornada pela conta (esperado BRL)
+  createdAt      DateTime @default(now())
+
+  @@index([platform, capturedAt])
+}
+
 // Razão da sociedade Lucas (50-50): registra TODAS as movimentações
 // que afetam o acerto de contas entre os sócios.
 // Tipos: expense_owner | expense_partner | transfer_o_to_p | transfer_p_to_o
@@ -2344,6 +2507,12 @@ model StudyPlan {
   aiGenerationCount Int @default(0)
   aiAdjustmentCount Int @default(0)
 
+  // Integração Moodle (opt-in): plano de faculdade criado pelo bootstrap a partir de
+  // uma conexão Moodle. Null em planos manuais. O app usa este campo explícito para
+  // renderizar a tela enxuta de "plano de faculdade" (StudyPlanDTO.isMoodle), inclusive
+  // num plano recém-criado ainda sem subjects. Bootstrap reusa o plano por este campo.
+  moodleConnectionId String?
+
   subjects StudySubject[]
   sessions StudySession[]
 
@@ -2351,6 +2520,7 @@ model StudyPlan {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+  @@index([moodleConnectionId])
 }
 
 model StudySubject {
@@ -2366,6 +2536,16 @@ model StudySubject {
 
   topics   StudyTopic[]
   sessions StudySession[]
+
+  // Integração Moodle: matéria pode ter origem num curso Moodle importado (opt-in)
+  moodleCourse MoodleCourse?
+
+  // Conteúdo estruturado Moodle (B1): materiais e atividades substituem o checklist
+  // de StudyTopic. StudyTopic deixa de receber conteúdo Moodle (só manual + revisão).
+  materials  CourseMaterial[]
+  activities CourseActivity[]
+  // Cronograma extraído por IA do plano de ensino/slides (B2).
+  scheduleItems CourseScheduleItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2383,6 +2563,9 @@ model StudyTopic {
   position Int     @default(0)
   notes    String? @db.Text
 
+  // Integração Moodle: id da seção/módulo de origem (idempotência do sync). Null se criado manualmente.
+  moodleModuleId String?
+
   sessions StudySession[]
   reviews  StudyReview[]
 
@@ -2390,6 +2573,7 @@ model StudyTopic {
   updatedAt DateTime @updatedAt
 
   @@index([subjectId])
+  @@index([moodleModuleId])
 }
 
 model StudySession {
@@ -2442,4 +2626,264 @@ model StudyReview {
   @@index([userId])
   @@index([topicId])
   @@index([scheduledFor])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Integração Moodle (multi-tenant). Ver docs/moodle-integration-spec.md
+// ─────────────────────────────────────────────────────────────
+
+model MoodleConnection {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  siteUrl        String // normalizado: https, sem trailing slash
+  siteName       String? // do site_info
+  moodleUserId   Int // userid do site_info
+  moodleUsername String?
+
+  encryptedToken        String  @db.Text // AES-256-GCM (ver spec, seção Segurança)
+  encryptedPrivateToken String? @db.Text // opcional, normalmente null na v1
+
+  lastSyncAt     DateTime?
+  lastSyncStatus String    @default("never") // "never" | "ok" | "error" | "invalid_token" | "running"
+  lastSyncError  String?   @db.Text
+
+  courses MoodleCourse[]
+  logs    MoodleSyncLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, siteUrl])
+  @@index([userId])
+  @@index([lastSyncStatus])
+}
+
+model MoodleCourse {
+  id           String           @id @default(cuid())
+  connectionId String
+  connection   MoodleConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  moodleCourseId Int
+  shortName      String
+  fullName       String
+  category       String?
+
+  // Link opt-in para Estudos. SetNull: apagar a matéria não apaga o vínculo Moodle bruto.
+  studySubjectId String?       @unique
+  studySubject   StudySubject? @relation(fields: [studySubjectId], references: [id], onDelete: SetNull)
+
+  lastSyncedAt DateTime?
+
+  // Estruturação de conteúdo (B1): status/timestamp da Etapa 1 (materials/activities).
+  contentSyncStatus String? // structuring|ready|partial|error
+  contentSyncedAt   DateTime?
+  // Análise por IA (B2): timestamp do último drain de IA concluído para o curso.
+  aiAnalyzedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([connectionId, moodleCourseId])
+  @@index([connectionId])
+  @@index([studySubjectId])
+}
+
+model MoodleSyncLog {
+  id           String           @id @default(cuid())
+  connectionId String
+  connection   MoodleConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  trigger        String // "cron" | "manual"
+  status         String // "ok" | "error" | "invalid_token"
+  coursesSeen    Int     @default(0)
+  reviewsCreated Int     @default(0) // lembretes de prazo criados no run
+  errorMessage   String? @db.Text
+  durationMs     Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([connectionId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Moodle "Conteúdo estruturado" (B1). Substitui o checklist genérico de StudyTopic.
+// Ver docs/moodle-conteudo-spec.md. Mapeamento puro em src/server/moodle/content-core.ts.
+// DDL idempotente espelhada em prisma/sql/moodle_content_setup.sql (manter em paridade).
+// ─────────────────────────────────────────────────────────────
+
+model CourseMaterial {
+  id             String       @id @default(cuid())
+  studySubjectId String
+  studySubject   StudySubject @relation(fields: [studySubjectId], references: [id], onDelete: Cascade)
+
+  connectionId   String
+  moodleCourseId Int
+  moodleModuleId String // "cm{cmid}"
+  sourceKey      String // "cm{cmid}:{filepath}{filename}" | "cm{cmid}:self" — dedup do resync
+
+  kind        String  @default("other") // syllabus|slide|reading|link|other
+  title       String
+  sectionName String?
+  sectionPos  Int     @default(0)
+  position    Int     @default(0)
+
+  fileUrl      String? @db.Text // pluginfile (precisa &token=) ou url externa (kind=link)
+  fileName     String?
+  filePath     String?
+  mimeType     String?
+  fileSize     Int?
+  moodleUrl    String? @db.Text
+  timemodified Int? // epoch s — detecção de alteração no resync
+  contentHash  String?
+
+  // Campos de IA — preenchidos em B2 (default já deixa a tabela completa):
+  aiStatus      String    @default("pending") // pending|processing|done|skipped|error
+  aiProcessedAt DateTime?
+  aiSummary     String?   @db.Text
+  aiDocType     String?
+
+  // Itens de cronograma que ESTE material originou (B2). DELETE+reinsert por material
+  // na reanálise → onDelete Cascade ao apagar o material.
+  scheduleItems CourseScheduleItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studySubjectId, sourceKey])
+  @@index([studySubjectId])
+  @@index([aiStatus])
+}
+
+model CourseActivity {
+  id             String       @id @default(cuid())
+  studySubjectId String
+  studySubject   StudySubject @relation(fields: [studySubjectId], references: [id], onDelete: Cascade)
+
+  connectionId     String
+  moodleCourseId   Int
+  moodleModuleId   String // "cm{cmid}"
+  moodleInstanceId Int // assign.id/quiz.id (== module.instance), estável entre syncs
+
+  type        String // assignment|quiz
+  title       String
+  description String? @db.Text // enunciado (intro) — enrich em B2; null em B1
+
+  openDate  DateTime?
+  dueDate   DateTime?
+  closeDate DateTime?
+
+  moodleUrl        String? @db.Text
+  submissionStatus String? // null na Fase 1
+
+  // Alertas push agendados que o aluno configurou para esta entrega/prova (opt-in).
+  alerts ActivityAlert[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studySubjectId, type, moodleInstanceId])
+  @@index([studySubjectId])
+  @@index([dueDate])
+}
+
+// Alerta push agendado de uma entrega/prova selecionada pelo aluno (opt-in, itens 6/7).
+// FONTE DA VERDADE DURÁVEL dos offsets escolhidos — diferente do NotificationSchedule,
+// que é efêmero (limpo após 7 dias) e perderia o offset configurado. `onDelete: Cascade`:
+// apagar a CourseActivity/CourseScheduleItem (ou a disciplina, que cascateia ambos)
+// cancela os alertas automaticamente (item 4). O cron de disparo (Fase 2) drena os
+// pendentes (sentAt null). Referencia EXATAMENTE UM alvo (invariante de aplicação, sem
+// CHECK p/ não criar drift com `db push`): activityId (assign/quiz real do Moodle) OU
+// scheduleItemId (entrega/prova da ementa, source=syllabus_ai — ver
+// syllabus-activities-core.ts). DDL idempotente espelhada em prisma/sql/
+// moodle_optin_setup.sql + moodle_syllabus_deadlines_setup.sql (manter paridade).
+model ActivityAlert {
+  id         String          @id @default(cuid())
+  activityId String?
+  activity   CourseActivity? @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  // Entrega/prova vinda da ementa (CourseScheduleItem qualificado na aba de entregas).
+  scheduleItemId String?
+  scheduleItem   CourseScheduleItem? @relation(fields: [scheduleItemId], references: [id], onDelete: Cascade)
+
+  userId        String // denormalizado p/ o worker (Fase 2) enviar push sem join
+  offsetMinutes Int // 60 | 300 | 1440 | 10080 (1h | 5h | 1 dia | 1 semana antes do dueDate)
+  scheduledFor  DateTime // dueDate - offset; recalculado no resync se o dueDate mudar
+  sentAt        DateTime? // null = pendente; preenchido pelo cron ao disparar (Fase 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([activityId, offsetMinutes]) // idempotência: 1 alerta por offset por atividade
+  @@unique([scheduleItemId, offsetMinutes]) // idem p/ itens da ementa (NULLs distintos no PG)
+  @@index([sentAt, scheduledFor]) // drain do worker: pendentes já vencidos
+  @@index([userId])
+}
+
+// Cronograma extraído por IA do plano de ensino / slides (B2). Datas de aula, provas
+// e entregas que NÃO vêm de assign/quiz (estas viram CourseActivity). Idempotência:
+// a reanálise SINCRONIZA por diff de chave natural (type|date|title — ai-core.
+// planScheduleSync), preservando os ids estáveis (ActivityAlert/Event/Task opt-in
+// apontam p/ eles). DDL idempotente espelhada em prisma/sql/moodle_ai_setup.sql
+// (manter paridade).
+model CourseScheduleItem {
+  id             String       @id @default(cuid())
+  studySubjectId String
+  studySubject   StudySubject @relation(fields: [studySubjectId], references: [id], onDelete: Cascade)
+
+  moodleCourseId Int
+
+  type        String // lecture|exam|deadline|holiday|other
+  title       String
+  date        DateTime // ISO 8601 (UTC) — data do item
+  endDate     DateTime?
+  description String? @db.Text
+
+  source ScheduleItemSource @default(syllabus_ai) // syllabus_ai | moodle
+
+  // Material de origem (quando source=syllabus_ai). Cascade: apagar o material apaga
+  // seus itens. SetNull seria inconsistente com o DELETE-por-material da reanálise.
+  sourceMaterialId String?
+  sourceMaterial   CourseMaterial? @relation(fields: [sourceMaterialId], references: [id], onDelete: Cascade)
+
+  confidence Float? // 0..1 — confiança da extração por IA
+
+  // Alertas push opt-in quando o item qualifica como entrega/prova na aba de entregas.
+  alerts ActivityAlert[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studySubjectId])
+  @@index([sourceMaterialId])
+  @@index([date])
+}
+
+enum ScheduleItemSource {
+  syllabus_ai
+  moodle
+}
+
+// ==================== MODO FOCO (iOS) ====================
+
+// Registro de débito de coins por compra de minutos de acesso a apps
+// bloqueados via Screen Time. Não há estado de grant server-side: o tempo
+// real corre no device (DeviceActivity). Esta tabela é só registro de
+// débito — auditoria, anti-fraude leve e idempotência.
+// Tabela canônica de pacotes: src/lib/focus-packages.ts
+model FocusMinutesPurchase {
+  id         String   @id @default(cuid())
+  userId     String
+  packageId  String // focus_15m | focus_30m | focus_60m
+  minutes    Int
+  coinsSpent Int
+  requestId  String // UUID v4 gerado pelo app por compra (idempotência)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composto (não global): evita leak/queima de requestId entre usuários
+  @@unique([userId, requestId])
+  @@index([userId, createdAt])
 }

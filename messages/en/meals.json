@@ -113,7 +113,11 @@
     "updateMeal": "Update Meal",
     "saveMeal": "Save Meal",
     "mealUpdated": "Meal updated!",
-    "mealLogged": "Meal logged!"
+    "mealLogged": "Meal logged!",
+    "enterManually": "Enter manually",
+    "manualItems": "Items (manual)",
+    "addItem": "Add item",
+    "confirmManual": "Confirm macros"
   },
   "items": {
     "portion": "Portion",

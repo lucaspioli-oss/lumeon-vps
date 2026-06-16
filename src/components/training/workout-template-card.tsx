@@ -12,7 +12,7 @@ import { useDateLocale } from "@/lib/hooks/use-date-locale";
 
 interface WorkoutTemplateCardProps {
   template: WorkoutTemplate;
-  lastSessionDate?: string | null;
+  lastSessionAt?: string | null;
   isTodayTemplate?: boolean;
   onStart: (templateId: string) => void;
   onEdit: (templateId: string) => void;
@@ -22,7 +22,7 @@ interface WorkoutTemplateCardProps {
 
 export function WorkoutTemplateCard({
   template,
-  lastSessionDate,
+  lastSessionAt,
   isTodayTemplate,
   onStart,
   onEdit,
@@ -104,9 +104,9 @@ export function WorkoutTemplateCard({
               {sessionCount} {sessionCount === 1 ? t("templateCard.session") : t("templateCard.sessions")}
             </span>
           )}
-          {lastSessionDate && (
+          {lastSessionAt && (
             <span className="text-[10px] text-zinc-600 px-1">
-              {t("templateCard.last", { time: formatDistanceToNowStrict(new Date(lastSessionDate), { locale: dfLocale, addSuffix: false }) })}
+              {t("templateCard.last", { time: formatDistanceToNowStrict(new Date(lastSessionAt), { locale: dfLocale, addSuffix: false }) })}
             </span>
           )}
         </div>

@@ -38,6 +38,7 @@ export interface WorkoutTemplate {
   exercises: WorkoutTemplateExercise[];
   _count?: { sessions: number };
   lastSessionDate?: string | null;
+  lastSessionAt?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -79,6 +80,20 @@ export interface ExerciseHistory {
     reps: number | null;
     weightKg: number | null;
   }>;
+}
+
+export interface TrainingProgress {
+  weeklyVolume: Array<{ weekStart: string; volume: number }>;
+  thisWeekVolume: number;
+  lastWeekVolume: number;
+  prs: Array<{ exerciseName: string; maxWeightKg: number }>;
+  exercises: Array<{ exerciseId: string; exerciseName: string }>;
+  featured: {
+    exerciseId: string;
+    exerciseName: string;
+    series: Array<{ date: string; maxWeight: number }>;
+    pr: number;
+  } | null;
 }
 
 export interface TrainingStats {

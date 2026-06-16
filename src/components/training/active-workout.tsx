@@ -10,7 +10,6 @@ import {
   Plus,
   ChevronDown,
   ChevronUp,
-  Square,
   ArrowLeftRight,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -338,17 +337,28 @@ export function ActiveWorkout({
     }
   };
 
-  const handleAbandon = async () => {
+  // Sai do treino sem salvar nada: descarta a sessão (e suas séries) do banco.
+  const handleDiscard = async () => {
     try {
-      await fetch(`/api/training/sessions/${sessionId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "abandoned" }),
-      });
+      await fetch(`/api/training/sessions/${sessionId}`, { method: "DELETE" });
     } catch (err) {
-      console.error("Failed to abandon workout:", err);
+      console.error("Failed to discard workout:", err);
     }
     onAbandon();
+  };
+
+  // Clique no "voltar": se a sessão está totalmente vazia (nenhuma série marcada e
+  // nenhum reps/peso digitado), sai direto — provável toque sem querer. Se houver
+  // qualquer progresso, confirma antes de descartar pra não perder dado sem aviso.
+  const handleBack = () => {
+    const hasProgress = Array.from(setsMap.values())
+      .flat()
+      .some((s) => s.isCompleted || s.reps !== null || s.weightKg !== null);
+    if (!hasProgress) {
+      handleDiscard();
+    } else {
+      setShowAbandonConfirm(true);
+    }
   };
 
   const focusExercise = localExercises[focusExerciseIndex];
@@ -368,10 +378,11 @@ export function ActiveWorkout({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setShowAbandonConfirm(true)}
+              onClick={handleBack}
+              aria-label={t("activeWorkout.back")}
               className="p-2 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
             >
-              <Square className="w-4 h-4" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
             <div>
               <h2 className="text-sm font-bold text-zinc-100">
@@ -742,28 +753,28 @@ export function ActiveWorkout({
         }}
       />
 
-      {/* Abandon confirmation */}
+      {/* Discard (sair sem salvar) confirmation */}
       {showAbandonConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-surface-card rounded-2xl p-6 w-full max-w-sm border border-zinc-800">
             <h3 className="text-lg font-bold text-zinc-100 mb-2">
-              {t("activeWorkout.abandonTitle")}
+              {t("activeWorkout.discardTitle")}
             </h3>
             <p className="text-sm text-zinc-400 mb-6">
-              {t("activeWorkout.abandonBody")}
+              {t("activeWorkout.discardBody")}
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowAbandonConfirm(false)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition-colors"
               >
-                {tCommon("continue")}
+                {t("activeWorkout.keepTraining")}
               </button>
               <button
-                onClick={handleAbandon}
+                onClick={handleDiscard}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
               >
-                {t("activeWorkout.abandon")}
+                {t("activeWorkout.discardConfirm")}
               </button>
             </div>
           </div>

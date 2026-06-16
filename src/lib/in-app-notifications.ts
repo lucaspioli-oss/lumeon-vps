@@ -8,6 +8,7 @@ const ICON_MAP: Record<string, string> = {
   badge_unlocked: "award",
   streak_milestone: "flame",
   perfect_day: "sparkles",
+  winback: "heart",
 };
 
 interface CreateNotificationParams {

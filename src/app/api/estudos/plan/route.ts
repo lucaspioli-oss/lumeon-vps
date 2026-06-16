@@ -22,7 +22,12 @@ export async function GET() {
       include: {
         subjects: {
           orderBy: { position: "asc" },
-          include: { topics: { orderBy: { position: "asc" } } },
+          include: {
+            topics: { orderBy: { position: "asc" } },
+            // Necessário p/ serializeSubject preencher moodleCourseId/moodleConnectionId
+            // (fallback isMoodle do app). Sem isto saem null mesmo em matéria Moodle.
+            moodleCourse: { select: { moodleCourseId: true, connectionId: true } },
+          },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -35,7 +40,39 @@ export async function GET() {
   }
 }
 
-// POST — cria um plano de estudos manual
+const SUBJECT_COLORS = ["#8B5CF6", "#00E5FF", "#FF2E9F", "#34D399", "#FBBF24", "#F87171", "#60A5FA", "#A78BFA"];
+
+interface DraftSubject {
+  name: string;
+  color?: string | null;
+  weight?: number;
+  difficulty?: number;
+  topics?: string[];
+}
+
+/** Sanitiza matérias vindas do draft do wizard (preview IA editado pelo usuário). */
+function parseDraftSubjects(raw: unknown): DraftSubject[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
+    .filter((s) => typeof s.name === "string" && (s.name as string).trim())
+    .map((s) => ({
+      name: (s.name as string).trim().slice(0, 120),
+      color: typeof s.color === "string" ? s.color : null,
+      weight: Math.min(5, Math.max(1, Math.round(Number(s.weight) || 3))),
+      difficulty: Math.min(5, Math.max(1, Math.round(Number(s.difficulty) || 3))),
+      topics: Array.isArray(s.topics)
+        ? (s.topics as unknown[])
+            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            .map((t) => t.trim().slice(0, 200))
+            .slice(0, 30)
+        : [],
+    }))
+    .slice(0, 20);
+}
+
+// POST — cria um plano de estudos (manual, ou a partir do draft editado do
+// preview do wizard IA — campo `subjects` aninhado + `strategy`).
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
@@ -45,7 +82,7 @@ export async function POST(request: NextRequest) {
     const userId = session.user.id;
 
     const body = await request.json();
-    const { title, studentType, goal, targetDate, organization, weeklyHours, studyDays, level } = body;
+    const { title, studentType, goal, targetDate, organization, weeklyHours, studyDays, level, strategy, origin } = body;
 
     if (!title || typeof title !== "string" || title.trim().length === 0) {
       return NextResponse.json({ error: "Título do plano é obrigatório" }, { status: 400 });
@@ -57,6 +94,7 @@ export async function POST(request: NextRequest) {
     const days: WeekDay[] | null = Array.isArray(studyDays)
       ? studyDays.filter((d: unknown): d is WeekDay => typeof d === "string" && WEEK_DAYS.includes(d as WeekDay))
       : null;
+    const draftSubjects = parseDraftSubjects(body.subjects);
 
     const plan = await prisma.studyPlan.create({
       data: {
@@ -66,10 +104,28 @@ export async function POST(request: NextRequest) {
         goal: typeof goal === "string" && goal.trim() ? goal.trim() : null,
         targetDate: targetDate ? new Date(targetDate) : null,
         organization: org,
-        origin: "manual",
+        origin: origin === "ai" && draftSubjects.length ? "ai" : "manual",
         weeklyHours: typeof weeklyHours === "number" && weeklyHours > 0 ? weeklyHours : null,
         studyDays: days ? JSON.stringify(days) : null,
         level: lvl,
+        strategy: typeof strategy === "string" && strategy.trim() ? strategy.trim() : null,
+        ...(origin === "ai" && draftSubjects.length ? { aiGenerationCount: 1 } : {}),
+        ...(draftSubjects.length
+          ? {
+              subjects: {
+                create: draftSubjects.map((s, i) => ({
+                  name: s.name,
+                  color: s.color ?? SUBJECT_COLORS[i % SUBJECT_COLORS.length],
+                  weight: s.weight ?? 3,
+                  difficulty: s.difficulty ?? 3,
+                  position: i,
+                  topics: {
+                    create: (s.topics ?? []).map((t, ti) => ({ name: t, position: ti })),
+                  },
+                })),
+              },
+            }
+          : {}),
       },
       include: {
         subjects: {

@@ -6,6 +6,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -40,10 +41,16 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
   const [isTutorialActive, setIsTutorialActive] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasChecked, setHasChecked] = useState(false);
+  const hasCheckedRef = useRef(false);
 
-  // Fetch tutorial state on mount
+  // Fetch tutorial state on mount — roda UMA vez por montagem.
+  // deps = [] DE PROPÓSITO: se 'hasChecked' (state) estivesse nas deps, o
+  // setHasChecked(true) do finally re-rodaria este efeito e o cleanup marcaria
+  // cancelled=true ANTES do setTimeout de 800ms disparar — cancelando a ativação
+  // e fazendo o tutorial nunca aparecer (bug do auto-start pós-onboarding).
   useEffect(() => {
-    if (hasChecked) return;
+    if (hasCheckedRef.current) return;
+    hasCheckedRef.current = true;
 
     let cancelled = false;
     const fetchTutorialState = async () => {
@@ -99,7 +106,8 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [hasChecked]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const completeTutorial = useCallback(async () => {
     setIsTutorialActive(false);

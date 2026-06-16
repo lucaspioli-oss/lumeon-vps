@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { type, quality, time, note, caloriesKcal, proteinG, carbsG, fatG, estimateSource, estimateJson, items } = body;
+    type MealItemInput = { name: string; portion?: string; caloriesKcal?: number; proteinG?: number; carbsG?: number; fatG?: number; foodId?: string };
     const activeDate = await getActiveDate(session.user.id);
 
     // Permite registrar em dias anteriores, mas nunca no futuro
@@ -71,19 +72,35 @@ export async function POST(request: NextRequest) {
         ...(Array.isArray(items) && items.length > 0
           ? {
               items: {
-                create: items.map((item: { name: string; portion?: string; caloriesKcal?: number; proteinG?: number; carbsG?: number; fatG?: number }) => ({
+                create: (items as MealItemInput[]).map((item) => ({
                   name: String(item.name),
                   portion: item.portion || null,
                   caloriesKcal: item.caloriesKcal != null ? Math.round(Number(item.caloriesKcal)) : null,
                   proteinG: item.proteinG != null ? Math.round(Number(item.proteinG) * 10) / 10 : null,
                   carbsG: item.carbsG != null ? Math.round(Number(item.carbsG) * 10) / 10 : null,
                   fatG: item.fatG != null ? Math.round(Number(item.fatG) * 10) / 10 : null,
+                  foodId: item.foodId ? String(item.foodId) : null,
                 })),
               },
             }
           : {}),
       },
     });
+
+    // Registra uso dos alimentos da biblioteca (alimenta o filtro "recent").
+    // FK inválida (foodId inexistente) é ignorada para não quebrar o POST.
+    if (Array.isArray(items)) {
+      const foodIds = [...new Set((items as MealItemInput[]).map((i) => i.foodId).filter((x): x is string => !!x))];
+      for (const foodId of foodIds) {
+        await prisma.foodUsage
+          .upsert({
+            where: { userId_foodId: { userId: session.user.id, foodId } },
+            create: { userId: session.user.id, foodId },
+            update: { useCount: { increment: 1 }, lastUsedAt: new Date() },
+          })
+          .catch(() => {});
+      }
+    }
 
     const currentStats = await prisma.userStats.findUnique({
       where: { userId: session.user.id },

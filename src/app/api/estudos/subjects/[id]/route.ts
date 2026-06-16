@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { serializeSubject } from "@/server/estudos/serialize";
+import { scheduleSourceType } from "@/server/estudos/syllabus-activities-core";
 
 function clamp(n: unknown, min: number, max: number): number | undefined {
   if (typeof n !== "number" || Number.isNaN(n)) return undefined;
@@ -67,12 +68,49 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const { id } = await params;
+    const userId = session.user.id;
 
-    if (!(await ownsSubject(id, session.user.id))) {
+    if (!(await ownsSubject(id, userId))) {
       return NextResponse.json({ error: "Matéria não encontrada" }, { status: 404 });
     }
 
-    await prisma.studySubject.delete({ where: { id } });
+    // Atividades + entregas/provas da ementa desta matéria → (sourceType, sourceId) p/
+    // remover os Event/Task/Reminder materializados via opt-in. Lido ANTES do delete
+    // (o cascade remove CourseActivity/CourseScheduleItem).
+    const [activities, scheduleItems] = await Promise.all([
+      prisma.courseActivity.findMany({
+        where: { studySubjectId: id },
+        select: { type: true, moodleInstanceId: true, connectionId: true },
+      }),
+      prisma.courseScheduleItem.findMany({
+        where: { studySubjectId: id, type: { in: ["deadline", "exam"] } },
+        select: { id: true, type: true },
+      }),
+    ]);
+    const orSources = [
+      ...activities.map((a) => ({
+        sourceType: `moodle_activity:${a.type}`,
+        sourceId: `${a.connectionId}:${a.moodleInstanceId}`,
+      })),
+      ...scheduleItems.map((s) => ({
+        sourceType: scheduleSourceType(s.type),
+        sourceId: s.id,
+      })),
+    ];
+
+    await prisma.$transaction(async (tx) => {
+      if (orSources.length > 0) {
+        // Casa exatamente os materializados desta matéria (manuais têm source* null → fora).
+        await tx.event.deleteMany({ where: { userId, OR: orSources } });
+        await tx.task.deleteMany({ where: { userId, OR: orSources } });
+        await tx.reminder.deleteMany({ where: { userId, OR: orSources } });
+      }
+      // Cascade: CourseMaterial/CourseActivity/CourseScheduleItem/StudyTopic + ActivityAlert
+      // (FK→CourseActivity/CourseScheduleItem) somem; MoodleCourse.studySubjectId volta a
+      // null (SetNull).
+      await tx.studySubject.delete({ where: { id } });
+    });
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[Estudos] Erro ao remover matéria:", error);

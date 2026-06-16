@@ -257,7 +257,9 @@
     "updatePayment": "Update payment",
     "subscriptionCanceled": "Your subscription was canceled.",
     "noActivePlan": "You don't have an active plan.",
-    "subscribePro": "Subscribe to Lumeon Pro"
+    "subscribePro": "Subscribe to Lumeon Pro",
+    "portalError": "We couldn't open subscription management. Please try again in a moment.",
+    "portalNoSubscription": "No subscription found to manage."
   },
   "about": {
     "title": "About Lumeon",

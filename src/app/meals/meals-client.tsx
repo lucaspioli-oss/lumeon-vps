@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Header } from "@/components/layout/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SortablePageSections } from "@/components/ui/sortable-page-sections";
@@ -704,7 +703,6 @@ export default function MealsPage() {
 
   return (
     <>
-      <Header stats={stats} userName={userName} userImage={userImage} />
       <MealForm
         isOpen={isFormOpen}
         onClose={() => {

@@ -3,6 +3,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import type { RankingEntry } from "@/types";
 
+// Contas internas (demo/captura de Stories) que não devem aparecer no ranking público
+const EXCLUDED_USER_IDS = ["demo-stories-user"];
+
 const userSelect = {
   userId: true,
   totalXp: true,
@@ -99,17 +102,23 @@ export async function GET(req: Request) {
     });
   }
 
-  // Global ranking
+  // Global ranking — exclui contas internas (demo/captura)
   const [rankings, totalUsers, usersAbove] = await Promise.all([
     prisma.userStats.findMany({
+      where: { userId: { notIn: EXCLUDED_USER_IDS } },
       orderBy: [{ totalXp: "desc" }, { userId: "asc" }],
       take: limit,
       skip: offset,
       select: userSelect,
     }),
-    prisma.userStats.count(),
     prisma.userStats.count({
-      where: { totalXp: { gt: currentUserStats.totalXp } },
+      where: { userId: { notIn: EXCLUDED_USER_IDS } },
+    }),
+    prisma.userStats.count({
+      where: {
+        totalXp: { gt: currentUserStats.totalXp },
+        userId: { notIn: EXCLUDED_USER_IDS },
+      },
     }),
   ]);
 

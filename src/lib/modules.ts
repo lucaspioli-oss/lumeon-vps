@@ -35,6 +35,7 @@ export type ModuleId =
 
 export type ProfileId =
   | "produtividade"
+  | "estudante"
   | "saude"
   | "financeiro"
   | "completo"
@@ -223,6 +224,13 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
     emoji: "🎯",
     modules: ["habitos", "agenda", "ferramentas", "estudos", "quarto"],
   },
+  estudante: {
+    id: "estudante",
+    label: "Estudante",
+    tagline: "Vestibular, concurso ou faculdade — estudo organizado",
+    emoji: "📚",
+    modules: ["habitos", "estudos", "agenda", "ferramentas", "quarto"],
+  },
   saude: {
     id: "saude",
     label: "Saúde & Bem-estar",
@@ -264,6 +272,7 @@ export const PROFILES: Record<ProfileId, ProfileConfig> = {
 
 export const PROFILE_ORDER: readonly ProfileId[] = [
   "produtividade",
+  "estudante",
   "saude",
   "financeiro",
   "completo",
@@ -321,6 +330,13 @@ export function parseSelectedFeatures(
 
     for (const raw of arr) {
       if (typeof raw !== "string") continue;
+      // ID de módulo atual válido — passa direto (evita depender do
+      // LEGACY_ID_MAP para módulos novos, que silenciosamente os descartaria).
+      if ((ALL_MODULE_IDS as readonly string[]).includes(raw)) {
+        result.add(raw as ModuleId);
+        continue;
+      }
+      // Caso contrário, tenta mapear de um ID legado.
       const mapped = LEGACY_ID_MAP[raw];
       if (mapped) result.add(mapped);
     }

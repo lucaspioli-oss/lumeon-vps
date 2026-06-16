@@ -141,6 +141,7 @@ export default function SettingsSections({ section }: SettingsSectionsProps) {
   // Plan / billing
   const [planData, setPlanData] = useState<{ plan: string | null; planStatus: string | null; planExpiresAt: string | null; canceledRenewal: boolean } | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState("");
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const usernameCheckRef = useRef<NodeJS.Timeout | null>(null);
@@ -381,6 +382,27 @@ export default function SettingsSections({ section }: SettingsSectionsProps) {
       console.error("Error saving settings:", error);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openPortal = async () => {
+    setPortalLoading(true);
+    setPortalError("");
+    try {
+      const res = await fetch("/api/stripe/portal", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+        return; // mantém o loading enquanto redireciona
+      }
+      setPortalError(
+        res.status === 404 ? t("plan.portalNoSubscription") : t("plan.portalError")
+      );
+    } catch (error) {
+      console.error("Stripe portal error:", error);
+      setPortalError(t("plan.portalError"));
+    } finally {
+      setPortalLoading(false);
     }
   };
 
@@ -1881,18 +1903,12 @@ export default function SettingsSections({ section }: SettingsSectionsProps) {
                 size="sm"
                 className="w-full gap-2"
                 disabled={portalLoading}
-                onClick={async () => {
-                  setPortalLoading(true);
-                  try {
-                    const res = await fetch("/api/stripe/portal", { method: "POST" });
-                    const data = await res.json();
-                    if (data.url) window.location.href = data.url;
-                  } catch {} finally { setPortalLoading(false); }
-                }}
+                onClick={openPortal}
               >
                 {portalLoading ? <DotSpinner size="xs" /> : <ExternalLink className="w-4 h-4" />}
                 {t("plan.cancelSubscription")}
               </Button>
+              {portalError && <p className="text-xs text-red-400">{portalError}</p>}
             </div>
           ) : planData?.planStatus === "active" && planData.plan ? (
             <div className="space-y-3">
@@ -1918,18 +1934,12 @@ export default function SettingsSections({ section }: SettingsSectionsProps) {
                 size="sm"
                 className="w-full gap-2"
                 disabled={portalLoading}
-                onClick={async () => {
-                  setPortalLoading(true);
-                  try {
-                    const res = await fetch("/api/stripe/portal", { method: "POST" });
-                    const data = await res.json();
-                    if (data.url) window.location.href = data.url;
-                  } catch {} finally { setPortalLoading(false); }
-                }}
+                onClick={openPortal}
               >
                 {portalLoading ? <DotSpinner size="xs" /> : <ExternalLink className="w-4 h-4" />}
                 {t("plan.manageSubscription")}
               </Button>
+              {portalError && <p className="text-xs text-red-400">{portalError}</p>}
             </div>
           ) : planData?.planStatus === "past_due" ? (
             <div className="space-y-3">
@@ -1945,18 +1955,12 @@ export default function SettingsSections({ section }: SettingsSectionsProps) {
                 size="sm"
                 className="w-full gap-2"
                 disabled={portalLoading}
-                onClick={async () => {
-                  setPortalLoading(true);
-                  try {
-                    const res = await fetch("/api/stripe/portal", { method: "POST" });
-                    const data = await res.json();
-                    if (data.url) window.location.href = data.url;
-                  } catch {} finally { setPortalLoading(false); }
-                }}
+                onClick={openPortal}
               >
                 {portalLoading ? <DotSpinner size="xs" /> : <ExternalLink className="w-4 h-4" />}
                 {t("plan.updatePayment")}
               </Button>
+              {portalError && <p className="text-xs text-red-400">{portalError}</p>}
             </div>
           ) : (
             <div className="space-y-3">

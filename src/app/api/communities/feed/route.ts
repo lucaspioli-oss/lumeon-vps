@@ -142,6 +142,32 @@ export async function GET(request: NextRequest) {
         : Promise.resolve([]),
     ]);
 
+    // Preview: até 2 comentários top-level mais recentes por post
+    const previewRows = postIds.length
+      ? await prisma.communityComment.findMany({
+          where: { postId: { in: postIds }, parentId: null, deletedAt: null },
+          orderBy: { createdAt: "desc" },
+          take: postIds.length * 4 + 20,
+          select: {
+            id: true,
+            postId: true,
+            content: true,
+            createdAt: true,
+            author: {
+              select: { id: true, name: true, username: true, image: true },
+            },
+          },
+        })
+      : [];
+    const commentsByPost = new Map<string, typeof previewRows>();
+    for (const c of previewRows) {
+      const arr = commentsByPost.get(c.postId) ?? [];
+      if (arr.length < 2) {
+        arr.push(c);
+        commentsByPost.set(c.postId, arr);
+      }
+    }
+
     const likedSet = new Set(myLikes.map((l) => l.postId).filter(Boolean) as string[]);
     const rankByKey = new Map<string, number>();
     for (const r of ranks) rankByKey.set(`${r.communityId}:${r.userId}`, r.currentRank);
@@ -156,12 +182,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       posts: slice.map((p) => {
         const rank = rankByKey.get(`${p.community.id}:${p.author.id}`) ?? 1;
+        // ordem cronológica crescente (mais antigo → mais novo) para exibição
+        const topComments = (commentsByPost.get(p.id) ?? []).slice().reverse();
         return {
           ...p,
           likedByMe: likedSet.has(p.id),
           authorRank: rank,
           authorRankName: resolveRankName(rankConfigByCommId.get(p.community.id), rank),
           authorSpecialTitle: titleByUser.get(p.author.id) ?? null,
+          topComments,
         };
       }),
       nextCursor: hasMore ? slice[slice.length - 1].id : null,

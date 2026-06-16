@@ -122,7 +122,6 @@ export function ComposerModal({ open, onClose, defaultSlug }: Props) {
   return (
     <div
       className="fixed inset-0 z-[100] flex items-end lg:items-center justify-center p-0 lg:p-6 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
     >
       <div
         className="w-full lg:max-w-xl bg-surface-card border-t lg:border border-slate-700 rounded-t-3xl lg:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] lg:max-h-[80vh] animate-in slide-in-from-bottom duration-300"

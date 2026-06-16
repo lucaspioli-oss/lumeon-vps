@@ -111,7 +111,7 @@ export function ExercisePickerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
       <div className="relative z-10 w-full max-w-lg bg-surface-elevated rounded-t-2xl sm:rounded-2xl border border-zinc-800 overflow-hidden max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">

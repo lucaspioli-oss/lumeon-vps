@@ -10,7 +10,7 @@ import { REWARDS } from "@/lib/constants";
 import { emitBadgeUnlock, emitLevelUp } from "@/lib/badge-events";
 import { fbq } from "@/components/analytics/facebook-pixel";
 import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { useDateLocale } from "@/lib/hooks/use-date-locale";
 import type { HabitWithProgress, UserStats, Day, Toast, Completion, Task } from "@/types";
 
 // Haptic feedback helper
@@ -100,10 +100,11 @@ export function useDashboard() {
 
   // SEGURANÇA: Usa data do servidor, não do dispositivo
   const { serverDate, loading: dateLoading } = useServerDate();
+  const dfLocale = useDateLocale();
   const [logicalDate, setLogicalDate] = useState<string>("");
   const today = logicalDate || serverDate;
   const todayDisplay = today
-    ? format(parseISO(today), "EEEE, MMM d", { locale: ptBR })
+    ? format(parseISO(today), "EEEE, MMM d", { locale: dfLocale })
     : "";
 
   const addToast = useCallback((message: string, xp?: number, coins?: number, duration?: number) => {
@@ -131,13 +132,19 @@ export function useDashboard() {
   const processedDashRef = useRef<string>("");
   useEffect(() => {
     if (!dashData) return;
+
+    // Em "Hoje" (sem filtro de data) as tarefas vêm sempre do dashboard.
+    // Precisa rodar ANTES do guard de deduplicação abaixo: ao voltar de
+    // Ontem/Amanhã o dashData não mudou, então o guard daria early-return e
+    // as tarefas de hoje nunca seriam restauradas (lista ficava em branco).
+    if (!taskDateFilter) setTasksToday(dashData.tasksToday ?? []);
+
     // Avoid re-processing same data
     const sig = JSON.stringify({ h: dashData.habits?.length, t: dashData.tasksToday?.length, s: dashData.stats?.totalXp, d: dashData.day?.id });
     if (sig === processedDashRef.current) return;
     processedDashRef.current = sig;
 
     setHabits(dashData.habits ?? []);
-    if (!taskDateFilter) setTasksToday(dashData.tasksToday ?? []);
     setTasksYesterday(dashData.tasksYesterday ?? []);
     setStats(dashData.stats ?? null);
     setDay(dashData.day ?? null);
@@ -153,10 +160,14 @@ export function useDashboard() {
   // Fetch tarefas de outra data quando taskDateFilter muda
   useEffect(() => {
     if (!taskDateFilter) return;
+    let cancelled = false;
     fetch(`/api/tasks?date=${taskDateFilter}`)
       .then(r => r.json())
-      .then(tasks => { if (Array.isArray(tasks)) setTasksToday(tasks); })
+      .then(tasks => { if (!cancelled && Array.isArray(tasks)) setTasksToday(tasks); })
       .catch(() => {});
+    // Evita que uma resposta lenta sobrescreva a lista depois que o usuário
+    // já trocou de filtro (ex.: voltou para "Hoje") — race condition.
+    return () => { cancelled = true; };
   }, [taskDateFilter]);
 
   // Process room data from SWR
@@ -720,8 +731,16 @@ export function useDashboard() {
 
   // ── Computed values ────────────────────────────────────────
 
-  const generalHabits = habits.filter((h) => h.category !== "medicine");
-  const medicineHabits = habits.filter((h) => h.category === "medicine");
+  // Hábitos e remédios unificados em uma única lista, ordenada por horário:
+  // com horário → ordem cronológica; sem horário → ao final (preserva a ordem de posição).
+  const dashboardHabits = [...habits].sort((a, b) => {
+    const ta = a.time || null;
+    const tb = b.time || null;
+    if (ta && tb) return ta.localeCompare(tb);
+    if (ta) return -1;
+    if (tb) return 1;
+    return 0;
+  });
 
   const completedHabitsCount = habits.filter((h) => h.completedToday).length;
   const completedTasksCount = tasksToday.filter((t) => t.completed).length;
@@ -766,7 +785,7 @@ export function useDashboard() {
     userName, userImage, completionsToday,
 
     // Computed
-    generalHabits, medicineHabits,
+    dashboardHabits,
     completedCount, totalCount, progressPercentage,
     streakAtRisk, isDayActive, isDayCompleted, isDayPending,
     xpToday, coinsToday, todayHasFullCompletion, strugglingHabitsCount,

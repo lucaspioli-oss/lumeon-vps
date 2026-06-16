@@ -17,7 +17,12 @@ import type {
   WeekDay,
 } from "@/types/estudos";
 
-type SubjectWithTopics = StudySubject & { topics: StudyTopic[] };
+// `moodleCourse` é opcional: só vem quando a query inclui a relação. Quando ausente,
+// os campos moodle* saem null (matéria manual ou query que não pediu a relação).
+type SubjectWithTopics = StudySubject & {
+  topics: StudyTopic[];
+  moodleCourse?: { moodleCourseId: number; connectionId: string } | null;
+};
 type PlanWithSubjects = StudyPlan & { subjects: SubjectWithTopics[] };
 
 function parseStudyDays(raw: string | null): WeekDay[] | null {
@@ -51,6 +56,9 @@ export function serializeSubject(s: SubjectWithTopics): StudySubjectDTO {
     difficulty: s.difficulty,
     position: s.position,
     topics: (s.topics ?? []).map(serializeTopic),
+    // Integração Moodle (B1): nulo em matérias manuais ou quando a relação não foi incluída.
+    moodleCourseId: s.moodleCourse?.moodleCourseId ?? null,
+    moodleConnectionId: s.moodleCourse?.connectionId ?? null,
   };
 }
 
@@ -69,6 +77,7 @@ export function serializeStudyPlan(p: PlanWithSubjects): StudyPlanDTO {
     level: (p.level as PlanLevel | null) ?? null,
     status: p.status as PlanStatus,
     strategy: p.strategy,
+    moodleConnectionId: p.moodleConnectionId ?? null,
     subjects: (p.subjects ?? []).map(serializeSubject),
   };
 }

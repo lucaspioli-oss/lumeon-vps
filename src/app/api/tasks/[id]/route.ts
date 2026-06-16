@@ -6,6 +6,7 @@ import { calculateLevel } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { cancelAlertsForSource } from "@/server/estudos/cancel-activity-alerts";
 
 export async function PUT(
   request: NextRequest,
@@ -116,6 +117,37 @@ export async function PUT(
       coins = REWARDS.TASK_COMPLETE.coins;
 
       logAudit({ userId: session.user.id, action: "xp_earn", amount: xp, field: "totalXp", before: previousXp, after: newXp, source: "task", detail: existing.title }).catch(() => {});
+    } else if (!isNowCompleted && wasCompleted && isToday) {
+      // Desmarcar tarefa de hoje estorna o XP/coins ganho (espelha o undo de
+      // hábitos em completions/toggle). Sem isso, marcar/desmarcar farma XP.
+      const currentStats = await prisma.userStats.findUnique({
+        where: { userId: session.user.id },
+      });
+      const previousXp = currentStats?.totalXp ?? 0;
+      const newXp = Math.max(0, previousXp - REWARDS.TASK_COMPLETE.xp);
+      const { level, title: levelTitle } = calculateLevel(newXp);
+
+      await prisma.userStats.upsert({
+        where: { userId: session.user.id },
+        create: { userId: session.user.id, totalXp: 0, totalCoins: 0, globalStreak: 0, level: 1, title: "Iniciante" },
+        update: {
+          totalXp: { decrement: REWARDS.TASK_COMPLETE.xp },
+          totalCoins: { decrement: REWARDS.TASK_COMPLETE.coins },
+          level,
+          title: levelTitle,
+        },
+      });
+
+      xp = -REWARDS.TASK_COMPLETE.xp;
+      coins = -REWARDS.TASK_COMPLETE.coins;
+
+      logAudit({ userId: session.user.id, action: "xp_lose", amount: xp, field: "totalXp", before: previousXp, after: newXp, source: "task", detail: `Undo: ${existing.title} ${xp}xp` }).catch(() => {});
+    }
+
+    // Resolver (completar) uma entrega/prova Moodle materializada cancela seus alertas
+    // push agendados — o aluno já deu conta do recado (no-op para tarefas comuns).
+    if (isNowCompleted && !wasCompleted) {
+      await cancelAlertsForSource(session.user.id, existing.sourceType, existing.sourceId);
     }
 
     const newBadges = (isNowCompleted && !wasCompleted) ? await checkBadges(session.user.id, "task", { date: existing.date }) : [];
@@ -154,6 +186,9 @@ export async function DELETE(
     await prisma.task.delete({
       where: { id },
     });
+
+    // Cancela alertas push de uma entrega/prova Moodle materializada (no-op p/ tarefas comuns).
+    await cancelAlertsForSource(session.user.id, existing.sourceType, existing.sourceId);
 
     return NextResponse.json({ success: true });
   } catch (error) {

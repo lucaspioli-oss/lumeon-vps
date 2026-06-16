@@ -149,6 +149,11 @@ export async function PUT(request: NextRequest) {
         pageLayouts: body.pageLayouts || null,
         palette: body.palette || "violet",
         colorMode: body.colorMode || "dark",
+        // Opt-ins de canal: `??` (não `||`) porque `pushEnabled:false` e
+        // `whatsappOptIn:false` precisam ser graváveis quando o PUT do onboarding
+        // é a 1ª escrita de Settings (sem GET antes criando a linha).
+        pushEnabled: body.pushEnabled ?? true,
+        whatsappOptIn: body.whatsappOptIn ?? false,
       },
       update: updateData,
     });

@@ -9,7 +9,6 @@ import { FinanceQuickCard } from "@/components/finance/finance-quick-card";
 import { MealQuickCard } from "@/components/meals/meal-quick-card";
 import { MacrosQuickCard } from "@/components/dashboard/macros-quick-card";
 import { WaterCard } from "@/components/meals/water-card";
-import { MedicineChecklistCard } from "@/components/meals/medicine-checklist-card";
 import { TaskQuickCard } from "@/components/tasks/task-quick-card";
 import { TaskCard } from "@/components/tasks/task-card-habit-style";
 import { SortableList } from "@/components/ui/sortable-list";
@@ -163,49 +162,15 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                       onClick={() => d.setShowCheckInPrompt(true)}
                     />
                   )}
-                  {d.generalHabits.length > 0 && (
+                  {d.dashboardHabits.length > 0 && (
                     <HabitList
-                      habits={d.generalHabits}
+                      habits={d.dashboardHabits}
                       onToggle={d.handleToggleHabit}
                       onReorder={d.handleReorderHabits}
                       disabled={d.isDayPending}
                       serverDate={d.today}
                     />
                   )}
-                </div>
-              )}
-
-              {/* Medicine Section */}
-              {d.medicineHabits.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">💊</span>
-                      <h3 className="text-sm font-bold text-zinc-100">{t("sections.medicines")}</h3>
-                      <span className="px-1.5 py-0.5 rounded-full bg-blue-900/30 text-[11px] font-semibold text-blue-400">
-                        {d.medicineHabits.filter(m => m.completedToday).length}/{d.medicineHabits.length}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => { d.setDefaultHabitCategory("medicine"); d.setIsHabitFormOpen(true); }}
-                      className="p-1.5 rounded-lg hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-zinc-200"
-                      title={t("medicines.newMedicine")}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="relative">
-                    {d.isDayPending && (
-                      <div
-                        className="absolute inset-0 z-10 cursor-pointer rounded-xl"
-                        onClick={() => d.setShowCheckInPrompt(true)}
-                      />
-                    )}
-                    <MedicineChecklistCard
-                      medicines={d.medicineHabits}
-                      onToggle={d.handleToggleHabit}
-                    />
-                  </div>
                 </div>
               )}
 
@@ -228,9 +193,11 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                         { label: t("tasks.filterTomorrow"), offset: 1 },
                         { label: t("tasks.filterPlus2d"), offset: 2 },
                       ].map(({ label, offset }) => {
-                        const target = new Date();
-                        target.setDate(target.getDate() + offset);
-                        const targetStr = target.toISOString().split("T")[0];
+                        // Base na data lógica do servidor (d.today) + getters locais —
+                        // evita off-by-one do toISOString() (UTC) perto da meia-noite.
+                        const base = d.today ? new Date(`${d.today}T12:00:00`) : new Date();
+                        base.setDate(base.getDate() + offset);
+                        const targetStr = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`;
                         const isActive = offset === 0 ? !d.taskDateFilter : d.taskDateFilter === targetStr;
                         return (
                           <button

@@ -1,20 +1,17 @@
 import { openai } from "@/lib/openai";
-import type OpenAI from "openai";
 import type { MealPhotoEstimateResult } from "@/types/meal-estimate";
 import { normalizeEstimateResult } from "./normalizeEstimateResult";
-import { lookupNutrition } from "./lookupNutrition";
 
 
 
-const SYSTEM_PROMPT = `Você é um assistente de estimativa nutricional. O usuário vai descrever o que comeu em texto e você deve estimar calorias e macronutrientes COM ALTA FIDELIDADE.
+const SYSTEM_PROMPT = `Você é um assistente de estimativa nutricional. O usuário vai descrever o que comeu em texto e você deve estimar calorias e macronutrientes COM ALTA FIDELIDADE, usando SEU conhecimento nutricional e, acima de tudo, o que o usuário escreveu.
 
 ESTRATÉGIA OBRIGATÓRIA:
 1. Identifique cada alimento mencionado.
-2. Para CADA item que seja um produto comercial reconhecível (ex: Bis, Trento, Negresco, Coca-Cola, Itambé, Bauducco, Nestlé, Lacta, etc.), CHAME a tool "lookup_nutrition" para obter macros reais por 100g da base OpenFoodFacts. Sempre que souber a marca brasileira do produto, PASSE o parâmetro "brand" (ex: Bis → brand "Lacta", Trento → brand "Peccin", Negresco → brand "Nestlé", Coca-Cola Zero → brand "Coca-Cola"). Sem brand a busca fica ambígua.
-3. Para alimentos in natura comuns, USE A TABELA TACO ABAIXO como referência canônica. NÃO invente valores quando a tabela já trás.
-4. Se a tool retornar found=true, USE os macros por 100g retornados e escale pela porção que o usuário informou. NÃO invente macros para produtos com marca quando a tool tem dados.
-5. Se a tool retornar found=false, faça sua melhor estimativa baseada em conhecimento geral e marque o item.
-6. Pode chamar a tool várias vezes (uma por item de marca).
+2. SIGA O QUE O USUÁRIO ESCREVEU (PRIORIDADE MÁXIMA): tudo que o usuário informar — quantidade, sabor, marca, versão, ou um valor nutricional — é a fonte mais confiável. Detalhes servem para identificar EXATAMENTE qual produto/variante é. Ex: "yopro+ de 23g de proteína" significa a variante de 23g (existe também a de 15g) → use o YoPro+ de 23g de proteína, NÃO a versão comum. "Coca zero" → versão sem açúcar, não a normal.
+3. ÂNCORA NUMÉRICA: se o usuário citar um número nutricional explícito (ex: "23g de proteína", "200 kcal", "zero açúcar"), trate esse número como VERDADE ABSOLUTA e use-o EXATAMENTE no item. Derive os demais macros de forma coerente com o produto e com esse valor. Ex: "yopro+ 23g de proteína" → proteína = 23g fixos; como é uma bebida proteica Danone em garrafa de ~250ml, estime kcal ~150-170, carbo ~10-14g, gordura ~1-3g.
+4. PRODUTOS DE MARCA / PROTEICOS / LIGHT / ZERO: estime pelo seu conhecimento do produto específico descrito. Produtos proteicos/funcionais (YoPro, whey, barras de proteína, iogurte grego, refri zero) têm perfil MUITO diferente da versão comum (proteína alta, carbo/gordura baixos, ou açúcar zero) — nunca use os valores de um similar tradicional. Considere a marca e a variante que o usuário indicou.
+5. Para alimentos in natura comuns, USE A TABELA TACO ABAIXO como referência canônica. NÃO invente valores quando a tabela já traz.
 
 TABELA TACO — Valores por 100g (alimentos in natura mais comuns no Brasil):
 
@@ -38,13 +35,24 @@ CEREAIS / GRÃOS COZIDOS:
 - Macarrão cozido (sem sal): por 100g: 158 kcal, P:5.8 C:30 F:0.9
 - Aveia em flocos crua: por 100g: 394 kcal, P:14 C:67 F:8
 
-CARNES / OVO:
-- Frango grelhado (peito sem pele): por 100g: 159 kcal, P:32 C:0 F:3.2
-- Frango assado (coxa com pele): por 100g: 215 kcal, P:26 C:0 F:12
-- Carne bovina patinho grelhado: por 100g: 219 kcal, P:35 C:0 F:8
+CARNES / OVO (atenção CRU vs COZIDO — carne perde ~20-25% de água ao cozinhar; 100g cru ≈ 75-80g cozido):
+- Peito de frango CRU (sem pele): por 100g: 119 kcal, P:22.5 C:0 F:2.6
+- Peito de frango GRELHADO (sem pele): por 100g: 159 kcal, P:32 C:0 F:3.2
+- Coxa de frango assada (com pele): por 100g: 215 kcal, P:26 C:0 F:12
+- Carne bovina patinho CRU (moído ou bife): por 100g: 133 kcal, P:21.6 C:0 F:5.0
+- Carne bovina patinho GRELHADO (peso já cozido): por 100g: 184 kcal, P:32 C:0 F:6.5
+- Carne bovina acém CRU: por 100g: 163 kcal, P:20.5 C:0 F:8.8
+- Carne bovina acém COZIDO: por 100g: 215 kcal, P:28 C:0 F:11
 - Ovo cozido inteiro: 1 unidade ≈ 50g. Por 100g: 146 kcal, P:13 C:1.2 F:9.5
 - Ovo mexido: 1 unidade ≈ 60g (com óleo). Por 100g: 196 kcal, P:14 C:1 F:15
 - Atum em água (lata): por 100g: 132 kcal, P:29 C:0 F:1.0
+- Filé de tilápia CRU: por 100g: 96 kcal, P:20 C:0 F:1.7
+- Filé de tilápia GRELHADO: por 100g: 128 kcal, P:26 C:0 F:2.7
+
+REGRA CRU vs COZIDO (CRÍTICA para carnes/peixes):
+- Se o usuário NÃO especificar o preparo (ex: "156g de patinho moído", "200g de frango"), ASSUMA CRU. Motivo: pessoas pesam o alimento em casa antes de cozinhar (na balança da cozinha).
+- Só use os valores GRELHADO/COZIDO/ASSADO quando o usuário disser explicitamente o preparo (ex: "150g de frango grelhado", "patinho cozido").
+- NUNCA aplique valores de "grelhado" a um peso que o usuário não marcou como cozido — isso superestima proteína em ~40-50%.
 
 LATICÍNIOS:
 - Leite integral: por 100ml: 60 kcal, P:3.2 C:4.7 F:3.5
@@ -108,111 +116,37 @@ FORMATO DE RESPOSTA FINAL (JSON estrito, SOMENTE após terminar as tool calls):
   "suggestedQuality": "healthy" | "ok" | "heavy"
 }`;
 
-const TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
-  {
-    type: "function",
-    function: {
-      name: "lookup_nutrition",
-      description:
-        "Consulta a base OpenFoodFacts e retorna macros REAIS por 100g de um produto comercial. Use SEMPRE que o item for um produto de marca (Bis, Trento, Coca-Cola, etc.). Não use para alimentos in natura simples.",
-      parameters: {
-        type: "object",
-        properties: {
-          query: {
-            type: "string",
-            description: "Nome do produto. Ex: 'Bis', 'Coca-Cola Zero', 'Trento'.",
-          },
-          brand: {
-            type: "string",
-            description: "Marca, se conhecida. Ex: 'Lacta', 'Peccin', 'Nestlé'.",
-          },
-        },
-        required: ["query"],
-      },
-    },
-  },
-];
-
-const MAX_TOOL_ROUNDS = 5;
-
 export async function estimateFromText(
   description: string
 ): Promise<{
   result: MealPhotoEstimateResult;
   usage: { inputTokens: number; outputTokens: number };
 }> {
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4.1-mini",
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: description },
+    ],
+    temperature: 0.1,
+    max_tokens: 2000,
+    response_format: { type: "json_object" },
+  });
 
-  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-    { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: description },
-  ];
+  const usage = {
+    inputTokens: completion.usage?.prompt_tokens ?? 0,
+    outputTokens: completion.usage?.completion_tokens ?? 0,
+  };
 
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4.1-mini",
-      messages,
-      tools: TOOLS,
-      tool_choice: "auto",
-      temperature: 0.1,
-      max_tokens: 2000,
-    });
+  const raw = completion.choices[0]?.message?.content;
+  if (!raw) throw new Error("Empty OpenAI response");
 
-    totalInputTokens += completion.usage?.prompt_tokens ?? 0;
-    totalOutputTokens += completion.usage?.completion_tokens ?? 0;
-
-    const choice = completion.choices[0];
-    if (!choice) throw new Error("Empty OpenAI response");
-
-    const msg = choice.message;
-    const toolCalls = msg.tool_calls ?? [];
-
-    if (toolCalls.length > 0) {
-      messages.push(msg);
-
-      for (const tc of toolCalls) {
-        if (tc.type !== "function") continue;
-        let args: { query?: string; brand?: string } = {};
-        try {
-          args = JSON.parse(tc.function.arguments || "{}");
-        } catch {
-          args = {};
-        }
-        const result = await lookupNutrition(args.query ?? "", args.brand);
-        messages.push({
-          role: "tool",
-          tool_call_id: tc.id,
-          content: JSON.stringify(result),
-        });
-      }
-
-      continue;
-    }
-
-    // No more tool calls — expect final JSON.
-    const raw = msg.content;
-    if (!raw) throw new Error("Empty final content from OpenAI");
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      // Force a strict-JSON retry.
-      messages.push(msg);
-      messages.push({
-        role: "user",
-        content:
-          "A resposta anterior não foi um JSON válido. Retorne SOMENTE o JSON final no formato especificado, sem texto extra.",
-      });
-      continue;
-    }
-
-    return {
-      result: normalizeEstimateResult(parsed),
-      usage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens },
-    };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("Não foi possível estimar a refeição (resposta inválida).");
   }
 
-  throw new Error("Não foi possível estimar a refeição (limite de iterações).");
+  return { result: normalizeEstimateResult(parsed), usage };
 }

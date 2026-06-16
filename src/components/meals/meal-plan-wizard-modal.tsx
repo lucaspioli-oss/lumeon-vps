@@ -250,11 +250,9 @@ export function MealPlanWizardModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-      onClick={handleClose}
     >
       <div
         className="bg-white dark:bg-surface-card rounded-2xl w-full max-w-lg p-6 animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-2">

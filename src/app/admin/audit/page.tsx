@@ -725,7 +725,7 @@ export default function AdminAuditPage() {
 
       {/* Snapshot Modal */}
       {viewingSnapshot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setViewingSnapshot(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-surface-card border border-zinc-800 rounded-xl p-5 max-w-md w-full mx-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-zinc-100">Snapshot do UserStats</h3>

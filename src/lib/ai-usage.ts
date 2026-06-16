@@ -67,7 +67,9 @@ export const MEAL_ANALYSIS_MONTHLY_LIMIT = 5;
 export const DASHBOARD_ANALYSIS_MONTHLY_LIMIT = 5;
 export const TRAINING_PLAN_MONTHLY_LIMIT = 3;
 export const MONTH_HABITS_MONTHLY_LIMIT = 5;
-export const STUDY_PLAN_MONTHLY_LIMIT = 3;
+export const STUDY_PLAN_MONTHLY_LIMIT = 10; // gerações + ajustes (preview do wizard)
+/** Teto mensal de análises de documento Moodle POR DISCIPLINA (controle de custo). */
+export const MOODLE_DOC_ANALYZE_MONTHLY_LIMIT = 120;
 
 export async function canUseMealPlanAi(userId: string): Promise<{
   allowed: boolean;
@@ -273,6 +275,37 @@ export async function canUseStudyPlanAi(userId: string): Promise<{
     allowed: used < STUDY_PLAN_MONTHLY_LIMIT,
     used,
     limit: STUDY_PLAN_MONTHLY_LIMIT,
+    remaining,
+  };
+}
+
+/**
+ * Gate mensal de análise de documentos Moodle POR DISCIPLINA. Conta as chamadas já
+ * logadas no mês para o `subjectId` (via metadata.subjectId), evitando que uma
+ * disciplina com centenas de materiais estoure o custo. Filtro por path JSON no
+ * Postgres (metadata é `Json?`).
+ */
+export async function canUseMoodleDocAnalyze(
+  userId: string,
+  subjectId: string,
+): Promise<{ allowed: boolean; used: number; limit: number; remaining: number }> {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const used = await prisma.aiUsageLog.count({
+    where: {
+      userId,
+      type: "moodle_doc_analyze",
+      createdAt: { gte: startOfMonth },
+      metadata: { path: ["subjectId"], equals: subjectId },
+    },
+  });
+
+  const remaining = Math.max(0, MOODLE_DOC_ANALYZE_MONTHLY_LIMIT - used);
+  return {
+    allowed: used < MOODLE_DOC_ANALYZE_MONTHLY_LIMIT,
+    used,
+    limit: MOODLE_DOC_ANALYZE_MONTHLY_LIMIT,
     remaining,
   };
 }

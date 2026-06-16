@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Camera, ScanBarcode, Sparkles, Check } from "lucide-react";
+import { X, Camera, ScanBarcode, Sparkles, Check, Pencil, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEAL_TYPES, MEAL_QUALITIES } from "@/lib/constants";
 import { MealPhotoEstimateModal } from "./meal-photo-estimate-modal";
@@ -86,6 +86,8 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
   const [pendingTextBaseline, setPendingTextBaseline] = useState<MealPhotoEstimateItem[] | undefined>(undefined);
   const [pendingTextQuality, setPendingTextQuality] = useState<string>("ok");
   const [isEditingTextEstimate, setIsEditingTextEstimate] = useState(false);
+  // Manual entry: user types macros directly (no AI), reusing the items editor.
+  const [isManualEntry, setIsManualEntry] = useState(false);
 
   const pendingTextTotals = pendingTextItems.length > 0 ? computeMealTotals(pendingTextItems) : null;
 
@@ -199,8 +201,13 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
 
   const handleApplyTextEstimate = () => {
     if (!pendingTextTotals || pendingTextItems.length === 0) return;
+    // Manual entries can be left unnamed — give them a sensible fallback.
+    const namedItems = pendingTextItems.map((it) => ({
+      ...it,
+      name: it.name?.trim() || t("form.manualItems"),
+    }));
     const finalResult: MealPhotoEstimateResult = {
-      items: pendingTextItems,
+      items: namedItems,
       totals: pendingTextTotals,
       suggestedQuality: pendingTextQuality as "healthy" | "ok" | "heavy",
     };
@@ -208,12 +215,34 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     setPendingTextItems([]);
     setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
+    setIsManualEntry(false);
   };
 
   const handleCancelTextEstimate = () => {
     setPendingTextItems([]);
     setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
+    setIsManualEntry(false);
+  };
+
+  const makeBlankItem = (): MealPhotoEstimateItem => ({
+    name: "",
+    estimatedPortion: "",
+    caloriesKcal: 0,
+    macros: { proteinG: 0, carbsG: 0, fatG: 0 },
+  });
+
+  const handleStartManualEntry = () => {
+    const blank = [makeBlankItem()];
+    setPendingTextItems(blank);
+    setPendingTextBaseline(undefined); // no proportional recalc — values are absolute
+    setPendingTextQuality("ok");
+    setIsManualEntry(true);
+    setIsEditingTextEstimate(true);
+  };
+
+  const handleAddManualItem = () => {
+    setPendingTextItems((prev) => [...prev, makeBlankItem()]);
   };
 
   const handleApplyEstimate = (result: MealPhotoEstimateResult, source: "photo" | "text" | "barcode" = "photo") => {
@@ -310,6 +339,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     setPendingTextItems([]);
     setPendingTextBaseline(undefined);
     setIsEditingTextEstimate(false);
+    setIsManualEntry(false);
     lastAutoEstimatedNote.current = "";
     if (autoEstimateTimer.current) {
       clearTimeout(autoEstimateTimer.current);
@@ -324,7 +354,6 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
     <>
       <div
         className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
-        onClick={handleClose}
       >
         <div
           className="bg-white dark:bg-surface-card rounded-t-2xl sm:rounded-2xl w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-300 overscroll-contain"
@@ -393,11 +422,13 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                 )}
               </div>
 
-              {/* Text estimate items editor (before applying) */}
+              {/* Items editor — used both for AI estimate review and manual entry */}
               {isEditingTextEstimate && pendingTextItems.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-primary-400">{t("form.estimatedItems")}</span>
+                    <span className="text-xs font-medium text-primary-400">
+                      {isManualEntry ? t("form.manualItems") : t("form.estimatedItems")}
+                    </span>
                     <button
                       type="button"
                       onClick={handleCancelTextEstimate}
@@ -410,10 +441,21 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                   <MealItemsEditor
                     items={pendingTextItems}
                     onItemsChange={setPendingTextItems}
-                    baselineItems={pendingTextBaseline}
+                    baselineItems={isManualEntry ? undefined : pendingTextBaseline}
                     enableUnitToggle
-                    editableName={false}
+                    editableName={isManualEntry}
                   />
+
+                  {isManualEntry && (
+                    <button
+                      type="button"
+                      onClick={handleAddManualItem}
+                      className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {t("form.addItem")}
+                    </button>
+                  )}
 
                   {pendingTextTotals && <MealItemsTotals totals={pendingTextTotals} />}
 
@@ -425,7 +467,7 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                     size="sm"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    {t("form.applyEstimate")}
+                    {isManualEntry ? t("form.confirmManual") : t("form.applyEstimate")}
                   </Button>
                 </div>
               )}
@@ -484,25 +526,37 @@ export function MealForm({ isOpen, onClose, onSuccess, onRefresh, editMeal, defa
                 </div>
               )}
 
-              {/* Estimation buttons */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowEstimateModal(true)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
-                >
-                  <Camera className="w-4 h-4" />
-                  {t("form.estimateByPhoto")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowBarcodeModal(true)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
-                >
-                  <ScanBarcode className="w-4 h-4" />
-                  {t("form.barcode")}
-                </button>
-              </div>
+              {/* Estimation / manual-entry buttons (hidden while reviewing items) */}
+              {!isEditingTextEstimate && !estimateResult && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowEstimateModal(true)}
+                      className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                    >
+                      <Camera className="w-4 h-4" />
+                      {t("form.estimateByPhoto")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowBarcodeModal(true)}
+                      className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                    >
+                      <ScanBarcode className="w-4 h-4" />
+                      {t("form.barcode")}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStartManualEntry}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-400 dark:hover:border-zinc-500 transition-colors"
+                  >
+                    <Pencil className="w-4 h-4" />
+                    {t("form.enterManually")}
+                  </button>
+                </div>
+              )}
 
               {/* === Metadados (tipo/qualidade/data/hora) === */}
               <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5">

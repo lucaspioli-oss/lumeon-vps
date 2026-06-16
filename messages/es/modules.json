@@ -41,6 +41,10 @@
       "label": "Entrenamiento",
       "description": "Gimnasio, ejercicios, planes y PRs"
     },
+    "estudos": {
+      "label": "Estudios",
+      "description": "Plan de estudios, materias, sesiones y repaso espaciado"
+    },
     "quarto": {
       "label": "Habitación y Tienda",
       "description": "Personaliza tu espacio, personajes y objetos"
@@ -50,6 +54,10 @@
     "produtividade": {
       "label": "Productividad",
       "tagline": "Organizar trabajo, estudio y rutina"
+    },
+    "estudante": {
+      "label": "Estudiante",
+      "tagline": "Exámenes, universidad o autoestudio — estudio organizado"
     },
     "saude": {
       "label": "Salud y Bienestar",

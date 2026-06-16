@@ -16,6 +16,14 @@ export interface SyncResult {
   updated: number;
   unchanged: number;
   totalBrl: number;
+  // Saldo devedor com a Meta capturado neste sync (null se a leitura falhou).
+  balanceBrl: number | null;
+}
+
+export interface MetaAccountBalance {
+  balanceBrl: number;
+  amountSpentBrl: number | null;
+  currency: string | null;
 }
 
 function getCreds() {
@@ -68,6 +76,42 @@ export async function fetchMetaAdsSpend(since: string, until: string): Promise<M
     .filter((r) => r.spend > 0);
 }
 
+// Saldo devedor atual da conta: spend que já rodou mas ainda não foi cobrado.
+// A Meta retorna `balance` e `amount_spent` em centavos (menor unidade da moeda).
+export async function fetchMetaAccountBalance(): Promise<MetaAccountBalance> {
+  const { accountId, token } = getCreds();
+  const params = new URLSearchParams({
+    fields: "balance,amount_spent,currency",
+    access_token: token,
+  });
+
+  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/act_${accountId}?${params}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Meta API ${res.status}: ${body.slice(0, 300)}`);
+  }
+  const json = (await res.json()) as {
+    balance?: string;
+    amount_spent?: string;
+    currency?: string;
+    error?: { message?: string; code?: number };
+  };
+  if (json.error) {
+    throw new Error(`Meta API error ${json.error.code}: ${json.error.message}`);
+  }
+  if (json.currency && json.currency !== "BRL") {
+    throw new Error(`Conta retornou moeda ${json.currency}, esperado BRL — implementar conversão`);
+  }
+
+  return {
+    balanceBrl: Math.round((parseFloat(json.balance ?? "0") / 100) * 100) / 100,
+    amountSpentBrl:
+      json.amount_spent != null ? Math.round((parseFloat(json.amount_spent) / 100) * 100) / 100 : null,
+    currency: json.currency ?? null,
+  };
+}
+
 export async function syncMetaAdsSpend(daysBack = 7): Promise<SyncResult> {
   const today = new Date();
   const until = ymd(today);
@@ -113,6 +157,23 @@ export async function syncMetaAdsRange(since: string, until: string): Promise<Sy
     await invalidateCacheEntries("period:*", "global");
   }
 
+  // Snapshot do saldo devedor (a pagar). Falha aqui não invalida o sync de spend.
+  let balanceBrl: number | null = null;
+  try {
+    const bal = await fetchMetaAccountBalance();
+    balanceBrl = bal.balanceBrl;
+    await prisma.metaBalanceSnapshot.create({
+      data: {
+        platform: "facebook",
+        balanceBrl: bal.balanceBrl,
+        amountSpentBrl: bal.amountSpentBrl,
+        currency: bal.currency,
+      },
+    });
+  } catch (err) {
+    console.error("[meta-ads] falha ao capturar balance:", err);
+  }
+
   const totalBrl = days.reduce((s, d) => s + d.spend, 0);
 
   return {
@@ -123,5 +184,6 @@ export async function syncMetaAdsRange(since: string, until: string): Promise<Sy
     updated,
     unchanged,
     totalBrl: Math.round(totalBrl * 100) / 100,
+    balanceBrl,
   };
 }

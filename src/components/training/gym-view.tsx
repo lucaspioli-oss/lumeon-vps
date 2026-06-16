@@ -14,9 +14,11 @@ import { ActiveWorkout } from "@/components/training/active-workout";
 import { WorkoutSessionSummary } from "@/components/training/workout-session-summary";
 import { WeeklyScheduleBar } from "@/components/training/weekly-schedule-bar";
 import { PlanDetailsCard } from "@/components/training/plan-details-card";
+import { TrainingProgressCard } from "@/components/training/training-progress-card";
+import { TrainingHistoryView } from "@/components/training/training-history-view";
 import type { WorkoutTemplate, TrainingStats } from "@/types/training";
 
-type ViewMode = "templates" | "onboarding" | "workout" | "summary";
+type ViewMode = "templates" | "onboarding" | "workout" | "summary" | "history";
 
 interface ActiveSession {
   id: string;
@@ -254,6 +256,18 @@ export function GymView() {
     );
   }
 
+  // History view
+  if (viewMode === "history") {
+    return (
+      <TrainingHistoryView
+        onClose={() => {
+          setViewMode("templates");
+          fetchData();
+        }}
+      />
+    );
+  }
+
   // Summary view
   if (viewMode === "summary" && summaryData) {
     return (
@@ -300,6 +314,9 @@ export function GymView() {
             />
           )}
 
+          {/* Progress card → opens history view */}
+          <TrainingProgressCard onOpenHistory={() => setViewMode("history")} />
+
           {/* Plan Details */}
           <PlanDetailsCard />
 
@@ -339,7 +356,7 @@ export function GymView() {
               <WorkoutTemplateCard
                 key={template.id}
                 template={template}
-                lastSessionDate={template.lastSessionDate}
+                lastSessionAt={template.lastSessionAt}
                 isTodayTemplate={todayLabel != null && template.label === todayLabel}
                 onStart={handleStartWorkout}
                 onEdit={(id) => {

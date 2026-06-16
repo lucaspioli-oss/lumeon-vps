@@ -28,9 +28,9 @@ interface FormExercise {
   exerciseId: string;
   exerciseName: string;
   muscleGroup: string;
-  targetSets: number;
+  targetSets: string;
   targetReps: string;
-  targetRestSec: number;
+  targetRestSec: string;
   notes: string;
 }
 
@@ -75,9 +75,9 @@ export function WorkoutTemplateForm({
           exerciseId: e.exerciseId,
           exerciseName: e.exercise.name,
           muscleGroup: e.exercise.muscleGroup,
-          targetSets: e.targetSets,
+          targetSets: String(e.targetSets),
           targetReps: e.targetReps,
-          targetRestSec: e.targetRestSec,
+          targetRestSec: String(e.targetRestSec),
           notes: e.notes || "",
         }))
       );
@@ -108,9 +108,9 @@ export function WorkoutTemplateForm({
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         muscleGroup: exercise.muscleGroup,
-        targetSets: 3,
+        targetSets: "3",
         targetReps: "12",
-        targetRestSec: 60,
+        targetRestSec: "60",
         notes: "",
       },
     ]);
@@ -118,6 +118,19 @@ export function WorkoutTemplateForm({
 
   const handleRemoveExercise = (index: number) => {
     setExercises((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Normaliza o texto de um campo numérico para um inteiro válido dentro do range.
+  // Campo vazio/inválido cai no fallback. Usado no onBlur e na hora de salvar.
+  const clampIntString = (
+    raw: string,
+    min: number,
+    max: number,
+    fallback: number
+  ): string => {
+    const n = parseInt(raw, 10);
+    if (Number.isNaN(n)) return String(fallback);
+    return String(Math.min(max, Math.max(min, n)));
   };
 
   const handleUpdateExercise = (
@@ -150,9 +163,9 @@ export function WorkoutTemplateForm({
         exercises: exercises.map((ex, i) => ({
           exerciseId: ex.exerciseId,
           position: i + 1,
-          targetSets: ex.targetSets,
+          targetSets: parseInt(clampIntString(ex.targetSets, 1, 20, 3), 10),
           targetReps: ex.targetReps,
-          targetRestSec: ex.targetRestSec,
+          targetRestSec: parseInt(clampIntString(ex.targetRestSec, 0, 999, 0), 10),
           notes: ex.notes.trim() || null,
         })),
       };
@@ -189,7 +202,7 @@ export function WorkoutTemplateForm({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
       <div className="relative z-10 w-full max-w-lg bg-surface-elevated rounded-t-2xl sm:rounded-2xl border border-zinc-800 overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
@@ -353,12 +366,16 @@ export function WorkoutTemplateForm({
                         </label>
                         <input
                           type="number"
+                          inputMode="numeric"
                           value={ex.targetSets}
                           onChange={(e) =>
+                            handleUpdateExercise(idx, "targetSets", e.target.value)
+                          }
+                          onBlur={(e) =>
                             handleUpdateExercise(
                               idx,
                               "targetSets",
-                              Number(e.target.value) || 1
+                              clampIntString(e.target.value, 1, 20, 3)
                             )
                           }
                           min={1}
@@ -390,12 +407,16 @@ export function WorkoutTemplateForm({
                         </label>
                         <input
                           type="number"
+                          inputMode="numeric"
                           value={ex.targetRestSec}
                           onChange={(e) =>
+                            handleUpdateExercise(idx, "targetRestSec", e.target.value)
+                          }
+                          onBlur={(e) =>
                             handleUpdateExercise(
                               idx,
                               "targetRestSec",
-                              Number(e.target.value) || 0
+                              clampIntString(e.target.value, 0, 999, 0)
                             )
                           }
                           step={15}

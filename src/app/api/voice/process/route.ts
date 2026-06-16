@@ -8,6 +8,8 @@ import { checkBadges } from "@/lib/badges";
 import { getRecentHistory, saveMessages } from "@/lib/lu-history";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { incrementCounter, recordLatency } from "@/lib/metrics";
+import { sniffAudioExt } from "@/lib/audio-format";
+import { transcribeAudio } from "@/lib/voice-transcribe";
 
 // Normalize text for natural TTS reading
 function normalizeTTSText(text: string): string {
@@ -151,16 +153,8 @@ export async function POST(request: NextRequest) {
       // Read extra fields from FormData
       voiceForTTS = (formData.get("voice") as string) || null;
 
-      const ext = audioFile.type.includes("mp4") ? "mp4" : "webm";
-      const file = await toFile(audioFile, `audio.${ext}`);
-
-      const transcription = await openai.audio.transcriptions.create({
-        file,
-        model: "whisper-1",
-        language: "pt",
-      });
-
-      text = transcription.text;
+      const buf = Buffer.from(await audioFile.arrayBuffer());
+      text = await transcribeAudio(buf, audioFile.type);
       if (!text || text.trim().length === 0) {
         return NextResponse.json({
           ok: true,
@@ -266,11 +260,16 @@ export async function POST(request: NextRequest) {
     if (voiceForTTS) {
       try {
         const ttsStart = performance.now();
+        // Cliente nativo (Flutter/Dart) não toca PCM cru — devolve MP3 (container tocável
+        // por qualquer player). Web continua em PCM (playback via Web Audio, baixa latência).
+        const isNativeClient = (request.headers.get("user-agent") || "").includes("Dart");
+        const ttsFormat: "mp3" | "pcm" = isNativeClient ? "mp3" : "pcm";
+        const ttsContentType = isNativeClient ? "audio/mpeg" : "audio/pcm";
         const ttsResponse = await openai.audio.speech.create({
           model: "tts-1",
           voice: voiceForTTS as "nova" | "onyx" | "alloy" | "coral" | "echo" | "fable" | "shimmer",
           input: normalizeTTSText(spokenResponse),
-          response_format: "pcm",
+          response_format: ttsFormat,
           speed: 1.0,
         });
 
@@ -300,7 +299,7 @@ export async function POST(request: NextRequest) {
 
         return new NextResponse(ttsResponse.body as ReadableStream, {
           headers: {
-            "Content-Type": "audio/pcm",
+            "Content-Type": ttsContentType,
             "X-Voice-Meta": Buffer.from(meta).toString("base64"),
             "X-Voice-Timing": Buffer.from(timing).toString("base64"),
             "Access-Control-Expose-Headers": "X-Voice-Meta, X-Voice-Timing",

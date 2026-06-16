@@ -184,8 +184,18 @@ export function TutorialOverlay() {
       }
     : null;
 
-  // Compute tooltip position
+  // Compute tooltip position.
+  // Mede o card REAL (tooltipRef) em vez de assumir 360x?px, faz flip pro
+  // lado oposto quando o preferido não tem espaço, e CLAMPA o resultado no
+  // viewport — o card nunca pode ficar fora da tela (em caso extremo, é
+  // melhor sobrepor o alvo destacado do que ficar inacessível).
+  // Na 1ª passada (card ainda invisível, opacity-0) usa estimativa; quando
+  // setIsVisible(true) re-renderiza, o ref já existe e a medida é exata.
   const computeTooltipStyle = (): React.CSSProperties => {
+    const maxW = Math.min(360, window.innerWidth - VIEWPORT_MARGIN * 2);
+    const ttH = tooltipRef.current?.offsetHeight || 240;
+    const ttW = tooltipRef.current?.offsetWidth || maxW;
+
     if (!targetRect) {
       // Center in viewport
       return {
@@ -193,68 +203,53 @@ export function TutorialOverlay() {
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
-        maxWidth: "min(360px, calc(100vw - 32px))",
+        maxWidth: `${maxW}px`,
       };
     }
 
-    const viewportRect = {
+    const vp = {
       top: targetRect.top - window.scrollY,
       left: targetRect.left - window.scrollX,
       width: targetRect.width,
       height: targetRect.height,
     };
 
-    const style: React.CSSProperties = {
-      position: "fixed",
-      maxWidth: "min(360px, calc(100vw - 32px))",
-    };
+    const gap = PADDING + TOOLTIP_GAP;
+    const spaceAbove = vp.top - gap - VIEWPORT_MARGIN;
+    const spaceBelow = window.innerHeight - (vp.top + vp.height) - gap - VIEWPORT_MARGIN;
 
-    switch (tooltipPlacement) {
-      case "bottom":
-        style.top = viewportRect.top + viewportRect.height + PADDING + TOOLTIP_GAP;
-        style.left = Math.max(
-          VIEWPORT_MARGIN,
-          Math.min(
-            viewportRect.left + viewportRect.width / 2 - 180,
-            window.innerWidth - VIEWPORT_MARGIN - 360
-          )
-        );
-        break;
-      case "top":
-        style.bottom =
-          window.innerHeight -
-          viewportRect.top +
-          PADDING +
-          TOOLTIP_GAP;
-        style.left = Math.max(
-          VIEWPORT_MARGIN,
-          Math.min(
-            viewportRect.left + viewportRect.width / 2 - 180,
-            window.innerWidth - VIEWPORT_MARGIN - 360
-          )
-        );
-        break;
-      case "right":
-        style.top = Math.max(
-          VIEWPORT_MARGIN,
-          viewportRect.top + viewportRect.height / 2 - 80
-        );
-        style.left = viewportRect.left + viewportRect.width + PADDING + TOOLTIP_GAP;
-        break;
-      case "left":
-        style.top = Math.max(
-          VIEWPORT_MARGIN,
-          viewportRect.top + viewportRect.height / 2 - 80
-        );
-        style.right =
-          window.innerWidth -
-          viewportRect.left +
-          PADDING +
-          TOOLTIP_GAP;
-        break;
+    // Flip vertical: se o lado preferido não comporta o card e o oposto tem
+    // mais espaço, inverte.
+    let placement = tooltipPlacement;
+    if (placement === "bottom" && spaceBelow < ttH && spaceAbove > spaceBelow) {
+      placement = "top";
+    } else if (placement === "top" && spaceAbove < ttH && spaceBelow > spaceAbove) {
+      placement = "bottom";
     }
 
-    return style;
+    // left/right sem espaço lateral viram top/bottom (telas estreitas)
+    if (placement === "right" && vp.left + vp.width + gap + ttW > window.innerWidth - VIEWPORT_MARGIN) {
+      placement = spaceBelow >= spaceAbove ? "bottom" : "top";
+    } else if (placement === "left" && vp.left - gap - ttW < VIEWPORT_MARGIN) {
+      placement = spaceBelow >= spaceAbove ? "bottom" : "top";
+    }
+
+    let top: number;
+    let left: number;
+
+    if (placement === "bottom" || placement === "top") {
+      top = placement === "bottom" ? vp.top + vp.height + gap : vp.top - gap - ttH;
+      left = vp.left + vp.width / 2 - ttW / 2;
+    } else {
+      top = vp.top + vp.height / 2 - ttH / 2;
+      left = placement === "right" ? vp.left + vp.width + gap : vp.left - gap - ttW;
+    }
+
+    // Clamp final no viewport — garante o card 100% visível.
+    top = Math.max(VIEWPORT_MARGIN, Math.min(top, window.innerHeight - ttH - VIEWPORT_MARGIN));
+    left = Math.max(VIEWPORT_MARGIN, Math.min(left, window.innerWidth - ttW - VIEWPORT_MARGIN));
+
+    return { position: "fixed", top, left, maxWidth: `${maxW}px` };
   };
 
   const slideDir =

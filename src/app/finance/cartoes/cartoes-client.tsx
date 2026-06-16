@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Header } from "@/components/layout/header";
 import { ArrowLeft, Plus, Pencil, Archive, ArchiveRestore } from "lucide-react";
 import Link from "next/link";
 import { CardFormModal } from "@/components/finance/card-form-modal";
@@ -80,7 +79,6 @@ export function CartoesClient() {
 
   return (
     <>
-      <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4 sm:pb-6">
         <div className="mb-4 flex items-center gap-3">
           <Link

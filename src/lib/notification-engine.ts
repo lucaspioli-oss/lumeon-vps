@@ -128,10 +128,15 @@ async function _scheduleNotificationsForAllUsers() {
   const today = todayStr();
   const users = await prisma.settings.findMany({
     where: {
-      whatsappOptIn: true,
-      whatsappVerified: true,
       notifPausedReason: null, // skip users with paused notifications
       user: { planStatus: { in: ["active", "trialing"] } },
+      // Push e WhatsApp são canais independentes: elegível quem tem WhatsApp
+      // verificado (com opt-in) OU um DeviceToken registrado (push). O processor
+      // resolve o canal por usuário no momento do envio (sendUserChannels).
+      OR: [
+        { whatsappOptIn: true, whatsappVerified: true },
+        { pushEnabled: true, user: { deviceTokens: { some: {} } } },
+      ],
     },
     include: { user: true },
   });
@@ -437,14 +442,20 @@ async function _scheduleNotificationsForAllUsers() {
           `Pool WhatsApp em ${usedPercent}% da capacidade diária (${capacity.remainingToday} msgs restantes). ${capacity.activeNumbers} número(s) ativo(s). Considere adicionar mais números em /admin/system.`
         ).catch(() => {});
       }
-    } else if (users.length > 40) {
-      // No pool active and 10+ users — suggest adding pool numbers
-      const { sendAdminAlert } = await import("@/lib/alerts");
-      sendAdminAlert(
-        "pool_not_configured",
-        "info",
-        `Você tem ${users.length} usuários com WhatsApp ativo mas nenhum número no pool. Todas as notificações passam pelo número principal. Configure o pool em /admin/system para escalar.`
-      ).catch(() => {});
+    } else {
+      // Sem pool ativo — alerta considera só usuários de WhatsApp (push não usa
+      // o pool), já que `users` agora inclui usuários só-push.
+      const whatsappUsers = users.filter(
+        (u) => u.whatsappOptIn && u.whatsappVerified
+      ).length;
+      if (whatsappUsers > 40) {
+        const { sendAdminAlert } = await import("@/lib/alerts");
+        sendAdminAlert(
+          "pool_not_configured",
+          "info",
+          `Você tem ${whatsappUsers} usuários com WhatsApp ativo mas nenhum número no pool. Todas as notificações passam pelo número principal. Configure o pool em /admin/system para escalar.`
+        ).catch(() => {});
+      }
     }
   } catch {}
 }
@@ -511,13 +522,6 @@ async function _processScheduledNotifications() {
 
   if (schedules.length === 0) return;
 
-  // Batch claim: mark all as processed in one query
-  const ids = schedules.map((s) => s.id);
-  await prisma.notificationSchedule.updateMany({
-    where: { id: { in: ids }, processed: false },
-    data: { processed: true },
-  });
-
   // Pre-fetch settings for all users in this batch (eliminates N+1)
   const userIds = [...new Set(schedules.map((s) => s.userId))];
   const allSettings = await prisma.settings.findMany({
@@ -537,8 +541,37 @@ async function _processScheduledNotifications() {
     deviceCounts.map((d) => [d.userId, d._count.token > 0]),
   );
 
+  // Com o WhatsApp offline, ADIAMOS (não consumimos) os agendamentos cujo único
+  // canal possível seria o WhatsApp — eles continuam com processed=false e voltam
+  // a ser elegíveis quando a sessão reconectar. Isso espelha o comportamento
+  // antigo (o processor nem rodava com o WhatsApp fora) e evita perder lembretes
+  // de usuários só-WhatsApp. Quem tem push é entregue agora; quem não tem canal
+  // nenhum cai no `continue` do loop e é consumido (pra não reciclar pra sempre).
+  const toProcess = whatsappAvailable
+    ? schedules
+    : schedules.filter((s) => {
+        const settings = settingsMap.get(s.userId);
+        const hasDevice = hasDeviceMap.get(s.userId) === true;
+        const pushEnabled = !settings || settings.pushEnabled !== false;
+        const canPush = hasDevice && pushEnabled;
+        const whatsappReady =
+          !!settings?.whatsappOptIn &&
+          !!settings?.whatsappVerified &&
+          !!settings?.whatsappPhone;
+        return canPush || !whatsappReady;
+      });
+
+  if (toProcess.length === 0) return;
+
+  // Batch claim: marca como processados só os agendamentos que vamos tratar agora.
+  const ids = toProcess.map((s) => s.id);
+  await prisma.notificationSchedule.updateMany({
+    where: { id: { in: ids }, processed: false },
+    data: { processed: true },
+  });
+
   // Pre-fetch dedup keys
-  const dedupeKeys = schedules.map((s) =>
+  const dedupeKeys = toProcess.map((s) =>
     dedupeKey(s.userId, s.category, s.qualifier || undefined)
   );
   const existingLogs = await prisma.notificationLog.findMany({
@@ -550,7 +583,7 @@ async function _processScheduledNotifications() {
   // Process each notification (sequential to respect WhatsApp rate limits)
   let sentCount = 0;
   let actualFailures = 0;
-  for (const schedule of schedules) {
+  for (const schedule of toProcess) {
     try {
       const settings = settingsMap.get(schedule.userId);
       const hasDevice = hasDeviceMap.get(schedule.userId) === true;
@@ -648,7 +681,7 @@ async function _processScheduledNotifications() {
   }
 
   if (sentCount > 0) {
-    console.log(`[notif] Sent ${sentCount}/${schedules.length} notifications`);
+    console.log(`[notif] Sent ${sentCount}/${toProcess.length} notifications`);
   }
 
   // Alert admin if high failure rate (only real send errors, not intentional skips)
@@ -658,7 +691,7 @@ async function _processScheduledNotifications() {
       sendAdminAlert(
         "notification_failures",
         "warning",
-        `Alta taxa de falha nas notificações: ${actualFailures} erros reais de envio (de ${schedules.length} agendamentos processados).`
+        `Alta taxa de falha nas notificações: ${actualFailures} erros reais de envio (de ${toProcess.length} agendamentos processados).`
       ).catch(() => {});
     } catch {}
   }

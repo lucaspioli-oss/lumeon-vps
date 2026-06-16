@@ -811,6 +811,13 @@ export default function AdminPage() {
             Bans
           </Link>
           <Link
+            href="/admin/nutrition-reports"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-lime-500/10 text-lime-400 hover:bg-lime-500/20 transition-colors text-xs font-medium"
+          >
+            <UtensilsCrossed className="w-3.5 h-3.5" />
+            Tabelas
+          </Link>
+          <Link
             href="/admin/bug-reports"
             className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 transition-colors text-xs font-medium"
           >

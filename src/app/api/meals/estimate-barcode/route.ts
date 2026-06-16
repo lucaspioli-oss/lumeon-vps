@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { estimateFromBarcode } from "@/server/meals/estimateFromBarcode";
+import { resolveBarcode } from "@/server/meals/barcodeResolve";
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,16 +28,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await estimateFromBarcode(cleanBarcode);
+    // Precedência: override pessoal → catálogo global → OpenFoodFacts.
+    const resolved = await resolveBarcode(session.user.id, cleanBarcode);
 
-    return NextResponse.json({ ok: true, result });
+    if (!resolved) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "estimate_failed",
+          details: "Produto não encontrado neste código de barras",
+          notFound: true,
+        },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, result: resolved.result, product: resolved.product });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro ao buscar produto";
-    const notFound = message.includes("não encontrado") || message.includes("sem dados nutricionais");
     console.error("[EstimateBarcode] Error:", message);
     return NextResponse.json(
-      { ok: false, error: "estimate_failed", details: message, notFound },
-      { status: notFound ? 404 : 500 }
+      { ok: false, error: "estimate_failed", details: message },
+      { status: 500 }
     );
   }
 }

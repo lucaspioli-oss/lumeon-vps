@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Header } from "@/components/layout/header";
 import { ArrowLeft, Plus, Pencil, Archive, Star, ArchiveRestore } from "lucide-react";
 import Link from "next/link";
 import { AccountFormModal } from "@/components/finance/account-form-modal";
@@ -105,7 +104,6 @@ export function ContasClient() {
 
   return (
     <>
-      <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4 sm:pb-6">
         <div className="mb-4 flex items-center gap-3">
           <Link

@@ -444,7 +444,6 @@ function BroadcastModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={onClose}
     >
       <div
         className="w-full max-w-lg rounded-2xl bg-surface-card border border-violet-500/40 p-6 max-h-[90vh] overflow-y-auto"

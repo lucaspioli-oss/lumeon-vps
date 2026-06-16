@@ -2,14 +2,12 @@
   "pageTitle": "Treino",
   "freeWorkout": "Treino Livre",
   "exerciseFallback": "Exercício",
-
   "empty": {
     "title": "Comece seus treinos",
     "subtitle": "Crie fichas de treino ou deixe a IA montar um plano personalizado para você",
     "createManual": "Criar ficha manual",
     "generateAI": "Gerar com IA"
   },
-
   "gym": {
     "generateNewWithAI": "Gerar novas fichas com IA",
     "deletePlanTitleAttr": "Excluir plano de treino",
@@ -20,7 +18,6 @@
     "deletePlanBody": "Todas as fichas geradas pela IA serão removidas. Fichas manuais serão mantidas. Você poderá gerar um novo plano depois.",
     "deleting": "Excluindo..."
   },
-
   "stats": {
     "thisWeek": "Esta semana",
     "workoutsCount": "{count}/{goal} treinos",
@@ -31,7 +28,6 @@
     "weeklyVolume": "volume semanal",
     "mostTrained": "mais treinado"
   },
-
   "schedule": {
     "monday": "Segunda",
     "tuesday": "Terça",
@@ -41,13 +37,11 @@
     "saturday": "Sábado",
     "sunday": "Domingo"
   },
-
   "planDetails": {
     "title": "Diretrizes do Plano",
     "guidelines": "Diretrizes",
     "progressionTips": "Dicas de Progressão"
   },
-
   "templateCard": {
     "today": "Hoje",
     "aiBadge": "IA",
@@ -58,11 +52,9 @@
     "moreExercises": "+ {count} exercícios",
     "start": "Iniciar"
   },
-
   "exerciseRow": {
     "swapTitle": "Substituir exercício"
   },
-
   "onboarding": {
     "generatingTitle": "Gerando seu plano de treino...",
     "generatingSubtitle": "Isso pode levar alguns segundos",
@@ -108,31 +100,100 @@
       "charCount": "{count}/500"
     },
     "types": {
-      "musculacao": { "label": "Musculação", "description": "Academia ou aparelhos" },
-      "funcional": { "label": "Funcional", "description": "Circuitos e condicionamento" },
-      "calistenia": { "label": "Calistenia", "description": "Peso corporal e progressões" },
-      "esporte": { "label": "Esporte", "description": "Complementar para um esporte" },
-      "casa": { "label": "Treino em Casa", "description": "Com o que você tem em casa" }
+      "musculacao": {
+        "label": "Musculação",
+        "description": "Academia ou aparelhos"
+      },
+      "funcional": {
+        "label": "Funcional",
+        "description": "Circuitos e condicionamento"
+      },
+      "calistenia": {
+        "label": "Calistenia",
+        "description": "Peso corporal e progressões"
+      },
+      "esporte": {
+        "label": "Esporte",
+        "description": "Complementar para um esporte"
+      },
+      "casa": {
+        "label": "Treino em Casa",
+        "description": "Com o que você tem em casa"
+      }
     },
     "goals": {
-      "hipertrofia": { "label": "Ganhar Massa", "description": "Aumentar músculos" },
-      "forca": { "label": "Ficar Mais Forte", "description": "Aumentar carga" },
-      "forcaShort": { "label": "Força", "description": "Ficar mais forte" },
-      "emagrecimento": { "label": "Emagrecer", "description": "Perder gordura" },
-      "emagrecimentoBurn": { "label": "Emagrecer", "description": "Queimar gordura" },
-      "definicao": { "label": "Definir", "description": "Músculos mais visíveis" },
-      "definicaoBody": { "label": "Definir", "description": "Corpo definido" },
-      "saude_geral": { "label": "Saúde Geral", "description": "Bem-estar" },
-      "condicionamento": { "label": "Condicionamento", "description": "Fôlego e resistência" },
-      "condicionamentoSport": { "label": "Condicionamento", "description": "Fôlego pro esporte" },
-      "mobilidade": { "label": "Mobilidade", "description": "Flexibilidade e movimento" },
-      "progressoes": { "label": "Aprender Movimentos", "description": "Muscle-up, handstand..." },
-      "resistencia": { "label": "Resistência", "description": "Mais reps, mais séries" },
-      "forcaPotencia": { "label": "Força", "description": "Mais potência" },
-      "prevencao_lesao": { "label": "Prevenir Lesões", "description": "Fortalecer articulações" },
-      "performance": { "label": "Performance", "description": "Render mais no esporte" },
-      "tonificacao": { "label": "Tonificar", "description": "Corpo firme" },
-      "manutencao": { "label": "Manter Forma", "description": "Não perder o shape" }
+      "hipertrofia": {
+        "label": "Ganhar Massa",
+        "description": "Aumentar músculos"
+      },
+      "forca": {
+        "label": "Ficar Mais Forte",
+        "description": "Aumentar carga"
+      },
+      "forcaShort": {
+        "label": "Força",
+        "description": "Ficar mais forte"
+      },
+      "emagrecimento": {
+        "label": "Emagrecer",
+        "description": "Perder gordura"
+      },
+      "emagrecimentoBurn": {
+        "label": "Emagrecer",
+        "description": "Queimar gordura"
+      },
+      "definicao": {
+        "label": "Definir",
+        "description": "Músculos mais visíveis"
+      },
+      "definicaoBody": {
+        "label": "Definir",
+        "description": "Corpo definido"
+      },
+      "saude_geral": {
+        "label": "Saúde Geral",
+        "description": "Bem-estar"
+      },
+      "condicionamento": {
+        "label": "Condicionamento",
+        "description": "Fôlego e resistência"
+      },
+      "condicionamentoSport": {
+        "label": "Condicionamento",
+        "description": "Fôlego pro esporte"
+      },
+      "mobilidade": {
+        "label": "Mobilidade",
+        "description": "Flexibilidade e movimento"
+      },
+      "progressoes": {
+        "label": "Aprender Movimentos",
+        "description": "Muscle-up, handstand..."
+      },
+      "resistencia": {
+        "label": "Resistência",
+        "description": "Mais reps, mais séries"
+      },
+      "forcaPotencia": {
+        "label": "Força",
+        "description": "Mais potência"
+      },
+      "prevencao_lesao": {
+        "label": "Prevenir Lesões",
+        "description": "Fortalecer articulações"
+      },
+      "performance": {
+        "label": "Performance",
+        "description": "Render mais no esporte"
+      },
+      "tonificacao": {
+        "label": "Tonificar",
+        "description": "Corpo firme"
+      },
+      "manutencao": {
+        "label": "Manter Forma",
+        "description": "Não perder o shape"
+      }
     },
     "sports": {
       "boxe": "Boxe",
@@ -146,51 +207,132 @@
       "outro": "Outro"
     },
     "sportFocus": {
-      "general": { "label": "Completo", "description": "Um pouco de tudo" },
-      "resistanceRounds": { "label": "Resistência", "description": "Aguentar mais rounds" },
+      "general": {
+        "label": "Completo",
+        "description": "Um pouco de tudo"
+      },
+      "resistanceRounds": {
+        "label": "Resistência",
+        "description": "Aguentar mais rounds"
+      },
       "boxe": {
-        "potencia_soco": { "label": "Potência de Soco", "description": "Explosão e força no golpe" },
-        "footwork": { "label": "Footwork e Agilidade", "description": "Movimentação no ringue" }
+        "potencia_soco": {
+          "label": "Potência de Soco",
+          "description": "Explosão e força no golpe"
+        },
+        "footwork": {
+          "label": "Footwork e Agilidade",
+          "description": "Movimentação no ringue"
+        }
       },
       "muay_thai": {
-        "chutes_potencia": { "label": "Potência de Chutes", "description": "Low kicks, middle kicks" },
-        "clinch_forca": { "label": "Clinch e Força", "description": "Dominar no clinch" }
+        "chutes_potencia": {
+          "label": "Potência de Chutes",
+          "description": "Low kicks, middle kicks"
+        },
+        "clinch_forca": {
+          "label": "Clinch e Força",
+          "description": "Dominar no clinch"
+        }
       },
       "jiu_jitsu": {
-        "grip_forca": { "label": "Grip e Força", "description": "Pegada forte e controle" },
-        "explosao_guard": { "label": "Explosão", "description": "Raspagens e finalizações" },
-        "resistencia_rolar": { "label": "Resistência", "description": "Aguentar mais rounds de rola" }
+        "grip_forca": {
+          "label": "Grip e Força",
+          "description": "Pegada forte e controle"
+        },
+        "explosao_guard": {
+          "label": "Explosão",
+          "description": "Raspagens e finalizações"
+        },
+        "resistencia_rolar": {
+          "label": "Resistência",
+          "description": "Aguentar mais rounds de rola"
+        }
       },
       "mma": {
-        "striking_power": { "label": "Potência de Golpes", "description": "Socos e chutes mais fortes" },
-        "wrestling_forca": { "label": "Wrestling e Força", "description": "Quedas e controle" },
-        "cardio_mma": { "label": "Cardio MMA", "description": "Aguentar 3-5 rounds" }
+        "striking_power": {
+          "label": "Potência de Golpes",
+          "description": "Socos e chutes mais fortes"
+        },
+        "wrestling_forca": {
+          "label": "Wrestling e Força",
+          "description": "Quedas e controle"
+        },
+        "cardio_mma": {
+          "label": "Cardio MMA",
+          "description": "Aguentar 3-5 rounds"
+        }
       },
       "futebol": {
-        "aceleracao": { "label": "Aceleração", "description": "Sprints mais explosivos" },
-        "forca_pernas": { "label": "Força de Pernas", "description": "Chute e salto mais fortes" },
-        "resistencia_campo": { "label": "Resistência", "description": "Correr o jogo todo" }
+        "aceleracao": {
+          "label": "Aceleração",
+          "description": "Sprints mais explosivos"
+        },
+        "forca_pernas": {
+          "label": "Força de Pernas",
+          "description": "Chute e salto mais fortes"
+        },
+        "resistencia_campo": {
+          "label": "Resistência",
+          "description": "Correr o jogo todo"
+        }
       },
       "basquete": {
-        "salto_explosao": { "label": "Salto e Explosão", "description": "Impulsão vertical" },
-        "agilidade_lateral": { "label": "Agilidade Lateral", "description": "Marcação e mudança de direção" },
-        "resistencia_quadra": { "label": "Resistência", "description": "Manter intensidade" }
+        "salto_explosao": {
+          "label": "Salto e Explosão",
+          "description": "Impulsão vertical"
+        },
+        "agilidade_lateral": {
+          "label": "Agilidade Lateral",
+          "description": "Marcação e mudança de direção"
+        },
+        "resistencia_quadra": {
+          "label": "Resistência",
+          "description": "Manter intensidade"
+        }
       },
       "natacao": {
-        "forca_bracos": { "label": "Força de Braçada", "description": "Mais potência na água" },
-        "core_rotacao": { "label": "Core e Rotação", "description": "Estabilidade e giro" },
-        "resistencia_agua": { "label": "Resistência", "description": "Nadar mais e melhor" }
+        "forca_bracos": {
+          "label": "Força de Braçada",
+          "description": "Mais potência na água"
+        },
+        "core_rotacao": {
+          "label": "Core e Rotação",
+          "description": "Estabilidade e giro"
+        },
+        "resistencia_agua": {
+          "label": "Resistência",
+          "description": "Nadar mais e melhor"
+        }
       },
       "tenis": {
-        "potencia_raquete": { "label": "Potência de Golpe", "description": "Saque e forehand mais fortes" },
-        "agilidade_quadra": { "label": "Agilidade", "description": "Movimentação na quadra" },
-        "resistencia_sets": { "label": "Resistência", "description": "Aguentar sets longos" }
+        "potencia_raquete": {
+          "label": "Potência de Golpe",
+          "description": "Saque e forehand mais fortes"
+        },
+        "agilidade_quadra": {
+          "label": "Agilidade",
+          "description": "Movimentação na quadra"
+        },
+        "resistencia_sets": {
+          "label": "Resistência",
+          "description": "Aguentar sets longos"
+        }
       }
     },
     "levels": {
-      "iniciante": { "label": "Iniciante", "description": "Menos de 6 meses treinando" },
-      "intermediario": { "label": "Intermediário", "description": "6 meses a 2 anos treinando" },
-      "avancado": { "label": "Avançado", "description": "Mais de 2 anos treinando" }
+      "iniciante": {
+        "label": "Iniciante",
+        "description": "Menos de 6 meses treinando"
+      },
+      "intermediario": {
+        "label": "Intermediário",
+        "description": "6 meses a 2 anos treinando"
+      },
+      "avancado": {
+        "label": "Avançado",
+        "description": "Mais de 2 anos treinando"
+      }
     },
     "equipment": {
       "halteres": "Halteres",
@@ -202,7 +344,6 @@
       "nenhum": "Só meu corpo"
     }
   },
-
   "activeWorkout": {
     "setsCount": "{count} séries",
     "addSet": "Adicionar Série",
@@ -217,23 +358,24 @@
     "finish": "Finalizar Treino",
     "abandonTitle": "Abandonar treino?",
     "abandonBody": "Seu progresso nesta sessão será perdido. Tem certeza?",
-    "abandon": "Abandonar"
+    "abandon": "Abandonar",
+    "back": "Voltar",
+    "discardTitle": "Sair sem salvar?",
+    "discardBody": "Você vai descartar este treino e perder o progresso registrado aqui. Tem certeza?",
+    "keepTraining": "Continuar treino",
+    "discardConfirm": "Sair sem salvar"
   },
-
   "setRow": {
     "warmup": "Aq.",
     "repsPlaceholder": "reps",
     "pr": "PR!"
   },
-
   "restTimer": {
     "label": "Descanso:"
   },
-
   "exerciseHistory": {
     "noHistory": "Nenhum histórico"
   },
-
   "swapSheet": {
     "title": "Substituir exercício",
     "searchPlaceholder": "Buscar no catálogo...",
@@ -243,7 +385,6 @@
     "noSuggestions": "Sugestões não encontradas no catálogo",
     "searchHint": "Use a busca acima para encontrar um exercício alternativo"
   },
-
   "summary": {
     "title": "Treino Concluído!",
     "subtitle": "Bom trabalho, continue assim",
@@ -256,7 +397,6 @@
     "newBadges": "Novas conquistas",
     "back": "Voltar"
   },
-
   "picker": {
     "title": "Adicionar exercício",
     "searchPlaceholder": "Buscar exercício...",
@@ -277,7 +417,6 @@
       "corpo_inteiro": "Corpo Inteiro"
     }
   },
-
   "templateForm": {
     "editTitle": "Editar Ficha",
     "newTitle": "Nova Ficha de Treino",
@@ -306,12 +445,10 @@
       "pink": "Rosa"
     }
   },
-
   "subTabs": {
     "musculacao": "Musculação",
     "cardio": "Cardio"
   },
-
   "cardio": {
     "logManualRun": "Registrar corrida manual",
     "noActivities": "Nenhuma atividade registrada ainda.",
@@ -353,7 +490,6 @@
       "computedPace": "Pace calculado"
     }
   },
-
   "muscleGroups": {
     "peito": "Peito",
     "costas": "Costas",
@@ -366,7 +502,6 @@
     "cardio": "Cardio",
     "corpo_inteiro": "Corpo Inteiro"
   },
-
   "equipmentTypes": {
     "barra": "Barra",
     "haltere": "Haltere",
@@ -377,12 +512,41 @@
     "elastico": "Elástico",
     "nenhum": "Nenhum"
   },
-
   "activityTypes": {
     "run": "Corrida",
     "walk": "Caminhada",
     "bike": "Ciclismo",
     "swim": "Natação",
     "hike": "Trilha"
+  },
+  "progress": {
+    "title": "Progresso",
+    "viewHistory": "Ver histórico",
+    "weekVolume": "Volume desta semana",
+    "topPr": "Recorde: {exercise} {weight}kg",
+    "empty": "Treine algumas vezes pra ver sua evolução aqui.",
+    "volumeHint": "Volume = peso total levantado na semana (séries × reps × kg).",
+    "featured": "Exercício em foco",
+    "maxLoad": "Carga máxima"
+  },
+  "history": {
+    "back": "Voltar",
+    "title": "Histórico e progresso",
+    "tabSessions": "Sessões",
+    "tabEvolution": "Evolução",
+    "tabPrs": "Recordes",
+    "noSessions": "Nenhum treino finalizado ainda.",
+    "exercisesCount": "{count} exercícios",
+    "noEvolution": "Registre cargas em alguns treinos pra ver sua evolução.",
+    "noLoadData": "Sem cargas registradas para este exercício ainda.",
+    "maxLoad": "Carga máxima",
+    "sincePeriodStart": "no período",
+    "noPrs": "Nenhum recorde registrado ainda.",
+    "subtitle": "Acompanhe sua evolução",
+    "sessionsTracked": "{count} treinos",
+    "deleteSession": "Excluir este treino",
+    "deleteTitle": "Excluir treino?",
+    "deleteBody": "Este treino e todas as séries registradas serão removidos. Essa ação não pode ser desfeita.",
+    "deleting": "Excluindo..."
   }
 }
