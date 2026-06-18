@@ -40,7 +40,7 @@ if mkdir -p "$SNAP_ROOT" 2>/dev/null; then
        --exclude=logs \
        --exclude=audit-results \
        ${LATEST_SNAP:+--link-dest="$LATEST_SNAP"} \
-       "$ACTIVE_DIR/" "$SNAP_DIR/" 2>/tmp/lumeon-snapshot.log; then
+       "$ACTIVE_DIR/" "$SNAP_DIR/" 2>"$SNAP_ROOT/.last-snapshot.log"; then
     echo "$ACTIVE_PORT" > "$SNAP_DIR/.snapshot-port"
     echo "$ACTIVE_DIR"  > "$SNAP_DIR/.snapshot-source"
     date -Iseconds      > "$SNAP_DIR/.snapshot-date"
@@ -48,7 +48,7 @@ if mkdir -p "$SNAP_ROOT" 2>/dev/null; then
     ls -1dt "$SNAP_ROOT"/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf || true
     echo "[build] Snapshot OK. Versões guardadas: $(ls -1d "$SNAP_ROOT"/*/ 2>/dev/null | wc -l) (máx 3)"
   else
-    echo "[build] AVISO: snapshot de rollback falhou (ver /tmp/lumeon-snapshot.log) — seguindo com o build."
+    echo "[build] AVISO: snapshot de rollback falhou (ver $SNAP_ROOT/.last-snapshot.log) — seguindo com o build."
     rm -rf "$SNAP_DIR" 2>/dev/null || true
   fi
 else
