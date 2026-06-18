@@ -16,6 +16,7 @@ import {
   withValidation,
 } from "@/lib/api-helpers";
 import { rateLimit } from "@/lib/rate-limit";
+import { getUserCurrency } from "@/lib/finance/currency";
 import {
   applyTransactionEffect,
   ensureTransferCategoryId,
@@ -138,6 +139,9 @@ export const POST = withValidation(
         bankAccountId = await getDefaultBankAccountId(prisma, userId);
       }
 
+      // Carimbo server-side da moeda de conta (não confia no client — ignora data.currency).
+      const currency = await getUserCurrency(userId);
+
       // Cria transação + atualiza saldos atomicamente
       const result = await prisma.$transaction(async (tx) => {
         const created = await tx.transaction.create({
@@ -151,7 +155,7 @@ export const POST = withValidation(
             bankAccountId,
             toBankAccountId: data.toBankAccountId ?? null,
             creditCardId: data.creditCardId ?? null,
-            ...(data.currency ? { currency: data.currency } : {}),
+            currency,
             ...(data.source ? { source: data.source } : {}),
             ...(data.sourceRef ? { sourceRef: data.sourceRef } : {}),
           },

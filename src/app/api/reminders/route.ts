@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { normalizeDueTime, normalizeRecurrence } from "@/lib/validations/reminders";
 
 // GET — lista lembretes ativos ou histórico
 export async function GET(request: NextRequest) {
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { title, note, amount, dueDate } = body;
+    const { title, note, amount, dueDate, dueTime, recurrence, urgent } = body;
 
     if (!title || typeof title !== "string" || title.trim().length === 0) {
       return NextResponse.json({ error: "Titulo obrigatorio" }, { status: 400 });
@@ -71,6 +72,9 @@ export async function POST(request: NextRequest) {
         note: note?.trim() || null,
         amount: amount && Number(amount) > 0 ? Number(amount) : null,
         dueDate: validDueDate,
+        dueTime: normalizeDueTime(dueTime, !!validDueDate),
+        recurrence: normalizeRecurrence(recurrence, !!validDueDate),
+        urgent: urgent === true,
         userId: session.user.id,
       },
     });

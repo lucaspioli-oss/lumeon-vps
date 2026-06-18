@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --violet:#8B5CF6; --violet-bright:#A78BFA; --cyan:#00E5FF; --magenta:#FF2E9F; --green:#2BE08A; --gold:#FFB347; --red:#FF5470;
+    --violet:#8B5CF6; --violet-bright:#A78BFA; --cyan:#00E5FF; --magenta:#FF2E9F; --green:#2BE08A; --red:#FF5470;
     --ink:#F5F6FA; --mut:#8A8F9C;
     --display:'Bricolage Grotesque',sans-serif; --mono:'JetBrains Mono',monospace;
     --base:linear-gradient(165deg,#0B0F1A 0%,#080B12 62%,#06080E 100%);
@@ -16,104 +16,87 @@
     background:var(--base);color:var(--ink);font-family:var(--display);box-shadow:0 50px 110px rgba(0,0,0,0.7);}
   .amb{position:absolute;inset:0;z-index:0;}
   .gl{position:absolute;border-radius:50%;}
-  .gl.l{top:120px;left:-260px;width:680px;height:680px;background:radial-gradient(circle at 60% 40%,rgba(0,229,255,0.20),transparent 66%);}
-  .gl.r{top:120px;right:-280px;width:680px;height:680px;background:radial-gradient(circle at 40% 40%,rgba(255,46,159,0.16),transparent 66%);}
-  .gl.t{top:-220px;left:50%;transform:translateX(-50%);width:760px;height:520px;background:radial-gradient(circle at 50% 30%,rgba(139,92,246,0.28),transparent 70%);}
+  .gl.l{top:380px;left:-300px;width:760px;height:760px;background:radial-gradient(circle at 60% 40%,rgba(0,229,255,0.16),transparent 66%);}
+  .gl.r{top:420px;right:-320px;width:760px;height:760px;background:radial-gradient(circle at 40% 40%,rgba(255,46,159,0.15),transparent 66%);}
+  .gl.t{top:-240px;left:50%;transform:translateX(-50%);width:820px;height:560px;background:radial-gradient(circle at 50% 30%,rgba(139,92,246,0.30),transparent 70%);}
   .grid{position:absolute;inset:0;z-index:1;
     background-image:linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px);
-    background-size:76px 76px;mask-image:radial-gradient(ellipse 86% 86% at 50% 42%,black 16%,transparent 92%);}
-  .vig{position:absolute;inset:0;z-index:1;box-shadow:inset 0 0 240px 60px rgba(0,0,0,0.55);}
+    background-size:80px 80px;mask-image:radial-gradient(ellipse 90% 80% at 50% 46%,black 14%,transparent 92%);}
+  .vig{position:absolute;inset:0;z-index:1;box-shadow:inset 0 0 260px 70px rgba(0,0,0,0.55);}
   .noise{position:absolute;inset:0;z-index:2;opacity:0.4;mix-blend-mode:overlay;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");}
-  .corner{position:absolute;width:40px;height:40px;border:2px solid rgba(255,255,255,0.14);z-index:6;}
+  .corner{position:absolute;width:40px;height:40px;border:2px solid rgba(255,255,255,0.12);z-index:6;}
   .corner.tl{top:40px;left:40px;border-right:none;border-bottom:none;}
   .corner.br{bottom:40px;right:40px;border-left:none;border-top:none;}
-  .pad{position:relative;z-index:4;height:100%;padding:62px 60px 58px;display:flex;flex-direction:column;}
+  .pad{position:relative;z-index:4;height:100%;padding:74px 72px 66px;display:flex;flex-direction:column;}
 
-  .hud{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:0.22em;color:var(--mut);}
-  .hud .b{color:var(--ink);display:inline-flex;align-items:center;gap:12px;}
-  .hud .b i{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);}
+  /* topo minimal */
+  .hud{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:21px;font-weight:700;letter-spacing:0.24em;color:var(--ink);}
+  .hud i{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan);}
 
-  /* selo PODE COMPARAR */
-  .compare-wrap{display:flex;flex-direction:column;align-items:center;margin-top:30px;}
-  .compare{display:inline-flex;align-items:center;gap:16px;padding:18px 40px;border-radius:999px;
-    background:linear-gradient(118deg,var(--violet),var(--magenta) 60%,var(--cyan));
-    font-family:var(--display);font-weight:800;font-size:42px;letter-spacing:0.01em;color:#fff;text-transform:uppercase;
-    box-shadow:0 22px 60px rgba(139,92,246,0.45),inset 0 2px 4px rgba(255,255,255,0.25);}
-  .subhead{margin-top:22px;font-size:31px;font-weight:500;color:#C9CDD8;text-align:center;line-height:1.3;max-width:840px;}
-  .subhead b{color:#fff;font-weight:700;}
+  /* headline */
+  .head{margin-top:46px;text-align:center;}
+  .head h1{font-family:var(--display);font-weight:800;font-size:78px;line-height:1.0;letter-spacing:-0.03em;color:#fff;}
+  .head p{margin-top:24px;font-size:33px;font-weight:500;color:#C2C7D2;}
 
-  /* colunas */
-  .cols{flex:1;display:flex;gap:0;margin-top:40px;position:relative;}
-  .col{flex:1;display:flex;flex-direction:column;}
-  .col.win{padding-right:46px;}
-  .col.lose{padding-left:46px;}
-  .seam{position:absolute;left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);
-    background:linear-gradient(to bottom,transparent,rgba(255,255,255,0.12),transparent);z-index:2;}
-  .vs{position:absolute;left:50%;top:188px;transform:translate(-50%,-50%);z-index:5;
-    width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    font-family:var(--display);font-weight:800;font-size:36px;color:#fff;letter-spacing:0.02em;
-    background:radial-gradient(circle at 40% 30%,#1a2030,#0a0d16);border:1.5px solid rgba(255,255,255,0.16);
-    box-shadow:0 14px 40px rgba(0,0,0,0.6),0 0 0 8px rgba(6,8,14,0.9);}
-
-  .colhead{display:flex;align-items:center;gap:14px;margin-bottom:22px;}
-  .colhead .nm{font-family:var(--display);font-weight:800;font-size:38px;letter-spacing:-0.02em;color:#fff;line-height:1;}
-  .colhead.lose .nm{color:#9AA0AD;}
-  .colhead .tag{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;}
-  .tag.good{color:var(--green);} .tag.bad{color:var(--red);}
+  /* arena de comparação (o herói) */
+  .arena{flex:1;display:flex;align-items:center;justify-content:center;gap:0;margin-top:14px;position:relative;}
+  .side{flex:1;display:flex;flex-direction:column;align-items:center;}
+  .vs{flex:none;width:104px;height:104px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:var(--display);font-weight:800;font-size:40px;color:#fff;letter-spacing:0.02em;z-index:5;
+    background:radial-gradient(circle at 40% 30%,#1c2233,#0a0d16);border:1.5px solid rgba(255,255,255,0.16);
+    box-shadow:0 16px 44px rgba(0,0,0,0.6),0 0 0 10px rgba(6,8,14,0.92);}
 
   /* device unico (lado Lumeon) */
-  .device{position:relative;height:336px;border-radius:34px;padding:16px;
-    background:linear-gradient(150deg,#2a3043,#11141e 55%,#1c2234);
-    box-shadow:0 36px 70px rgba(0,0,0,0.55),0 0 0 1px rgba(0,0,0,0.5),inset 0 2px 4px rgba(255,255,255,0.10),0 0 50px rgba(0,229,255,0.16);}
-  .screen{position:relative;height:100%;border-radius:24px;overflow:hidden;background:linear-gradient(170deg,#0d1322,#080b14);padding:18px;display:flex;flex-direction:column;gap:11px;}
+  .device{position:relative;width:340px;height:452px;border-radius:42px;padding:18px;
+    background:linear-gradient(150deg,#2c3346,#11141e 55%,#1d2336);
+    box-shadow:0 44px 80px rgba(0,0,0,0.55),0 0 0 1px rgba(0,0,0,0.5),inset 0 2px 5px rgba(255,255,255,0.10),0 0 60px rgba(0,229,255,0.18);}
+  .screen{position:relative;height:100%;border-radius:28px;overflow:hidden;background:linear-gradient(170deg,#0d1322,#080b14);padding:22px;display:flex;flex-direction:column;gap:14px;}
   .screen .top{display:flex;justify-content:space-between;align-items:center;}
-  .screen .top .ttl{font-weight:800;font-size:21px;color:#fff;}
-  .screen .top .lv{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--cyan);background:rgba(0,229,255,0.12);border:1px solid rgba(0,229,255,0.3);border-radius:8px;padding:4px 10px;}
-  .mods{display:flex;flex-direction:column;gap:9px;flex:1;}
-  .modrow{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.07);border-radius:13px;padding:10px 13px;}
-  .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#06080E;flex:none;}
-  .modrow .lbl{font-weight:700;font-size:19px;color:#E7E9F0;}
-  .modrow .dot{margin-left:auto;width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);}
-  .lu{display:flex;align-items:center;gap:11px;background:linear-gradient(120deg,rgba(43,224,138,0.16),rgba(43,224,138,0.05));border:1px solid rgba(43,224,138,0.35);border-radius:13px;padding:11px 13px;}
-  .lu .wa{width:30px;height:30px;flex:none;}
-  .lu .txt{font-size:16px;font-weight:600;color:#DDF7EA;line-height:1.25;}
+  .screen .top .ttl{font-weight:800;font-size:26px;color:#fff;}
+  .screen .top .lv{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--cyan);background:rgba(0,229,255,0.12);border:1px solid rgba(0,229,255,0.3);border-radius:9px;padding:5px 11px;}
+  .mods{display:flex;flex-direction:column;gap:12px;flex:1;}
+  .modrow{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:15px;padding:14px 16px;}
+  .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;color:#06080E;flex:none;}
+  .modrow .lbl{font-weight:700;font-size:23px;color:#E7E9F0;}
+  .modrow .dot{margin-left:auto;width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 11px var(--green);}
+  .lu{display:flex;align-items:center;gap:13px;background:linear-gradient(120deg,rgba(43,224,138,0.16),rgba(43,224,138,0.05));border:1px solid rgba(43,224,138,0.35);border-radius:15px;padding:14px 15px;}
+  .lu .wa{width:34px;height:34px;flex:none;}
+  .lu .txt{font-size:18px;font-weight:600;color:#DDF7EA;line-height:1.25;}
   .lu .txt b{color:#fff;}
 
   /* pilha de apps soltos (lado perdedor) */
-  .stack{position:relative;height:336px;}
-  .apptile{position:absolute;width:210px;border-radius:20px;padding:15px 16px;
+  .pile{position:relative;width:380px;height:452px;}
+  .tile{position:absolute;width:230px;border-radius:22px;padding:17px 18px;
     background:linear-gradient(165deg,#161a24,#0e111a);border:1px solid rgba(255,255,255,0.08);
-    box-shadow:0 18px 40px rgba(0,0,0,0.55);filter:grayscale(0.35) brightness(0.92);}
-  .apptile .ah{display:flex;align-items:center;gap:11px;}
-  .apptile .aic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;flex:none;background:#3a3f4d;}
-  .apptile .an{font-weight:700;font-size:19px;color:#C7CBD4;}
-  .apptile .pr{margin-top:11px;font-family:var(--mono);font-size:15px;font-weight:700;color:var(--red);}
-  .apptile .x{position:absolute;top:11px;right:13px;font-weight:800;font-size:20px;color:var(--red);opacity:0.85;}
-  .sum{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:6;font-family:var(--mono);font-weight:700;font-size:20px;
-    color:#fff;background:rgba(255,84,112,0.16);border:1.5px solid rgba(255,84,112,0.5);border-radius:12px;padding:9px 18px;white-space:nowrap;box-shadow:0 12px 30px rgba(0,0,0,0.5);}
+    box-shadow:0 22px 46px rgba(0,0,0,0.6);filter:grayscale(0.4) brightness(0.9);display:flex;align-items:center;gap:13px;}
+  .tile .aic{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:23px;color:#fff;flex:none;background:#3a3f4d;}
+  .tile .an{font-weight:700;font-size:22px;color:#C7CBD4;}
+  .tile .x{position:absolute;top:13px;right:15px;font-weight:800;font-size:23px;color:var(--red);opacity:0.9;line-height:1;}
+  .price{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:6;text-align:center;
+    background:rgba(255,84,112,0.14);border:1.5px solid rgba(255,84,112,0.55);border-radius:16px;padding:14px 26px;
+    box-shadow:0 16px 40px rgba(0,0,0,0.5);white-space:nowrap;}
+  .price .v{font-family:var(--display);font-weight:800;font-size:42px;color:#fff;letter-spacing:-0.02em;line-height:1;}
+  .price .c{margin-top:4px;font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:0.08em;color:#FFB3C0;text-transform:uppercase;}
 
-  /* listas */
-  .list{margin-top:26px;display:flex;flex-direction:column;gap:16px;}
-  .li{display:flex;align-items:flex-start;gap:14px;}
-  .li .mk{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;margin-top:1px;}
-  .li.good .mk{background:rgba(43,224,138,0.14);border:1.5px solid var(--green);}
-  .li.bad .mk{background:rgba(255,84,112,0.12);border:1.5px solid var(--red);}
-  .li .mk svg{width:18px;height:18px;}
-  .li.good .mk svg{stroke:var(--green);} .li.bad .mk svg{stroke:var(--red);}
-  .li p{font-size:24px;font-weight:600;line-height:1.26;}
-  .li.good p{color:#EAF6F0;} .li.good p b{color:#fff;font-weight:800;}
-  .li.bad p{color:#9DA2AE;}
+  /* legenda de cada lado */
+  .cap{margin-top:30px;text-align:center;}
+  .cap .nm{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:-0.02em;line-height:1;}
+  .cap.win .nm{color:#fff;}
+  .cap.lose .nm{color:#9AA0AD;}
+  .cap .sub{margin-top:9px;font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;}
+  .cap.win .sub{color:var(--green);}
+  .cap.lose .sub{color:var(--red);}
 
-  /* rodape */
+  /* rodape CTA */
   .foot{margin-top:30px;display:flex;align-items:center;justify-content:space-between;gap:24px;}
-  .punch{font-family:var(--display);font-weight:800;font-size:34px;line-height:1.04;letter-spacing:-0.02em;color:#fff;max-width:560px;}
+  .punch{font-family:var(--display);font-weight:800;font-size:52px;line-height:0.98;letter-spacing:-0.03em;}
   .punch .grad{background:linear-gradient(118deg,var(--violet-bright),var(--magenta) 55%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
-  .cta{display:inline-flex;flex-direction:column;align-items:flex-end;gap:12px;flex:none;}
-  .ctabtn{display:inline-flex;align-items:center;gap:14px;padding:22px 38px;border-radius:999px;
-    background:linear-gradient(118deg,var(--violet),var(--magenta));font-family:var(--display);font-weight:800;font-size:32px;color:#fff;
-    box-shadow:0 22px 54px rgba(139,92,246,0.45);white-space:nowrap;}
-  .url{font-family:var(--mono);font-size:23px;font-weight:700;color:var(--cyan);letter-spacing:0.03em;}
+  .cta{display:flex;flex-direction:column;align-items:flex-end;gap:14px;flex:none;}
+  .ctabtn{display:inline-flex;align-items:center;gap:14px;padding:24px 42px;border-radius:999px;
+    background:linear-gradient(118deg,var(--violet),var(--magenta));font-family:var(--display);font-weight:800;font-size:34px;color:#fff;
+    box-shadow:0 24px 58px rgba(139,92,246,0.45),inset 0 2px 4px rgba(255,255,255,0.25);white-space:nowrap;}
+  .url{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--cyan);letter-spacing:0.03em;}
 </style>
 </head>
 <body>
@@ -128,32 +111,21 @@
     <div class="corner br"></div>
 
     <div class="pad">
-      <div class="hud">
-        <span class="b"><i></i>LUMEON</span>
-        <span>1 APP &nbsp;VS&nbsp; A SUA TELA CHEIA DE APPS</span>
+      <div class="hud"><i></i>LUMEON</div>
+
+      <div class="head">
+        <h1>Cansou de pular<br>entre 5 apps?</h1>
+        <p>Sua vida organizada num lugar só.</p>
       </div>
 
-      <div class="compare-wrap">
-        <span class="compare">PODE COMPARAR</span>
-        <p class="subhead">Você baixou um app pra cada área da vida — e <b>nenhum conversa com o outro.</b></p>
-      </div>
-
-      <div class="cols">
-        <div class="seam"></div>
-        <div class="vs">VS</div>
-
+      <div class="arena">
         <!-- LADO LUMEON -->
-        <div class="col win">
-          <div class="colhead">
-            <span class="nm">Lumeon</span>
-            <span class="tag good">• tudo num app</span>
-          </div>
-
+        <div class="side">
           <div class="device">
             <div class="screen">
               <div class="top">
                 <span class="ttl">Seu dia</span>
-                <span class="lv">Nível 12 · seq. 4 dias</span>
+                <span class="lv">Nível 12</span>
               </div>
               <div class="mods">
                 <div class="modrow"><span class="ic" style="background:var(--cyan)">$</span><span class="lbl">Finanças</span><span class="dot"></span></div>
@@ -166,41 +138,32 @@
               </div>
             </div>
           </div>
-
-          <div class="list">
-            <div class="li good"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><p>Finanças, hábitos, treino, agenda e refeições <b>num app só</b></p></div>
-            <div class="li good"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><p>A <b>Lu te cobra e responde</b> tudo no WhatsApp</p></div>
-            <div class="li good"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><p>Seus dados <b>conversam</b> — o dia inteiro num lugar</p></div>
-            <div class="li good"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><p>Vira jogo: XP, nível e streak — <b>você volta todo dia</b></p></div>
+          <div class="cap win">
+            <div class="nm">Lumeon</div>
+            <div class="sub">tudo junto</div>
           </div>
         </div>
 
+        <div class="vs">VS</div>
+
         <!-- LADO APPS SOLTOS -->
-        <div class="col lose">
-          <div class="colhead lose">
-            <span class="nm">5 apps soltos</span>
-            <span class="tag bad">× e a planilha</span>
+        <div class="side">
+          <div class="pile">
+            <div class="tile" style="top:8px;left:6px;transform:rotate(-7deg);z-index:1;"><span class="x">×</span><span class="aic" style="background:#1f6f5a">$</span><span class="an">Finanças</span></div>
+            <div class="tile" style="top:66px;right:0;transform:rotate(6deg);z-index:2;"><span class="x">×</span><span class="aic" style="background:#5a3f7a">H</span><span class="an">Hábitos</span></div>
+            <div class="tile" style="top:170px;left:0;transform:rotate(5deg);z-index:3;"><span class="x">×</span><span class="aic" style="background:#7a3a52">T</span><span class="an">Treino</span></div>
+            <div class="tile" style="top:226px;right:4px;transform:rotate(-6deg);z-index:4;"><span class="x">×</span><span class="aic" style="background:#6e5a2a">D</span><span class="an">Dieta</span></div>
+            <div class="price"><div class="v">R$ 109,60</div><div class="c">por mês, todo mês</div></div>
           </div>
-
-          <div class="stack">
-            <div class="apptile" style="top:6px;left:0;transform:rotate(-7deg);z-index:1;"><span class="x">×</span><div class="ah"><span class="aic" style="background:#1f6f5a">$</span><span class="an">Finanças</span></div><div class="pr">R$ 24,90/mês</div></div>
-            <div class="apptile" style="top:30px;right:0;transform:rotate(6deg);z-index:2;"><span class="x">×</span><div class="ah"><span class="aic" style="background:#5a3f7a">H</span><span class="an">Hábitos</span></div><div class="pr">R$ 19,90/mês</div></div>
-            <div class="apptile" style="top:120px;left:18px;transform:rotate(4deg);z-index:3;"><span class="x">×</span><div class="ah"><span class="aic" style="background:#7a3a52">T</span><span class="an">Treino</span></div><div class="pr">R$ 29,90/mês</div></div>
-            <div class="apptile" style="top:150px;right:6px;transform:rotate(-5deg);z-index:4;"><span class="x">×</span><div class="ah"><span class="aic" style="background:#6e5a2a">D</span><span class="an">Dieta</span></div><div class="pr">R$ 34,90/mês</div></div>
-            <div class="sum">Σ R$ 109,60/mês · 4 logins + a planilha</div>
-          </div>
-
-          <div class="list">
-            <div class="li bad"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><p>Um app pra cada coisa — <b style="color:#C7CBD4">e uma assinatura pra cada</b></p></div>
-            <div class="li bad"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><p>Nenhum conversa com o outro</p></div>
-            <div class="li bad"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><p>Notificação que você só aprende a silenciar</p></div>
-            <div class="li bad"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><p>Janeiro motivado, fevereiro desinstalado</p></div>
+          <div class="cap lose">
+            <div class="nm">5 apps soltos</div>
+            <div class="sub">e a planilha</div>
           </div>
         </div>
       </div>
 
       <div class="foot">
-        <div class="punch">Cansou de pular entre 5 apps?<br><span class="grad">Abre só um.</span></div>
+        <div class="punch"><span class="grad">Abre<br>só um.</span></div>
         <div class="cta">
           <span class="ctabtn">Baixar o Lumeon</span>
           <span class="url">lumeonapp.com</span>

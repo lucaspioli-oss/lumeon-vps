@@ -3,17 +3,11 @@ import { prisma } from "@/lib/db";
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import { parseQuery, requireAuth, serverError } from "@/lib/api-helpers";
+import { formatCurrency, getUserCurrency } from "@/lib/finance/currency";
 
 const querySchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
 });
-
-const fmtBRL = (v: number) =>
-  new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-  }).format(v);
 
 // GET /api/finance/export/xlsx?month=YYYY-MM — relatório do mês
 export async function GET(request: NextRequest) {
@@ -24,6 +18,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const userId = authed.session.user.id;
+    // Formata na moeda de conta do usuário (símbolo/locale derivados dela).
+    const currency = await getUserCurrency(userId);
+    const fmt = (v: number) => formatCurrency(v, currency);
     const today = new Date();
     const monthYear =
       query.data.month ??
@@ -57,9 +54,10 @@ export async function GET(request: NextRequest) {
       ["Lumeon — Relatório Financeiro"],
       [""],
       ["Período", monthYear],
-      ["Total receitas", fmtBRL(totalIncome)],
-      ["Total despesas", fmtBRL(totalExpense)],
-      ["Saldo do período", fmtBRL(totalIncome - totalExpense)],
+      ["Moeda", currency],
+      ["Total receitas", fmt(totalIncome)],
+      ["Total despesas", fmt(totalExpense)],
+      ["Saldo do período", fmt(totalIncome - totalExpense)],
       ["Quantidade de lançamentos", txs.length],
     ]);
 

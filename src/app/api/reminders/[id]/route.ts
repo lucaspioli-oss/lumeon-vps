@@ -5,6 +5,7 @@ import { REWARDS } from "@/lib/constants";
 import { calculateLevel, checkLevelUp } from "@/lib/levels";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { normalizeDueTime, normalizeRecurrence } from "@/lib/validations/reminders";
 
 // PUT — resolver, editar ou restaurar lembrete
 export async function PUT(
@@ -53,6 +54,30 @@ export async function PUT(
       }
     }
 
+    // dueDate efetivo após este PUT (o que vai ficar gravado) — decide se hora/recorrência
+    // sobrevivem. Consistente com dueDateUpdate: se a data foi setada (incl. null), usa ela;
+    // senão, mantém a já gravada.
+    const effectiveDueDate =
+      "dueDate" in dueDateUpdate
+        ? (dueDateUpdate.dueDate as string | null)
+        : existing.dueDate;
+
+    // Se a data caiu pra null neste PUT, zera hora/recorrência junto — mesmo que o cliente
+    // não as tenha mandado (defensivo; o Flutter já zera os três juntos).
+    const clearedDueDate = "dueDate" in dueDateUpdate && dueDateUpdate.dueDate === null;
+
+    const timeRecurrenceUpdate: Record<string, unknown> = {};
+    if (body.dueTime !== undefined) {
+      timeRecurrenceUpdate.dueTime = normalizeDueTime(body.dueTime, !!effectiveDueDate);
+    } else if (clearedDueDate) {
+      timeRecurrenceUpdate.dueTime = null;
+    }
+    if (body.recurrence !== undefined) {
+      timeRecurrenceUpdate.recurrence = normalizeRecurrence(body.recurrence, !!effectiveDueDate);
+    } else if (clearedDueDate) {
+      timeRecurrenceUpdate.recurrence = null;
+    }
+
     const updated = await prisma.reminder.update({
       where: { id },
       data: {
@@ -60,6 +85,8 @@ export async function PUT(
         ...(body.note !== undefined && { note: body.note }),
         ...(body.amount !== undefined && { amount: body.amount }),
         ...dueDateUpdate,
+        ...timeRecurrenceUpdate,
+        ...(body.urgent !== undefined && { urgent: body.urgent === true }),
         ...(body.resolved !== undefined && {
           resolved: body.resolved,
           resolvedAt: body.resolved ? new Date() : null,

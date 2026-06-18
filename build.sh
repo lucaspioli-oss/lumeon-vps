@@ -23,6 +23,38 @@ fi
 echo "[build] Ativo: porta $ACTIVE_PORT ($ACTIVE_DIR)"
 echo "[build] Build em: porta $STANDBY_PORT ($STANDBY_DIR) — servidor ativo NUNCA é tocado"
 
+# ── Snapshot de rollback: salva a versão ATIVA (intocada) antes do build ──────
+# Guarda as últimas 3 versões em /home/ubuntu/lumeon-backups usando hardlinks
+# (--link-dest) → barato em disco. É uma rede de segurança independente do
+# blue/green: se o deploy der errado, rollback.sh restaura qualquer um desses
+# snapshots SEM precisar rebuildar. Falha aqui NUNCA aborta o deploy.
+SNAP_ROOT=/home/ubuntu/lumeon-backups
+if mkdir -p "$SNAP_ROOT" 2>/dev/null; then
+  SNAP_DIR="$SNAP_ROOT/$(date +%Y%m%d-%H%M%S)"
+  LATEST_SNAP=$(ls -1dt "$SNAP_ROOT"/*/ 2>/dev/null | head -1 || true)
+  echo "[build] Snapshot de rollback da versão ativa → $SNAP_DIR"
+  if rsync -a --delete \
+       --exclude=.git \
+       --exclude=whatsapp-session \
+       --exclude='whatsapp-session-backup*' \
+       --exclude=logs \
+       --exclude=audit-results \
+       ${LATEST_SNAP:+--link-dest="$LATEST_SNAP"} \
+       "$ACTIVE_DIR/" "$SNAP_DIR/" 2>/tmp/lumeon-snapshot.log; then
+    echo "$ACTIVE_PORT" > "$SNAP_DIR/.snapshot-port"
+    echo "$ACTIVE_DIR"  > "$SNAP_DIR/.snapshot-source"
+    date -Iseconds      > "$SNAP_DIR/.snapshot-date"
+    # Poda: mantém só os 3 snapshots mais recentes
+    ls -1dt "$SNAP_ROOT"/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf || true
+    echo "[build] Snapshot OK. Versões guardadas: $(ls -1d "$SNAP_ROOT"/*/ 2>/dev/null | wc -l) (máx 3)"
+  else
+    echo "[build] AVISO: snapshot de rollback falhou (ver /tmp/lumeon-snapshot.log) — seguindo com o build."
+    rm -rf "$SNAP_DIR" 2>/dev/null || true
+  fi
+else
+  echo "[build] AVISO: não consegui criar $SNAP_ROOT — pulando snapshot."
+fi
+
 # ── Ativa swap temporário se não houver swap livre ───────────────────────────
 SWAP_FREE=$(free -m | awk '/^Swap:/{print $4}')
 if [ "${SWAP_FREE:-0}" -lt 512 ] 2>/dev/null; then

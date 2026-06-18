@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
-import { stripe, PRICE_IDS, PlanInterval } from "@/lib/stripe";
+import { stripe, getPriceId, isCurrency, PlanInterval, Currency } from "@/lib/stripe";
 import { prisma } from "@/lib/db";
 
 const VALID_PLANS: PlanInterval[] = ["monthly", "quarterly", "annual"];
+const VALID_LOCALES = ["pt-BR", "en", "es"] as const;
 
 /**
  * Resolve um Stripe Customer reusável para um email.
@@ -59,14 +60,21 @@ export async function POST(request: NextRequest) {
     const plan = body.plan as PlanInterval;
     const email = typeof body.email === "string" && body.email.includes("@") ? body.email.toLowerCase().trim() : undefined;
     const withTrial = body.trial === true && plan === "monthly";
+    // Moeda do checkout: usd para LPs internacionais (/en, /es), brl como padrão.
+    const currency: Currency = isCurrency(body.currency) ? body.currency : "brl";
+    // Idioma da LP de origem — usado para o onboarding/app saírem traduzidos.
+    const locale = typeof body.locale === "string" && (VALID_LOCALES as readonly string[]).includes(body.locale)
+      ? body.locale
+      : "pt-BR";
     const utms = (body.utms && typeof body.utms === "object") ? body.utms as Record<string, string> : {};
     const lpSessionId = typeof body.lpSessionId === "string" ? body.lpSessionId.slice(0, 64) : undefined;
     const lpPage = typeof body.lpPage === "string" ? body.lpPage.slice(0, 32) : (typeof body.page === "string" ? body.page.slice(0, 32) : undefined);
     const fbp = typeof body.fbp === "string" ? body.fbp.slice(0, 128) : undefined;
     const fbc = typeof body.fbc === "string" ? body.fbc.slice(0, 128) : undefined;
 
-    if (!plan || !VALID_PLANS.includes(plan) || !PRICE_IDS[plan]) {
-      console.warn("[lp12-embedded] Invalid plan received:", plan);
+    const priceId = getPriceId(plan, currency);
+    if (!plan || !VALID_PLANS.includes(plan) || !priceId) {
+      console.warn("[lp12-embedded] Invalid plan/currency received:", plan, currency);
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 
@@ -90,6 +98,8 @@ export async function POST(request: NextRequest) {
 
     const metadata: Record<string, string> = {
       plan,
+      currency,
+      locale,
       ...(utms.source ? { utm_source: String(utms.source).slice(0, 64) } : {}),
       ...(utms.medium ? { utm_medium: String(utms.medium).slice(0, 64) } : {}),
       ...(utms.campaign ? { utm_campaign: String(utms.campaign).slice(0, 128) } : {}),
@@ -111,7 +121,7 @@ export async function POST(request: NextRequest) {
     const checkoutSession = await stripe.checkout.sessions.create({
       ui_mode: hosted ? "hosted" : "embedded",
       mode: "subscription",
-      line_items: [{ price: PRICE_IDS[plan], quantity: 1 }],
+      line_items: [{ price: priceId, quantity: 1 }],
       ...(hosted
         ? {
             success_url: `${process.env.NEXTAUTH_URL}/bem-vindo?session_id={CHECKOUT_SESSION_ID}`,
@@ -122,7 +132,7 @@ export async function POST(request: NextRequest) {
           }),
       metadata,
       subscription_data: {
-        metadata: { plan },
+        metadata: { plan, currency, locale },
         ...(withTrial ? { trial_period_days: 7 } : {}),
       },
       ...(customerId
@@ -130,17 +140,22 @@ export async function POST(request: NextRequest) {
         : email
           ? { customer_email: email }
           : {}),
-      // CPF/CNPJ obrigatório (campo fixo na tela) — necessário para emissão de NFS-e.
+      // CPF/CNPJ obrigatório só no BRL — necessário p/ emissão de NFS-e no Brasil.
+      // Mercado internacional (USD) não tem CPF/CNPJ, então o campo é omitido.
       // Validação de algoritmo é feita no webhook em src/lib/validate-tax-id.ts.
-      custom_fields: [
-        {
-          key: "cpf_cnpj",
-          label: { type: "custom", custom: "CPF ou CNPJ (sem pontos)" },
-          type: "text",
-          text: { minimum_length: 11, maximum_length: 18 },
-          optional: false,
-        },
-      ],
+      ...(currency === "brl"
+        ? {
+            custom_fields: [
+              {
+                key: "cpf_cnpj",
+                label: { type: "custom" as const, custom: "CPF ou CNPJ (sem pontos)" },
+                type: "text" as const,
+                text: { minimum_length: 11, maximum_length: 18 },
+                optional: false,
+              },
+            ],
+          }
+        : {}),
     });
 
     // CAPI: InitiateCheckout server-side (dedup com pixel via event_id)

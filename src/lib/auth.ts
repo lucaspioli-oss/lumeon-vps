@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { compare } from "bcryptjs"
 import { prisma } from "./db"
 import { getEffectivePlan } from "./plan/effective-plan"
+import { isAlwaysWizard } from "./admin"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -51,6 +52,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id
+        // Contas "always wizard" (teste de onboarding): re-disparam o wizard a
+        // cada login. Reseta a flag aqui; o /api/onboarding/preferences a marca
+        // true de novo ao concluir, então o usuário completa e entra normalmente.
+        if (isAlwaysWizard(user.email)) {
+          try {
+            await prisma.user.update({
+              where: { id: user.id },
+              data: { onboardingCompleted: false },
+            })
+            await prisma.settings.updateMany({
+              where: { userId: user.id },
+              data: { onboardingCompleted: false },
+            })
+            token.onboardingCompleted = false
+          } catch (err) {
+            console.error("[auth] always-wizard reset failed:", err instanceof Error ? err.message : err)
+          }
+        }
       }
       // Refresh plan status from DB periodically
       // Short interval (15s) ensures quick activation after checkout webhook
@@ -70,6 +89,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               iapPlanExpiresAt: true,
               iapGracePeriodExpiresAt: true,
               onboardingCompleted: true,
+              locale: true,
             },
           })
           const effective = getEffectivePlan(dbUser ?? {
@@ -78,6 +98,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           })
           token.planStatus = effective.status
           token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
+          token.locale = dbUser?.locale ?? null
           token.planRefreshedAt = now
         } catch (err) {
           console.error("[auth] JWT plan refresh failed:", err instanceof Error ? err.message : err)
@@ -102,6 +123,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.id as string
         ;(session.user as Record<string, unknown>).planStatus = token.planStatus || null
         ;(session.user as Record<string, unknown>).onboardingCompleted = token.onboardingCompleted ?? false
+        ;(session.user as Record<string, unknown>).locale = token.locale ?? null
       }
       return session
     }

@@ -135,6 +135,10 @@ export async function POST(request: Request) {
 
     const serialized = serializeModules(modules);
 
+    // Concluir o wizard sempre fecha o onboarding (libera o /dash). Contas de
+    // teste "always wizard" reabrem o wizard no próximo login via o reset no
+    // jwt callback (src/lib/auth.ts) — não mantemos a flag false aqui, senão o
+    // usuário fica preso em loop e nunca entra no app.
     await Promise.all([
       prisma.user.update({
         where: { id: session.user.id },

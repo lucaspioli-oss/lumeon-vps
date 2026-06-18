@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { getServerDate } from "@/lib/server-date";
 import { projectGoalCompletion } from "@/lib/finance/goals";
+import { getUserCurrency } from "@/lib/finance/currency";
 
 const listQuerySchema = z.object({
   status: z.enum(["active", "completed", "abandoned", "paused", "all"]).optional(),
@@ -55,6 +56,8 @@ export async function GET(request: NextRequest) {
 export const POST = withValidation(goalCreateSchema, async (data, session) => {
   try {
     const startDate = data.startDate ?? getServerDate();
+    // Carimbo server-side da moeda de conta (ignora data.currency do client).
+    const currency = await getUserCurrency(session.user.id);
     const goal = await prisma.financialGoal.create({
       data: {
         userId: session.user.id,
@@ -64,7 +67,7 @@ export const POST = withValidation(goalCreateSchema, async (data, session) => {
         type: data.type,
         targetAmount: data.targetAmount,
         currentAmount: data.currentAmount ?? 0,
-        currency: data.currency ?? "BRL",
+        currency,
         targetDate: data.targetDate ?? null,
         startDate,
         color: data.color ?? "#8B5CF6",

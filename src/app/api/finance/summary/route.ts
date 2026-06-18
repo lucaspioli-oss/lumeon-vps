@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { getServerDate } from "@/lib/server-date";
 import { getEffectiveType, matchCreditCardRefunds } from "@/lib/pluggy-filter";
 import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
+import { getUserCurrency } from "@/lib/finance/currency";
 
 // GET /api/finance/summary - Resumo financeiro (manual + Pluggy mesclados)
 // Params: period (today|day|week|month|year), month (YYYY-MM)
@@ -22,6 +23,12 @@ export async function GET(request: NextRequest) {
     const monthParam = searchParams.get("month");
     const scopeParam = searchParams.get("scope"); // personal | business | all (default: all)
     const today = getServerDate(); // YYYY-MM-DD
+
+    // Gate Pluggy/Open Finance → BRL: Pluggy é sempre BRL. Se a moeda de conta do
+    // usuário não for BRL, NÃO agregamos PluggyTransaction (evita somar BRL + outra
+    // unidade no mesmo total). Combina com o feature flag global.
+    const userCurrency = await getUserCurrency(session.user.id);
+    const pluggyActive = OPEN_FINANCE_ENABLED && userCurrency === "BRL";
 
     // Resolve scope filter para todas as queries: filtra por contas com scope correspondente.
     let scopedAccountIds: string[] | null = null;
@@ -147,7 +154,7 @@ export async function GET(request: NextRequest) {
     let loanIncome = 0;
     let bankBalance = 0;
 
-    if (OPEN_FINANCE_ENABLED) {
+    if (pluggyActive) {
       const pluggyTransactions = await prisma.pluggyTransaction.findMany({
         where: {
           transactionId: null,
@@ -270,7 +277,7 @@ export async function GET(request: NextRequest) {
       const allManualTransactions = await prisma.transaction.findMany({
         where: {
           userId: session.user.id,
-          ...(OPEN_FINANCE_ENABLED ? { pluggyTransaction: { is: null } } : {}),
+          ...(pluggyActive ? { pluggyTransaction: { is: null } } : {}),
           type: { in: ["income", "expense"] },
         },
         select: { type: true, amount: true },

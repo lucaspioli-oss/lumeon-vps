@@ -3,6 +3,45 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { requireActivePlan } from "@/lib/require-plan";
 import { attachUserMeta, normalizeFoodInput, toFoodDTO } from "@/server/meals/foodLibrary";
+import { searchOffProducts, type FoodCore } from "@/server/meals/openFoodFacts";
+
+// Frente A (OFF on-demand): só dispara quando a busca textual local é esparsa.
+const OFF_ONDEMAND_MIN_Q = 2; // ignora queries muito curtas (ruído + rate limit)
+const OFF_ONDEMAND_THRESHOLD = 8; // local trouxe menos que isto → complementa com OFF ao vivo
+
+/**
+ * Materializa resultados do OpenFoodFacts como alimentos GLOBAIS pesquisáveis.
+ * id determinístico `off:<barcode>` + upsert: idempotente e tolerante a corrida
+ * (duas buscas simultâneas pelo mesmo produto não duplicam — o seed-foods off-bulk
+ * usa o mesmo id). Nunca verified. Falha de upsert individual nunca derruba a busca.
+ */
+async function materializeOffFoods(cores: FoodCore[]): Promise<void> {
+  await Promise.all(
+    cores.map((c) =>
+      prisma.food
+        .upsert({
+          where: { id: `off:${c.barcode}` },
+          update: {}, // já materializado → não sobrescreve (preserva curadoria futura)
+          create: {
+            id: `off:${c.barcode}`,
+            userId: null,
+            name: c.name,
+            brand: c.brand,
+            unit: "g",
+            portionQty: 100,
+            caloriesKcal: c.caloriesKcal,
+            proteinG: c.proteinG,
+            carbsG: c.carbsG,
+            fatG: c.fatG,
+            source: "openfoodfacts",
+            barcode: c.barcode,
+            verified: false,
+          },
+        })
+        .catch(() => undefined)
+    )
+  );
+}
 
 // GET /api/meals/foods?q=&filter=&limit=
 // filter: recent (default) | favorites | personal | all
@@ -51,14 +90,36 @@ export async function GET(request: NextRequest) {
         take: limit,
       });
     } else {
-      // all / busca: próprios do usuário + globais verificados
+      // all / busca: próprios do usuário + TODOS os globais. WHERE ampliado:
+      // antes só `userId: null, verified: true`; agora qualquer `userId: null`,
+      // então globais do OFF (verified=false, do off-bulk ou da Frente A) também
+      // aparecem na busca. Outros usuários (userId != me) seguem invisíveis.
+      const globalOrMine = { OR: [{ userId: me }, { userId: null }] };
       foods = await prisma.food.findMany({
-        where: {
-          AND: [{ OR: [{ userId: me }, { userId: null, verified: true }] }, ...(qWhere ? [qWhere] : [])],
-        },
+        where: { AND: [globalOrMine, ...(qWhere ? [qWhere] : [])] },
         orderBy: [{ verified: "desc" }, { name: "asc" }],
         take: limit,
       });
+
+      // Frente A — complemento OFF on-demand: quando a busca textual traz pouco
+      // do catálogo local, consulta o OpenFoodFacts AO VIVO, materializa os
+      // resultados como Food globais (verified=false) e devolve já incluindo-os.
+      // Poucas chamadas (só quando local < THRESHOLD) → abaixo do rate limit do OFF.
+      if (q.length >= OFF_ONDEMAND_MIN_Q && foods.length < OFF_ONDEMAND_THRESHOLD) {
+        const cores = await searchOffProducts(q, { limit: 20 });
+        if (cores.length > 0) {
+          await materializeOffFoods(cores);
+          const offIds = cores.map((c) => `off:${c.barcode}`);
+          // Reconsulta incluindo explicitamente os ids recém-materializados: o OFF
+          // casa por tokens, então um produto pode não conter `q` como substring —
+          // o `id IN` garante que o que veio do OFF apareça nesta resposta.
+          foods = await prisma.food.findMany({
+            where: { AND: [globalOrMine, { OR: [qWhere, { id: { in: offIds } }] }] },
+            orderBy: [{ verified: "desc" }, { name: "asc" }],
+            take: limit,
+          });
+        }
+      }
     }
 
     const dto = await attachUserMeta(foods, me);

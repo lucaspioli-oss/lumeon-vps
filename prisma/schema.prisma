@@ -160,6 +160,10 @@ model User {
   attrXcod     String?
   attrLandedAt DateTime?
 
+  // Idioma preferido do usuário (null = pt-BR padrão). Definido pela LP de
+  // origem (/en, /es) no checkout e respeitado pelo onboarding e pelo app.
+  locale        String?
+
   // LP A/B Origin (set on checkout.session.completed)
   lpOrigin      String? // "lp_a" | "lp_b" | null
   lpUtmSource   String?
@@ -335,6 +339,12 @@ model Settings {
   activityVersion      Int     @default(0)
   tutorialCompleted    Boolean @default(false)
   showBusinessFinances Boolean @default(false) // opt-in para separar PF e PJ
+
+  // Multi-moeda — moeda como UNIDADE DE CONTA (sem câmbio).
+  // currency: moeda em que o usuário opera (todos os valores ficam nela, sem conversão).
+  // currencyChosen: false = usuário ainda não escolheu (client mostra o seletor 1x).
+  currency       String  @default("BRL")
+  currencyChosen Boolean @default(false)
 
   // WhatsApp Notifications
   whatsappPhone           String?
@@ -843,6 +853,9 @@ model Reminder {
   userId     String
   deletedAt  DateTime?
   dueDate    String?
+  dueTime    String?   // "HH:mm" 24h. Só faz sentido com dueDate setado.
+  recurrence String?   // "daily" | "weekly" | "monthly" | "yearly" | null (nunca)
+  urgent     Boolean   @default(false) // marca pra alarme (cliente decide o efeito)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Origem externa (integração Moodle e futuras). Null em reminders manuais.

@@ -6,8 +6,15 @@ export default auth(async (req) => {
   const isLoggedIn = !!req.auth
   const { pathname } = req.nextUrl
 
+  // Locale a gravar no cookie nesta resposta. LPs internacionais (/en, /es)
+  // forçam o idioma; assim o checkout volta p/ /bem-vindo já traduzido e o app
+  // assume o mesmo idioma. Aplicado ao final, na resposta efetivamente retornada.
+  let localeToSet: "en" | "es" | string | null = null
+  if (pathname === "/en" || pathname.startsWith("/en/")) localeToSet = "en"
+  else if (pathname === "/es" || pathname.startsWith("/es/")) localeToSet = "es"
+
   // Rotas publicas que nao precisam de autenticacao
-  const publicRoutes = ["/", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/privacidade", "/termos", "/suporte", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/preview/onboarding"]
+  const publicRoutes = ["/", "/en", "/es", "/welcome", "/welcome-c", "/welcome-d", "/welcome-e", "/welcome-f", "/welcome-g", "/welcome-h", "/welcome-i", "/welcome-j", "/homepage", "/login", "/privacidade", "/termos", "/suporte", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/preview/onboarding"]
 
   // /cadastro foi removido — redireciona para /
   if (pathname === "/cadastro") {
@@ -30,13 +37,18 @@ export default auth(async (req) => {
       // Logado e onboarding incompleto → deixa passar
     }
   }
-  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/welcome-") || pathname.startsWith("/privacidade/") || pathname.startsWith("/homepage/") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/pluggy/webhook") || pathname.startsWith("/api/strava/webhook") || pathname.startsWith("/api/stripe") || pathname.startsWith("/api/onboarding") || pathname.startsWith("/api/health") || pathname.startsWith("/api/analytics") || pathname.startsWith("/u/") || pathname.startsWith("/add/") || pathname.startsWith("/quiz") || pathname.startsWith("/api/internal/") || pathname.startsWith("/convite/") || pathname.startsWith("/api/invite/") || pathname.startsWith("/api/resend/") || pathname.startsWith("/api/test-login")
+  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith("/en/") || pathname.startsWith("/es/") || pathname.startsWith("/welcome-") || pathname.startsWith("/privacidade/") || pathname.startsWith("/homepage/") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/pluggy/webhook") || pathname.startsWith("/api/strava/webhook") || pathname.startsWith("/api/stripe") || pathname.startsWith("/api/onboarding") || pathname.startsWith("/api/health") || pathname.startsWith("/api/analytics") || pathname.startsWith("/u/") || pathname.startsWith("/add/") || pathname.startsWith("/quiz") || pathname.startsWith("/api/internal/") || pathname.startsWith("/convite/") || pathname.startsWith("/api/invite/") || pathname.startsWith("/api/resend/") || pathname.startsWith("/api/test-login")
   // Se esta logado e tenta acessar login/cadastro, redireciona para o destino correto
   if (isLoggedIn && pathname === "/login") {
     const planStatus = (req.auth?.user as Record<string, unknown>)?.planStatus as string | null
     const onboardingCompleted = (req.auth?.user as Record<string, unknown>)?.onboardingCompleted
     const admin = isAdmin(req.auth?.user?.email)
 
+    // Onboarding incompleto → wizard (perfis de teste "always wizard" caem aqui
+    // sempre, pois mantêm onboardingCompleted=false).
+    if (onboardingCompleted === false) {
+      return NextResponse.redirect(new URL("/bem-vindo", req.url))
+    }
     if (!admin && planStatus !== "active" && planStatus !== "trialing") {
       return NextResponse.redirect(new URL("/assinatura", req.url))
     }
@@ -104,7 +116,23 @@ export default auth(async (req) => {
     }
   }
 
-  return NextResponse.next()
+  // Repõe o cookie de idioma a partir da preferência do usuário (User.locale,
+  // propagada no JWT) quando ele acessa de um device sem o cookie ainda — assim
+  // o app já abre traduzido. Não sobrescreve uma escolha manual existente.
+  if (!localeToSet && !req.cookies.has("lumeon-locale")) {
+    const userLocale = (req.auth?.user as Record<string, unknown>)?.locale as string | undefined
+    if (userLocale && userLocale !== "pt-BR") localeToSet = userLocale
+  }
+
+  const res = NextResponse.next()
+  if (localeToSet) {
+    res.cookies.set("lumeon-locale", localeToSet, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365, // 1 ano
+      sameSite: "lax",
+    })
+  }
+  return res
 })
 
 export const config = {

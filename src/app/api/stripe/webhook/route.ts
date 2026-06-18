@@ -95,6 +95,10 @@ export async function POST(request: NextRequest) {
           console.error("[stripe-webhook] Failed to expand session tax_ids:", err);
         }
         const plan = (session.metadata?.plan || "monthly") as PlanInterval;
+        // Idioma da LP de origem (/en, /es) — persistido p/ o app sair traduzido.
+        const checkoutLocale = ["pt-BR", "en", "es"].includes(session.metadata?.locale || "")
+          ? (session.metadata!.locale as string)
+          : null;
 
         // Extrai dados fiscais para emissão de NFS-e
         // Prioridade: custom_field "cpf_cnpj" (Payment Links) > tax_id_collection (Checkout API)
@@ -216,6 +220,9 @@ export async function POST(request: NextRequest) {
             stripeCustomerId: session.customer as string,
             stripeSubId: newSubId,
             canceledRenewal: false,
+            // Só grava locale quando veio da LP internacional (en/es); evita
+            // sobrescrever preferência existente com o padrão pt-BR.
+            ...(checkoutLocale && checkoutLocale !== "pt-BR" ? { locale: checkoutLocale } : {}),
             lpOrigin: session.metadata?.lp_page || null,
             lpUtmSource: session.metadata?.utm_source || null,
             lpUtmMedium: session.metadata?.utm_medium || null,

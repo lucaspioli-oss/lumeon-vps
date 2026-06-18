@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { checkBadges } from "@/lib/badges";
+import { currencySchema } from "@/lib/validations/finance";
 
 export async function GET() {
   try {
@@ -57,6 +58,23 @@ export async function PUT(request: NextRequest) {
 
     // Build update object only with provided fields
     const updateData: Record<string, unknown> = {};
+
+    // Multi-moeda (unidade de conta, sem câmbio).
+    // Valida `currency` contra o conjunto suportado (rejeita fora dele).
+    let effectiveCurrency: string | null = null;
+    if (body.currency !== undefined) {
+      const parsed = currencySchema.safeParse(body.currency);
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: "Moeda inválida. Use uma das suportadas." },
+          { status: 400 },
+        );
+      }
+      updateData.currency = parsed.data;
+      effectiveCurrency = parsed.data;
+    }
+    if (body.currencyChosen !== undefined) updateData.currencyChosen = body.currencyChosen;
+
     if (body.checkInTime !== undefined) updateData.checkInTime = body.checkInTime;
     if (body.checkOutTime !== undefined) updateData.checkOutTime = body.checkOutTime;
     if (body.waterGoalMl !== undefined) updateData.waterGoalMl = body.waterGoalMl;
@@ -64,7 +82,32 @@ export async function PUT(request: NextRequest) {
     if (body.mealPlanDismissed !== undefined) updateData.mealPlanDismissed = body.mealPlanDismissed;
     if (body.macrosDismissed !== undefined) updateData.macrosDismissed = body.macrosDismissed;
     if (body.macroGoals !== undefined) updateData.macroGoals = body.macroGoals;
-    if (body.openFinanceEnabled !== undefined) updateData.openFinanceEnabled = body.openFinanceEnabled;
+    if (body.openFinanceEnabled !== undefined) {
+      // Gate Pluggy/Open Finance → BRL: Pluggy é sempre BRL; não permitir habilitar
+      // em outra moeda para não somar BRL + outra unidade como se fossem a mesma.
+      if (body.openFinanceEnabled === true) {
+        const cur =
+          effectiveCurrency ??
+          (
+            await prisma.settings.findUnique({
+              where: { userId: session.user.id },
+              select: { currency: true },
+            })
+          )?.currency ??
+          "BRL";
+        if (cur !== "BRL") {
+          return NextResponse.json(
+            { error: "Open Finance (Pluggy) só está disponível na moeda BRL." },
+            { status: 409 },
+          );
+        }
+      }
+      updateData.openFinanceEnabled = body.openFinanceEnabled;
+    }
+    // Trocar para uma moeda != BRL desabilita Open Finance (mantém estado coerente).
+    if (effectiveCurrency && effectiveCurrency !== "BRL") {
+      updateData.openFinanceEnabled = false;
+    }
     if (body.onboardingCompleted !== undefined) updateData.onboardingCompleted = body.onboardingCompleted;
     if (body.tutorialCompleted !== undefined) updateData.tutorialCompleted = body.tutorialCompleted;
     if (body.palette !== undefined) updateData.palette = body.palette;

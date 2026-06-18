@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { SUPPORTED_CURRENCIES } from "@/lib/finance/currency";
+
+/**
+ * Moedas suportadas (unidade de conta, sem câmbio). Fonte única do conjunto:
+ * `@/lib/finance/currency`. Validação reusada na rota PUT /api/settings.
+ */
+export const currencySchema = z.enum(SUPPORTED_CURRENCIES);
 
 const dateString = z
   .string()

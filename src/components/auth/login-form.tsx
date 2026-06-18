@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { signIn } from "next-auth/react"
+import { signIn, getSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import Link from "next/link"
@@ -50,7 +50,19 @@ export function LoginForm() {
       return
     }
 
-    router.push("/dash")
+    // Quem ainda não concluiu o onboarding vai pro wizard (/bem-vindo); os
+    // demais, direto pro /dash. Perfis de teste "always wizard" ficam sempre
+    // com onboardingCompleted=false, então caem aqui a cada login.
+    let destination = "/dash"
+    try {
+      const session = await getSession()
+      const onboardingCompleted = (session?.user as Record<string, unknown> | undefined)?.onboardingCompleted
+      if (onboardingCompleted === false) destination = "/bem-vindo"
+    } catch {
+      // fallback para /dash em caso de falha ao ler a sessão
+    }
+
+    router.push(destination)
     router.refresh()
   }
 

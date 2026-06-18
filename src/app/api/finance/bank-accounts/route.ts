@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { z } from "zod";
 import { withValidation } from "@/lib/api-helpers";
+import { getUserCurrency } from "@/lib/finance/currency";
 
 /**
  * GET /api/finance/bank-accounts
@@ -64,6 +65,9 @@ const createSchema = z.object({
 export const POST = withValidation(createSchema, async (data, session) => {
   const userId = session.user.id;
 
+  // Carimbo server-side da moeda de conta (ignora data.currency do client).
+  const currency = await getUserCurrency(userId);
+
   // Se isDefault=true, desmarca as outras
   const account = await prisma.$transaction(async (tx) => {
     if (data.isDefault) {
@@ -85,7 +89,7 @@ export const POST = withValidation(createSchema, async (data, session) => {
         scope: data.scope,
         balance: data.initialBalance,
         initialBalance: data.initialBalance,
-        currency: data.currency,
+        currency,
         color: data.color,
         emoji: data.emoji ?? null,
         isDefault: finalIsDefault,
