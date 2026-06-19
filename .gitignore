@@ -57,3 +57,8 @@ ecosystem.config.cjs
 
 # assets 3D do Blender (binários grandes — backup fora do git)
 *.blend
+
+# dumps USDA FoodData Central (Fase 3 i18n) — grandes e reobteníveis
+# (ver scripts/data/usda/USDA-SOURCE.md). Mantém o doc de origem e o relatório de dedup.
+/scripts/data/usda/*.zip
+/scripts/data/usda/FoodData_Central_*/

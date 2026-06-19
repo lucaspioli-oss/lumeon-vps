@@ -1153,7 +1153,10 @@ model UserBarcodeOverride {
 model Food {
   id           String        @id @default(cuid())
   userId       String? // dono; null = global/verificado (pesquisável por todos)
-  name         String
+  name         String // legado — mantido por compat; preferir namePt para pt-BR
+  namePt       String? // nome em pt-BR (i18n; backfill inicial = name)
+  nameEn       String? // nome em inglês (i18n)
+  nameEs       String? // nome em espanhol (i18n)
   brand        String?
   unit         String        @default("g") // "g" | "ml" | "unidade" | ...
   portionQty   Float         @default(100) // tamanho da porção base

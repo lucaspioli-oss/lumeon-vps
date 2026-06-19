@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { requireActivePlan } from "@/lib/require-plan";
 import { attachUserMeta, normalizeFoodInput, toFoodDTO } from "@/server/meals/foodLibrary";
 import { searchOffProducts, type FoodCore } from "@/server/meals/openFoodFacts";
+import { getServerLocale } from "@/lib/server-locale";
 
 // Frente A (OFF on-demand): só dispara quando a busca textual local é esparsa.
 const OFF_ONDEMAND_MIN_Q = 2; // ignora queries muito curtas (ruído + rate limit)
@@ -26,6 +27,7 @@ async function materializeOffFoods(cores: FoodCore[]): Promise<void> {
             id: `off:${c.barcode}`,
             userId: null,
             name: c.name,
+            namePt: c.name, // placeholder pt-BR; nomes por idioma do OFF entram na Fase 5
             brand: c.brand,
             unit: "g",
             portionQty: 100,
@@ -52,6 +54,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
     }
     const me = session.user.id;
+    const locale = await getServerLocale();
 
     const sp = request.nextUrl.searchParams;
     const q = (sp.get("q") || "").trim();
@@ -61,9 +64,17 @@ export async function GET(request: NextRequest) {
     if (!Number.isFinite(limit) || limit <= 0) limit = 30;
     limit = Math.min(limit, 100);
 
-    // Filtro textual reaproveitável (name/brand, case-insensitive).
+    // Filtro textual reaproveitável (nomes em qualquer idioma + brand, case-insensitive).
     const qWhere: any = q
-      ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { brand: { contains: q, mode: "insensitive" } }] }
+      ? {
+          OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { namePt: { contains: q, mode: "insensitive" } },
+            { nameEn: { contains: q, mode: "insensitive" } },
+            { nameEs: { contains: q, mode: "insensitive" } },
+            { brand: { contains: q, mode: "insensitive" } },
+          ],
+        }
       : undefined;
 
     let foods;
@@ -122,7 +133,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const dto = await attachUserMeta(foods, me);
+    const dto = await attachUserMeta(foods, me, locale);
     return NextResponse.json({ ok: true, foods: dto });
   } catch (error) {
     console.error("Error listing foods:", error);
@@ -147,9 +158,10 @@ export async function POST(request: NextRequest) {
       data: { ...parsed.data, userId: me, source: "user", verified: false },
     });
 
+    const locale = await getServerLocale();
     return NextResponse.json({
       ok: true,
-      food: toFoodDTO(food, { isFavorite: false, useCount: 0, lastUsedAt: null }),
+      food: toFoodDTO(food, { isFavorite: false, useCount: 0, lastUsedAt: null }, locale),
     });
   } catch (error) {
     console.error("Error creating food:", error);

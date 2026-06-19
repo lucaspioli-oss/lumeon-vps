@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireActivePlan } from "@/lib/require-plan";
 import { attachUserMeta, normalizeFoodInput } from "@/server/meals/foodLibrary";
+import { getServerLocale } from "@/lib/server-locale";
 
 // PATCH /api/meals/foods/[id] — só o dono edita; globais não.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const food = await prisma.food.update({ where: { id }, data: parsed.data });
-    const [dto] = await attachUserMeta([food], me);
+    const locale = await getServerLocale();
+    const [dto] = await attachUserMeta([food], me, locale);
     return NextResponse.json({ ok: true, food: dto });
   } catch (error) {
     console.error("Error updating food:", error);

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Food } from "@prisma/client";
+import { defaultLocale, type Locale } from "@/i18n/config";
 
 // Biblioteca de Alimentos (página "Comida").
 // Macros sempre por PORÇÃO BASE (portionQty + unit). O cliente escala por
@@ -7,7 +8,10 @@ import type { Food } from "@prisma/client";
 
 export type FoodDTO = {
   id: string;
-  name: string;
+  name: string; // resolvido para o locale do request (fallback pt-BR → name legado)
+  namePt: string | null;
+  nameEn: string | null;
+  nameEs: string | null;
   brand: string | null;
   unit: string;
   portionQty: number;
@@ -52,6 +56,9 @@ function str(v: unknown): string | null {
 
 export type NormalizedFoodInput = {
   name: string;
+  namePt: string;
+  nameEn: string | null;
+  nameEs: string | null;
   brand: string | null;
   unit: string;
   portionQty: number;
@@ -105,6 +112,9 @@ export function normalizeFoodInput(
     ok: true,
     data: {
       name,
+      namePt: name, // alimento criado pelo usuário: pt-BR = texto digitado (fallback)
+      nameEn: str(b.nameEn),
+      nameEs: str(b.nameEs),
       brand: str(b.brand),
       unit,
       portionQty: round1(portionQty),
@@ -122,10 +132,22 @@ export function normalizeFoodInput(
   };
 }
 
-export function toFoodDTO(food: Food, meta: UserMeta): FoodDTO {
+/** Nome do alimento resolvido para o locale (fallback: namePt → name legado). */
+export function resolveFoodName(
+  food: { name: string; namePt?: string | null; nameEn?: string | null; nameEs?: string | null },
+  locale: Locale
+): string {
+  const byLocale = locale === "en" ? food.nameEn : locale === "es" ? food.nameEs : food.namePt;
+  return byLocale ?? food.namePt ?? food.name;
+}
+
+export function toFoodDTO(food: Food, meta: UserMeta, locale: Locale = defaultLocale): FoodDTO {
   return {
     id: food.id,
-    name: food.name,
+    name: resolveFoodName(food, locale),
+    namePt: food.namePt,
+    nameEn: food.nameEn,
+    nameEs: food.nameEs,
     brand: food.brand,
     unit: food.unit,
     portionQty: food.portionQty,
@@ -151,7 +173,11 @@ export function toFoodDTO(food: Food, meta: UserMeta): FoodDTO {
  * Anexa metadados do usuário (favorito / uso) a uma lista de alimentos,
  * preservando a ordem recebida. Faz 2 queries agregadas, não N+1.
  */
-export async function attachUserMeta(foods: Food[], userId: string): Promise<FoodDTO[]> {
+export async function attachUserMeta(
+  foods: Food[],
+  userId: string,
+  locale: Locale = defaultLocale
+): Promise<FoodDTO[]> {
   const ids = foods.map((f) => f.id);
   if (ids.length === 0) return [];
 
@@ -170,10 +196,14 @@ export async function attachUserMeta(foods: Food[], userId: string): Promise<Foo
   const usageMap = new Map(usages.map((u) => [u.foodId, u]));
 
   return foods.map((f) =>
-    toFoodDTO(f, {
-      isFavorite: favSet.has(f.id),
-      useCount: usageMap.get(f.id)?.useCount ?? 0,
-      lastUsedAt: usageMap.get(f.id)?.lastUsedAt?.toISOString() ?? null,
-    })
+    toFoodDTO(
+      f,
+      {
+        isFavorite: favSet.has(f.id),
+        useCount: usageMap.get(f.id)?.useCount ?? 0,
+        lastUsedAt: usageMap.get(f.id)?.lastUsedAt?.toISOString() ?? null,
+      },
+      locale
+    )
   );
 }
