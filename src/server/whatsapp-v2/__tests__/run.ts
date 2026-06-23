@@ -43,6 +43,7 @@ async function main() {
       line =
         `${ok ? "✅ PASS" : "❌ FAIL"}  ${c.id}\n` +
         `        msg:     "${c.message}"\n` +
+        `        tokens:  in=${res.usage.inputTokens} out=${res.usage.outputTokens} (planner)\n` +
         `        v2:      ${fmtCalls(res.toolCalls)}\n` +
         `        esperado:${c.expect}\n` +
         `        legado:  ${c.legacy}`;

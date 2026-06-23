@@ -10,6 +10,59 @@ import { getServerLocale } from "@/lib/server-locale";
 const OFF_ONDEMAND_MIN_Q = 2; // ignora queries muito curtas (ruído + rate limit)
 const OFF_ONDEMAND_THRESHOLD = 8; // local trouxe menos que isto → complementa com OFF ao vivo
 
+// Normaliza para comparação: minúsculas + sem acentos ("maçã" → "maca").
+function normalizeText(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "") // remove diacríticos combinantes
+    .toLowerCase()
+    .trim();
+}
+
+// Relevância de um texto contra a query (ambos normalizados). Exato > prefixo >
+// palavra inteira > palavra-prefixo > substring solta no meio do texto.
+function fieldScore(text: string | null | undefined, nq: string): number {
+  if (!text) return 0;
+  const t = normalizeText(text);
+  if (t === nq) return 100; // "banana" === "banana"
+  if (t.startsWith(nq)) return 80; // "banana-prata" começa com "banana"
+  const tokens = t.split(/[\s,;/()\-]+/).filter(Boolean);
+  if (tokens.includes(nq)) return 60; // "vitamina de banana" tem a palavra "banana"
+  if (tokens.some((tok) => tok.startsWith(nq))) return 40; // "bananada" começa com "banana"
+  if (t.includes(nq)) return 20; // "...papinha de banana..." — substring no meio
+  return 0;
+}
+
+// Melhor score entre os campos pesquisáveis; nomes têm prioridade, brand só desempata.
+function relevanceScore(food: any, nq: string): number {
+  const nameScore = Math.max(
+    fieldScore(food.name, nq),
+    fieldScore(food.namePt, nq),
+    fieldScore(food.nameEn, nq),
+    fieldScore(food.nameEs, nq)
+  );
+  return Math.max(nameScore, fieldScore(food.brand, nq) > 0 ? 10 : 0);
+}
+
+// Reordena o pool por relevância (desc) → verificados → nome mais curto → alfabético.
+// Resolve o problema da ordenação alfabética pura, que jogava "Alimento para
+// bebês... banana" acima de "Banana" só porque "A" < "B".
+function rankFoods(foods: any[], q: string, locale: string): any[] {
+  const nq = normalizeText(q);
+  const displayName = (f: any): string =>
+    (locale === "en" ? f.nameEn : locale === "es" ? f.nameEs : f.namePt) || f.namePt || f.name || "";
+  return [...foods].sort((a, b) => {
+    const byScore = relevanceScore(b, nq) - relevanceScore(a, nq);
+    if (byScore !== 0) return byScore;
+    const byVerified = (b.verified ? 1 : 0) - (a.verified ? 1 : 0);
+    if (byVerified !== 0) return byVerified;
+    const la = displayName(a).length;
+    const lb = displayName(b).length;
+    if (la !== lb) return la - lb;
+    return displayName(a).localeCompare(displayName(b));
+  });
+}
+
 /**
  * Materializa resultados do OpenFoodFacts como alimentos GLOBAIS pesquisáveis.
  * id determinístico `off:<barcode>` + upsert: idempotente e tolerante a corrida
@@ -106,10 +159,16 @@ export async function GET(request: NextRequest) {
       // então globais do OFF (verified=false, do off-bulk ou da Frente A) também
       // aparecem na busca. Outros usuários (userId != me) seguem invisíveis.
       const globalOrMine = { OR: [{ userId: me }, { userId: null }] };
+      // Com busca textual, puxa um POOL maior de candidatos e reordena por
+      // relevância em memória (ver rankFoods): o `contains` casa "banana" em
+      // qualquer ponto do texto, então sem ranking papinhas tipo "Alimento para
+      // bebês... banana" subiam só por ordem alfabética ("A" < "B"). Sem query,
+      // mantém o comportamento antigo (verificados primeiro, alfabético).
+      const poolSize = qWhere ? Math.min(Math.max(limit * 5, 100), 300) : limit;
       foods = await prisma.food.findMany({
         where: { AND: [globalOrMine, ...(qWhere ? [qWhere] : [])] },
         orderBy: [{ verified: "desc" }, { name: "asc" }],
-        take: limit,
+        take: poolSize,
       });
 
       // Frente A — complemento OFF on-demand: quando a busca textual traz pouco
@@ -127,10 +186,13 @@ export async function GET(request: NextRequest) {
           foods = await prisma.food.findMany({
             where: { AND: [globalOrMine, { OR: [qWhere, { id: { in: offIds } }] }] },
             orderBy: [{ verified: "desc" }, { name: "asc" }],
-            take: limit,
+            take: poolSize,
           });
         }
       }
+
+      // Reordena o pool por relevância e corta no limite final (só com busca textual).
+      if (qWhere) foods = rankFoods(foods, q, locale).slice(0, limit);
     }
 
     const dto = await attachUserMeta(foods, me, locale);

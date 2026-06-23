@@ -701,6 +701,50 @@ export function useDashboard() {
     }
   };
 
+  const handleAddAllYesterdayTasks = async () => {
+    const tasks = tasksYesterday.filter(t => !addingTaskIds.has(t.id));
+    if (tasks.length === 0) return;
+    setAddingTaskIds(prev => {
+      const s = new Set(prev);
+      tasks.forEach(t => s.add(t.id));
+      return s;
+    });
+    let added = 0;
+    try {
+      for (const task of tasks) {
+        try {
+          const res = await fetch("/api/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: task.title,
+              type: task.type,
+              priority: task.priority,
+              time: task.time,
+            }),
+          });
+          if (res.ok) {
+            await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
+            added++;
+            setTasksYesterday(prev => prev.filter(t => t.id !== task.id));
+          }
+        } catch (error) {
+          console.error("Error adding yesterday task:", error);
+        }
+      }
+    } finally {
+      setAddingTaskIds(prev => {
+        const s = new Set(prev);
+        tasks.forEach(t => s.delete(t.id));
+        return s;
+      });
+    }
+    if (added > 0) {
+      addToast(added === 1 ? "Tarefa adicionada ao dia de hoje! ✅" : `${added} tarefas adicionadas ao dia de hoje! ✅`);
+      loadData();
+    }
+  };
+
   const handleDismissYesterdayTask = async (taskId: string) => {
     setTasksYesterday(prev => prev.filter(t => t.id !== taskId));
 
@@ -798,7 +842,7 @@ export function useDashboard() {
     handleReminderSuccess, handleReminderXpGain, handleReminderResolveWithAmount,
     handleToggleTask, handleDeleteTask, handleEditTask, handleSubtaskToggle,
     handleReorderHabits, handleReorderTasks,
-    handleAddYesterdayTask, handleDismissYesterdayTask,
+    handleAddYesterdayTask, handleAddAllYesterdayTasks, handleDismissYesterdayTask,
     handleShieldBought, handleWaterRefresh,
     dismissWppBanner, addToast, removeToast, loadData,
 

@@ -507,6 +507,7 @@ export const PREDEFINED_TAGS = [
   { id: "estudo", label: "Estudo", color: "#F59E0B", icon: "📚" },
   { id: "fitness", label: "Fitness", color: "#EF4444", icon: "💪" },
   { id: "financas", label: "Finanças", color: "#06B6D4", icon: "💰" },
+  { id: "hobby", label: "Hobby", color: "#EC4899", icon: "🎨" },
 ] as const;
 
 // Dias da semana (1=Seg, 7=Dom)

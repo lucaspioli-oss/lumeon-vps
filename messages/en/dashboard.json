@@ -20,6 +20,7 @@
   },
   "tasks": {
     "yesterdayPending": "{count, plural, one {# task pending from before} other {# tasks pending from before}}",
+    "yesterdayAddAll": "Add all",
     "listView": "List",
     "timelineView": "Timeline",
     "newTask": "New task",

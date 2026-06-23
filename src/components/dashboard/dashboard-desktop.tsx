@@ -98,6 +98,11 @@ export function DashboardDesktop({ d }: { d: DashboardState }) {
                     <span className="text-sm font-medium text-orange-300">
                       {t("tasks.yesterdayPending", { count: d.tasksYesterday.length })}
                     </span>
+                    {d.tasksYesterday.length > 1 && (
+                      <Button size="sm" variant="ghost" onClick={() => d.handleAddAllYesterdayTasks()} className="ml-auto text-xs text-orange-400 hover:text-orange-300 px-2 h-7 flex-shrink-0">
+                        {t("tasks.yesterdayAddAll")}
+                      </Button>
+                    )}
                   </div>
                   {d.tasksYesterday.map(task => (
                     <div key={task.id} className="flex items-center gap-2 pl-6">

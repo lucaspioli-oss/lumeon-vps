@@ -20,6 +20,7 @@
   },
   "tasks": {
     "yesterdayPending": "{count, plural, one {# tarea pendiente de antes} other {# tareas pendientes de antes}}",
+    "yesterdayAddAll": "Añadir todas",
     "listView": "Lista",
     "timelineView": "Cronología",
     "newTask": "Nueva tarea",
