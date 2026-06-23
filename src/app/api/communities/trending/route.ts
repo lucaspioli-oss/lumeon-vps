@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { pickLocale, localizeRow } from "@/lib/locale";
 
 const TRENDING_WINDOW_HOURS = 24 * 7; // últimos 7 dias
 
@@ -12,12 +13,13 @@ const TRENDING_WINDOW_HOURS = 24 * 7; // últimos 7 dias
  *   - topContributors: as 5 pessoas com mais engajamento recebido
  *   - growingCommunities: as 3 com mais novos membros nos últimos 7d
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const loc = pickLocale(request.headers.get("accept-language"));
 
     const since = new Date(Date.now() - TRENDING_WINDOW_HOURS * 3600 * 1000);
 
@@ -42,6 +44,7 @@ export async function GET() {
             themeColor: true,
             glowColor: true,
             memberCount: true,
+            translations: true,
           },
         })
       : [];
@@ -51,7 +54,7 @@ export async function GET() {
         const c = trendingMap.get(rp.communityId);
         if (!c) return null;
         return {
-          ...c,
+          ...localizeRow(c, loc),
           activityScore:
             (rp._count._all ?? 0) * 3 +
             (rp._sum.likeCount ?? 0) +
@@ -71,7 +74,7 @@ export async function GET() {
         reputationPoints: true,
         currentRank: true,
         community: {
-          select: { name: true, themeColor: true, slug: true },
+          select: { name: true, themeColor: true, slug: true, translations: true },
         },
         user: {
           select: { id: true, name: true, username: true, image: true },
@@ -98,6 +101,7 @@ export async function GET() {
             iconEmoji: true,
             themeColor: true,
             memberCount: true,
+            translations: true,
           },
         })
       : [];
@@ -106,14 +110,17 @@ export async function GET() {
       .map((nm) => {
         const c = growingMap.get(nm.communityId);
         if (!c) return null;
-        return { ...c, newMembers: nm._count._all };
+        return { ...localizeRow(c, loc), newMembers: nm._count._all };
       })
       .filter(Boolean)
       .slice(0, 3);
 
     return NextResponse.json({
       topCommunities,
-      topContributors,
+      topContributors: topContributors.map((tc) => ({
+        ...tc,
+        community: localizeRow(tc.community, loc),
+      })),
       growingCommunities,
     });
   } catch (error) {

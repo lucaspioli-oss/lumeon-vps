@@ -1,6 +1,7 @@
 import { openai } from "@/lib/openai";
 import type OpenAI from "openai";
 import { prisma } from "@/lib/db";
+import { localeDirective, type Locale } from "@/lib/locale";
 import type { TrainingOnboardingData, TrainingPlanJson } from "@/types/training";
 import {
   TRAINING_GOAL_LABELS,
@@ -233,7 +234,8 @@ interface GenerateResult {
 }
 
 export async function generateTrainingPlan(
-  input: TrainingOnboardingData
+  input: TrainingOnboardingData,
+  locale: Locale = "pt"
 ): Promise<GenerateResult> {
   // Fetch exercise catalog for the prompt
   const exercises = await prisma.exercise.findMany({
@@ -251,7 +253,7 @@ export async function generateTrainingPlan(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: SYSTEM_PROMPT + localeDirective(locale) },
       { role: "user", content: userPrompt },
     ];
 
@@ -361,7 +363,8 @@ export async function createTemplatesFromPlan(
 export async function adjustTrainingPlan(
   userId: string,
   currentPlan: TrainingPlanJson,
-  adjustmentText: string
+  adjustmentText: string,
+  locale: Locale = "pt"
 ): Promise<GenerateResult> {
   const exercises = await prisma.exercise.findMany({
     where: { isGlobal: true },
@@ -371,7 +374,7 @@ export async function adjustTrainingPlan(
   const exerciseNames = exercises.map(e => e.name);
 
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: SYSTEM_PROMPT + localeDirective(locale) },
     {
       role: "user",
       content: `PLANO ATUAL:\n${JSON.stringify(currentPlan, null, 2)}\n\nEXERCÍCIOS DISPONÍVEIS: ${exerciseNames.join(", ")}\n\nAJUSTE SOLICITADO: ${adjustmentText}\n\nGere o plano COMPLETO ajustado no mesmo formato JSON.`,

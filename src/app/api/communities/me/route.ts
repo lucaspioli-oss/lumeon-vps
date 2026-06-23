@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { resolveRankName } from "@/lib/community";
+import { pickLocale, localizeRow } from "@/lib/locale";
 
 /**
  * GET /api/communities/me
@@ -10,13 +11,14 @@ import { resolveRankName } from "@/lib/community";
  * de posts recentes pra badge de notificação). Usado pela Discord-style
  * sidebar.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const userId = session.user.id;
+    const loc = pickLocale(request.headers.get("accept-language"));
 
     const memberships = await prisma.communityMember.findMany({
       where: { userId },
@@ -34,6 +36,7 @@ export async function GET() {
             memberCount: true,
             postCount: true,
             rankConfig: true,
+            translations: true,
           },
         },
       },
@@ -43,7 +46,7 @@ export async function GET() {
       communities: memberships.map((m) => ({
         id: m.community.id,
         slug: m.community.slug,
-        name: m.community.name,
+        name: localizeRow(m.community, loc).name,
         iconEmoji: m.community.iconEmoji,
         themeColor: m.community.themeColor,
         glowColor: m.community.glowColor,

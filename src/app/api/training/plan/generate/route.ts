@@ -8,6 +8,7 @@ import {
   generateTrainingPlan,
   createTemplatesFromPlan,
 } from "@/server/training/generateTrainingPlan";
+import { pickLocale } from "@/lib/locale";
 import type { TrainingOnboardingData, TrainingGoal, TrainingLevel, TrainingEquipment, TrainingType, TrainingSport } from "@/types/training";
 
 const VALID_TYPES: TrainingType[] = ["musculacao", "funcional", "calistenia", "esporte", "casa"];
@@ -80,7 +81,8 @@ export async function POST(request: NextRequest) {
     };
 
     // Generate plan
-    const { plan, inputTokens, outputTokens } = await generateTrainingPlan(input);
+    const loc = pickLocale(request.headers.get("accept-language"));
+    const { plan, inputTokens, outputTokens } = await generateTrainingPlan(input, loc);
 
     // Create templates in DB
     const templateIds = await createTemplatesFromPlan(userId, plan);

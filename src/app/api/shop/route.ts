@@ -1,15 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { calculateLevel } from "@/lib/levels";
 import { isAdmin } from "@/lib/admin";
+import { pickLocale, localizeRow } from "@/lib/locale";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const loc = pickLocale(request.headers.get("accept-language"));
 
     const [templates, purchases, characters, charPurchases, stats, activeRoom] = await Promise.all([
       prisma.roomTemplate.findMany({
@@ -61,10 +63,12 @@ export async function GET() {
       characters.forEach((c) => ownedCharIds.add(c.id));
     }
 
-    const templatesWithOwnership = templates.map((t) => ({
+    const templatesWithOwnership = templates.map((t) => {
+      const lz = localizeRow(t, loc);
+      return {
       id: t.id,
-      name: t.name,
-      description: t.description,
+      name: lz.name,
+      description: lz.description,
       rarity: t.rarity,
       priceCoins: t.priceCoins,
       requiredLevel: t.requiredLevel,
@@ -74,7 +78,8 @@ export async function GET() {
       sortOrder: t.sortOrder,
       owned: ownedIds.has(t.id),
       isActive: activeRoom?.templateId === t.id,
-    }));
+      };
+    });
 
     const charactersWithOwnership = characters.map((c) => ({
       id: c.id,

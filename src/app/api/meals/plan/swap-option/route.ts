@@ -5,6 +5,7 @@ import {
   swapMealOption,
   updateMealPlanJson,
 } from "@/server/mealPlan/generateMealPlan";
+import { pickLocale } from "@/lib/locale";
 import type { MealPlanJson, ShoppingListItem } from "@/types/meal-plan";
 
 // POST /api/meals/plan/swap-option - Troca uma opção individual de refeição
@@ -78,12 +79,14 @@ export async function POST(request: NextRequest) {
       : [];
 
     // Call AI to generate swap
+    const loc = pickLocale(request.headers.get("accept-language"));
     const result = await swapMealOption(
       planJson,
       mealType,
       optionIndex,
       restrictions,
-      reason
+      reason,
+      loc
     );
 
     // Update plan in-place

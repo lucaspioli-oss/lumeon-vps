@@ -2,6 +2,7 @@ import { openai } from "@/lib/openai";
 import type OpenAI from "openai";
 import { prisma } from "@/lib/db";
 import { calculateTDEE, calculateTDEEWithDeadline, validateDeadline } from "@/lib/tdee";
+import { localeDirective, type Locale } from "@/lib/locale";
 import type {
   MealPlanOnboarding,
   MealPlanJson,
@@ -327,7 +328,8 @@ export interface AiTokenUsage {
 }
 
 export async function generateMealPlanFromOnboarding(
-  input: MealPlanOnboarding
+  input: MealPlanOnboarding,
+  locale: Locale = "pt"
 ): Promise<{ plan: MealPlanJson; usage: AiTokenUsage }> {
   const userPrompt = buildPrompt(input);
 
@@ -340,7 +342,7 @@ export async function generateMealPlanFromOnboarding(
     attempts++;
     try {
       const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: SYSTEM_PROMPT + localeDirective(locale) },
         {
           role: "user",
           content:
@@ -399,7 +401,8 @@ REGRAS:
 
 export async function fineTuneMealPlan(
   existingPlan: MealPlanJson,
-  adjustmentText: string
+  adjustmentText: string,
+  locale: Locale = "pt"
 ): Promise<{ plan: MealPlanJson; usage: AiTokenUsage }> {
   let attempts = 0;
   const maxAttempts = 2;
@@ -410,7 +413,7 @@ export async function fineTuneMealPlan(
     attempts++;
     try {
       const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-        { role: "system", content: ADJUST_SYSTEM_PROMPT },
+        { role: "system", content: ADJUST_SYSTEM_PROMPT + localeDirective(locale) },
         {
           role: "user",
           content: attempts === 1
@@ -588,7 +591,8 @@ export async function swapMealOption(
   mealType: string,
   optionIndex: number,
   restrictions: string[],
-  reason?: string
+  reason?: string,
+  locale: Locale = "pt"
 ): Promise<SwapResult> {
   const meal = existingPlan.meals.find((m) => m.type === mealType);
   if (!meal) throw new Error(`Tipo de refeição não encontrado: ${mealType}`);
@@ -615,7 +619,7 @@ Opções existentes (gere algo DIFERENTE): ${existingTitles}`;
   const completion = await openai.chat.completions.create({
     model: "gpt-4.1-nano",
     messages: [
-      { role: "system", content: SWAP_SYSTEM_PROMPT },
+      { role: "system", content: SWAP_SYSTEM_PROMPT + localeDirective(locale) },
       { role: "user", content: userContent },
     ],
     response_format: { type: "json_object" },

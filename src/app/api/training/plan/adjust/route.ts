@@ -7,6 +7,7 @@ import {
   adjustTrainingPlan,
   createTemplatesFromPlan,
 } from "@/server/training/generateTrainingPlan";
+import { pickLocale } from "@/lib/locale";
 import type { TrainingPlanJson } from "@/types/training";
 
 export async function POST(request: NextRequest) {
@@ -48,10 +49,12 @@ export async function POST(request: NextRequest) {
     const currentPlan = existing.planJson as unknown as TrainingPlanJson;
 
     // Adjust
+    const loc = pickLocale(request.headers.get("accept-language"));
     const { plan, inputTokens, outputTokens } = await adjustTrainingPlan(
       userId,
       currentPlan,
-      adjustmentText
+      adjustmentText,
+      loc
     );
 
     // Recreate templates

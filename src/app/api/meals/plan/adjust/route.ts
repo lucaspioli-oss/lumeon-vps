@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { fineTuneMealPlan, updateMealPlanJson } from "@/server/mealPlan/generateMealPlan";
+import { pickLocale } from "@/lib/locale";
 import type { MealPlanJson } from "@/types/meal-plan";
 
 // POST /api/meals/plan/adjust - Ajuste fino do plano alimentar
@@ -51,7 +52,8 @@ export async function POST(request: NextRequest) {
     }
 
     const currentPlanJson = existingPlan.planJson as unknown as MealPlanJson;
-    const { plan: adjustedPlan, usage } = await fineTuneMealPlan(currentPlanJson, adjustmentText);
+    const loc = pickLocale(request.headers.get("accept-language"));
+    const { plan: adjustedPlan, usage } = await fineTuneMealPlan(currentPlanJson, adjustmentText, loc);
     await updateMealPlanJson(session.user.id, adjustedPlan);
 
     // Log AI usage

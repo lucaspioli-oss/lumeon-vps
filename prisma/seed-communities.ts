@@ -16,6 +16,11 @@ import type { RankConfigEntry } from "../src/lib/community";
 
 const prisma = new PrismaClient();
 
+interface LocaleOverride {
+  name: string;
+  description: string;
+}
+
 interface OfficialTribe {
   slug: string;
   name: string;
@@ -25,6 +30,8 @@ interface OfficialTribe {
   glowColor: string;
   moduleType: CommunityModule;
   rankNames: [string, string, string, string, string];
+  // i18n: override de name/description. pt é canônico nos campos acima.
+  translations: { en: LocaleOverride; es: LocaleOverride };
 }
 
 const TRIBES: OfficialTribe[] = [
@@ -38,6 +45,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#FF2E9F",
     moduleType: "TREINO",
     rankNames: ["Iniciante", "Disciplinado", "Atleta", "Bestial", "Lendário"],
+    translations: {
+      en: {
+        name: "Physical",
+        description:
+          "Everything about training, hypertrophy, performance and the journey of transforming your body. Share progress, tips, sets and PRs.",
+      },
+      es: {
+        name: "Físico",
+        description:
+          "Todo sobre entrenamiento, hipertrofia, rendimiento y el camino de transformar el cuerpo. Comparte avances, consejos, series y PRs.",
+      },
+    },
   },
   {
     slug: "dinheiro",
@@ -49,6 +68,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#00E5FF",
     moduleType: "FINANCEIRO",
     rankNames: ["Aprendiz", "Poupador", "Investidor", "FIRE", "Magnata"],
+    translations: {
+      en: {
+        name: "Money",
+        description:
+          "Investments, FIRE, side income, financial habits and strategies to build wealth. Learn from people who've already walked this path.",
+      },
+      es: {
+        name: "Dinero",
+        description:
+          "Inversiones, FIRE, ingresos extra, hábitos financieros y estrategias para construir patrimonio. Aprende de quienes ya recorrieron ese camino.",
+      },
+    },
   },
   {
     slug: "disciplina",
@@ -60,6 +91,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#8B5CF6",
     moduleType: "HABITOS",
     rankNames: ["Caótico", "Consistente", "Focado", "Imparável", "Monge"],
+    translations: {
+      en: {
+        name: "Discipline",
+        description:
+          "Habits, focus, anti-procrastination and the art of doing what needs to be done. For those who want to stop relying on motivation.",
+      },
+      es: {
+        name: "Disciplina",
+        description:
+          "Hábitos, enfoque, anti-procrastinación y el arte de hacer lo que hay que hacer. Para quienes quieren dejar de depender de la motivación.",
+      },
+    },
   },
   {
     slug: "saude",
@@ -71,6 +114,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#10B981",
     moduleType: "REFEICAO",
     rankNames: ["Curioso", "Equilibrado", "Saudável", "Vitalista", "Longevo"],
+    translations: {
+      en: {
+        name: "Health & Nutrition",
+        description:
+          "Food, diets, biohacking, supplementation and everything about caring for your body from the inside out. Recipes, plans, experiences.",
+      },
+      es: {
+        name: "Salud y Nutrición",
+        description:
+          "Alimentación, dietas, biohacking, suplementación y todo sobre cuidar el cuerpo de adentro hacia afuera. Recetas, planes, experiencias.",
+      },
+    },
   },
   {
     slug: "produtividade",
@@ -82,6 +137,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#F59E0B",
     moduleType: "FERRAMENTAS",
     rankNames: ["Disperso", "Organizado", "Eficiente", "Mestre GTD", "Imbatível"],
+    translations: {
+      en: {
+        name: "Productivity",
+        description:
+          "Deep work, systems, GTD, tools and workflows to produce more with less effort. For the modern maker.",
+      },
+      es: {
+        name: "Productividad",
+        description:
+          "Deep work, sistemas, GTD, herramientas y flujos de trabajo para producir más con menos esfuerzo. Para el productor moderno.",
+      },
+    },
   },
   {
     slug: "aprendizado",
@@ -93,6 +160,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#EC4899",
     moduleType: "HABITOS",
     rankNames: ["Aprendiz", "Estudante", "Praticante", "Especialista", "Sábio"],
+    translations: {
+      en: {
+        name: "Learning",
+        description:
+          "Studies, languages, new skills, books, courses. Share roadmaps, memorization tips and celebrate wins.",
+      },
+      es: {
+        name: "Aprendizaje",
+        description:
+          "Estudios, idiomas, nuevas habilidades, libros, cursos. Comparte rutas de estudio, consejos de memorización y celebra logros.",
+      },
+    },
   },
   {
     slug: "mente",
@@ -104,6 +183,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#A78BFA",
     moduleType: "HABITOS",
     rankNames: ["Inquieto", "Centrado", "Tranquilo", "Iluminado", "Zen"],
+    translations: {
+      en: {
+        name: "Mind & Well-being",
+        description:
+          "Meditation, sleep, anxiety, journaling, therapy. A space to talk about mental health and practices that bring clarity.",
+      },
+      es: {
+        name: "Mente y Bienestar",
+        description:
+          "Meditación, sueño, ansiedad, journaling, terapia. Un espacio para hablar de salud mental y prácticas que dan claridad.",
+      },
+    },
   },
   {
     slug: "empreendedorismo",
@@ -115,6 +206,18 @@ const TRIBES: OfficialTribe[] = [
     glowColor: "#FF4FD8",
     moduleType: "FINANCEIRO",
     rankNames: ["Sonhador", "Side-hustler", "Founder", "Operador", "Visionário"],
+    translations: {
+      en: {
+        name: "Entrepreneurship",
+        description:
+          "Side projects, businesses, creators, freelancing, sales. For those building something from scratch or scaling up.",
+      },
+      es: {
+        name: "Emprendimiento",
+        description:
+          "Side projects, negocios, creadores, freelance, ventas. Para quienes construyen algo desde cero o están escalando.",
+      },
+    },
   },
 ];
 
@@ -176,6 +279,7 @@ async function main() {
           type: "OFFICIAL",
           status: "APPROVED",
           rankConfig: rankConfig as unknown as object,
+          translations: tribe.translations as unknown as object,
         },
       });
       updated++;
@@ -194,6 +298,7 @@ async function main() {
           status: "APPROVED",
           approvedAt: new Date(),
           rankConfig: rankConfig as unknown as object,
+          translations: tribe.translations as unknown as object,
         },
       });
       created++;

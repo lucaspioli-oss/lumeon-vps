@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { isUserGloballyBanned } from "@/lib/community";
+import { pickLocale, localizeRow } from "@/lib/locale";
 import type { CommunityModule, CommunityType } from "@prisma/client";
 
 /**
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
     }
 
     const userId = session.user.id;
+    const loc = pickLocale(request.headers.get("accept-language"));
     const { searchParams } = new URL(request.url);
     const moduleFilter = searchParams.get("module") as CommunityModule | null;
     const typeFilter = searchParams.get("type") as CommunityType | null;
@@ -78,6 +80,7 @@ export async function GET(request: NextRequest) {
         memberCount: true,
         postCount: true,
         parentId: true,
+        translations: true,
       },
     });
 
@@ -93,7 +96,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       communities: communities.map((c) => ({
-        ...c,
+        ...localizeRow(c, loc),
         isMember: memberSet.has(c.id),
       })),
     });

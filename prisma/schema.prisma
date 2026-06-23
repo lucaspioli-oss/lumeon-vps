@@ -1571,6 +1571,9 @@ model RoomTemplate {
   available     Boolean  @default(true)
   featured      Boolean  @default(false)
   sortOrder     Int      @default(0)
+  // i18n: override de name/description por locale ({ en: {...}, es: {...} }).
+  // pt é canônico em name/description. UGC não tem translations (fallback pt).
+  translations  Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -2234,6 +2237,10 @@ model Community {
   themeColor  String  @default("#8B5CF6")
   glowColor   String  @default("#8B5CF6")
 
+  // i18n: override de name/description por locale ({ en: {...}, es: {...} }).
+  // pt é canônico em name/description. Só comunidades OFICIAIS têm translations.
+  translations Json?
+
   moduleType CommunityModule
   type       CommunityType   @default(USER_CREATED)
   status     CommunityStatus @default(PENDING)
@@ -2313,14 +2320,29 @@ model CommunityPost {
   deletedById String?
   deletedBy   User?     @relation("DeletedCommunityPosts", fields: [deletedById], references: [id], onDelete: SetNull)
 
-  comments CommunityComment[]
-  likes    CommunityLike[]
+  comments     CommunityComment[]
+  likes        CommunityLike[]
+  translations PostTranslation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([communityId, pinned, createdAt(sort: Desc)])
   @@index([authorId, createdAt])
+}
+
+/// Tradução on-demand de um post (cache). pt nunca é armazenado (é o original).
+/// Gerada via LLM na primeira vez que alguém pede a tradução naquele locale.
+model PostTranslation {
+  id        String        @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  locale    String // "en" | "es"
+  content   String        @db.Text
+  createdAt DateTime      @default(now())
+
+  @@unique([postId, locale])
+  @@index([postId])
 }
 
 /// Chat em tempo real da comunidade (sala única por comunidade). A entrega

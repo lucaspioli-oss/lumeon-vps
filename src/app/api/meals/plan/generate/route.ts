@@ -5,6 +5,7 @@ import {
   generateMealPlanFromOnboarding,
   upsertMealPlan,
 } from "@/server/mealPlan/generateMealPlan";
+import { pickLocale } from "@/lib/locale";
 import type { MealPlanOnboarding } from "@/types/meal-plan";
 
 const VALID_OBJECTIVES = ["emagrecer", "manter", "ganhar_massa", "energia", "equilibrar"];
@@ -151,7 +152,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const { plan: planJson, usage } = await generateMealPlanFromOnboarding(validation.data);
+    const loc = pickLocale(request.headers.get("accept-language"));
+    const { plan: planJson, usage } = await generateMealPlanFromOnboarding(validation.data, loc);
     await upsertMealPlan(session.user.id, validation.data, planJson);
 
     // Award badge for generating meal plan (non-blocking)
