@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       .map(([date, data]) => ({ date, ...data }))
       .sort((a, b) => b.date.localeCompare(a.date));
 
-    return NextResponse.json({ sessions, dailySummary });
+    return NextResponse.json({ sessions, dailySummary, today: getServerDate() });
   } catch (error) {
     console.error("Error fetching work sessions:", error);
     return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500 });

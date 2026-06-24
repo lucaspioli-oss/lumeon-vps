@@ -12,9 +12,24 @@ interface DailySummary {
   sessions: number;
 }
 
+// Formata um Date como YYYY-MM-DD usando os componentes locais (sem conversão UTC).
+function localDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+// Soma `delta` dias a uma string YYYY-MM-DD preservando o calendário (sem UTC).
+function addDaysToDateStr(dateStr: string, delta: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return localDateStr(new Date(y, m - 1, d + delta));
+}
+
 export function FocusScoreCard() {
   const t = useTranslations("dashboard");
   const [dailySummary, setDailySummary] = useState<DailySummary[]>([]);
+  const [serverToday, setServerToday] = useState<string | null>(null);
   const [pomodorosToday, setPomodorosToday] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -28,6 +43,7 @@ export function FocusScoreCard() {
       if (sessionsRes.ok) {
         const data = await sessionsRes.json();
         setDailySummary(data.dailySummary || []);
+        if (data.today) setServerToday(data.today);
       }
 
       if (pomodoroRes.ok) {
@@ -52,8 +68,9 @@ export function FocusScoreCard() {
     return `${m}m`;
   }
 
-  // Today's work time
-  const today = new Date().toISOString().split("T")[0];
+  // "Hoje" do servidor — mesmo fuso usado para gravar WorkSession.date.
+  // Fallback para a data local do navegador caso a API ainda não tenha respondido.
+  const today = serverToday || localDateStr(new Date());
   const todayData = dailySummary.find((d) => d.date === today);
   const todayWork = todayData?.totalWork || 0;
   const todaySessions = todayData?.sessions || 0;
@@ -61,16 +78,15 @@ export function FocusScoreCard() {
   // Max work for bar chart scaling
   const maxWork = Math.max(...dailySummary.map((d) => d.totalWork), 3600); // Min 1h for scale
 
-  // Fill 7 days for chart
+  // Fill 7 days for chart — ancorado no "hoje" do servidor, sem conversão UTC
   const last7Days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = addDaysToDateStr(today, -(6 - i));
     const dayData = dailySummary.find((s) => s.date === dateStr);
     const dayLabels = ["D", "S", "T", "Q", "Q", "S", "S"];
+    const weekday = new Date(`${dateStr}T12:00:00`).getDay();
     return {
       date: dateStr,
-      label: dayLabels[d.getDay()],
+      label: dayLabels[weekday],
       work: dayData?.totalWork || 0,
       isToday: dateStr === today,
     };
