@@ -203,20 +203,23 @@ export default function BemVindoPage() {
             sessionStorage.setItem("fb_purchase_fired", "1");
             const plan = sessionStorage.getItem("fb_plan") ?? "monthly";
             const isTrial = sessionStorage.getItem("fb_is_trial") === "1";
+            // Moeda/valor reais vindos da sessão Stripe (BRL, USD ou Adaptive Pricing);
+            // fallback p/ o preço de tabela em BRL caso a API não os retorne.
+            const fbCurrency = data.currency ?? "BRL";
             if (isTrial) {
-              // Trial gratuito → StartTrial (value=0, predicted_ltv=preço do plano)
+              // Trial gratuito → StartTrial (value=0, predicted_ltv=valor recorrente real)
               fbq("track", "StartTrial", {
                 value: 0,
-                currency: "BRL",
-                predicted_ltv: PLAN_PRICES[plan] ?? 29.9,
+                currency: fbCurrency,
+                predicted_ltv: data.recurringAmount ?? PLAN_PRICES[plan] ?? 29.9,
                 content_name: `Lumeon Pro - ${plan} (Trial)`,
                 content_type: "product",
               }, { eventID: `trial_${sessionId}` });
             } else {
-              // Pagamento direto → Purchase
+              // Pagamento direto → Purchase (valor efetivamente cobrado)
               fbq("track", "Purchase", {
-                value: PLAN_PRICES[plan] ?? 29.9,
-                currency: "BRL",
+                value: data.amountTotal ?? PLAN_PRICES[plan] ?? 29.9,
+                currency: fbCurrency,
                 content_name: `Lumeon Pro - ${plan}`,
                 content_type: "product",
               }, { eventID: `purchase_${sessionId}` });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type Stripe from "stripe";
 import { prisma } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 
@@ -10,12 +11,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Session ID required" }, { status: 400 });
     }
 
-    // Retrieve checkout session from Stripe
-    const checkoutSession = await stripe.checkout.sessions.retrieve(sessionId);
+    // Retrieve checkout session from Stripe (subscription expandida p/ extrair o valor recorrente real)
+    const checkoutSession = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
 
     if (!checkoutSession || checkoutSession.payment_status !== "paid") {
       return NextResponse.json({ error: "Invalid or unpaid session" }, { status: 400 });
     }
+
+    // Moeda + valores reais da transação, para o Pixel client-side reportar a conversão
+    // na moeda efetivamente cobrada (BRL nacional, USD internacional ou Adaptive Pricing).
+    const sub = checkoutSession.subscription && typeof checkoutSession.subscription !== "string"
+      ? (checkoutSession.subscription as Stripe.Subscription)
+      : null;
+    const subItem = sub?.items?.data?.[0];
+    const recurringAmount = subItem?.price?.unit_amount != null ? subItem.price.unit_amount / 100 : null;
+    const fbCurrency = (checkoutSession.currency || subItem?.price?.currency || "BRL").toUpperCase();
+    const amountTotal = checkoutSession.amount_total != null ? checkoutSession.amount_total / 100 : null;
 
     const email =
       checkoutSession.customer_details?.email ||
@@ -75,6 +88,10 @@ export async function POST(request: NextRequest) {
       email: user.email,
       name: user.name || checkoutSession.customer_details?.name || "",
       onboardingCompleted: user.onboardingCompleted,
+      // Dados reais da transação p/ o Pixel (Purchase/StartTrial) reportar moeda/valor corretos
+      currency: fbCurrency,
+      amountTotal,
+      recurringAmount,
     });
   } catch (error) {
     console.error("Onboarding init error:", error);

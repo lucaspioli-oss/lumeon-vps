@@ -3,6 +3,14 @@ import { createHash } from "crypto";
 const FB_PIXEL_ID = "1898513530799746";
 export const PLAN_PRICES: Record<string, number> = { monthly: 29.9, quarterly: 74.9, annual: 238.8 };
 
+/**
+ * Normaliza a moeda para o formato esperado pelo Meta (ISO upper, ex.: "USD").
+ * A Stripe devolve em minúsculas ("usd"); o fallback é BRL (mercado nacional).
+ */
+function normCurrency(currency?: string | null): string {
+  return (currency || "BRL").toUpperCase();
+}
+
 export function hashUserData(value: string) {
   return createHash("sha256").update(value.toLowerCase().trim()).digest("hex");
 }
@@ -77,13 +85,15 @@ export async function sendFbCapi(
 }
 
 // Purchase — pagamento real
+// value/currency reais da transação Stripe (suporta BRL, USD e Adaptive Pricing);
+// fallback para o preço de tabela em BRL quando não informados.
 export async function sendFbCapiPurchase(opts: FbUserOpts & {
-  plan: string; orderId: string;
+  plan: string; orderId: string; value?: number; currency?: string;
 }) {
   const userData = buildUserData(opts);
   await sendFbCapi("Purchase", userData, {
-    value: PLAN_PRICES[opts.plan] ?? 29.9,
-    currency: "BRL",
+    value: opts.value ?? PLAN_PRICES[opts.plan] ?? 29.9,
+    currency: normCurrency(opts.currency),
     content_name: `Lumeon Pro - ${opts.plan}`,
     content_type: "product",
     order_id: opts.orderId,
@@ -91,14 +101,15 @@ export async function sendFbCapiPurchase(opts: FbUserOpts & {
 }
 
 // StartTrial — inicio do trial gratuito
+// predictedLtv/currency reais (valor recorrente da assinatura na moeda cobrada).
 export async function sendFbCapiStartTrial(opts: FbUserOpts & {
-  plan: string; sessionId: string;
+  plan: string; sessionId: string; predictedLtv?: number; currency?: string;
 }) {
   const userData = buildUserData(opts);
   await sendFbCapi("StartTrial", userData, {
     value: 0,
-    currency: "BRL",
-    predicted_ltv: PLAN_PRICES[opts.plan] ?? 29.9,
+    currency: normCurrency(opts.currency),
+    predicted_ltv: opts.predictedLtv ?? PLAN_PRICES[opts.plan] ?? 29.9,
     content_name: `Lumeon Pro - ${opts.plan}`,
     content_type: "product",
     subscription_id: opts.sessionId,
@@ -107,12 +118,12 @@ export async function sendFbCapiStartTrial(opts: FbUserOpts & {
 
 // InitiateCheckout — sessao de checkout criada
 export async function sendFbCapiInitiateCheckout(opts: FbUserOpts & {
-  plan: string; sessionId: string; sourceUrl?: string;
+  plan: string; sessionId: string; sourceUrl?: string; value?: number; currency?: string;
 }) {
   const userData = buildUserData(opts);
   await sendFbCapi("InitiateCheckout", userData, {
-    value: PLAN_PRICES[opts.plan] ?? 29.9,
-    currency: "BRL",
+    value: opts.value ?? PLAN_PRICES[opts.plan] ?? 29.9,
+    currency: normCurrency(opts.currency),
     content_name: `Lumeon Pro - ${opts.plan}`,
     content_type: "product",
     num_items: 1,
@@ -156,12 +167,12 @@ export async function sendFbCapiCompleteRegistration(opts: FbUserOpts & {
 
 // TrialConvert — trial converteu em pagamento real
 export async function sendFbCapiTrialConvert(opts: FbUserOpts & {
-  plan: string; invoiceId: string;
+  plan: string; invoiceId: string; value?: number; currency?: string;
 }) {
   const userData = buildUserData(opts);
   await sendFbCapi("TrialConvert", userData, {
-    value: PLAN_PRICES[opts.plan] ?? 29.9,
-    currency: "BRL",
+    value: opts.value ?? PLAN_PRICES[opts.plan] ?? 29.9,
+    currency: normCurrency(opts.currency),
     content_name: `Lumeon Pro - ${opts.plan}`,
     content_type: "product",
   }, `trialconvert_${opts.invoiceId}`);

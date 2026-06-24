@@ -127,6 +127,10 @@ export async function POST(request: NextRequest) {
         // Busca a subscription para verificar o status real
         let isTrialing = false;
         let trialEndDate: Date | null = null;
+        // Valor/moeda recorrentes reais da assinatura — usados no predicted_ltv do
+        // StartTrial e como fallback de valor do Purchase (cobre BRL, USD e Adaptive Pricing).
+        let recurringAmount: number | null = null;
+        let recurringCurrency: string | null = null;
         const sessionSubId = getSessionSubId(session);
         if (sessionSubId) {
           try {
@@ -135,6 +139,9 @@ export async function POST(request: NextRequest) {
               isTrialing = true;
               trialEndDate = new Date(sub.trial_end * 1000);
             }
+            const subItem = sub.items?.data?.[0];
+            if (subItem?.price?.unit_amount != null) recurringAmount = subItem.price.unit_amount / 100;
+            if (subItem?.price?.currency) recurringCurrency = subItem.price.currency;
           } catch (err) {
             console.error("[stripe-webhook] Failed to retrieve subscription for trial check:", err);
           }
@@ -308,15 +315,21 @@ export async function POST(request: NextRequest) {
           if (settings?.whatsappPhone) phone = settings.whatsappPhone;
         }
 
+        // Moeda real da sessão (Stripe devolve em minúsculas); valor cobrado em centavos.
+        const fbCurrency = session.currency || recurringCurrency || "brl";
         if (isTrialing) {
           sendFbCapiStartTrial({
             email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
             plan, sessionId: session.id,
+            predictedLtv: recurringAmount ?? undefined,
+            currency: fbCurrency,
           }).catch(() => {});
         } else {
           sendFbCapiPurchase({
             email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
             plan, orderId: session.id,
+            value: session.amount_total != null ? session.amount_total / 100 : (recurringAmount ?? undefined),
+            currency: fbCurrency,
           }).catch(() => {});
         }
 
@@ -355,6 +368,10 @@ export async function POST(request: NextRequest) {
 
         const wasTrialing = user.planStatus === "trialing";
 
+        // Valor/moeda reais efetivamente cobrados nesta fatura (cobre BRL, USD e Adaptive Pricing).
+        const invoiceCurrency = invoice.currency || "brl";
+        const invoiceValue = (invoice.amount_paid ?? 0) / 100;
+
         // Busca email + fbp/fbc + telefone para CAPI
         const invoiceUser = await prisma.user.findUnique({
           where: { id: user.id },
@@ -392,6 +409,8 @@ export async function POST(request: NextRequest) {
             fbc: invoiceUser?.fbFbc || null,
             plan,
             orderId: invoice.id,
+            value: invoiceValue,
+            currency: invoiceCurrency,
           }).catch(() => {});
           sendFbCapiTrialConvert({
             email: invoiceUser?.email || null,
@@ -401,6 +420,8 @@ export async function POST(request: NextRequest) {
             fbc: invoiceUser?.fbFbc || null,
             plan,
             invoiceId: invoice.id,
+            value: invoiceValue,
+            currency: invoiceCurrency,
           }).catch(() => {});
         } else {
           console.log(`[stripe-webhook] Renewal OK for user ${user.id}, plan=${plan}`);
@@ -413,6 +434,8 @@ export async function POST(request: NextRequest) {
             fbc: invoiceUser?.fbFbc || null,
             plan,
             orderId: invoice.id,
+            value: invoiceValue,
+            currency: invoiceCurrency,
           }).catch(() => {});
         }
         break;

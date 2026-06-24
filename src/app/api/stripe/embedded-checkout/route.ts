@@ -177,7 +177,16 @@ export async function POST(request: NextRequest) {
         if (settings?.whatsappPhone) userPhone = settings.whatsappPhone;
       }
     }
-    import("@/lib/fb-capi").then(({ sendFbCapiInitiateCheckout }) => {
+    import("@/lib/fb-capi").then(async ({ sendFbCapiInitiateCheckout }) => {
+      // Valor/moeda reais do preço selecionado (base BRL ou USD), p/ o evento reportar
+      // a moeda correta — alinhado ao InitiateCheckout client-side das LPs.
+      let icValue: number | undefined;
+      let icCurrency: string = currency;
+      try {
+        const price = await stripe.prices.retrieve(priceId);
+        if (price.unit_amount != null) icValue = price.unit_amount / 100;
+        if (price.currency) icCurrency = price.currency;
+      } catch {}
       sendFbCapiInitiateCheckout({
         email: email || null,
         name: userName,
@@ -189,6 +198,8 @@ export async function POST(request: NextRequest) {
         plan,
         sessionId: checkoutSession.id,
         sourceUrl: `${process.env.NEXTAUTH_URL}/${lpPage || "welcome"}`,
+        value: icValue,
+        currency: icCurrency,
       }).catch(() => {});
     });
 
