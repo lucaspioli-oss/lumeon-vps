@@ -32,6 +32,10 @@ yarn-error.log*
 # local env files
 .env
 .env*.local
+# Backups do .env (.env.bak-wa-20260803 etc.) — carregam as chaves reais e não
+# eram pegos pelas duas linhas acima.
+.env.bak*
+.env.*.bak
 
 # vercel
 .vercel
