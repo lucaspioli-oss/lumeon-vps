@@ -40,8 +40,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // HTML pages — nunca cachear, sempre buscar versão mais recente
-        source: "/((?!_next/static|_next/image|favicon|.*\\..*).*)",
+        // HTML pages — nunca cachear, sempre buscar versão mais recente.
+        // `media/` fora: as capas de disciplina têm hash do conteúdo no nome e são
+        // imutáveis, e este no-cache se somava ao Cache-Control da rota (o cliente
+        // recebia os dois headers e o immutable virava letra morta).
+        source: "/((?!_next/static|_next/image|favicon|media/|.*\\..*).*)",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
           { key: "Pragma", value: "no-cache" },

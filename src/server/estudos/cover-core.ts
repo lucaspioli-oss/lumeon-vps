@@ -366,11 +366,17 @@ export async function resolveCover(
       }
 
       // Degrau 3 — tema semelhante.
+      //
+      // O embedding é calculado SEMPRE, mesmo sem candidato com quem comparar: ele
+      // também é o que a capa nova leva para o banco. Condicioná-lo a
+      // `candidates.length > 0` faz a primeira capa nascer sem vetor, o que mantém a
+      // lista de candidatos vazia para a segunda, e assim por diante — o degrau 3
+      // nunca dispararia. Custa ~US$0,0000002; a economia não valeria o risco.
       let embedding: number[] | null = null;
       try {
+        embedding = await deps.embed(resolved.topic);
         const candidates = await deps.db.listCoversWithEmbedding();
         if (candidates.length > 0) {
-          embedding = await deps.embed(resolved.topic);
           const { hit, best } = pickSimilarCover(embedding, candidates);
           // Loga SEMPRE a passagem pelo degrau 3 — é o dado que calibra o limiar depois.
           deps.log("subject_cover.similarity", {

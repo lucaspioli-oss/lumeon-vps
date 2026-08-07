@@ -241,12 +241,40 @@ export function resolveSubjectCover(
   return resolveCover(subjectId, defaultDeps, theme);
 }
 
+/**
+ * Preenche o embedding das capas que ficaram sem ele — acontece quando o embed falha
+ * no meio da criação (o degrau 4 segue mesmo assim: ter a capa importa mais que ter o
+ * vetor). Capa sem vetor é invisível para o degrau 3, então ela nunca seria reusada
+ * por tema semelhante. Barato (~US$0,0000002 cada) e idempotente.
+ */
+export async function backfillCoverEmbeddings(limit = 50): Promise<number> {
+  const semVetor = await prisma.subjectCover.findMany({
+    where: { embedding: { equals: Prisma.DbNull } },
+    take: limit,
+    select: { id: true, label: true },
+  });
+
+  let feitos = 0;
+  for (const c of semVetor) {
+    try {
+      const vec = await embed(c.label);
+      await prisma.subjectCover.update({ where: { id: c.id }, data: { embedding: vec } });
+      feitos++;
+    } catch (err) {
+      console.error(`[SubjectCover] embedding backfill falhou p/ ${c.label}:`, err);
+    }
+  }
+  return feitos;
+}
+
 export interface CoverDrainSummary {
   processed: number;
   reused: number;
   generated: number;
   skipped: number;
   failed: number;
+  /** Capas que ganharam embedding nesta passada (voltam a ser candidatas ao degrau 3). */
+  embeddingsBackfilled: number;
 }
 
 /**
@@ -255,6 +283,11 @@ export interface CoverDrainSummary {
  * faria várias correrem para o mesmo limite.
  */
 export async function drainPendingCovers(limit = 10): Promise<CoverDrainSummary> {
+  // Antes de gerar qualquer imagem nova: garante que as capas existentes têm vetor.
+  // Sem isto, uma capa sem embedding nunca voltaria a ser candidata ao degrau 3 e
+  // pagaríamos por uma imagem que já existe.
+  const embeddingsBackfilled = await backfillCoverEmbeddings();
+
   // `skipped` e `failed` voltam à fila: quase sempre são teto batido ou timeout, e o
   // retry é barato (os degraus 1-3 não custam nada e o teto global segura o resto).
   const pending = await prisma.studySubject.findMany({
@@ -270,7 +303,14 @@ export async function drainPendingCovers(limit = 10): Promise<CoverDrainSummary>
     select: { id: true },
   });
 
-  const summary: CoverDrainSummary = { processed: 0, reused: 0, generated: 0, skipped: 0, failed: 0 };
+  const summary: CoverDrainSummary = {
+    processed: 0,
+    reused: 0,
+    generated: 0,
+    skipped: 0,
+    failed: 0,
+    embeddingsBackfilled,
+  };
   for (const s of pending) {
     const out = await resolveSubjectCover(s.id);
     summary.processed++;

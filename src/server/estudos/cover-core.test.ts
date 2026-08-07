@@ -258,6 +258,30 @@ const VEC = {
   distante: [0, 1, 0, 0], // 0.0 de cosseno → abaixo do limiar
 };
 
+test("a PRIMEIRA capa nasce com embedding, mesmo sem candidato com quem comparar", async () => {
+  // Regressão: condicionar o embed a `candidates.length > 0` fazia toda capa nascer
+  // sem vetor, e o degrau 3 nunca disparava — o banco de candidatos ficava vazio
+  // para sempre. Pego só em produção, na primeira capa real.
+  const h = makeHarness({ subjects: [subject("s1", "Lógica de Programação")], embed: () => VEC.calculo });
+
+  const out = await resolveCover("s1", h.deps);
+
+  assert.equal(out.resolution, "generated");
+  assert.equal(h.calls.embed, 1, "embeda mesmo com o banco de capas vazio");
+  assert.deepEqual(h.covers[0].embedding, VEC.calculo, "o vetor tem de ir para o banco");
+});
+
+test("segunda capa consegue comparar com a primeira (degrau 3 vivo)", async () => {
+  const h = makeHarness({ subjects: [subject("s1", "Cálculo I"), subject("s2", "Cálculo Diferencial")] });
+  h.deps.embed = async () => VEC.calculo;
+
+  await resolveCover("s1", h.deps); // gera e grava o embedding
+  const segunda = await resolveCover("s2", h.deps); // agora há com quem comparar
+
+  assert.equal(segunda.resolution, "similarity_hit");
+  assert.equal(h.calls.generateImage, 1, "a segunda reusou em vez de gerar");
+});
+
 test("degrau 3 reusa quando a similaridade passa do limiar", async () => {
   const h = makeHarness({
     subjects: [subject("s1", "Cálculo Diferencial")],
