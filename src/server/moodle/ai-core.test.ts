@@ -32,6 +32,8 @@ const SAMPLE: DocAnalysis = {
   lectures: [{ date: "2026-03-15", topic: "Introdução" }],
   exams: [{ date: "2026-06-20", title: "Prova 1" }],
   deliverables: [{ date: "2026-05-10", title: "Trabalho A" }],
+  subjectTopic: "cálculo diferencial e integral",
+  coverObjects: ["símbolo de integral", "gráfico de curva"],
 };
 
 const CONN: SubjectConnection = { siteUrl: "https://site.edu", userId: "u1", encryptedToken: "enc" };
@@ -206,6 +208,8 @@ test("mapAnalysisToScheduleItems: descarta datas inválidas e deduplica", () => 
     ],
     exams: [],
     deliverables: [],
+    subjectTopic: null,
+    coverObjects: [],
   };
   const items = mapAnalysisToScheduleItems(a, { studySubjectId: "s1", moodleCourseId: 10, sourceMaterialId: "m1" });
   assert.equal(items.length, 1);

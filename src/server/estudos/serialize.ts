@@ -19,9 +19,12 @@ import type {
 
 // `moodleCourse` é opcional: só vem quando a query inclui a relação. Quando ausente,
 // os campos moodle* saem null (matéria manual ou query que não pediu a relação).
+// `cover` é opcional pelo mesmo motivo de `moodleCourse`: só vem quando a query inclui
+// a relação. Ausente → coverUrl null, e o app cai no selo derivado do nome.
 type SubjectWithTopics = StudySubject & {
   topics: StudyTopic[];
   moodleCourse?: { moodleCourseId: number; connectionId: string } | null;
+  cover?: { url: string } | null;
 };
 type PlanWithSubjects = StudyPlan & { subjects: SubjectWithTopics[] };
 
@@ -59,6 +62,9 @@ export function serializeSubject(s: SubjectWithTopics): StudySubjectDTO {
     // Integração Moodle (B1): nulo em matérias manuais ou quando a relação não foi incluída.
     moodleCourseId: s.moodleCourse?.moodleCourseId ?? null,
     moodleConnectionId: s.moodleCourse?.connectionId ?? null,
+    // Capa ilustrada: null enquanto não houver (o app desenha o selo derivado do nome).
+    // `coverStatus` é interno e NÃO é exposto — não há spinner de capa no cliente.
+    coverUrl: s.cover?.url ?? null,
   };
 }
 

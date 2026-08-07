@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { serializeSubject } from "@/server/estudos/serialize";
+import { resolveSubjectCover } from "@/server/estudos/cover";
+import { requireActivePlan } from "@/lib/require-plan";
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
   if (typeof n !== "number" || Number.isNaN(n)) return fallback;
@@ -11,10 +13,9 @@ function clamp(n: unknown, min: number, max: number, fallback: number): number {
 // POST — cria uma matéria dentro de um plano
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     const body = await request.json();
@@ -51,7 +52,13 @@ export async function POST(request: NextRequest) {
         difficulty: clamp(difficulty, 1, 5, 3),
         position: (last?.position ?? -1) + 1,
       },
-      include: { topics: { orderBy: { position: "asc" } } },
+      include: { topics: { orderBy: { position: "asc" } }, cover: { select: { url: true } } },
+    });
+
+    // Capa resolvida fora do request (10–25s quando gera). Matéria manual não tem
+    // plano de ensino, então o tema sai da normalização determinística do nome.
+    void resolveSubjectCover(subject.id).catch((err) => {
+      console.error("[Estudos] resolveSubjectCover falhou:", err);
     });
 
     return NextResponse.json({ subject: serializeSubject(subject) });

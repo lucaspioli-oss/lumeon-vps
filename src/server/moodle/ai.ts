@@ -14,6 +14,7 @@ import { openai } from "@/lib/openai";
 import { decryptToken } from "@/lib/crypto/moodle-token";
 import { logAiUsage, calculateNanoCostCents, canUseMoodleDocAnalyze } from "@/lib/ai-usage";
 import { reprogramPendingScheduleItemAlerts } from "@/server/estudos/reprogram-activity-alerts";
+import { resolveSubjectCover } from "@/server/estudos/cover";
 import { tokenAad } from "./sync-core";
 import { fetchMoodleFile } from "./file-fetch";
 import { extractText } from "./doc-text";
@@ -242,6 +243,9 @@ const defaultDeps: AiDeps = {
       costCentsOverride: calculateNanoCostCents(inputTokens, outputTokens),
       metadata: { subjectId, materialId },
     }),
+  onSubjectAnalyzed: async (subjectId, theme) => {
+    await resolveSubjectCover(subjectId, theme);
+  },
   now: () => new Date(),
 };
 

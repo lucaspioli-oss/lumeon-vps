@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { serializeSubject } from "@/server/estudos/serialize";
 import { scheduleSourceType } from "@/server/estudos/syllabus-activities-core";
+import { requireActivePlan } from "@/lib/require-plan";
 
 function clamp(n: unknown, min: number, max: number): number | undefined {
   if (typeof n !== "number" || Number.isNaN(n)) return undefined;
@@ -24,10 +25,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
 
     if (!(await ownsSubject(id, session.user.id))) {
@@ -47,7 +47,7 @@ export async function PATCH(
     const subject = await prisma.studySubject.update({
       where: { id },
       data,
-      include: { topics: { orderBy: { position: "asc" } } },
+      include: { topics: { orderBy: { position: "asc" } }, cover: { select: { url: true } } },
     });
 
     return NextResponse.json({ subject: serializeSubject(subject) });
@@ -63,10 +63,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
     const userId = session.user.id;
 

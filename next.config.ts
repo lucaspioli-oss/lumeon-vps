@@ -17,7 +17,18 @@ const nextConfig: NextConfig = {
     "pdf-parse",
     "mammoth",
     "officeparser",
+    // sharp é binário nativo — bundlar quebra o .node. Só as capas de disciplina usam,
+    // e via import() dinâmico dentro do server.
+    "sharp",
   ],
+  async rewrites() {
+    return [
+      // Capas de disciplina: os arquivos moram fora do diretório de deploy, então
+      // `public/` não os alcança. A URL pública é /media/... para que o nginx possa
+      // assumir o serving depois (location /media/ com alias) sem quebrar link salvo.
+      { source: "/media/covers/:path*", destination: "/api/media/covers/:path*" },
+    ];
+  },
   async redirects() {
     return [
       { source: "/communities", destination: "/comunidade/explorar", permanent: true },

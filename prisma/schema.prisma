@@ -116,6 +116,10 @@ model User {
 
   // Modo Foco (iOS) — compra de minutos de acesso com coins
   focusMinutesPurchases FocusMinutesPurchase[]
+  // Modo Foco (iOS) — trechos de foco cumprido (tempo que evolui o Lu)
+  focusSessions         FocusSession[]
+  // Modo Foco (iOS) — mesada diária (uma por dia qualificado)
+  focusDailyClaims      FocusDailyClaim[]
 
   // Biblioteca de Alimentos (página Comida)
   foods            Food[]
@@ -150,6 +154,16 @@ model User {
   // Onboarding
   onboardingCompleted Boolean @default(false)
   selectedFeatures    String? // JSON: ["habitos","nutricao","treino","financas","agenda","produtividade","remedios"]
+
+  // Usuários de teste (família / cortesia). Excluídos das métricas de negócio
+  // (pagantes ativos, CAC). NUNCA têm stripeCustomerId/iap, então já não entram
+  // nas queries que exigem stripeCustomerId; o flag cobre as que contam só por
+  // planStatus="active" (meta-intelligence, /admin/stats).
+  isTestUser           Boolean   @default(false)
+  // Fluxo de aprovação dos testes da família: null = não é teste família;
+  // "pending" = cadastrou e aguarda liberação; "approved" = liberado; "rejected".
+  familyApprovalStatus String?
+  familyApprovedAt     DateTime?
 
   // UTM Attribution (first touch)
   attrSource   String?
@@ -194,6 +208,19 @@ model User {
   @@index([iapOriginalTransactionId])
   @@index([iapPlanStatus])
   @@index([iapAppAccountToken])
+  @@index([familyApprovalStatus])
+}
+
+/// Sessões de Checkout já consumidas por /api/onboarding/setup.
+/// O session_id viaja na URL do /bem-vindo e antes valia indefinidamente como
+/// credencial para trocar senha e email da conta. A linha aqui torna o uso
+/// único; a janela de 24h é checada contra `created` da própria sessão Stripe.
+model CheckoutSetupUse {
+  sessionId String   @id
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model PlanChangeLog {
@@ -382,6 +409,18 @@ model Settings {
 
   // Push notifications (FCM via firebase-admin)
   pushEnabled Boolean @default(true)
+
+  // Opt-out de e-mails de lifecycle/marketing (ativação, recap, win-back).
+  // Transacionais (reset de senha, dunning) NÃO respeitam este flag.
+  // Setado pela rota /api/email/unsubscribe ou por bounce/complaint da Resend.
+  emailOptOut   Boolean   @default(false)
+  emailOptOutAt DateTime?
+
+  // Ferramentas — avisos sonoros e metas de tempo dos cronômetros (Pomodoro / Trabalho-Descanso)
+  timerSoundEnabled Boolean @default(true) // liga/desliga os avisos sonoros dos timers
+  timerSoundVolume  Int     @default(50) // 0..100
+  dailyWorkGoalMin  Int     @default(0) // meta diária de trabalho em minutos (0 = sem meta)
+  dailyRestGoalMin  Int     @default(0) // meta diária de descanso em minutos (0 = sem meta)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -1291,6 +1330,24 @@ model NotificationLog {
   @@index([userId, category])
 }
 
+// Eventos de e-mail (lifecycle/funil) para medição: sent/delivered/opened/
+// clicked/bounced/complained. Alimentado no envio (kind="sent" + externalId da
+// Resend) e pelo webhook /api/webhooks/resend. Tabela isolada (sem relation com
+// User) p/ blast radius mínimo; correlaciona pelo externalId (id da Resend).
+model EmailEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  email      String?
+  emailKey   String // ex: "lc_trial_d1", "lc_paid_d2", "lc_winback"
+  externalId String? // id da mensagem retornado pela Resend
+  kind       String // "sent" | "delivered" | "opened" | "clicked" | "bounced" | "complained"
+  createdAt  DateTime @default(now())
+
+  @@index([externalId])
+  @@index([userId])
+  @@index([emailKey, kind])
+}
+
 model NotificationSchedule {
   id           String   @id @default(cuid())
   userId       String
@@ -1346,6 +1403,10 @@ enum AiUsageType {
   study_plan_generate
   study_plan_adjust
   moodle_doc_analyze
+  messages_chat
+  messages_tts
+  meta_ads_analysis
+  subject_cover_generate
 }
 
 // ==================== SISTEMA SOCIAL ====================
@@ -1495,7 +1556,7 @@ model LuMessage {
   id        String   @id @default(cuid())
   userId    String
   role      String // "user" | "assistant"
-  channel   String // "voice" | "whatsapp"
+  channel   String // "voice" | "whatsapp" | "messages" (Hub de Mensagens do app — conversa isolada)
   content   String   @db.Text
   actions   Json?
   createdAt DateTime @default(now())
@@ -1504,6 +1565,7 @@ model LuMessage {
 
   @@index([userId, createdAt])
   @@index([createdAt])
+  @@index([userId, channel, createdAt])
 }
 
 // ==================== CUSTOS MANUAIS ====================
@@ -2030,6 +2092,277 @@ model MetaBalanceSnapshot {
   @@index([platform, capturedAt])
 }
 
+// ==================== META ADS INTELLIGENCE ====================
+// Hierarquia espelhada da Meta (campanha → conjunto → anúncio → criativo) +
+// série temporal de insights + camada de análise. Tudo ADITIVO: não toca
+// AdSpend/MetaBalanceSnapshot, que seguem como verdade financeira do /admin/revenue.
+
+// Taxa de câmbio diária base->BRL. Normaliza contas/breakdowns em USD/EUR
+// (destrava a expansão ES/EN sem quebrar o sync que hoje só aceita BRL).
+model FxRate {
+  id        String   @id @default(cuid())
+  base      String // moeda origem: USD, EUR...
+  quote     String   @default("BRL")
+  date      DateTime @db.Date
+  rate      Float // 1 unidade de `base` = `rate` de `quote`
+  source    String? // er-api | exchangerate.host | fallback | manual
+  createdAt DateTime @default(now())
+
+  @@unique([base, quote, date])
+  @@index([base, quote, date])
+}
+
+model MetaCampaign {
+  id              String    @id // campaign_id nativo da Meta
+  accountId       String
+  name            String
+  status          String? // ACTIVE | PAUSED | ARCHIVED...
+  effectiveStatus String?
+  objective       String?
+  buyingType      String?
+  dailyBudget     Float? // na moeda da conta
+  lifetimeBudget  Float?
+  currency        String?   @default("BRL")
+  startTime       DateTime?
+  stopTime        DateTime?
+  locale          String? // pt | es | en (inferido)
+  raw             Json?
+  syncedAt        DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  adSets MetaAdSet[]
+  ads    MetaAd[]
+
+  @@index([accountId])
+  @@index([status])
+  @@index([locale])
+}
+
+model MetaAdSet {
+  id               String    @id // adset_id nativo
+  campaignId       String
+  accountId        String
+  name             String
+  status           String?
+  effectiveStatus  String?
+  dailyBudget      Float?
+  lifetimeBudget   Float?
+  optimizationGoal String?
+  billingEvent     String?
+  targeting        Json?
+  startTime        DateTime?
+  stopTime         DateTime?
+  raw              Json?
+  syncedAt         DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  campaign MetaCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads      MetaAd[]
+
+  @@index([campaignId])
+  @@index([accountId])
+  @@index([status])
+}
+
+model MetaAd {
+  id              String   @id // ad_id nativo
+  adSetId         String
+  campaignId      String
+  accountId       String
+  name            String
+  status          String?
+  effectiveStatus String?
+  creativeId      String?
+  raw             Json?
+  syncedAt        DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  adSet    MetaAdSet     @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  campaign MetaCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creative MetaCreative? @relation(fields: [creativeId], references: [id])
+
+  @@index([adSetId])
+  @@index([campaignId])
+  @@index([creativeId])
+  @@index([status])
+}
+
+model MetaCreative {
+  id           String   @id // creative_id nativo
+  accountId    String
+  name         String?
+  title        String? // headline
+  body         String? // primary text
+  cta          String? // call_to_action_type
+  linkUrl      String?
+  imageUrl     String?
+  thumbnailUrl String?
+  videoId      String?
+  objectType   String? // VIDEO | SHARE | PHOTO...
+  locale       String? // pt | es | en
+  contentHash  String? // muda quando copy/asset muda
+  raw          Json?
+  syncedAt     DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ads        MetaAd[]
+  analyses   MetaCreativeAnalysis[]
+  variations MetaCreativeVariation[]
+
+  @@index([accountId])
+  @@index([locale])
+}
+
+// Série temporal: 1 linha por (nível + entidade + dia + país). É a verdade
+// OPERACIONAL granular. A linha level='account', country='ALL' reconcilia com
+// AdSpend.amountBrl do mesmo dia.
+model MetaInsightDaily {
+  id        String   @id @default(cuid())
+  level     String // account | campaign | adset | ad
+  entityId  String // id da entidade no nível (ou "ALL" p/ account)
+  accountId String
+  date      DateTime @db.Date
+  country   String   @default("ALL")
+  currency  String   @default("BRL")
+
+  spend          Float @default(0) // moeda da conta
+  spendBrl       Float @default(0) // convertido via FxRate
+  impressions    Int   @default(0)
+  reach          Int   @default(0)
+  frequency      Float @default(0)
+  clicks         Int   @default(0)
+  linkClicks     Int   @default(0) // inline_link_clicks
+  outboundClicks Int   @default(0)
+  ctr            Float @default(0) // %
+  linkCtr        Float @default(0) // %
+  cpm            Float @default(0) // moeda conta
+  cpc            Float @default(0)
+
+  // funil de vídeo — insumo do diagnóstico hook/corpo/CTA
+  videoPlays    Int   @default(0)
+  video3s       Int   @default(0)
+  videoP25      Int   @default(0)
+  videoP50      Int   @default(0)
+  videoP75      Int   @default(0)
+  videoP95      Int   @default(0)
+  videoP100     Int   @default(0)
+  videoThruplay Int   @default(0)
+  videoAvgSec   Float @default(0)
+
+  // conversões (parse de actions[])
+  landingViews       Int   @default(0)
+  contentViews       Int   @default(0)
+  initiateCheckout   Int   @default(0)
+  purchases          Int   @default(0)
+  leads              Int   @default(0)
+  registrations      Int   @default(0)
+  conversionValue    Float @default(0) // valor de purchase reportado (moeda conta)
+  conversionValueBrl Float @default(0) // idem, convertido p/ BRL (ROAS)
+
+  // diagnóstico da própria Meta (só nível ad, com volume): ABOVE_AVERAGE |
+  // AVERAGE | BELOW_AVERAGE_* | UNKNOWN
+  qualityRanking    String?
+  engagementRanking String?
+  conversionRanking String?
+
+  raw       Json?
+  syncedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([level, entityId, date, country])
+  @@index([level, date])
+  @@index([entityId, date])
+  @@index([accountId, date])
+}
+
+// Veredito do diagnóstico por MÉTRICAS (determinístico). aiNarrative é a camada
+// de texto opcional (GPT-4o-mini) que só explica os números — não decide.
+model MetaCreativeAnalysis {
+  id           String   @id @default(cuid())
+  creativeId   String
+  adId         String?
+  source       String   @default("metrics") // metrics | ai_text
+  scoreHook    Int? // 0-100
+  scoreBody    Int?
+  scoreCta     Int?
+  verdictHook  String? // strong | medium | weak
+  verdictBody  String?
+  verdictCta   String?
+  dropPoint    String? // onde a audiência mais cai (ex.: "p25->p50")
+  diagnosis    Json? // estrutura completa do diagnóstico determinístico
+  aiNarrative  String? // texto da IA explicando ajustes (opcional)
+  adjustments  Json? // sugestões acionáveis
+  perfSnapshot Json? // métricas no momento da análise
+  analyzedHash String? // dataHash dos insumos
+  createdAt    DateTime @default(now())
+
+  creative MetaCreative @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+
+  @@index([creativeId, createdAt])
+  @@index([adId])
+}
+
+model MetaCreativeVariation {
+  id               String   @id @default(cuid())
+  parentCreativeId String
+  axis             String // hook | cta | offer | new_idea
+  locale           String?
+  hypothesis       String? // por que essa variação deve performar melhor
+  brief            Json? // briefing p/ a fábrica de criativos
+  status           String   @default("suggested") // suggested | queued | produced | rejected
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  parent MetaCreative @relation(fields: [parentCreativeId], references: [id], onDelete: Cascade)
+
+  @@index([parentCreativeId])
+  @@index([status])
+}
+
+// Cache de análise por entidade — só re-roda quando dataHash muda.
+model MetaAiInsight {
+  id           String   @id @default(cuid())
+  scope        String // account | campaign | ad | creative | dashboard
+  entityId     String
+  analysisJson Json
+  dataHash     String
+  costCents    Float    @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@unique([scope, entityId])
+  @@index([scope, entityId])
+}
+
+// Feed de alertas persistente: alimenta o dashboard + digest do WhatsApp.
+model AdAlert {
+  id              String    @id @default(cuid())
+  ruleId          String // SCALE_WINNER | CREATIVE_FATIGUE | ACCOUNT_UNSETTLED | ...
+  level           String // account | campaign | adset | ad | creative
+  entityId        String
+  entityName      String?
+  severity        String // info | warning | critical
+  title           String
+  message         String
+  suggestedAction String?
+  evidence        Json?
+  status          String    @default("open") // open | ack | dismissed | auto_resolved
+  dismissedUntil  DateTime?
+  firstSeenAt     DateTime  @default(now())
+  lastSeenAt      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([ruleId, entityId])
+  @@index([status, severity])
+  @@index([level, entityId])
+}
+
 // Razão da sociedade Lucas (50-50): registra TODAS as movimentações
 // que afetam o acerto de contas entre os sócios.
 // Tipos: expense_owner | expense_partner | transfer_o_to_p | transfer_p_to_o
@@ -2060,6 +2393,22 @@ model InviteToken {
   createdAt   DateTime  @default(now())
 
   @@index([token])
+}
+
+// Convite de teste da FAMÍLIA (multi-uso). Diferente do InviteToken (1 uso):
+// um mesmo link `token` cria vários usuários de teste, que entram como
+// "pending" e só ganham acesso após o admin aprovar via `adminToken`.
+model FamilyInvite {
+  id         String   @id @default(cuid())
+  token      String   @unique // URL pública de cadastro (multi-uso)
+  adminToken String   @unique // URL secreta de aprovação
+  label      String?
+  trialDays  Int      @default(60) // dias de acesso liberados na aprovação
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([token])
+  @@index([adminToken])
 }
 
 // ==================== INBOX DE EMAILS ====================
@@ -2469,6 +2818,8 @@ model UserSpecialTitle {
   revokedAt    DateTime?
   revokedById  String?
   revokedBy    User?     @relation("RevokedSpecialTitles", fields: [revokedById], references: [id], onDelete: SetNull)
+  // null = usuário ainda não viu o popup de premiação; setado quando ele reconhece
+  acknowledgedAt DateTime?
 
   @@index([userId, revokedAt])
   @@index([communityId])
@@ -2585,10 +2936,19 @@ model StudySubject {
   // Cronograma extraído por IA do plano de ensino/slides (B2).
   scheduleItems CourseScheduleItem[]
 
+  // Capa ilustrada (banco global compartilhado — ver SubjectCover). SetNull: apagar a
+  // capa não apaga a matéria. `coverStatus` é INTERNO (nunca serializado ao app): o
+  // cliente só vê `coverUrl` e cai no selo derivado do nome quando vier null.
+  coverId     String?
+  cover       SubjectCover? @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  coverStatus String? // pending|ready|failed|skipped
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([planId])
+  // Serve a varredura do cron/backfill (quem ainda não tem capa resolvida).
+  @@index([coverStatus])
 }
 
 model StudyTopic {
@@ -2924,4 +3284,83 @@ model FocusMinutesPurchase {
   // Composto (não global): evita leak/queima de requestId entre usuários
   @@unique([userId, requestId])
   @@index([userId, createdAt])
+}
+
+model FocusSession {
+  id        String   @id @default(cuid())
+  userId    String
+  minutes   Int
+  day       String // "yyyy-MM-dd" local do device (NÃO reinterpretar em UTC)
+  requestId String // string não-vazia (≤64) gerada pelo app por trecho (idempotência)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composto (não global): evita leak/queima de requestId entre usuários
+  @@unique([userId, requestId])
+  // Serve o SUM(total) por userId e o daily (range de day) na leitura on-the-fly
+  @@index([userId, day])
+}
+
+// Modo Foco (iOS) — "mesada da Lu": crédito de coins UMA VEZ POR DIA qualificado.
+// O servidor recompõe o ganho a partir de FocusSession (mesma fonte do
+// /focus/summary) e ignora qualquer valor do cliente — UserStats.totalCoins é a
+// autoridade. A unidade de idempotência é o DIA (não um UUID por request).
+// Tabela criada via prisma/sql/focus_daily_claim_setup.sql (psql -f manual).
+model FocusDailyClaim {
+  id           String   @id @default(cuid())
+  userId       String
+  day          String // "yyyy-MM-dd" local — unidade da mesada (idempotência)
+  coinsAwarded Int // ganho recomposto e creditado pelo servidor (replay devolve este)
+  xpAwarded    Int      @default(0) // XP recomposto e creditado pelo servidor (Lu Viva F3)
+  intense      Boolean  @default(false) // setup intenso no dia honrado (Lu Viva F5)
+  requestId    String // == day; informativo/auditoria (NÃO participa de constraint)
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Idempotência por usuário+dia: uma mesada por dia
+  @@unique([userId, day])
+  @@index([userId, createdAt])
+}
+
+// ─── Capas ilustradas de disciplina (banco GLOBAL) ────────────────────────────────
+//
+// NÃO tem userId de propósito: a capa de "Cálculo I" é gerada uma vez para o produto
+// inteiro e reaproveitada por todos os alunos. O vocabulário de nomes de disciplina é
+// finito e repetitivo, então o custo por matéria nova tende a zero com o tempo.
+model SubjectCover {
+  id         String   @id @default(cuid())
+  topicSlug  String   @unique // "calculo-diferencial-e-integral"
+  label      String // rótulo canônico legível
+  prompt     String   @db.Text // prompt exato usado (auditoria + regerar idêntico)
+  model      String // "gpt-image-2"
+  storageKey String // "covers/ab/<sha256-12>.webp" (relativo a COVERS_DIR)
+  url        String // URL pública servida (imutável — hash do conteúdo no nome)
+  width      Int
+  height     Int
+  bytes      Int
+  // Embedding do `label` (text-embedding-3-small, 1536d) como array JSON: esta VPS
+  // NÃO tem pgvector disponível, então a similaridade do degrau 3 roda em memória.
+  embedding  Json?
+  usageCount Int      @default(0)
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  subjects StudySubject[]
+  aliases  SubjectCoverAlias[]
+
+  // Ordena o "quais capas valem regerar em qualidade melhor depois".
+  @@index([usageCount])
+}
+
+// Variações de nome já resolvidas para uma capa ("calculo-i", "calculo-1",
+// "calculo-diferencial"). Evita repetir o custo do embedding toda vez que outro aluno
+// importa a mesma matéria com o nome levemente diferente.
+model SubjectCoverAlias {
+  id        String       @id @default(cuid())
+  slug      String       @unique
+  coverId   String
+  cover     SubjectCover @relation(fields: [coverId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@index([coverId])
 }

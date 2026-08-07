@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { serializeStudyPlan } from "@/server/estudos/serialize";
+import { resolveSubjectCover } from "@/server/estudos/cover";
 import type { StudentType, PlanOrganization, PlanLevel, WeekDay } from "@/types/estudos";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const STUDENT_TYPES: StudentType[] = ["vestibular", "concurso", "faculdade", "escola", "livre"];
 const ORGS: PlanOrganization[] = ["cycle", "weekly"];
@@ -27,6 +29,8 @@ export async function GET() {
             // Necessário p/ serializeSubject preencher moodleCourseId/moodleConnectionId
             // (fallback isMoodle do app). Sem isto saem null mesmo em matéria Moodle.
             moodleCourse: { select: { moodleCourseId: true, connectionId: true } },
+            // Idem p/ coverUrl: sem o include, toda matéria sairia sem capa.
+            cover: { select: { url: true } },
           },
         },
       },
@@ -75,10 +79,9 @@ function parseDraftSubjects(raw: unknown): DraftSubject[] {
 // preview do wizard IA — campo `subjects` aninhado + `strategy`).
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     const body = await request.json();
@@ -130,10 +133,18 @@ export async function POST(request: NextRequest) {
       include: {
         subjects: {
           orderBy: { position: "asc" },
-          include: { topics: { orderBy: { position: "asc" } } },
+          include: { topics: { orderBy: { position: "asc" } }, cover: { select: { url: true } } },
         },
       },
     });
+
+    // Capas das matérias recém-criadas (wizard): fora do request — a geração leva
+    // 10–25s e o teto por conta segura um plano com muitas matérias.
+    for (const s of plan.subjects) {
+      void resolveSubjectCover(s.id).catch((err) => {
+        console.error("[Estudos] resolveSubjectCover falhou:", err);
+      });
+    }
 
     return NextResponse.json({ plan: serializeStudyPlan(plan) });
   } catch (error) {

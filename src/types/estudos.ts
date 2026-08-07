@@ -64,6 +64,12 @@ export interface StudySubjectDTO {
   /** Integração Moodle (B1): preenchidos quando a matéria veio de um curso Moodle. */
   moodleCourseId?: number | null;
   moodleConnectionId?: string | null;
+  /**
+   * URL absoluta da capa ilustrada, ou null enquanto não houver. O app trata null,
+   * string vazia e qualquer valor que não comece com `http` como "sem capa" e desenha
+   * o selo derivado do nome — não existe estado intermediário no cliente.
+   */
+  coverUrl?: string | null;
 }
 
 export interface StudyPlanDTO {

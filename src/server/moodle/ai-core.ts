@@ -36,6 +36,13 @@ export interface DocAnalysis {
   lectures: Array<{ date: string; topic: string }>;
   exams: Array<{ date: string; title: string }>;
   deliverables: Array<{ date: string; title: string }>;
+  /**
+   * Tema da disciplina p/ a capa ilustrada. Aproveita que a IA JÁ leu o plano de ensino
+   * — é a melhor fonte de rótulo canônico que existe. Cru aqui: quem sanitiza e
+   * canonicaliza é `estudos/cover-core.ts` (o texto vem do Moodle da instituição).
+   */
+  subjectTopic: string | null;
+  coverObjects: string[];
 }
 
 export interface ScheduleItemInput {
@@ -73,7 +80,9 @@ const SYSTEM_PROMPT = [
   '  "summary": string,                       // 1 a 3 frases em pt-BR, objetivo',
   '  "lectures":     [{ "date": "YYYY-MM-DD", "topic": string }],',
   '  "exams":        [{ "date": "YYYY-MM-DD", "title": string }],',
-  '  "deliverables": [{ "date": "YYYY-MM-DD", "title": string }]',
+  '  "deliverables": [{ "date": "YYYY-MM-DD", "title": string }],',
+  '  "subjectTopic": string | null,           // ver regras abaixo',
+  '  "coverObjects": [string]                 // 2 ou 3 itens, ou []',
   "}",
   "",
   "Regras:",
@@ -83,6 +92,12 @@ const SYSTEM_PROMPT = [
   "- Provas/avaliações vão em \"exams\"; entregas de trabalho em \"deliverables\";",
   "  aulas/tópicos do cronograma em \"lectures\".",
   "- Se uma categoria não tiver itens, devolva lista vazia [].",
+  '- "subjectTopic": rótulo canônico curto em português do ASSUNTO da disciplina, SEM',
+  "  código de turma, ano, numeral romano ou nome de instituição.",
+  '  Ex.: "cálculo diferencial e integral", "anatomia humana". null se não der pra saber.',
+  '- "coverObjects": 2 ou 3 objetos concretos e DESENHÁVEIS do conteúdo da matéria.',
+  "  No MÁXIMO 3: a arte é exibida como miniatura de 44px e satura fácil.",
+  '  Ex.: ["gráfico de curva com área sob ela", "símbolo de integral"]. [] se não souber.',
   "- Sem markdown, sem comentários: apenas o JSON.",
 ].join("\n");
 
@@ -153,6 +168,10 @@ export function parseAnalysis(content: string): DocAnalysis {
     lectures: coerceDated(o.lectures, "topic").map((x) => ({ date: x.date, topic: x.topic })),
     exams: coerceDated(o.exams, "title").map((x) => ({ date: x.date, title: x.title })),
     deliverables: coerceDated(o.deliverables, "title").map((x) => ({ date: x.date, title: x.title })),
+    subjectTopic: typeof o.subjectTopic === "string" && o.subjectTopic.trim() ? o.subjectTopic.trim() : null,
+    coverObjects: Array.isArray(o.coverObjects)
+      ? o.coverObjects.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 3)
+      : [],
   };
 }
 
@@ -503,6 +522,13 @@ export interface AiDeps {
     inputTokens: number;
     outputTokens: number;
   }) => Promise<void>;
+  /**
+   * Chamado uma vez por disciplina, no fim do drain, com o melhor tema extraído (o do
+   * plano de ensino vence). É aqui que a capa ilustrada se pendura — opcional de
+   * propósito: os testes do drain não precisam saber que capas existem, e uma falha
+   * dela nunca pode derrubar a análise dos materiais.
+   */
+  onSubjectAnalyzed?: (subjectId: string, theme: { topic: string | null; objects: string[] }) => Promise<void>;
   now: () => Date;
 }
 
@@ -511,6 +537,8 @@ export interface ProcessOutcome {
   status: MaterialAiStatus;
   scheduleItems: number;
   reason?: string;
+  /** Tema p/ a capa, quando este material rendeu um. `docType` decide qual vence. */
+  theme?: { topic: string | null; objects: string[]; docType: AiDocType };
 }
 
 /** É um documento que sabemos extrair texto? (decisão barata antes de baixar) */
@@ -535,10 +563,11 @@ export async function processClaimedMaterial(
     result: MaterialResult,
     items: ScheduleItemInput[],
     reason?: string,
+    theme?: ProcessOutcome["theme"],
   ): Promise<ProcessOutcome> => {
     const inserted = await deps.db.replaceScheduleItems(material.id, items);
     await deps.db.setMaterialResult(material.id, result, now);
-    return { materialId: material.id, status: result.aiStatus, scheduleItems: inserted, reason };
+    return { materialId: material.id, status: result.aiStatus, scheduleItems: inserted, reason, theme };
   };
 
   const skip = (reason: string): Promise<ProcessOutcome> =>
@@ -647,6 +676,8 @@ export async function processClaimedMaterial(
       contentHash: hash,
     },
     items,
+    undefined,
+    { topic: analysis.subjectTopic, objects: analysis.coverObjects, docType: analysis.documentType },
   );
 }
 
@@ -671,10 +702,25 @@ export interface DrainSummary {
   subjects: number;
 }
 
+/** O plano de ensino descreve a disciplina inteira; um slide solto, só uma aula. */
+function themeRank(docType: AiDocType): number {
+  switch (docType) {
+    case "syllabus":
+      return 3;
+    case "reading":
+      return 2;
+    case "lecture_slides":
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 async function runOnMaterials(materials: ProcessableMaterial[], deps: AiDeps): Promise<DrainSummary> {
   const now = deps.now();
   const connCache = new Map<string, SubjectConnection | null>();
   const touchedSubjects = new Set<string>();
+  const bestTheme = new Map<string, { topic: string | null; objects: string[]; rank: number }>();
   const summary: DrainSummary = { processed: 0, done: 0, skipped: 0, error: 0, scheduleItems: 0, subjects: 0 };
 
   for (const material of materials) {
@@ -703,12 +749,35 @@ async function runOnMaterials(materials: ProcessableMaterial[], deps: AiDeps): P
     if (outcome.status === "done") summary.done++;
     else if (outcome.status === "skipped") summary.skipped++;
     else if (outcome.status === "error") summary.error++;
+
+    if (outcome.theme?.topic) {
+      const rank = themeRank(outcome.theme.docType);
+      const prev = bestTheme.get(material.studySubjectId);
+      if (!prev || rank > prev.rank) {
+        bestTheme.set(material.studySubjectId, {
+          topic: outcome.theme.topic,
+          objects: outcome.theme.objects,
+          rank,
+        });
+      }
+    }
   }
 
   // Atualiza status derivado de cada disciplina tocada.
   for (const subjectId of touchedSubjects) {
     const statuses = await deps.db.listMaterialStatuses(subjectId);
     await deps.db.markSubjectAnalyzed(subjectId, deriveContentStatus(statuses), deps.now());
+
+    // Capa por último e sempre isolada: é cosmética, e a análise dos materiais (a
+    // feature de verdade) já está persistida neste ponto.
+    if (deps.onSubjectAnalyzed) {
+      const theme = bestTheme.get(subjectId) ?? { topic: null, objects: [] };
+      try {
+        await deps.onSubjectAnalyzed(subjectId, { topic: theme.topic, objects: theme.objects });
+      } catch {
+        /* noop — capa nunca derruba o drain */
+      }
+    }
   }
   summary.subjects = touchedSubjects.size;
   return summary;

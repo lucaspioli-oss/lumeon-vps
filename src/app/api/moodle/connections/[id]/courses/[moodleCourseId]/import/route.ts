@@ -8,6 +8,8 @@ import { decideImport, buildSubjectBase } from "@/server/moodle/import-core";
 import { mapModulesToMaterials, mapModulesToActivities } from "@/server/moodle/content-core";
 import { importCourseSchema } from "@/server/moodle/schemas";
 import { serializeSubject } from "@/server/estudos/serialize";
+import { resolveSubjectCover } from "@/server/estudos/cover";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * POST /api/moodle/connections/[id]/courses/[moodleCourseId]/import
@@ -18,10 +20,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string; moodleCourseId: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { id, moodleCourseId: moodleCourseIdRaw } = await params;
     const moodleCourseId = Number(moodleCourseIdRaw);
@@ -112,7 +113,7 @@ export async function POST(
           color: subjectBase.color,
           position: subjectBase.position,
         },
-        include: { topics: { orderBy: { position: "asc" } } },
+        include: { topics: { orderBy: { position: "asc" } }, cover: { select: { url: true } } },
       });
 
       if (materials.length > 0) {
@@ -152,6 +153,14 @@ export async function POST(
         },
       });
       return subject;
+    });
+
+    // Rede de segurança: normalmente quem resolve a capa é o fim da Etapa 2 (com o
+    // tema que a IA extraiu do plano de ensino). Este disparo cobre o curso sem
+    // material analisável, em que a Etapa 2 nunca chega a rodar. Idempotente — se a
+    // Etapa 2 chegar primeiro, o resolve sai no `already_linked`.
+    void resolveSubjectCover(created.id).catch((err) => {
+      console.error("[Moodle] resolveSubjectCover falhou:", err);
     });
 
     return NextResponse.json(serializeSubject(created), { status: 201 });
