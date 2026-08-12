@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { openai } from "@/lib/openai";
 import { checkCommunityAccess } from "@/lib/community";
 import { pickLocale, LOCALE_NAME } from "@/lib/locale";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +27,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { id: postId } = await params;
     const loc = pickLocale(request.headers.get("accept-language"));

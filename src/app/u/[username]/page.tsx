@@ -72,6 +72,28 @@ export default async function UserProfilePage({ params }: Props) {
     friendshipId,
   };
 
+  // Special titles ativos — públicos por natureza (reconhecimento visível a todos,
+  // independente de amizade/perfil privado). O card "Lenda" no hero depende disso.
+  const activeTitles = await prisma.userSpecialTitle.findMany({
+    where: { userId: user.id, revokedAt: null },
+    orderBy: { assignedAt: "desc" },
+    include: {
+      title: {
+        select: {
+          name: true,
+          description: true,
+          iconEmoji: true,
+          color: true,
+          glowColor: true,
+          rarity: true,
+          animationType: true,
+        },
+      },
+      community: { select: { id: true, slug: true, name: true, iconEmoji: true } },
+    },
+  });
+  profileData.specialTitles = activeTitles;
+
   if (hasFullAccess) {
     profileData.globalStreak = user.stats?.globalStreak ?? 0;
     profileData.bestStreak = user.stats?.bestStreak ?? 0;
@@ -136,26 +158,7 @@ export default async function UserProfilePage({ params }: Props) {
       },
     });
 
-    // Special titles ativos
-    const activeTitles = await prisma.userSpecialTitle.findMany({
-      where: { userId: user.id, revokedAt: null },
-      orderBy: { assignedAt: "desc" },
-      include: {
-        title: {
-          select: {
-            name: true,
-            iconEmoji: true,
-            color: true,
-            rarity: true,
-            animationType: true,
-          },
-        },
-        community: { select: { id: true, slug: true, name: true, iconEmoji: true } },
-      },
-    });
-
     profileData.communityMemberships = memberships;
-    profileData.specialTitles = activeTitles;
   }
 
   return <PublicProfile data={profileData as Parameters<typeof PublicProfile>[0]["data"]} />;

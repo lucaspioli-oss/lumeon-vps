@@ -8,12 +8,13 @@ import { calculateStreaks } from "@/lib/streak";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { requireActivePlan } from "@/lib/require-plan";
+import { refreshAppBadge } from "@/lib/push";
 
 export async function POST(request: NextRequest) {
   try {
-    const result = await requireActivePlan();
-    if (result.blocked) return result.response;
-    const session = result.session;
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     touchLastSeen(session.user.id);
 
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
           logAudit({ userId: session.user.id, action: "xp_lose", amount: -multipliedXp, field: "totalXp", before: previousXp, after: newXp, source: "habit", detail: `Undo: ${habit?.name} -${multipliedXp}xp` }).catch(() => {});
         }
 
-        if (isToday) recalcStreaks(session.user.id, activeDate);
+        if (isToday) { recalcStreaks(session.user.id, activeDate); refreshAppBadge(session.user.id); }
         return NextResponse.json({
           completed: false,
           count: 0,
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Non-blocking: streaks + badges
-        if (isToday) recalcStreaks(session.user.id, activeDate);
+        if (isToday) { recalcStreaks(session.user.id, activeDate); refreshAppBadge(session.user.id); }
         checkBadges(session.user.id, "habit", { date }).then((newBadges) => {
           if (newBadges.length > 0) {
             console.log(`[badges] ${newBadges.length} new badge(s) for ${session.user!.id}`);
@@ -207,7 +208,7 @@ export async function POST(request: NextRequest) {
       }
 
       const newCount = currentCount - 1;
-      if (isToday) recalcStreaks(session.user.id, activeDate);
+      if (isToday) { recalcStreaks(session.user.id, activeDate); refreshAppBadge(session.user.id); }
       return NextResponse.json({
         completed: newCount >= freq,
         count: newCount,
@@ -258,7 +259,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Non-blocking: streaks (só para hoje) + badges
-      if (isToday) recalcStreaks(session.user.id, activeDate);
+      if (isToday) { recalcStreaks(session.user.id, activeDate); refreshAppBadge(session.user.id); }
       checkBadges(session.user.id, "habit", { date }).then((newBadges) => {
         if (newBadges.length > 0) {
           console.log(`[badges] ${newBadges.length} new badge(s) for ${session.user!.id}`);
@@ -285,17 +286,23 @@ export async function POST(request: NextRequest) {
 
 async function recalcStreaks(userId: string, today: string) {
   try {
-    const ninetyDaysAgo = new Date(today);
-    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-    const minDate = ninetyDaysAgo.toISOString().slice(0, 10);
+    // Stats primeiro: o tamanho da janela de completions depende do streak atual.
+    // Janela mínima de 90 dias, esticada conforme o streak — sem isso, streaks 90+
+    // travariam no tamanho da janela (walk-back pararia no fim dos dados).
+    const stats = await prisma.userStats.findUnique({ where: { userId } });
+    if (!stats) return;
 
-    const [allCompletions, habits, stats] = await Promise.all([
+    const lookbackDays = Math.max(90, stats.globalStreak + 14);
+    const windowStart = new Date(today);
+    windowStart.setDate(windowStart.getDate() - lookbackDays);
+    const minDate = windowStart.toISOString().slice(0, 10);
+
+    const [allCompletions, habits] = await Promise.all([
       prisma.completion.findMany({ where: { userId, date: { gte: minDate } }, orderBy: { date: "desc" } }),
       prisma.habit.findMany({ where: { userId }, select: { id: true, dailyFrequency: true } }),
-      prisma.userStats.findUnique({ where: { userId } }),
     ]);
 
-    if (!stats || habits.length === 0) return;
+    if (habits.length === 0) return;
 
     const existingShieldedDates: string[] = JSON.parse(stats.shieldedDates || "[]");
     const result = calculateStreaks(

@@ -18,7 +18,7 @@ export async function GET() {
       name: true, email: true, image: true, username: true, profilePublic: true,
       canceledRenewal: true,
       plan: true, planStatus: true, planExpiresAt: true,
-      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true,
+      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true, iapEnvironment: true,
     },
   });
 

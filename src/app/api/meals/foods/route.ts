@@ -19,29 +19,40 @@ function normalizeText(s: string): string {
     .trim();
 }
 
-// Relevância de um texto contra a query (ambos normalizados). Exato > prefixo >
-// palavra inteira > palavra-prefixo > substring solta no meio do texto.
-function fieldScore(text: string | null | undefined, nq: string): number {
-  if (!text) return 0;
-  const t = normalizeText(text);
-  if (t === nq) return 100; // "banana" === "banana"
-  if (t.startsWith(nq)) return 80; // "banana-prata" começa com "banana"
-  const tokens = t.split(/[\s,;/()\-]+/).filter(Boolean);
-  if (tokens.includes(nq)) return 60; // "vitamina de banana" tem a palavra "banana"
-  if (tokens.some((tok) => tok.startsWith(nq))) return 40; // "bananada" começa com "banana"
-  if (t.includes(nq)) return 20; // "...papinha de banana..." — substring no meio
+const WORD_SEP = /[\s,;/()\-]+/;
+
+// Score de UM token da query contra um texto normalizado. Início do texto >
+// palavra inteira > palavra-prefixo > substring solta no meio.
+function tokenScore(t: string, words: string[], qt: string): number {
+  if (t.startsWith(qt)) return 70; // "leite, de vaca..." começa com "leite"
+  if (words.includes(qt)) return 60; // "vitamina de banana" tem a palavra "banana"
+  if (words.some((w) => w.startsWith(qt))) return 40; // "bananada" começa com "banana"
+  if (t.includes(qt)) return 20; // substring no meio de uma palavra
   return 0;
 }
 
-// Melhor score entre os campos pesquisáveis; nomes têm prioridade, brand só desempata.
-function relevanceScore(food: any, nq: string): number {
-  const nameScore = Math.max(
-    fieldScore(food.name, nq),
-    fieldScore(food.namePt, nq),
-    fieldScore(food.nameEn, nq),
-    fieldScore(food.nameEs, nq)
-  );
-  return Math.max(nameScore, fieldScore(food.brand, nq) > 0 ? 10 : 0);
+// Relevância de um alimento contra a query tokenizada. Frase inteira exata/prefixo
+// num campo de nome ganha; senão TODOS os tokens precisam casar em algum campo
+// (nomes valem cheio, marca vale menos) e o score é a média por token. Assim
+// "leite desnatado" ranqueia "Leite, de vaca, desnatado, UHT" (começa com "leite")
+// acima de "Iogurte, natural, leite desnatado" (tokens só no meio do nome).
+function relevanceScore(food: any, nq: string, nqTokens: string[]): number {
+  const names: string[] = [food.name, food.namePt, food.nameEn, food.nameEs]
+    .filter(Boolean)
+    .map(normalizeText);
+  if (names.some((t) => t === nq)) return 100; // "banana" === "banana"
+  if (names.some((t) => t.startsWith(nq))) return 80; // "banana-prata" começa com "banana"
+  const nameWords = names.map((t) => t.split(WORD_SEP).filter(Boolean));
+  const brand = food.brand ? normalizeText(food.brand) : null;
+  const brandWords = brand ? brand.split(WORD_SEP).filter(Boolean) : [];
+  const perToken = nqTokens.map((qt) => {
+    let best = 0;
+    for (let i = 0; i < names.length; i++) best = Math.max(best, tokenScore(names[i], nameWords[i], qt));
+    if (brand) best = Math.max(best, Math.min(tokenScore(brand, brandWords, qt), 50));
+    return best;
+  });
+  if (perToken.some((s) => s === 0)) return 0; // algum token não casou em campo nenhum
+  return perToken.reduce((a, b) => a + b, 0) / perToken.length;
 }
 
 // Reordena o pool por relevância (desc) → verificados → nome mais curto → alfabético.
@@ -49,18 +60,22 @@ function relevanceScore(food: any, nq: string): number {
 // bebês... banana" acima de "Banana" só porque "A" < "B".
 function rankFoods(foods: any[], q: string, locale: string): any[] {
   const nq = normalizeText(q);
+  const nqTokens = nq.split(WORD_SEP).filter(Boolean);
   const displayName = (f: any): string =>
     (locale === "en" ? f.nameEn : locale === "es" ? f.nameEs : f.namePt) || f.namePt || f.name || "";
-  return [...foods].sort((a, b) => {
-    const byScore = relevanceScore(b, nq) - relevanceScore(a, nq);
-    if (byScore !== 0) return byScore;
-    const byVerified = (b.verified ? 1 : 0) - (a.verified ? 1 : 0);
+  const scored = foods.map((f) => ({
+    f,
+    score: relevanceScore(f, nq, nqTokens),
+    dn: displayName(f),
+  }));
+  scored.sort((a, b) => {
+    if (a.score !== b.score) return b.score - a.score;
+    const byVerified = (b.f.verified ? 1 : 0) - (a.f.verified ? 1 : 0);
     if (byVerified !== 0) return byVerified;
-    const la = displayName(a).length;
-    const lb = displayName(b).length;
-    if (la !== lb) return la - lb;
-    return displayName(a).localeCompare(displayName(b));
+    if (a.dn.length !== b.dn.length) return a.dn.length - b.dn.length;
+    return a.dn.localeCompare(b.dn);
   });
+  return scored.map((s) => s.f);
 }
 
 /**
@@ -117,16 +132,24 @@ export async function GET(request: NextRequest) {
     if (!Number.isFinite(limit) || limit <= 0) limit = 30;
     limit = Math.min(limit, 100);
 
-    // Filtro textual reaproveitável (nomes em qualquer idioma + brand, case-insensitive).
-    const qWhere: any = q
+    // Filtro textual reaproveitável, TOKENIZADO: cada palavra da query precisa
+    // casar em algum campo (nomes em qualquer idioma + brand, case-insensitive),
+    // mas não precisam ser contíguas nem no mesmo campo. Antes a frase inteira
+    // era um único `contains`, então "leite desnatado" não achava
+    // "Leite, de vaca, desnatado, UHT" (vírgulas no meio) — só nomes com a frase
+    // literal, tipo "Iogurte, natural, leite desnatado".
+    const qTokens = q.split(/\s+/).filter(Boolean);
+    const qWhere: any = qTokens.length
       ? {
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { namePt: { contains: q, mode: "insensitive" } },
-            { nameEn: { contains: q, mode: "insensitive" } },
-            { nameEs: { contains: q, mode: "insensitive" } },
-            { brand: { contains: q, mode: "insensitive" } },
-          ],
+          AND: qTokens.map((t) => ({
+            OR: [
+              { name: { contains: t, mode: "insensitive" } },
+              { namePt: { contains: t, mode: "insensitive" } },
+              { nameEn: { contains: t, mode: "insensitive" } },
+              { nameEs: { contains: t, mode: "insensitive" } },
+              { brand: { contains: t, mode: "insensitive" } },
+            ],
+          })),
         }
       : undefined;
 

@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import { canUseStudyPlanAi, logAiUsage } from "@/lib/ai-usage";
 import { generateStudyPlan, type StudyPlanAdjust } from "@/server/estudos/generateStudyPlan";
 import { serializeStudyPlan } from "@/server/estudos/serialize";
+import { requireActivePlan } from "@/lib/require-plan";
 import type {
   StudyWizardInput,
   StudentType,
@@ -23,10 +24,9 @@ const SUBJECT_COLORS = ["#8B5CF6", "#00E5FF", "#FF2E9F", "#34D399", "#FBBF24", "
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const admin = isAdmin(session.user.email);
 

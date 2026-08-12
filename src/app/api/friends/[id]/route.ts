@@ -3,15 +3,15 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { checkBadges } from "@/lib/badges";
 import { createNotification } from "@/lib/in-app-notifications";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
 
   const { id } = await params;
   const userId = session.user.id;
@@ -76,10 +76,9 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
 
   const { id } = await params;
   const userId = session.user.id;

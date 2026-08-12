@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { stripe, getPriceId, isCurrency, PlanInterval, Currency } from "@/lib/stripe";
 import { prisma } from "@/lib/db";
+import { detectCountry } from "@/lib/geo";
 
 const VALID_PLANS: PlanInterval[] = ["monthly", "quarterly", "annual"];
 const VALID_LOCALES = ["pt-BR", "en", "es"] as const;
@@ -60,8 +61,20 @@ export async function POST(request: NextRequest) {
     const plan = body.plan as PlanInterval;
     const email = typeof body.email === "string" && body.email.includes("@") ? body.email.toLowerCase().trim() : undefined;
     const withTrial = body.trial === true && plan === "monthly";
+    // Trial estendido: só o valor 30 é aceito (links especiais tipo /30dias); padrão 7.
+    const trialDays = body.trialDays === 30 ? 30 : 7;
     // Moeda do checkout: usd para LPs internacionais (/en, /es), brl como padrão.
-    const currency: Currency = isCurrency(body.currency) ? body.currency : "brl";
+    let currency: Currency = isCurrency(body.currency) ? body.currency : "brl";
+    // Visitante no Brasil paga sempre no preço BRL nativo (com CPF/CNPJ e NF). O
+    // Adaptive Pricing da Stripe não converte pro mercado doméstico da conta, então
+    // um brasileiro que cai numa LP internacional (/en, /es) cairia em USD — aqui
+    // forçamos BRL pra ele ver e pagar em reais. Demais países seguem como vieram
+    // (USD + Adaptive Pricing converte na moeda local deles no checkout).
+    if (currency !== "brl") {
+      try {
+        if ((await detectCountry(request.headers)) === "BR") currency = "brl";
+      } catch {}
+    }
     // Idioma da LP de origem — usado para o onboarding/app saírem traduzidos.
     const locale = typeof body.locale === "string" && (VALID_LOCALES as readonly string[]).includes(body.locale)
       ? body.locale
@@ -90,7 +103,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log("[lp12-embedded] Creating embedded checkout session, plan:", plan, withTrial ? "with 7-day trial" : "", email ? `email: ${email}` : "");
+    console.log("[lp12-embedded] Creating embedded checkout session, plan:", plan, withTrial ? `with ${trialDays}-day trial` : "", email ? `email: ${email}` : "");
 
     // Captura IP e User Agent do navegador do usuario para CAPI
     const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || null;
@@ -111,9 +124,20 @@ export async function POST(request: NextRequest) {
       ...(fbc ? { fb_fbc: fbc } : {}),
       ...(clientIp ? { client_ip: clientIp } : {}),
       ...(clientUa ? { client_ua: clientUa.slice(0, 500) } : {}),
+      ...(withTrial ? { trial_days: String(trialDays) } : {}),
     };
 
     const hosted = body.hosted === true;
+
+    // "Voltar" do checkout hosted deve retornar à LP de origem (/, /en, /es, /en3, /es3, /2,
+    // /welcome-*), não sempre para "/". Usa lpPath do body ou, na falta, o pathname do Referer
+    // (same-origin). Valida para um único segmento simples — evita open-redirect e paths estranhos.
+    const cancelPathRaw =
+      (typeof body.lpPath === "string" && body.lpPath) ||
+      (() => {
+        try { return new URL(request.headers.get("referer") || "").pathname; } catch { return ""; }
+      })();
+    const cancelPath = /^\/[A-Za-z0-9_-]{0,40}$/.test(cancelPathRaw) ? cancelPathRaw : "/";
 
     // Resolve Customer existente (DB → Stripe → cria) para evitar duplicatas no Stripe
     const customerId = email ? await resolveCustomerId(email) : null;
@@ -122,10 +146,18 @@ export async function POST(request: NextRequest) {
       ui_mode: hosted ? "hosted" : "embedded",
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
+      // Idioma do checkout acompanha a LP de origem (não o browser): /es → espanhol,
+      // /en → inglês, / → português. Sem isso a Stripe usa o idioma do navegador,
+      // quebrando a consistência do funil (anúncio ES → LP ES → checkout aleatório).
+      locale: locale as (typeof VALID_LOCALES)[number],
+      // Adaptive Pricing por sessão: converte o preço USD pra moeda local do
+      // comprador (EUR, NOK, MXN…). Explícito na API porque o toggle do dashboard
+      // não estava sendo aplicado (0/8 sessões converteram — verificado 1 jul 2026).
+      ...(currency !== "brl" ? { adaptive_pricing: { enabled: true } } : {}),
       ...(hosted
         ? {
             success_url: `${process.env.NEXTAUTH_URL}/bem-vindo?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.NEXTAUTH_URL}/`,
+            cancel_url: `${process.env.NEXTAUTH_URL}${cancelPath}`,
           }
         : {
             return_url: `${process.env.NEXTAUTH_URL}/bem-vindo?session_id={CHECKOUT_SESSION_ID}`,
@@ -133,29 +165,16 @@ export async function POST(request: NextRequest) {
       metadata,
       subscription_data: {
         metadata: { plan, currency, locale },
-        ...(withTrial ? { trial_period_days: 7 } : {}),
+        ...(withTrial ? { trial_period_days: trialDays } : {}),
       },
       ...(customerId
         ? { customer: customerId, customer_update: { name: "auto", address: "auto" } }
         : email
           ? { customer_email: email }
           : {}),
-      // CPF/CNPJ obrigatório só no BRL — necessário p/ emissão de NFS-e no Brasil.
-      // Mercado internacional (USD) não tem CPF/CNPJ, então o campo é omitido.
-      // Validação de algoritmo é feita no webhook em src/lib/validate-tax-id.ts.
-      ...(currency === "brl"
-        ? {
-            custom_fields: [
-              {
-                key: "cpf_cnpj",
-                label: { type: "custom" as const, custom: "CPF ou CNPJ (sem pontos)" },
-                type: "text" as const,
-                text: { minimum_length: 11, maximum_length: 18 },
-                optional: false,
-              },
-            ],
-          }
-        : {}),
+      // CPF/CNPJ removido do checkout (1 jul 2026, decisão do dono): o campo
+      // obrigatório adicionava fricção na conversão. O webhook continua aceitando
+      // tax_id quando presente (validate-tax-id.ts), mas nada é coletado aqui.
     });
 
     // CAPI: InitiateCheckout server-side (dedup com pixel via event_id)

@@ -363,6 +363,12 @@ TIPOS DE AÇÃO:
 12. COMPLETAR TAREFA — marcar tarefa como feita:
 { "type": "complete_task", "taskTitle": "string com o título aproximado" }
 - Exemplos: "completei a tarefa de ir ao mercado", "terminei o relatório", "fiz a tarefa X"
+- ⚠️ TAREFA vs HÁBITO — a palavra do usuário NÃO decide: as duas listas estão nos
+  DADOS DO USUÁRIO abaixo. Procure o nome citado nas DUAS e use o tipo em que o
+  item está REALMENTE cadastrado, mesmo que ele tenha dito o outro. Se "Trabalho
+  Lumeon" está em hábitos e ele diz "marca a TAREFA Trabalho Lumeon", gere
+  toggle_habit — ele está descrevendo a coisa, não a categoria do sistema.
+  Só quando o nome não aparece em nenhuma das listas é que vale a palavra dita.
 
 13. TODO DO PROJETO (apenas admin) — adicionar item na lista de tarefas do projeto:
 { "type": "admin_todo", "title": "string", "category": "feature" | "testing" | "infra" | "marketing" | "design" | "optimization", "priority": "low" | "medium" | "high" | "critical" }

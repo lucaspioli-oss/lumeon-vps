@@ -22,6 +22,26 @@ const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_MAX_BYTES = 20 * 1024 * 1024; // ~20MB
 const DEFAULT_MAX_REDIRECTS = 3;
 
+/**
+ * Teto do proxy de download (abrir o material no app). Slide de faculdade com
+ * imagem passa fácil dos 20MB do default — o "Projeto de Sistemas Oceânicos"
+ * tem 22MB e batia no limite, com o app mostrando "arquivo muito grande".
+ * Aqui o arquivo só TRANSITA (buffer -> resposta), não é parseado, então o
+ * custo é RAM momentânea do servidor.
+ */
+export const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024; // 100MB
+/** 100MB não cabem nos 25s do default numa saída de rede comum. */
+export const DOWNLOAD_TIMEOUT_MS = 120_000;
+
+/**
+ * Teto do pipeline de IA (Etapa 2). Menor que o do proxy de propósito: aqui o
+ * arquivo é PARSEADO (pdf/pptx -> texto) e isso custa CPU e RAM por material.
+ * O texto extraído já é truncado em 60k chars (doc-text.ts), então o gasto de
+ * token não muda; o que cresce é o parse.
+ */
+export const AI_MAX_BYTES = 50 * 1024 * 1024; // 50MB
+export const AI_TIMEOUT_MS = 60_000;
+
 export class MoodleFileError extends Error {
   constructor(message: string) {
     super(message);

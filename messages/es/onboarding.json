@@ -136,6 +136,11 @@
     "charactersDelivered": "Personajes Elizabeth y Mark + Habitación Adolescente entregados",
     "appStoreTitle": "¿Tienes iPhone? Descarga la app",
     "appStoreSubtitle": "Lleva Lumeon contigo — descarga la app para iOS en el App Store.",
+    "playStoreTitle": "¿Usas Android?",
+    "playStoreSubtitle": "La app llegará pronto a la Play Store. Mientras tanto, añade Lumeon a tu pantalla de inicio — funciona como una app:",
+    "androidStep1": "Abre el menú del navegador (⋮ en la esquina superior)",
+    "androidStep2": "Toca \"Añadir a la pantalla de inicio\"",
+    "androidStep3": "Confirma en \"Añadir\" — el ícono de Lumeon aparece en tu pantalla",
     "startUsing": "Empezar a usar Lumeon"
   },
   "errors": {

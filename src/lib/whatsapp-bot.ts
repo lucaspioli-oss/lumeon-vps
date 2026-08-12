@@ -1110,7 +1110,12 @@ async function execCheckOut(userId: string): Promise<string> {
   return `Check-out feito! 🌙\n📊 Hábitos: ${completed}/${habits.length}${bonusMsg}`;
 }
 
-async function execToggleHabit(userId: string, habitName: string, targetDate?: string): Promise<string> {
+async function execToggleHabit(
+  userId: string,
+  habitName: string,
+  targetDate?: string,
+  crossChecked = false
+): Promise<string> {
   const today = getServerDate();
   const date = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : today;
   const isToday = date === today;
@@ -1127,6 +1132,22 @@ async function execToggleHabit(userId: string, habitName: string, targetDate?: s
       const medicines = habits.filter((h) => h.category === "medicine");
       if (medicines.length > 0) {
         return await execToggleAllMedicines(userId, medicines, date, dateLabel, isToday, "");
+      }
+    }
+    // Camada 2: busca cruzada — pode estar cadastrado como tarefa. Só marca
+    // tarefa de HOJE ou anterior ainda aberta; `crossChecked` corta a recursão.
+    if (!crossChecked) {
+      const tasks = await prisma.task.findMany({
+        where: { userId, completed: false },
+        select: { id: true, title: true },
+      });
+      const asTask = findBestMatch(
+        tasks.map((t) => ({ id: t.id, name: t.title })),
+        habitName
+      );
+      if (asTask) {
+        const result = await execCompleteTask(userId, asTask.name, true);
+        return `"${asTask.name}" está como tarefa, não hábito — marquei lá.\n\n${result}`;
       }
     }
     const available = habits.map((h) => h.name).join(", ");
@@ -1263,7 +1284,11 @@ async function execToggleAllMedicines(
   return msg;
 }
 
-async function execCompleteTask(userId: string, taskTitle: string): Promise<string> {
+async function execCompleteTask(
+  userId: string,
+  taskTitle: string,
+  crossChecked = false
+): Promise<string> {
   const date = getServerDate();
 
   // Find task by fuzzy title match (all uncompleted tasks)
@@ -1273,6 +1298,21 @@ async function execCompleteTask(userId: string, taskTitle: string): Promise<stri
 
   const task = findBestMatch(tasks.map((t) => ({ id: t.id, name: t.title })), taskTitle);
   if (!task) {
+    // Busca cruzada: o usuário diz "tarefa" para o que está cadastrado como
+    // hábito o tempo todo — a distinção é nossa, não dele. Antes de desistir,
+    // procura o mesmo nome do outro lado. `crossChecked` corta a recursão:
+    // quem chega aqui vindo de execToggleHabit não volta para lá.
+    if (!crossChecked) {
+      const habits = await prisma.habit.findMany({
+        where: { userId },
+        select: { id: true, name: true },
+      });
+      const asHabit = findBestMatch(habits, taskTitle);
+      if (asHabit) {
+        const result = await execToggleHabit(userId, asHabit.name, undefined, true);
+        return `"${asHabit.name}" está como hábito, não tarefa — marquei lá.\n\n${result}`;
+      }
+    }
     return `Não encontrei uma tarefa chamada "${taskTitle}".`;
   }
 
@@ -1653,7 +1693,10 @@ async function execMeal(userId: string, action: Record<string, unknown>): Promis
     }))
     .filter((it) => it.name.length > 0);
 
-  let estimateSource = (action.estimateSource as string) || (caloriesKcal !== null ? "ai-text" : null);
+  // "text" é o vocabulário que app e web entendem ("photo" | "text" | "barcode"
+  // | "manual" | "meal_plan" | "label"). Um valor fora dessa lista quebra a
+  // desserialização no cliente e derruba a aba de refeições inteira.
+  let estimateSource = (action.estimateSource as string) || (caloriesKcal !== null ? "text" : null);
 
   // Re-estimate macros via dedicated text estimator (gpt-4.1-mini + TACO table).
   // The classifier (nano) chutes macros which are wildly off — bypass that estimate
@@ -1678,7 +1721,7 @@ async function execMeal(userId: string, action: Record<string, unknown>): Promis
         }));
       }
       if (!action.quality) quality = result.suggestedQuality;
-      estimateSource = "ai-text";
+      estimateSource = "text";
     } catch (err) {
       console.error("[whatsapp-bot] estimateFromText failed, keeping classifier macros:", err instanceof Error ? err.message : err);
     }

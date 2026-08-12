@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { REWARDS, SHIELD_WEEKLY_LIMIT } from "@/lib/constants";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
+import { requireActivePlan } from "@/lib/require-plan";
 
 function getISOWeek(date: Date): string {
   const d = new Date(date);
@@ -16,10 +17,9 @@ function getISOWeek(date: Date): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const cost = REWARDS.STREAK_SHIELD.coins;
 

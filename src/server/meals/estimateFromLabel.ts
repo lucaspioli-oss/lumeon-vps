@@ -17,7 +17,7 @@ export interface LabelExtractionResult {
 const SYSTEM_PROMPT = `Você é um assistente de extração de dados nutricionais. Analise a foto de uma tabela nutricional de um produto alimentício e extraia os dados.
 
 REGRAS:
-- Extraia o nome do produto se visível na imagem
+- Extraia o nome do produto SOMENTE se estiver legível na imagem. NUNCA invente ou use um nome genérico ("Produto", "Alimento" etc.) — a foto normalmente mostra só a tabela, sem o nome; nesse caso use null
 - Extraia a marca se visível
 - Prefira valores POR PORÇÃO quando disponíveis
 - Se só houver valores por 100g, use esses e indique per100g: true
@@ -28,7 +28,7 @@ REGRAS:
 
 FORMATO DE RESPOSTA (JSON estrito):
 {
-  "productName": "string - nome do produto",
+  "productName": "string ou null - nome do produto; null se não estiver visível/legível",
   "brand": "string ou null - marca",
   "servingSize": "string ou null - tamanho da porção",
   "per100g": boolean,
@@ -96,8 +96,13 @@ export async function estimateFromLabel(
 
       const parsed = JSON.parse(raw);
 
+      // Nome vazio quando a IA não leu um nome real: o cliente exibe o campo em
+      // branco como obrigatório em vez de salvar um "Produto" genérico.
+      const rawName = parsed.productName ? String(parsed.productName).trim() : "";
+      const isGenericName = /^(produto|alimento|item)s?$/i.test(rawName);
+
       const result: LabelExtractionResult = {
-        productName: String(parsed.productName || "Produto"),
+        productName: isGenericName ? "" : rawName,
         brand: parsed.brand ? String(parsed.brand) : undefined,
         servingSize: parsed.servingSize ? String(parsed.servingSize) : undefined,
         per100g: !!parsed.per100g,

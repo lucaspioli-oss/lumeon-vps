@@ -29,6 +29,7 @@ export async function requireActivePlan() {
       iapPlanStatus: true,
       iapPlanExpiresAt: true,
       iapGracePeriodExpiresAt: true,
+      iapEnvironment: true,
     },
   });
 

@@ -10,6 +10,7 @@ import { checkRateLimit } from "@/lib/rate-limiter";
 import { incrementCounter, recordLatency } from "@/lib/metrics";
 import { sniffAudioExt } from "@/lib/audio-format";
 import { transcribeAudio } from "@/lib/voice-transcribe";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // Normalize text for natural TTS reading
 function normalizeTTSText(text: string): string {
@@ -95,10 +96,9 @@ function generateSpokenResponse(action: Record<string, unknown>): string {
 export async function POST(request: NextRequest) {
   const requestStart = performance.now();
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const userId = session.user.id;
     incrementCounter("voice_requests_total");

@@ -3,14 +3,14 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { parseStatement } from "@/lib/statement-parser";
 import { classifyImportedTransactions } from "@/lib/ai-classify-import";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
 
   const userId = session.user.id;
 

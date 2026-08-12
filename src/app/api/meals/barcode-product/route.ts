@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { saveBarcodeProduct } from "@/server/meals/barcodeProductDb";
 import { normalizeEstimateResult } from "@/server/meals/normalizeEstimateResult";
+import { recordBarcodeFoodUsage } from "@/server/meals/foodLibrary";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     const body = await request.json();
     const { barcode, name, brand, servingSize, per100g, caloriesKcal, proteinG, carbsG, fatG } = body;
@@ -50,6 +51,20 @@ export async function POST(request: NextRequest) {
       carbsG: carbs,
       fatG: fat,
       userId: session.user.id,
+    });
+
+    // Produto recém-cadastrado pelo usuário também entra nos "Recentes".
+    await recordBarcodeFoodUsage(session.user.id, {
+      barcode: barcode.trim(),
+      name: name.trim().slice(0, 200),
+      brand: brand ? String(brand).trim().slice(0, 100) : null,
+      servingSize: servingSize ? String(servingSize).trim().slice(0, 50) : null,
+      per100g: !!per100g,
+      caloriesKcal: kcal,
+      proteinG: prot,
+      carbsG: carbs,
+      fatG: fat,
+      source: "catalog",
     });
 
     const displayName = brand ? `${name.trim()} (${String(brand).trim()})` : name.trim();

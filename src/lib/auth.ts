@@ -52,9 +52,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id
-        // Contas "always wizard" (teste de onboarding): re-disparam o wizard a
-        // cada login. Reseta a flag aqui; o /api/onboarding/preferences a marca
-        // true de novo ao concluir, então o usuário completa e entra normalmente.
+        // Contas "always wizard" (teste de onboarding): re-disparam o wizard e o
+        // tutorial in-app (tour da Lu) a cada login. Reseta as flags aqui; o
+        // /api/onboarding/preferences e o POST /api/tutorial as marcam true de
+        // novo ao concluir, então o usuário completa e entra normalmente.
         if (isAlwaysWizard(user.email)) {
           try {
             await prisma.user.update({
@@ -63,7 +64,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             })
             await prisma.settings.updateMany({
               where: { userId: user.id },
-              data: { onboardingCompleted: false },
+              data: { onboardingCompleted: false, tutorialCompleted: false },
             })
             token.onboardingCompleted = false
           } catch (err) {
@@ -71,6 +72,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
         }
       }
+      // wizardReplay: derivado do email em runtime (mesma lista do always-wizard),
+      // sem coluna no DB. Recalculado a cada request pra valer também nos JWTs já
+      // emitidos e refletir mudança na env sem exigir novo login.
+      token.wizardReplay = isAlwaysWizard((user?.email ?? token.email) as string | null | undefined)
       // Refresh plan status from DB periodically
       // Short interval (15s) ensures quick activation after checkout webhook
       const now = Date.now()
@@ -88,8 +93,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               iapPlanStatus: true,
               iapPlanExpiresAt: true,
               iapGracePeriodExpiresAt: true,
+              iapEnvironment: true,
               onboardingCompleted: true,
               locale: true,
+              familyApprovalStatus: true,
             },
           })
           const effective = getEffectivePlan(dbUser ?? {
@@ -99,6 +106,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.planStatus = effective.status
           token.onboardingCompleted = dbUser?.onboardingCompleted ?? false
           token.locale = dbUser?.locale ?? null
+          token.familyApprovalStatus = dbUser?.familyApprovalStatus ?? null
           token.planRefreshedAt = now
         } catch (err) {
           console.error("[auth] JWT plan refresh failed:", err instanceof Error ? err.message : err)
@@ -124,6 +132,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         ;(session.user as Record<string, unknown>).planStatus = token.planStatus || null
         ;(session.user as Record<string, unknown>).onboardingCompleted = token.onboardingCompleted ?? false
         ;(session.user as Record<string, unknown>).locale = token.locale ?? null
+        ;(session.user as Record<string, unknown>).familyApprovalStatus = token.familyApprovalStatus ?? null
+        ;(session.user as Record<string, unknown>).wizardReplay = token.wizardReplay === true
       }
       return session
     }

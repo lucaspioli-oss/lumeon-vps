@@ -7,6 +7,7 @@ import {
   slugify,
 } from "@/lib/community";
 import type { CommunityModule } from "@prisma/client";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_PER_USER_PENDING = 3;
 
@@ -23,10 +24,9 @@ const MAX_PER_USER_PENDING = 3;
  */
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     if (await isUserGloballyBanned(userId)) {

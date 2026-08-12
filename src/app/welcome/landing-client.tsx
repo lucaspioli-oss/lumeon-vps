@@ -1,5 +1,6 @@
 "use client";
 
+import type { LpPricing } from "@/lib/lp-pricing";
 import { useState, useEffect, useCallback, useRef, useMemo, Component } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -720,7 +721,7 @@ function StripeInlineCheckout({ plan, initialSecretPromise, onClose }: {
 }
 
 /* ================================================================== */
-export function LandingClient12() {
+export function LandingClient12({ pricing }: { pricing?: LpPricing | null }) {
   const [showSticky, setShowSticky] = useState(false);
   const [billingCycle, setBillingCycle] = useState<PlanInterval>("monthly");
   // Plano congelado no momento do clique — desacopla do seletor visual
@@ -921,7 +922,7 @@ export function LandingClient12() {
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mb-6 text-xs sm:text-sm text-[#8A8F98]">
               <span className="flex items-center gap-1.5"><Check size={14} className="text-green-400" /> Cancele quando quiser</span>
               <span className="flex items-center gap-1.5"><Check size={14} className="text-green-400" /> Sem cobrança agora</span>
-              <span className="flex items-center gap-1.5"><Check size={14} className="text-green-400" /> A partir de R$19,90/mês</span>
+              <span className="flex items-center gap-1.5"><Check size={14} className="text-green-400" /> A partir de {pricing?.approx ? `${pricing.annualPerMonth}/mês` : "R$19,90/mês"}</span>
             </div>
           </FadeIn>
 
@@ -1071,7 +1072,7 @@ export function LandingClient12() {
               <div className="px-8 py-5 rounded-2xl bg-gradient-to-r from-primary-500/10 to-[#00E5FF]/10 border border-primary-500/30">
                 <div className="flex items-center gap-3 mb-1">
                   <Image src="/logo-lumeon.png" alt="Lumeon" width={120} height={30} className="h-5 w-auto" />
-                  <span className="text-primary-400 font-semibold">— A partir de R$19,90/mês</span>
+                  <span className="text-primary-400 font-semibold">— A partir de {pricing?.approx ? `${pricing.annualPerMonth}/mês` : "R$19,90/mês"}</span>
                 </div>
                 <p className="text-xs text-[#8A8F98]">E tudo integrado. Um dado alimenta o outro.</p>
               </div>
@@ -1676,6 +1677,12 @@ export function LandingClient12() {
             </div>
           </FadeIn>
 
+          {pricing?.approx && (
+            <p className="text-center text-sm text-[#8A8F98] mb-5 max-w-xl mx-auto">
+              <span className="mr-1.5 text-base align-middle">{pricing.flag}</span>
+              {pricing.notice}
+            </p>
+          )}
           {/* Pricing card */}
           <FadeIn delay={100}>
             <div className="max-w-lg mx-auto">
@@ -1698,38 +1705,38 @@ export function LandingClient12() {
                         </div>
                       </div>
                       <div className="flex items-baseline gap-1.5 mt-1">
-                        <span className="text-lg font-semibold text-[#8A8F98]">depois R$29,90</span>
+                        <span className="text-lg font-semibold text-[#8A8F98]">depois {pricing?.approx ? pricing.monthlyPerMonth : "R$29,90"}</span>
                         <span className="text-[#8A8F98] text-sm">/mês</span>
                       </div>
-                      <p className="text-xs text-[#8A8F98]/60 mt-1">R$0,99/dia após o trial</p>
+                      <p className="text-xs text-[#8A8F98]/60 mt-1">{pricing?.approx ? `${pricing.monthlyPerDay}/dia após o trial` : "R$0,99/dia após o trial"}</p>
                     </>
                   )}
                   {billingCycle === "quarterly" && (
                     <>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-4xl font-bold">R$24,90</span>
+                        <span className="text-4xl font-bold">{pricing?.approx ? pricing.quarterlyPerMonth : "R$24,90"}</span>
                         <span className="text-[#8A8F98]">/mês</span>
-                        <span className="text-sm text-[#8A8F98] line-through">R$29,90</span>
+                        <span className="text-sm text-[#8A8F98] line-through">{pricing?.approx ? pricing.monthlyPerMonth : "R$29,90"}</span>
                       </div>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-sm text-[#8A8F98]">R$74,90 cobrado a cada 3 meses</span>
-                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Economize R$14,80</span>
+                        <span className="text-sm text-[#8A8F98]">{pricing?.approx ? `${pricing.quarterlyTotal} cobrado a cada 3 meses` : "R$74,90 cobrado a cada 3 meses"}</span>
+                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Economize {pricing?.approx ? pricing.quarterlySavings : "R$14,80"}</span>
                       </div>
-                      <p className="text-xs text-orange-400 mt-2">R$0,83/dia</p>
+                      <p className="text-xs text-orange-400 mt-2">{pricing?.approx ? `${pricing.quarterlyPerDay}/dia` : "R$0,83/dia"}</p>
                     </>
                   )}
                   {billingCycle === "annual" && (
                     <>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-4xl font-bold">R$19,90</span>
+                        <span className="text-4xl font-bold">{pricing?.approx ? pricing.annualPerMonth : "R$19,90"}</span>
                         <span className="text-[#8A8F98]">/mês</span>
-                        <span className="text-sm text-[#8A8F98] line-through">R$79,90</span>
+                        {pricing?.approx ? null : <span className="text-sm text-[#8A8F98] line-through">R$79,90</span>}
                       </div>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-sm text-[#8A8F98]">R$238,80/ano</span>
+                        <span className="text-sm text-[#8A8F98]">{pricing?.approx ? `${pricing.annualTotal}/ano` : "R$238,80/ano"}</span>
                         <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">75% de desconto</span>
                       </div>
-                      <p className="text-xs text-orange-400 mt-2">R$0,66/dia</p>
+                      <p className="text-xs text-orange-400 mt-2">{pricing?.approx ? `${pricing.annualPerDay}/dia` : "R$0,66/dia"}</p>
                     </>
                   )}
                 </div>
@@ -1753,7 +1760,7 @@ export function LandingClient12() {
                   )}
                 </button>
                 <p className="text-center text-xs text-[#8A8F98] mt-3">
-                  {billingCycle === "monthly" ? "Sem cobrança agora. Depois R$29,90/mês. Cancele quando quiser." : "Cancele quando quiser. Garantia de 7 dias."}
+                  {billingCycle === "monthly" ? (pricing?.approx ? `Sem cobrança agora. Depois ${pricing.monthlyPerMonth}/mês. Cancele quando quiser.` : "Sem cobrança agora. Depois R$29,90/mês. Cancele quando quiser.") : "Cancele quando quiser. Garantia de 7 dias."}
                 </p>
 
                 {/* Benefícios — funcionalidade resolve problema */}

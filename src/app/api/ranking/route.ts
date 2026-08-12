@@ -1,10 +1,46 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import type { RankingEntry } from "@/types";
+import type { RankingEntry, RankingSpecialTitle } from "@/types";
 
 // Contas internas (demo/captura de Stories) que não devem aparecer no ranking público
 const EXCLUDED_USER_IDS = ["demo-stories-user"];
+
+// Busca os títulos especiais GLOBAIS ativos (communityId=null na atribuição e no título)
+// dos usuários informados. Um título por usuário (o mais recente).
+async function fetchGlobalTitles(
+  userIds: string[]
+): Promise<Map<string, RankingSpecialTitle>> {
+  const map = new Map<string, RankingSpecialTitle>();
+  if (userIds.length === 0) return map;
+
+  const rows = await prisma.userSpecialTitle.findMany({
+    where: {
+      userId: { in: userIds },
+      revokedAt: null,
+      communityId: null,
+      title: { communityId: null },
+    },
+    orderBy: { assignedAt: "desc" },
+    include: {
+      title: {
+        select: {
+          name: true,
+          iconEmoji: true,
+          color: true,
+          glowColor: true,
+          animationType: true,
+          rarity: true,
+        },
+      },
+    },
+  });
+
+  for (const r of rows) {
+    if (!map.has(r.userId)) map.set(r.userId, r.title as RankingSpecialTitle);
+  }
+  return map;
+}
 
 const userSelect = {
   userId: true,
@@ -37,6 +73,7 @@ function toEntry(
     totalXp: s.totalXp,
     globalStreak: s.globalStreak,
     isCurrentUser: s.userId === currentUserId,
+    specialTitle: null,
   };
 }
 
@@ -94,6 +131,13 @@ export async function GET(req: Request) {
     const rankings = stats.map((s, i) => toEntry(s, i + 1, userId));
     const currentUser = rankings.find((r) => r.isCurrentUser) || toEntry(currentUserStats, 1, userId);
 
+    const titleMap = await fetchGlobalTitles([
+      ...rankings.map((r) => r.userId),
+      currentUser.userId,
+    ]);
+    for (const r of rankings) r.specialTitle = titleMap.get(r.userId) ?? null;
+    currentUser.specialTitle = titleMap.get(currentUser.userId) ?? null;
+
     return NextResponse.json({
       tab: "friends",
       rankings,
@@ -127,6 +171,13 @@ export async function GET(req: Request) {
   const currentUserInList = rankingEntries.some((r) => r.isCurrentUser);
 
   const currentUser = toEntry(currentUserStats, currentUserRank, userId);
+
+  const titleMap = await fetchGlobalTitles([
+    ...rankingEntries.map((r) => r.userId),
+    currentUser.userId,
+  ]);
+  for (const r of rankingEntries) r.specialTitle = titleMap.get(r.userId) ?? null;
+  currentUser.specialTitle = titleMap.get(currentUser.userId) ?? null;
 
   return NextResponse.json({
     tab: "global",

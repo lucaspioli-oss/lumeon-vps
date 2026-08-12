@@ -4,6 +4,7 @@ import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/security/ssrf-guard";
 import { discoverSchema } from "@/server/moodle/schemas";
 import { parsePublicConfig, buildLaunchTemplate } from "@/server/moodle/discover-core";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const PROBE_TIMEOUT_MS = 8_000;
 
@@ -19,10 +20,9 @@ const PROBE_TIMEOUT_MS = 8_000;
  */
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const rl = rateLimit(`moodle-discover:${getClientIp(request)}`, 10, 60_000);
     if (!rl.success) {

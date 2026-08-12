@@ -4,6 +4,7 @@ import { pluggyClient } from "@/lib/pluggy";
 import { prisma } from "@/lib/db";
 import { ensureWebhookRegistered } from "@/lib/pluggy-webhook-setup";
 import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * POST /api/pluggy/connect-token
@@ -12,10 +13,9 @@ import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
  */
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     // Open Finance temporariamente desabilitado em todo o app
     if (!OPEN_FINANCE_ENABLED) {

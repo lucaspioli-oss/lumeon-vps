@@ -437,14 +437,17 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                 {t("barcode.reviewData")}
               </p>
 
-              {/* Product name */}
+              {/* Product name — obrigatório: a leitura da tabela raramente traz o nome */}
               <div>
-                <label className="text-zinc-500 text-[10px] uppercase tracking-wider">{t("barcode.productName")}</label>
+                <label className="text-zinc-500 text-[10px] uppercase tracking-wider">
+                  {t("barcode.productName")} <span className="text-red-400">*</span>
+                </label>
                 <input
                   type="text"
                   value={editableLabelData.productName}
                   onChange={(e) => handleUpdateLabelField("productName", e.target.value)}
-                  className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-sm text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none"
+                  placeholder={t("barcode.required")}
+                  className="w-full bg-zinc-700/50 rounded-lg px-2.5 py-1.5 text-sm text-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600 focus:border-primary-500 focus:outline-none placeholder:text-zinc-600"
                 />
               </div>
 
@@ -533,7 +536,12 @@ export function MealBarcodeEstimateModal({ isOpen, onClose, onApply }: MealBarco
                   <RotateCcw className="w-3.5 h-3.5" />
                   {t("barcode.redoPhoto")}
                 </Button>
-                <Button onClick={handleSaveAndApply} disabled={saving} size="sm" className="gap-1.5">
+                <Button
+                  onClick={handleSaveAndApply}
+                  disabled={saving || !editableLabelData.productName.trim()}
+                  size="sm"
+                  className="gap-1.5"
+                >
                   {saving ? (
                     <><DotSpinner size="xs" /> {t("barcode.saving")}</>
                   ) : (

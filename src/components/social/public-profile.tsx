@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BadgeGrid } from "@/components/profile/badge-grid";
-import { UserPlus, Clock, Check, UserMinus, Lock, Flame, TrendingUp, Star, Castle, Crown, Users } from "lucide-react";
+import { ArrowLeft, UserPlus, Clock, Check, UserMinus, Lock, Flame, TrendingUp, Star, Castle, Crown, Users } from "lucide-react";
 import { ROOM_RARITY_CONFIG } from "@/lib/constants";
 import type { BadgeWithStatus, RoomRarity } from "@/types";
 import { DotSpinner } from "@/components/ui/dot-spinner";
@@ -46,8 +47,10 @@ interface PublicProfileData {
   specialTitles?: Array<{
     title: {
       name: string;
+      description: string | null;
       iconEmoji: string | null;
       color: string;
+      glowColor: string;
       rarity: string;
       animationType: string;
     };
@@ -61,11 +64,19 @@ interface PublicProfileProps {
 
 export function PublicProfile({ data }: PublicProfileProps) {
   const t = useTranslations("social");
+  const tCommon = useTranslations("common");
+  const router = useRouter();
   const [status, setStatus] = useState(data.friendshipStatus);
   const [friendshipId, setFriendshipId] = useState(data.friendshipId);
   const [loading, setLoading] = useState(false);
 
   const hasExtendedAccess = data.globalStreak !== undefined;
+
+  // Título global LENDÁRIO (ex.: 💎 Lenda do nº 1) transforma o hero inteiro:
+  // moldura girando no avatar, nome dourado holográfico, aura e faixa de destaque.
+  const legendTitle =
+    data.specialTitles?.find((st) => st.title.rarity === "LEGENDARY" && !st.community)
+      ?.title ?? null;
 
   const handleSendRequest = async () => {
     setLoading(true);
@@ -117,27 +128,123 @@ export function PublicProfile({ data }: PublicProfileProps) {
   return (
     <div className="min-h-screen bg-surface-base pb-20">
       {/* Hero */}
-      <div className="relative bg-gradient-to-br from-neon-blue/15 via-primary-500/10 to-transparent border-b border-slate-700/60">
-        <div className="max-w-4xl mx-auto px-6 py-12">
+      <div
+        className={`relative overflow-hidden border-b ${
+          legendTitle
+            ? "bg-gradient-to-br from-amber-400/20 via-fuchsia-500/[0.07] to-transparent border-amber-500/40"
+            : "bg-gradient-to-br from-neon-blue/15 via-primary-500/10 to-transparent border-slate-700/60"
+        }`}
+      >
+        {legendTitle && (
+          <div
+            aria-hidden
+            className="rank-legend-aura absolute inset-x-0 top-0 h-full pointer-events-none"
+            style={{
+              background: `radial-gradient(ellipse 60% 55% at 50% 0%, ${legendTitle.glowColor}2e, transparent 70%)`,
+            }}
+          />
+        )}
+        <div className="relative max-w-4xl mx-auto px-6 py-12">
+          <button
+            onClick={() => {
+              if (window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/dash");
+              }
+            }}
+            aria-label={tCommon("back")}
+            className="absolute top-4 left-4 z-10 p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5 text-zinc-600 dark:text-zinc-400" />
+          </button>
+          {legendTitle && (
+            <div aria-hidden className="absolute inset-0 pointer-events-none">
+              {[
+                { top: "14%", left: "28%", color: "#fbbf24", size: "14px", dur: "2.6s", delay: "0s", char: "✦" },
+                { top: "8%", left: "62%", color: "#00e5ff", size: "10px", dur: "3.4s", delay: "0.9s", char: "✧" },
+                { top: "30%", left: "72%", color: "#ff2e9f", size: "12px", dur: "2.9s", delay: "1.6s", char: "✦" },
+                { top: "48%", left: "22%", color: "#8b5cf6", size: "11px", dur: "3.1s", delay: "0.5s", char: "✧" },
+                { top: "62%", left: "68%", color: "#fbbf24", size: "13px", dur: "2.7s", delay: "2.1s", char: "✦" },
+                { top: "24%", left: "38%", color: "#ffffff", size: "9px", dur: "3.6s", delay: "1.2s", char: "✧" },
+                { top: "70%", left: "34%", color: "#00e5ff", size: "10px", dur: "3s", delay: "2.6s", char: "✦" },
+              ].map((s, i) => (
+                <span
+                  key={i}
+                  className="rank-legend-sparkle"
+                  style={{
+                    top: s.top,
+                    left: s.left,
+                    color: s.color,
+                    fontSize: s.size,
+                    ["--twinkle-dur" as string]: s.dur,
+                    ["--twinkle-delay" as string]: s.delay,
+                  } as CSSProperties}
+                >
+                  {s.char}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="flex flex-col items-center text-center space-y-4">
             {/* Avatar */}
-            <div className="w-24 h-24 rounded-full bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center overflow-hidden border-4 border-primary-500/30">
-              {data.image ? (
-                <img src={data.image} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-3xl font-bold text-zinc-500">
-                  {(data.name || "?").charAt(0).toUpperCase()}
-                </span>
-              )}
+            <div
+              className={legendTitle ? "rank-legend-frame" : undefined}
+              style={legendTitle ? { boxShadow: `0 0 44px ${legendTitle.glowColor}59`, borderRadius: "9999px" } : undefined}
+            >
+              <div
+                className={`w-24 h-24 rounded-full bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center overflow-hidden border-4 ${
+                  legendTitle ? "border-transparent" : "border-primary-500/30"
+                }`}
+              >
+                {data.image ? (
+                  <img src={data.image} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-3xl font-bold text-zinc-500">
+                    {(data.name || "?").charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Name & username */}
             <div>
-              <h1 className="text-2xl font-bold text-zinc-800 dark:text-zinc-100">
+              <h1
+                className={
+                  legendTitle
+                    ? "rank-legend-name text-3xl font-extrabold"
+                    : "text-2xl font-bold text-zinc-800 dark:text-zinc-100"
+                }
+              >
                 {data.name || t("fallbackUser")}
               </h1>
               <p className="text-sm text-zinc-500">@{data.username}</p>
             </div>
+
+            {/* Faixa de Lenda — reconhecimento visível a todos */}
+            {legendTitle && (
+              <div
+                className="rank-legend-card bg-surface-card/70 rounded-2xl px-5 py-2.5 flex items-center gap-3"
+                style={{ boxShadow: `0 0 24px ${legendTitle.glowColor}33` }}
+              >
+                <span className="text-2xl" aria-hidden>
+                  {legendTitle.iconEmoji || "💎"}
+                </span>
+                <span className="text-left">
+                  <span className="rank-legend-name block text-lg font-extrabold leading-tight">
+                    {legendTitle.name}
+                  </span>
+                  {legendTitle.description && (
+                    <span
+                      className="block text-[11px] font-semibold tracking-wide"
+                      style={{ color: legendTitle.color }}
+                    >
+                      {legendTitle.description}
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
             {/* Level badges */}
             <div className="flex items-center gap-2">
@@ -318,7 +425,9 @@ export function PublicProfile({ data }: PublicProfileProps) {
                   {data.specialTitles.map((st, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-semibold text-sm"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-semibold text-sm ${
+                        st.title.rarity === "LEGENDARY" ? "rank-legend-card" : ""
+                      }`}
                       style={{
                         color: st.title.color,
                         borderColor: `${st.title.color}80`,

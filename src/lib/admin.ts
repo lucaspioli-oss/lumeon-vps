@@ -13,6 +13,10 @@ export function isAdmin(email: string | null | undefined): boolean {
 // onboardingCompleted=true, então o flag fica sempre false no DB/JWT e o
 // roteamento de login sempre os manda pro wizard. Lista em ALWAYS_WIZARD_EMAILS
 // (comma-separated). Mantém o email fora do código versionado (PII no mirror).
+//
+// Esta MESMA lista alimenta session.user.wizardReplay (ver lib/auth.ts): o app
+// usa esse booleano pra zerar também as marcas locais dos wizards de feature
+// (Modo Foco etc.). Não criar uma segunda env pra isso — fonte única aqui.
 const ALWAYS_WIZARD_EMAILS = (process.env.ALWAYS_WIZARD_EMAILS || "")
   .split(",")
   .map((e) => e.trim().toLowerCase())

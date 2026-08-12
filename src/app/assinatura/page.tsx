@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { CreditCard, Check, Sparkles, ArrowRight, Zap, Clock, MessageCircle, XCircle } from "lucide-react";
+import { CreditCard, Check, Sparkles, ArrowRight, Zap, Clock, MessageCircle, XCircle, Gift } from "lucide-react";
 
 type PlanStatus = {
   plan: string | null;
@@ -14,6 +14,7 @@ type PlanStatus = {
   active: boolean;
   pendingPlan?: string | null;
   renewsAt?: string | null;
+  courtesy?: boolean;
 };
 
 const PLANS = [
@@ -178,10 +179,18 @@ export default function AssinaturaPage() {
 
   const isTrialing = planStatus?.status === "trialing";
   const isActive = planStatus?.active;
-  const canUpgrade = isTrialing || isActive;
+  // Cortesia não tem assinatura no Stripe: o caminho é sempre criar um checkout
+  // novo (upgrade/proration não se aplica).
+  const isCourtesy = planStatus?.courtesy === true;
+  const canUpgrade = (isTrialing || isActive) && !isCourtesy;
 
   // Dias restantes de trial
   const trialDaysLeft = isTrialing && planStatus?.expiresAt
+    ? Math.max(0, Math.ceil((new Date(planStatus.expiresAt).getTime() - Date.now()) / 86400000))
+    : null;
+
+  // Dias restantes de cortesia (mesma conta, banner próprio)
+  const courtesyDaysLeft = isCourtesy && isActive && planStatus?.expiresAt
     ? Math.max(0, Math.ceil((new Date(planStatus.expiresAt).getTime() - Date.now()) / 86400000))
     : null;
 
@@ -190,7 +199,7 @@ export default function AssinaturaPage() {
   // - Ativo sem planParam: só planos superiores ao atual
   const planOrder = ["monthly", "quarterly", "annual"];
   const currentPlanIndex = planOrder.indexOf(planStatus?.plan || "");
-  const availablePlans = (isTrialing || !!planParam)
+  const availablePlans = (isTrialing || isCourtesy || !!planParam)
     ? PLANS
     : PLANS.filter((p) => planOrder.indexOf(p.key) > currentPlanIndex);
 
@@ -221,7 +230,39 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        {isActive && !isTrialing && (
+        {/* Cortesia ativa: acesso liberado por tempo limitado, sem cartão */}
+        {isCourtesy && isActive && (
+          <div className="rounded-2xl border border-primary-500/40 bg-primary-500/8 p-6 text-center mb-8">
+            <div className="w-12 h-12 rounded-2xl bg-primary-500/20 flex items-center justify-center mx-auto mb-3">
+              <Gift className="w-6 h-6 text-primary-400" />
+            </div>
+            <h1 className="text-xl font-bold text-white mb-1">{t("courtesy.activeTitle")}</h1>
+            {courtesyDaysLeft !== null && (
+              <p className="text-sm text-primary-300 font-medium mb-2">
+                {courtesyDaysLeft === 0 ? t("courtesy.lastDay") : t("courtesy.daysLeft", { days: courtesyDaysLeft })}
+              </p>
+            )}
+            <p className="text-sm text-[#8A8F98]">{t("courtesy.activeHint")}</p>
+          </div>
+        )}
+
+        {/* Cortesia encerrada: acesso bloqueado até assinar */}
+        {isCourtesy && !isActive && (
+          <div className="rounded-2xl border border-red-500/30 bg-red-500/5 p-6 text-center mb-8">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/15 flex items-center justify-center mx-auto mb-3">
+              <CreditCard className="w-6 h-6 text-red-400" />
+            </div>
+            <h1 className="text-xl font-bold text-red-400 mb-2">{t("courtesy.endedTitle")}</h1>
+            <p className="text-sm text-[#8A8F98]">{t("courtesy.endedText")}</p>
+            {planStatus?.expiresAt && (
+              <p className="text-xs text-[#8A8F98] mt-2">
+                {t("courtesy.endedOn", { date: new Date(planStatus.expiresAt).toLocaleDateString(locale) })}
+              </p>
+            )}
+          </div>
+        )}
+
+        {isActive && !isTrialing && !isCourtesy && (
           <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-5 text-center mb-8">
             <p className="text-sm text-green-400 font-semibold mb-1">
               {t("activePlanLabel", { plan: planStatus?.plan === "monthly" ? t("planNames.monthly") : planStatus?.plan === "quarterly" ? t("planNames.quarterly") : t("planNames.annual") })}
@@ -234,7 +275,7 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        {!canUpgrade && (
+        {!canUpgrade && !isCourtesy && (
           <div className={cn(
             "rounded-2xl border p-6 text-center mb-8",
             planStatus?.status === "past_due"  ? "text-yellow-400 border-yellow-500/30 bg-yellow-500/5"
@@ -276,10 +317,10 @@ export default function AssinaturaPage() {
         )}
 
         {/* Seletor de plano */}
-        {(canUpgrade || !planStatus?.active) && (availablePlans.length > 0 || !canUpgrade) && (
+        {(canUpgrade || isCourtesy || !planStatus?.active) && (availablePlans.length > 0 || !canUpgrade) && (
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-center mb-4">
-              {isTrialing ? t("chooseYourPlan") : isActive ? t("doUpgrade") : planStatus?.status === "canceled" || planStatus?.status === "expired" ? t("renewSubscription") : t("chooseYourPlan")}
+              {isCourtesy ? t("courtesy.chooseTitle") : isTrialing ? t("chooseYourPlan") : isActive ? t("doUpgrade") : planStatus?.status === "canceled" || planStatus?.status === "expired" ? t("renewSubscription") : t("chooseYourPlan")}
             </h2>
 
             <div className="flex gap-2 mb-6">
@@ -288,7 +329,7 @@ export default function AssinaturaPage() {
                 // O mensal usa o badge "Trial grátis"; os demais usam o desconto literal.
                 const baseBadge = key === "monthly" ? t("plans.trialBadge") : badge;
                 // Para trialing: remove badge "Trial grátis" do mensal, nenhum card fica desabilitado
-                const displayBadge = isTrialing && key === "monthly" ? null : baseBadge;
+                const displayBadge = (isTrialing || isCourtesy) && key === "monthly" ? null : baseBadge;
                 return (
                   <button
                     key={key}
@@ -342,7 +383,7 @@ export default function AssinaturaPage() {
               ) : (
                 <>
                   <Sparkles size={18} />
-                  {planStatus?.status === "canceled" || planStatus?.status === "expired" ? t("renewSubscription") : t("subscribeNow")}
+                  {!isCourtesy && (planStatus?.status === "canceled" || planStatus?.status === "expired") ? t("renewSubscription") : t("subscribeNow")}
                   <ArrowRight size={18} />
                 </>
               )}
@@ -368,8 +409,8 @@ export default function AssinaturaPage() {
           </div>
         )}
 
-        {/* Cancelar assinatura (orientação via WhatsApp) */}
-        {isActive && (
+        {/* Cancelar assinatura (orientação via WhatsApp) — cortesia não tem o que cancelar */}
+        {isActive && !isCourtesy && (
           <button
             onClick={() => setShowCancelModal(true)}
             className="w-full mb-4 py-3 px-4 rounded-xl bg-surface-card border border-slate-700/60 text-[#8A8F98] text-sm hover:border-slate-600 hover:text-white transition-colors"

@@ -485,7 +485,11 @@ export default function PrivacidadePage() {
               de Privacidade, entre em contato conosco:
             </p>
             <div className="bg-surface-card rounded-2xl border border-slate-700/60 p-6 mt-4">
-              <p className="text-white font-medium mb-2">Lumeon</p>
+              <p className="text-white font-medium">Vivid Digital Ltda</p>
+              <p className="text-zinc-400 mb-2 text-sm">
+                CNPJ 50.313.798/0001-08 · Rua Caldas Novas, 50 — Conj. 85, Bethaville I,
+                Barueri/SP, CEP 06404-301 · controladora dos dados tratados pelo Lumeon
+              </p>
               <p className="text-zinc-400">
                 E-mail:{" "}
                 <a

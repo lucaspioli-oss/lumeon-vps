@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Brain, Clock, Timer } from "lucide-react";
 
@@ -26,8 +26,21 @@ function addDaysToDateStr(dateStr: string, delta: number): string {
   return localDateStr(new Date(y, m - 1, d + delta));
 }
 
+// Formata YYYY-MM-DD como "qui, 19 de jun" no idioma ativo (sem conversão UTC).
+function formatFullDate(dateStr: string, locale: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const formatted = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
 export function FocusScoreCard() {
   const t = useTranslations("dashboard");
+  const locale = useLocale();
   const [dailySummary, setDailySummary] = useState<DailySummary[]>([]);
   const [serverToday, setServerToday] = useState<string | null>(null);
   const [pomodorosToday, setPomodorosToday] = useState(0);
@@ -88,6 +101,8 @@ export function FocusScoreCard() {
       date: dateStr,
       label: dayLabels[weekday],
       work: dayData?.totalWork || 0,
+      rest: dayData?.totalRest || 0,
+      sessions: dayData?.sessions || 0,
       isToday: dateStr === today,
     };
   });
@@ -111,7 +126,7 @@ export function FocusScoreCard() {
   const hasAnyData = dailySummary.length > 0 || pomodorosToday > 0;
 
   return (
-    <Card className="p-4">
+    <Card className="p-4 overflow-visible">
       <div className="flex items-center gap-2 mb-3">
         <Brain className="w-5 h-5 text-primary-500" />
         <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t("focusScore.title")}</h3>
@@ -149,13 +164,20 @@ export function FocusScoreCard() {
 
           {/* 7-day bar chart */}
           <div className="flex items-end gap-1.5 h-16">
-            {last7Days.map((day) => {
+            {last7Days.map((day, i) => {
               const height = maxWork > 0 ? Math.max((day.work / maxWork) * 100, day.work > 0 ? 8 : 2) : 2;
+              // Alinha o tooltip às pontas para não estourar a largura do card
+              const tooltipAlign =
+                i === 0
+                  ? "left-0"
+                  : i === last7Days.length - 1
+                    ? "right-0"
+                    : "left-1/2 -translate-x-1/2";
               return (
-                <div key={day.date} className="flex-1 flex flex-col items-center gap-1">
-                  <div className="w-full flex items-end" style={{ height: "48px" }}>
+                <div key={day.date} className="group relative flex-1 flex flex-col items-center gap-1">
+                  <div className="w-full flex items-end cursor-default" style={{ height: "48px" }}>
                     <div
-                      className={`w-full rounded-sm transition-all ${
+                      className={`w-full rounded-sm transition-all group-hover:brightness-125 ${
                         day.isToday
                           ? "bg-primary-500"
                           : day.work > 0
@@ -170,6 +192,31 @@ export function FocusScoreCard() {
                   }`}>
                     {day.label}
                   </span>
+
+                  {/* Tooltip de detalhes do dia (hover) */}
+                  <div
+                    className={`pointer-events-none absolute bottom-full mb-2 z-20 ${tooltipAlign} opacity-0 group-hover:opacity-100 transition-opacity duration-150`}
+                  >
+                    <div className="whitespace-nowrap rounded-lg border border-primary-500/30 bg-zinc-900/95 px-2.5 py-1.5 shadow-lg shadow-black/40 backdrop-blur-sm">
+                      <p className="text-[11px] font-semibold text-zinc-100">
+                        {formatFullDate(day.date, locale)}
+                      </p>
+                      {day.work > 0 ? (
+                        <div className="mt-0.5 space-y-0.5">
+                          <p className="text-[11px] text-primary-300">
+                            {t("focusScore.focus")}:{" "}
+                            <span className="font-semibold text-zinc-100">{formatTime(day.work)}</span>
+                          </p>
+                          <p className="text-[11px] text-zinc-400">
+                            {day.sessions} {t("focusScore.sessions")}
+                            {day.rest > 0 ? ` · ${t("focusScore.rest")} ${formatTime(day.rest)}` : ""}
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="mt-0.5 text-[11px] text-zinc-400">{t("focusScore.noActivity")}</p>
+                      )}
+                    </div>
+                  </div>
                 </div>
               );
             })}

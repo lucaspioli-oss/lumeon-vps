@@ -11,6 +11,17 @@ function normCurrency(currency?: string | null): string {
   return (currency || "BRL").toUpperCase();
 }
 
+/**
+ * Normaliza o país para o formato de advanced matching do Meta:
+ * ISO 3166-1 alpha-2 em minúsculas (ex.: "br", "de", "uy").
+ * Retorna null quando o valor não é um código de 2 letras válido.
+ */
+function normCountry(country?: string | null): string | null {
+  if (!country) return null;
+  const c = country.trim().toLowerCase();
+  return /^[a-z]{2}$/.test(c) ? c : null;
+}
+
 export function hashUserData(value: string) {
   return createHash("sha256").update(value.toLowerCase().trim()).digest("hex");
 }
@@ -23,6 +34,8 @@ export interface FbUserOpts {
   fbc?: string | null;
   clientIp?: string | null;
   clientUa?: string | null;
+  /** País do usuário (ISO 3166-1 alpha-2, ex.: "BR", "DE"). Usado no advanced matching. */
+  country?: string | null;
 }
 
 export function buildUserData(opts: FbUserOpts) {
@@ -46,8 +59,9 @@ export function buildUserData(opts: FbUserOpts) {
   if (!userData.external_id && opts.fbp) {
     userData.external_id = hashUserData(opts.fbp);
   }
-  // Todos os usuarios sao brasileiros
-  userData.country = createHash("sha256").update("br").digest("hex");
+  // País real do usuário quando conhecido; fallback "br" (mercado nacional, maioria da base).
+  const cc = normCountry(opts.country) || "br";
+  userData.country = createHash("sha256").update(cc).digest("hex");
   return userData;
 }
 
@@ -98,6 +112,23 @@ export async function sendFbCapiPurchase(opts: FbUserOpts & {
     content_type: "product",
     order_id: opts.orderId,
   }, `purchase_${opts.orderId}`);
+}
+
+// Renewal — renovação recorrente de assinatura (subscription_cycle).
+// Evento CUSTOM (NÃO é Purchase) de propósito: renovação de base antiga não deve
+// contaminar a atribuição/otimização das campanhas de aquisição. Registra o valor
+// recorrente apenas como sinal de receita/LTV. event_id dedup = renewal_{invoiceId}.
+export async function sendFbCapiRenewal(opts: FbUserOpts & {
+  plan: string; invoiceId: string; value?: number; currency?: string;
+}) {
+  const userData = buildUserData(opts);
+  await sendFbCapi("Renewal", userData, {
+    value: opts.value ?? PLAN_PRICES[opts.plan] ?? 29.9,
+    currency: normCurrency(opts.currency),
+    content_name: `Lumeon Pro - ${opts.plan}`,
+    content_type: "product",
+    order_id: opts.invoiceId,
+  }, `renewal_${opts.invoiceId}`);
 }
 
 // StartTrial — inicio do trial gratuito

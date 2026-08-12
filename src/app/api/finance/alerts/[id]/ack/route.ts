@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAuth, serverError } from "@/lib/api-helpers";
+import { requireAuth, serverError, requireAuthWithPlan } from "@/lib/api-helpers";
 
 // POST /api/finance/alerts/[id]/ack — marcar alerta como lido
 export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const authed = await requireAuth();
+  const authed = await requireAuthWithPlan();
   if (!authed.ok) return authed.response;
 
   try {

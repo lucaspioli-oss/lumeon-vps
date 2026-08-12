@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAuthedStravaClient, deauthorizeStrava } from "@/lib/strava";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     // Revoke token if possible
     const client = await getAuthedStravaClient(session.user.id);

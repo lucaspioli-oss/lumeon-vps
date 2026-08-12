@@ -4,6 +4,11 @@
     "pomodoro": "Pomodoro",
     "stopwatch": "Temporizador"
   },
+  "sound": {
+    "enabled": "Avisos sonoros",
+    "volume": "Volumen",
+    "test": "Probar"
+  },
   "pomodoro": {
     "phase": {
       "work": "ENFOQUE",
@@ -40,6 +45,35 @@
     "deleteSession": "Eliminar turno",
     "deleteConfirm": "Haz clic de nuevo para confirmar",
     "dateToday": "Hoy",
-    "dateYesterday": "Ayer"
+    "dateYesterday": "Ayer",
+    "goals": {
+      "title": "Metas del día",
+      "work": "Meta de trabajo",
+      "rest": "Meta de descanso",
+      "hours": "h",
+      "none": "Sin meta",
+      "todayWork": "Trabajo hoy",
+      "todayRest": "Descanso hoy",
+      "reached": "¡Meta lograda!"
+    }
+  },
+  "guide": {
+    "toggle": "Cómo rendir más en tu día",
+    "title": "Trabaja en bloques, descansa de verdad",
+    "intro": "El secreto no es trabajar más horas, sino proteger bloques de enfoque y descansar antes de agotarte. Elige un ritmo y deja que Lu cronometre por ti.",
+    "rhythmsTitle": "Elige un ritmo",
+    "rhythm1Title": "Clásico 25/5",
+    "rhythm1Desc": "25 min de enfoque, 5 de pausa. Ideal para tareas cortas y días agitados: usa el Pomodoro.",
+    "rhythm2Title": "Equilibrado 52/17",
+    "rhythm2Desc": "52 min de enfoque, 17 de pausa: el ritmo de los más productivos para trabajo profundo.",
+    "rhythm3Title": "Inmersión 90/20",
+    "rhythm3Desc": "90 min siguiendo tu ciclo natural de energía, 20 de descanso completo. Para crear y estudiar.",
+    "stepsTitle": "Cómo aprovecharlo",
+    "step1": "Define tu meta de trabajo y de descanso del día debajo del temporizador.",
+    "step2": "Inicia el turno: el temporizador cuenta tu enfoque; al pausar, registra el descanso.",
+    "step3": "En la pausa, levántate, bebe agua y mira a lo lejos. Un descanso corto y real recarga más que el scroll.",
+    "step4": "¿Lograste la meta? Oirás un aviso y la barra se enciende: detente con el deber cumplido.",
+    "tipTitle": "Consejo de Lu",
+    "tip": "No esperes a estar agotado para pausar. Descansar antes de bloquearte mantiene tu enfoque alto todo el día."
   }
 }

@@ -436,6 +436,24 @@ export interface Reminder {
 
 // ==================== RANKING ====================
 
+export type RankingTitleAnimation =
+  | "NONE"
+  | "PULSE"
+  | "SHIMMER"
+  | "HOLOGRAPHIC"
+  | "FIRE"
+  | "ICE"
+  | "ELECTRIC";
+
+export interface RankingSpecialTitle {
+  name: string;
+  iconEmoji: string | null;
+  color: string;
+  glowColor: string;
+  animationType: RankingTitleAnimation;
+  rarity: "SPECIAL" | "RARE" | "EPIC" | "LEGENDARY";
+}
+
 export interface RankingEntry {
   rank: number;
   userId: string;
@@ -447,6 +465,8 @@ export interface RankingEntry {
   totalXp: number;
   globalStreak: number;
   isCurrentUser: boolean;
+  /** Título especial global ativo (cosmético no ranking). null se não tem. */
+  specialTitle?: RankingSpecialTitle | null;
 }
 
 export interface RankingData {

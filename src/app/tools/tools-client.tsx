@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Header } from "@/components/layout/header";
 import { PomodoroTimer } from "@/components/tools/pomodoro-timer";
 import { WorkTimer } from "@/components/tools/work-timer";
+import { TimerGuide } from "@/components/tools/timer-guide";
 import { Timer, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,9 @@ export default function ToolsClient() {
 
           {mode === "pomodoro" ? <PomodoroTimer /> : <WorkTimer />}
         </div>
+
+        {/* Como usar — guia de produtividade */}
+        <TimerGuide />
       </main>
     </div>
   );

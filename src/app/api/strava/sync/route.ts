@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { syncRecentActivities } from "@/lib/strava-sync";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const count = await syncRecentActivities(session.user.id, 30);
     return NextResponse.json({ ok: true, synced: count });

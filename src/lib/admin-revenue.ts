@@ -939,7 +939,7 @@ export function mergeRevenue(global: GlobalRevenue, period: PeriodRevenue): Full
   };
 }
 
-async function resolveSince(searchParams: URLSearchParams): Promise<Date> {
+export async function resolveSince(searchParams: URLSearchParams): Promise<Date> {
   const sinceParam = searchParams.get("since");
   if (sinceParam) {
     const d = new Date(sinceParam + "T00:00:00");

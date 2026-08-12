@@ -6,11 +6,33 @@
  */
 
 /**
- * Open Finance via Pluggy.
+ * Open Finance via Pluggy — INATIVO por custo.
  *
  * Desabilitado em 2026-04-28. O backend (rotas, libs, models) permanece intacto.
  * Quando voltar a ser habilitado, a UI volta a expor as conexões e os resumos
  * voltam a agregar PluggyTransaction. Os dados existentes ficam preservados.
+ *
+ * 07/ago/2026 — auditoria: a flag desligava a UI e o `connect-token`, mas o
+ * webhook de entrada continuou aberto. O Pluggy seguiu entregando por meses e
+ * o app acumulou 1.698 rejeições por token (ruído puro, nenhum processamento).
+ * Agora TODA superfície que fala com a API da Pluggy respeita esta flag:
+ *
+ *   - `POST /api/pluggy/connect-token`     → 503
+ *   - `POST /api/pluggy/items`             → 503 (criar conexão)
+ *   - `DELETE /api/pluggy/items/[itemId]`  → 503 (não remove nada)
+ *   - `POST /api/pluggy/items/[itemId]/sync` → 503
+ *   - `POST /api/pluggy/webhook`           → 200 e ignora, sem log
+ *   - `ensureWebhookRegistered()`          → no-op
+ *
+ * O que NÃO é afetado, de propósito: leitura do que já foi importado
+ * (`accounts`, `transactions`, `loans`, `finance-summary`, `classify`,
+ * `reclassify`) continua servindo do Postgres local. Nenhum registro foi
+ * apagado — 11 conexões e as transações até 28/abr/2026 seguem no banco.
+ *
+ * Para reativar: `true` aqui + reconferir a URL do webhook no painel Pluggy
+ * (precisa do `?token=<PLUGGY_WEBHOOK_SECRET>`). Atenção: ao religar, o
+ * primeiro sync pode trazer meses de transações retroativas de uma vez —
+ * avaliar silenciar alertas de orçamento antes.
  */
 export const OPEN_FINANCE_ENABLED = false as const;
 

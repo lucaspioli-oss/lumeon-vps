@@ -32,11 +32,12 @@ function loadMessages(locale: Locale): Record<string, unknown> {
   return messages;
 }
 
-export default getRequestConfig(async () => {
-  const store = await cookies();
-  const cookieLocale = store.get(LOCALE_COOKIE)?.value;
-  const locale: Locale = isLocale(cookieLocale) ? cookieLocale : defaultLocale;
-
+/**
+ * Carrega as mensagens de um locale com fallback no idioma padrão.
+ * Exportado para reuso fora do getRequestConfig (ex.: páginas que precisam
+ * forçar um locale específico via NextIntlClientProvider aninhado).
+ */
+export function getMessagesForLocale(locale: Locale): Record<string, unknown> {
   let messages = loadMessages(locale);
 
   // Fallback de robustez: completa namespaces ausentes com o idioma padrão,
@@ -46,5 +47,13 @@ export default getRequestConfig(async () => {
     messages = { ...fallback, ...messages };
   }
 
-  return { locale, messages };
+  return messages;
+}
+
+export default getRequestConfig(async () => {
+  const store = await cookies();
+  const cookieLocale = store.get(LOCALE_COOKIE)?.value;
+  const locale: Locale = isLocale(cookieLocale) ? cookieLocale : defaultLocale;
+
+  return { locale, messages: getMessagesForLocale(locale) };
 });

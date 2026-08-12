@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { checkBadges } from "@/lib/badges";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // GET — list user's active workout templates
 export async function GET() {
@@ -53,10 +54,9 @@ export async function GET() {
 // POST — create new workout template
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     const body = await request.json();

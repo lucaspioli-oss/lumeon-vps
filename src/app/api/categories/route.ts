@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // GET /api/categories - Retorna todas as categorias do usuário
 export async function GET() {
@@ -46,10 +47,9 @@ export async function GET() {
 // POST /api/categories - Cria uma categoria customizada
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

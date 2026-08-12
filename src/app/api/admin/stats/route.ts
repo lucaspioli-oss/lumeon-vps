@@ -495,15 +495,16 @@ export async function GET(request: NextRequest) {
     const returned30d = ((retention30dRaw as { count: number }[]) || [])[0]?.count ?? 0;
 
     const totalUsersCount = await prisma.user.count();
-    const activeSubscribersCount = await prisma.user.count({ where: { planStatus: "active" } });
+    // Exclui usuários de teste (família/cortesia) das métricas de assinatura.
+    const activeSubscribersCount = await prisma.user.count({ where: { planStatus: "active", isTestUser: false } });
 
     // Subscription breakdown by planStatus
-    const planBreakdownRaw = await prisma.user.groupBy({ by: ["planStatus"], _count: true });
+    const planBreakdownRaw = await prisma.user.groupBy({ by: ["planStatus"], _count: true, where: { isTestUser: false } });
     const planBreakdown: Record<string, number> = {};
     for (const row of planBreakdownRaw) {
       planBreakdown[row.planStatus || "none"] = row._count;
     }
-    const canceledRenewalCount = await prisma.user.count({ where: { canceledRenewal: true, planStatus: "active" } });
+    const canceledRenewalCount = await prisma.user.count({ where: { canceledRenewal: true, planStatus: "active", isTestUser: false } });
 
     // ─── V2: Daily registrations (user growth) ───
     const dailyRegistrations = ((dailyRegistrationsRaw as { date: Date; count: number }[]) || []).map((row) => ({

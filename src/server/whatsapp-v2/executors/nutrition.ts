@@ -34,7 +34,10 @@ export const log_meal: Executor = async (args, ctx, { dryRun }) => {
   let carbsG = floatOrNull(args.carbsG);
   let fatG = floatOrNull(args.fatG);
   let items: Array<{ name: string; portion: string | null; caloriesKcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }> = [];
-  let estimateSource: string | null = caloriesKcal !== null ? "ai-text" : null;
+  // "text" é o vocabulário que app e web entendem ("photo" | "text" | "barcode"
+  // | "manual" | "meal_plan" | "label"). Um valor fora dessa lista quebra a
+  // desserialização no cliente e derruba a aba de refeições inteira.
+  let estimateSource: string | null = caloriesKcal !== null ? "text" : null;
 
   // Reestima sempre que há descrição com substância — preenchendo o que falta,
   // sem sobrescrever os valores que o usuário deu explicitamente.
@@ -56,7 +59,7 @@ export const log_meal: Executor = async (args, ctx, { dryRun }) => {
         }));
       }
       if (!args.quality) quality = result.suggestedQuality;
-      estimateSource = "ai-text";
+      estimateSource = "text";
     } catch (err) {
       console.error("[wa-v2] estimateFromText falhou, mantendo macros do classificador:", err instanceof Error ? err.message : err);
     }

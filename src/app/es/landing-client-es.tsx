@@ -1,5 +1,6 @@
 "use client";
 
+import type { LpPricing } from "@/lib/lp-pricing";
 import {
   useState,
   useEffect,
@@ -49,7 +50,11 @@ import {
   Droplets,
   Smartphone,
   MonitorSmartphone,
+  GraduationCap,
+  Coins,
+  RotateCcw,
 } from "lucide-react";
+import { StudyMockup, FocusBlockerMockup } from "@/components/lp/lp-feature-mockups";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   EmbeddedCheckoutProvider,
@@ -921,7 +926,7 @@ function AdoptionMetrics() {
 /* ================================================================== */
 /*  LANDING CLIENT ES — variação da J sem o demo de voz in-app         */
 /* ================================================================== */
-export function LandingClientEs() {
+export function LandingClientEs({ pricing }: { pricing?: LpPricing | null }) {
   const [showSticky, setShowSticky] = useState(false);
   const [billingCycle, setBillingCycle] = useState<PlanInterval>("monthly");
   const [selectedCheckoutPlan, setSelectedCheckoutPlan] = useState<PlanInterval | null>(null);
@@ -1378,26 +1383,64 @@ export function LandingClientEs() {
               </div>
             </FadeIn>
 
-            {/* 5. Dashboard */}
+            {/* 5. Estudios (repaso espaciado) */}
             <FadeIn>
-              <div className="flex flex-col lg:flex-row-reverse items-start gap-10">
-                {/* Feature: Quarto 3D */}
-                <div className="w-full lg:w-[45%] lg:pt-6">
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-primary-500/10">
-                    <Castle size={24} className="text-primary-400" />
+              <div className="flex flex-col lg:flex-row items-center gap-10">
+                <div className="w-full lg:w-[45%]">
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-indigo-500/10">
+                    <GraduationCap size={24} className="text-indigo-400" />
                   </div>
-                  <h3 className="text-2xl font-bold mb-3">Tu progreso se convierte en algo que puedes ver</h3>
-                  <p className="text-[#8A8F98] leading-relaxed mb-4">
-                    Cada acción que realizas te da XP y monedas que puedes usar para comprar cuartos nuevos y personajes nuevos. ¡Sube de nivel, colecciona medallas y decora tu entorno 3D! No es solo decoración... es la prueba visual de que estás evolucionando.
+                  <h3 className="text-2xl font-bold mb-3">Estudios con repaso espaciado</h3>
+                  <p className="text-[#8A8F98] leading-relaxed">
+                    Arma tu plan por materias y Lumeon decide qué estudias ahora, organizando tu ciclo solo. Después de cada sesión, los repasos (1 · 7 · 30 · 90 días) se programan automáticamente — es lo que de verdad fija el contenido.
                   </p>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {["⚡ XP y 30 Niveles", "🔥 Rachas protegidas", "🏰 Cuarto 3D", "🪙 Monedas y Tienda", "🏅 Medallas"].map((tag) => (
-                      <span key={tag} className="px-3 py-1.5 bg-primary-500/10 border border-primary-500/20 rounded-full text-primary-400">{tag}</span>
-                    ))}
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-indigo-300/90">
+                    <span className="flex items-center gap-1.5"><RotateCcw size={14} /> Repaso espaciado automático</span>
+                    <span className="flex items-center gap-1.5"><Target size={14} /> Meta semanal + racha</span>
+                    <span className="flex items-center gap-1.5"><GraduationCap size={14} /> Se integra con el Moodle de tu universidad</span>
                   </div>
                 </div>
-                <div className="w-full lg:w-[55%]">
-                  <DesktopMockupVideo src="/screenshots/room-desktop.mp4" />
+                <div className="w-full lg:w-[55%] shrink-0">
+                  <StudyMockup lang="es" />
+                </div>
+              </div>
+            </FadeIn>
+
+            {/* 6. Entrenamientos */}
+            <FadeIn>
+              <div className="flex flex-col lg:flex-row-reverse items-center gap-10">
+                <div className="w-full lg:w-[45%]">
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-red-500/10">
+                    <Dumbbell size={24} className="text-red-400" />
+                  </div>
+                  <h3 className="text-2xl font-bold mb-3">Entrenamientos que evolucionan contigo</h3>
+                  <p className="text-[#8A8F98] leading-relaxed">
+                    Crea tus propias rutinas o usa planes generados por IA. Controla series, repeticiones y carga en tiempo real, con temporizador de descanso e historial de progreso. Cada ejercicio completado da XP — todo conectado a tus hábitos y a la gamificación.
+                  </p>
+                </div>
+                <div className="w-full lg:w-[55%] shrink-0">
+                  <DesktopMockupVideo src="/screenshots/training-desktop.mp4" />
+                </div>
+              </div>
+            </FadeIn>
+
+            {/* 7. Gamificación + Cuarto 3D (compacto, secundario) */}
+            <FadeIn>
+              <div className="rounded-2xl border border-slate-800 bg-surface-card/40 p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row items-center gap-6">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                      <Castle size={18} className="text-primary-400/80" />
+                      <h3 className="text-lg font-semibold text-zinc-200">Gamificación + Cuarto 3D</h3>
+                      <span className="text-[10px] uppercase tracking-wide text-[#8A8F98] border border-slate-700 rounded-full px-2 py-0.5">opcional</span>
+                    </div>
+                    <p className="text-sm text-[#8A8F98] leading-relaxed">
+                      Cada hábito, entrenamiento o sesión de estudio se convierte en XP y monedas. Usa las monedas para decorar un cuarto 3D que evoluciona con tu constancia — y para desbloquear minutos del Modo Enfoque. Es el empujoncito lúdico, sin estorbar nunca a quien solo quiere organizarse.
+                    </p>
+                  </div>
+                  <div className="w-full sm:w-[38%] shrink-0">
+                    <DesktopMockupVideo src="/screenshots/room-desktop.mp4" />
+                  </div>
                 </div>
               </div>
             </FadeIn>
@@ -1411,7 +1454,7 @@ export function LandingClientEs() {
               <p className="text-center text-[#8A8F98] text-sm mb-8">¡Y mucho más!</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {[
-                  { icon: Calendar, color: "text-purple-400", bg: "bg-purple-500/10", title: "Nunca pierdas un compromiso", desc: "Se sincroniza con Google Calendar. Crea eventos mandando un audio por WhatsApp." },
+                  { icon: Calendar, color: "text-purple-400", bg: "bg-purple-500/10", title: "Nunca pierdas un compromiso", desc: "Se sincroniza en ambos sentidos con Google Calendar y con el calendario del iPhone (Apple). Crea eventos mandando un audio por WhatsApp." },
                   { icon: Dumbbell, color: "text-red-400", bg: "bg-red-500/10", title: "Entrena con un plan de la IA", desc: "Planes personalizados, temporizador de descanso y XP por cada entrenamiento completado." },
                   { icon: Droplets, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Controla tu hidratación", desc: "Registra vasos de agua desde la app o por WhatsApp. Mira cuánto te falta para alcanzar la meta del día." },
                   { icon: Timer, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Pomodoro integrado para trabajo y estudio", desc: "Temporizador Pomodoro con ciclos personalizables. Ideal para mantener el foco en el estudio o el trabajo. Mira cuánto tiempo produjiste en el día." },
@@ -1525,6 +1568,53 @@ export function LandingClientEs() {
       {/* Rewards section removida — gamificação agora está na feature do Quarto 3D */}
 
       {/* ============================================================ */}
+      {/*  APP NATIVA iOS + MODO ENFOQUE (bloqueador de apps)          */}
+      {/* ============================================================ */}
+      <section id="app-ios" className="py-12 sm:py-20 px-6">
+        <div className="max-w-6xl mx-auto">
+          <FadeIn>
+            <div className="text-center mb-10 sm:mb-14">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary-500/10 border border-primary-500/30 rounded-full text-primary-300 text-sm mb-6">
+                <ShieldCheck size={16} /> Nuevo • App nativa para iPhone
+              </div>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
+                Descarga la app y activa el <AnimatedGradientText>Modo Enfoque</AnimatedGradientText>.
+              </h2>
+              <p className="text-lg text-[#8A8F98] max-w-2xl mx-auto">
+                En la app para iPhone, Lumeon bloquea las apps que te distraen por el tiempo que elijas. Cambias las monedas que ganaste siendo constante por minutos de enfoque de verdad.
+              </p>
+            </div>
+          </FadeIn>
+
+          <FadeIn>
+            <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
+              <div className="shrink-0">
+                <FocusBlockerMockup lang="es" className="w-[230px] sm:w-[260px]" />
+              </div>
+              <div className="space-y-5 flex-1">
+                {[
+                  { icon: Lock, color: "text-[#FF2E9F]", bg: "bg-[#FF2E9F]/10", title: "Bloquea lo que te distrae", desc: "Instagram, TikTok, YouTube y más quedan inaccesibles durante tu sesión de enfoque." },
+                  { icon: Coins, color: "text-amber-400", bg: "bg-amber-500/10", title: "Enfoque que se gana", desc: "Gana monedas completando hábitos y entrenamientos. Cámbialas por 15, 30 o 60 minutos de bloqueo." },
+                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Nativa en la App Store", desc: "App iOS dedicada, con notificaciones push y el Modo Enfoque — además de todo lo que Lumeon ya hace." },
+                  { icon: Zap, color: "text-primary-400", bg: "bg-primary-500/10", title: "Integrado a tu sistema", desc: "El tiempo enfocado entra en tu dashboard y en tu gamificación. Todo se comunica entre sí." },
+                ].map(({ icon: Icon, color, bg, title, desc }) => (
+                  <div key={title} className="flex items-start gap-4">
+                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", bg)}>
+                      <Icon size={20} className={color} />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm mb-1">{title}</p>
+                      <p className="text-sm text-[#8A8F98]">{desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* ============================================================ */}
       {/*  WORKS ON MOBILE — iPhone carousel                            */}
       {/* ============================================================ */}
       <section id="mobile" className="py-12 sm:py-20 px-6">
@@ -1587,7 +1677,7 @@ export function LandingClientEs() {
 
               <div className="space-y-5">
                 {[
-                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Agrégalo a la pantalla de inicio", desc: "Funciona como app nativo. Ábrelo directo desde el celular, sin necesidad de la App Store." },
+                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "En el navegador o en la app", desc: "Úsalo directo en el navegador y agrégalo a la pantalla de inicio — o descarga la app nativa para iPhone con el Modo Enfoque." },
                   { icon: MonitorSmartphone, color: "text-primary-400", bg: "bg-primary-500/10", title: "Se sincroniza en tiempo real", desc: "Empieza en el escritorio y continúa en el celular. Todo sincronizado automáticamente." },
                   { icon: Zap, color: "text-yellow-400", bg: "bg-yellow-500/10", title: "Ligero y rápido", desc: "Sin descargas pesadas. Carga en segundos y funciona offline para acciones rápidas." },
                   { icon: MessageCircle, color: "text-green-400", bg: "bg-green-500/10", title: "Notificaciones por WhatsApp", desc: "No depende de notificaciones push. Los recordatorios llegan directo a tu WhatsApp." },
@@ -1675,12 +1765,14 @@ export function LandingClientEs() {
                   { item: "Finanzas con IA que categoriza tus gastos", price: "~$5/mes", icon: DollarSign, color: "text-green-400" },
                   { item: "Nutrición fácil — registra por foto, plan personalizado, lista de compras", price: "~$7/mes", icon: Utensils, color: "text-orange-400" },
                   { item: "Tareas con prioridad, subtareas y recurrencia", price: "~$3/mes", icon: CheckSquare, color: "text-blue-400" },
+                  { item: "Estudios con repetición espaciada + repasos programados solos", price: "~$5/mes", icon: GraduationCap, color: "text-indigo-400" },
                   { item: "Plan de entrenamiento personalizado + videos demostrativos", price: "~$4/mes", icon: Dumbbell, color: "text-red-400" },
                   { item: "WhatsApp bidireccional — comandos + notificaciones inteligentes", price: "~$5/mes", icon: MessageCircle, color: "text-green-400" },
                   { item: "Asistente de voz \"Lu\" con IA en tiempo real", price: "~$4/mes", icon: Mic, color: "text-[#FF2E9F]" },
+                  { item: "App nativa para iPhone + Modo Enfoque que bloquea apps que distraen", price: "~$4/mes", icon: Lock, color: "text-[#FF2E9F]" },
                   { item: "Dashboard intuitivo y personalizable", price: "~$3/mes", icon: LayoutDashboard, color: "text-primary-400" },
                   { item: "Agenda integrada con Google Calendar", price: "~$3/mes", icon: Calendar, color: "text-purple-400" },
-                  { item: "Pomodoro y Enfoque + Cuarto 3D + Social", price: "~$3/mes", icon: Timer, color: "text-cyan-400" },
+                  { item: "Pomodoro + Cuarto 3D + Social", price: "~$3/mes", icon: Timer, color: "text-cyan-400" },
                 ].map(({ item, price, icon: Icon, color }) => (
                   <div key={item} className="flex items-center gap-3 px-5 py-3">
                     <Icon size={16} className={cn("shrink-0", color)} />
@@ -1692,122 +1784,167 @@ export function LandingClientEs() {
               <div className="px-5 py-4 bg-red-500/5 border-t border-red-500/20">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-red-400">Total si lo compraras por separado:</span>
-                  <span className="text-lg font-bold text-red-400 line-through">+$42/mes</span>
+                  <span className="text-lg font-bold text-red-400 line-through">+$51/mes</span>
                 </div>
               </div>
               <div className="px-5 py-4 bg-primary-500/5 border-t border-primary-500/20">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-primary-400">En Lumeon, todo esto por:</span>
-                  <span className="text-lg font-bold text-primary-400">Desde $3.99/mes</span>
+                  <span className="text-lg font-bold text-primary-400">Desde {pricing?.approx ? pricing.annualPerMonth : "$3.99"}/mes</span>
                 </div>
               </div>
             </div>
           </FadeIn>
 
-          {/* 3 pricing cards */}
-          <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            {/* Monthly */}
-            <FadeIn>
-              <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
-                <h3 className="text-lg font-bold mb-3">Mensual</h3>
-                <div className="flex items-center gap-2 mb-2">
-                  <Gift size={18} className="text-primary-400" />
-                  <span className="text-2xl font-bold text-primary-400">7 días gratis</span>
-                </div>
-                <p className="text-sm text-[#8A8F98] mb-4">Después del día 7: $5.99/mes</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 días de garantía incondicional — si no te gusta, te devolvemos el dinero sin preguntas.</p>
+          {/* Pricing — tarjeta única con selector de plan (port del diseño de /) */}
+          <FadeIn>
+            <h3 className="text-xl sm:text-2xl font-bold text-center mb-8 mt-2">
+              Invierte en ti.{" "}
+              <AnimatedGradientText>Menos que un café al día.</AnimatedGradientText>
+            </h3>
+          </FadeIn>
+
+          {/* Billing cycle selector */}
+          <FadeIn>
+            <div className="flex items-center justify-center gap-2 mb-10">
+              {([
+                { key: "monthly" as const, label: "Mensual", badge: "Más accesible", badgeStyle: "bg-slate-500/80 text-white" },
+                { key: "quarterly" as const, label: "Trimestral", badge: "Más popular", badgeStyle: "bg-green-500 text-white" },
+                { key: "annual" as const, label: "Anual", badge: "Mejor valor", badgeStyle: "bg-yellow-500 text-black" },
+              ]).map(({ key, label, badge, badgeStyle }) => (
+                <button
+                  key={key}
+                  onClick={() => { setBillingCycle(key); lpTrack("plan_select", { plan: key }); }}
+                  className={cn(
+                    "relative px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
+                    billingCycle === key
+                      ? "bg-primary-600 text-white shadow-lg shadow-primary-500/25"
+                      : "bg-surface-card text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-primary-500/40",
+                  )}
+                >
+                  {label}
+                  {billingCycle === key && (
+                    <span className={cn("absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[10px] font-bold rounded-full whitespace-nowrap", badgeStyle)}>{badge}</span>
+                  )}
+                  {key === "quarterly" && billingCycle !== "quarterly" && (
+                    <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-green-500/80 text-white text-[10px] font-bold rounded-full whitespace-nowrap">Más popular</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </FadeIn>
+
+          {pricing?.approx && (
+            <p className="text-center text-sm text-[#8A8F98] -mt-4 mb-6 max-w-xl mx-auto">
+              <span className="mr-1.5 text-base align-middle">{pricing.flag}</span>
+              {pricing.notice}
+            </p>
+          )}
+
+          {/* Pricing card — única */}
+          <FadeIn delay={100}>
+            <div className="max-w-lg mx-auto">
+              <div className="rounded-2xl border-2 border-primary-500/50 bg-surface-card p-8 relative shadow-lg shadow-primary-500/10 animate-[pricingGlow_3s_ease-in-out_infinite]">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-primary-600 text-white text-xs font-semibold rounded-full flex items-center gap-1.5">
+                  <Sparkles size={12} />
+                  Precio de lanzamiento
                 </div>
 
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_monthly", "monthly")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <Gift size={16} className="mr-2" />
-                    Empezar ahora — gratis por 7 días
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">¡Cancelación y reembolso en 2 clics si no te gusta!</p>
+                <h3 className="text-xl font-bold mb-4">Lumeon Pro</h3>
+
+                <div className="mb-8">
+                  {billingCycle === "monthly" && (
+                    <>
+                      <div className="flex items-center gap-3 mb-3">
+                        <Gift size={28} className="text-green-400 shrink-0" />
+                        <div>
+                          <p className="text-2xl font-bold text-green-400 leading-tight">7 días gratis</p>
+                          <p className="text-xs text-green-400/70">sin cobro hoy</p>
+                        </div>
+                      </div>
+                      <div className="flex items-baseline gap-1.5 mt-1">
+                        <span className="text-lg font-semibold text-[#8A8F98]">después {pricing?.approx ? pricing.monthlyPerMonth : "$5.99"}</span>
+                        <span className="text-[#8A8F98] text-sm">/mes</span>
+                      </div>
+                      <p className="text-xs text-[#8A8F98]/60 mt-1">{pricing?.approx ? pricing.monthlyPerDay : "~$0.20"}/día después de la prueba</p>
+                    </>
+                  )}
+                  {billingCycle === "quarterly" && (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-bold">{pricing?.approx ? pricing.quarterlyPerMonth : "$4.99"}</span>
+                        <span className="text-[#8A8F98]">/mes</span>
+                        <span className="text-sm text-[#8A8F98] line-through">{pricing?.approx ? pricing.monthlyPerMonth : "$5.99"}</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-sm text-[#8A8F98]">{pricing?.approx ? pricing.quarterlyTotal : "$14.99"} cobrado cada 3 meses</span>
+                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Ahorra {pricing?.approx ? pricing.quarterlySavings : "$2.98"}</span>
+                      </div>
+                      <p className="text-xs text-orange-400 mt-2">{pricing?.approx ? pricing.quarterlyPerDay : "~$0.16"}/día</p>
+                    </>
+                  )}
+                  {billingCycle === "annual" && (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-bold">{pricing?.approx ? pricing.annualPerMonth : "$3.99"}</span>
+                        <span className="text-[#8A8F98]">/mes</span>
+                        <span className="text-sm text-[#8A8F98] line-through">{pricing?.approx ? pricing.monthlyPerMonth : "$5.99"}</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-sm text-[#8A8F98]">{pricing?.approx ? pricing.annualTotal : "$47.99"}/año</span>
+                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">4 meses gratis vs mensual</span>
+                      </div>
+                      <p className="text-xs text-orange-400 mt-2">{pricing?.approx ? pricing.annualPerDay : "~$0.13"}/día</p>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => handleCheckout("pricing_cta")}
+                  className={cn(
+                    "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
+                    "focus:outline-none focus:ring-2 focus:ring-offset-2",
+                    "active:scale-[0.98]",
+                    "px-6 py-3.5 text-base",
+                    billingCycle === "monthly"
+                      ? "bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25 focus:ring-green-500"
+                      : "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500",
+                  )}
+                >
+                  {billingCycle === "monthly" ? (
+                    <><Gift size={17} className="mr-2" />Empezar 7 días gratis</>
+                  ) : (
+                    "Suscribirme ahora"
+                  )}
+                </button>
+                <p className="text-center text-xs text-[#8A8F98] mt-3">
+                  {billingCycle === "monthly" ? `Sin cobro hoy. Después ${pricing?.approx ? pricing.monthlyPerMonth : "$5.99"}/mes. Cancela cuando quieras.` : "Cancela cuando quieras. Garantía de 7 días."}
+                </p>
+
+                {/* Beneficios */}
+                <div className="mt-6 pt-5 border-t border-slate-700/40 space-y-2.5">
+                  {[
+                    { icon: "🔥", benefit: "Rachas de hábitos diarios", problem: "ves “27 días sin fallar” — y ya no quieres parar" },
+                    { icon: "📸", benefit: "Foto del plato → macros al instante", problem: "la IA estima calorías en segundos, sin pesar ni tablas" },
+                    { icon: "💰", benefit: "Registra gastos por voz en WhatsApp", problem: "la IA categoriza todo y te muestra a dónde se va tu dinero" },
+                    { icon: "✅", benefit: "Tareas con prioridad real", problem: "sabes qué hacer ahora — se acabaron las 40 pestañas abiertas" },
+                    { icon: "📱", benefit: "Check-ins y alertas en WhatsApp", problem: "la app te encuentra — no necesitas acordarte de abrirla" },
+                    { icon: "🏆", benefit: "XP por hábitos, comidas y agua", problem: "cada buena decisión suma puntos — sientes el progreso cada día" },
+                    { icon: "🗓️", benefit: "Calendario + Google Calendar", problem: "tu agenda y tus hábitos en un solo lugar, sin duplicar nada" },
+                    { icon: "🍅", benefit: "Pomodoro y cronómetro de trabajo", problem: "ves cuánto trabajaste de verdad hoy" },
+                  ].map(({ icon, benefit, problem }) => (
+                    <div key={benefit} className="flex items-start gap-2.5 text-xs">
+                      <span className="text-base shrink-0 mt-0.5">{icon}</span>
+                      <div>
+                        <span className="text-white font-medium">{benefit}</span>
+                        <span className="text-[#8A8F98]"> → {problem}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </FadeIn>
-
-            {/* Quarterly — highlighted */}
-            <FadeIn delay={80}>
-              <div className="rounded-2xl border-2 border-primary-500/50 bg-surface-card p-6 relative flex flex-col h-full shadow-lg shadow-primary-500/10 animate-[pricingGlow_3s_ease-in-out_infinite]">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-green-500 text-white text-[10px] font-bold rounded-full whitespace-nowrap">El más elegido</div>
-                <h3 className="text-lg font-bold mb-3">Trimestral</h3>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-3xl font-bold">$4.99</span>
-                  <span className="text-[#8A8F98] text-sm">/mes</span>
-                  <span className="text-sm text-[#8A8F98] line-through">$5.99</span>
-                </div>
-                <div className="flex items-center gap-2 mt-1 mb-1">
-                  <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Ahorra $2.98</span>
-                </div>
-                <p className="text-xs text-[#8A8F98] mb-4">$14.99 cada 3 meses · ~$0,16/día</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 días de garantía incondicional — si no te gusta, te devolvemos el dinero sin preguntas.</p>
-                </div>
-
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_quarterly", "quarterly")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <ArrowRight size={16} className="mr-2" />
-                    Empezar ahora
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">¡Cancelación y reembolso en 2 clics si no te gusta!</p>
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* Annual */}
-            <FadeIn delay={160}>
-              <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-yellow-500 text-black text-[10px] font-bold rounded-full whitespace-nowrap">Mejor valor</div>
-                <h3 className="text-lg font-bold mb-3">Anual</h3>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-3xl font-bold">$3.99</span>
-                  <span className="text-[#8A8F98] text-sm">/mes</span>
-                </div>
-                <div className="flex items-center gap-2 mt-1 mb-1">
-                  <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">4 meses gratis vs mensual</span>
-                </div>
-                <p className="text-xs text-[#8A8F98] mb-4">$47.99/año · ~$0,13/día</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 días de garantía incondicional — si no te gusta, te devolvemos el dinero sin preguntas.</p>
-                </div>
-
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_annual", "annual")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <ArrowRight size={16} className="mr-2" />
-                    Empezar ahora
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">¡Cancelación y reembolso en 2 clics si no te gusta!</p>
-                </div>
-              </div>
-            </FadeIn>
-          </div>
+            </div>
+          </FadeIn>
 
           {/* Urgency — Founder Pricing */}
           <FadeIn delay={200}>

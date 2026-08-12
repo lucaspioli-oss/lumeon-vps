@@ -6,6 +6,7 @@ import { calculateLevel, checkLevelUp } from "@/lib/levels";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { normalizeDueTime, normalizeRecurrence } from "@/lib/validations/reminders";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // PUT — resolver, editar ou restaurar lembrete
 export async function PUT(
@@ -13,10 +14,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
     const body = await request.json();
@@ -163,10 +163,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
 

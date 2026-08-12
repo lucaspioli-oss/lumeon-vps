@@ -13,6 +13,7 @@ import {
   Timer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TimerSoundControl } from "@/components/tools/timer-sound-control";
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -234,6 +235,11 @@ export function PomodoroTimer() {
             disabled={status !== "idle"}
             presets={[3, 4, 6, 8]}
           />
+
+          {/* Avisos sonoros (preferência compartilhada com o cronômetro) */}
+          <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
+            <TimerSoundControl />
+          </div>
         </div>
       )}
     </div>

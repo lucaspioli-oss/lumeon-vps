@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { canUseFinancialAnalysis } from "@/lib/ai-usage";
 import { logAiUsage } from "@/lib/ai-usage";
+import { requireActivePlan } from "@/lib/require-plan";
 import {
   aggregateFinancialData,
   generateAnalysis,
@@ -50,10 +51,9 @@ export async function GET() {
  */
 export async function POST() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     const userId = session.user.id;
 

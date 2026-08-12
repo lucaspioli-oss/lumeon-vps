@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { estimateFromText } from "@/server/meals/estimateFromText";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(

@@ -8,6 +8,7 @@ import {
   getDefaultBankAccountId,
 } from "@/lib/finance-engine";
 import { AsyncMutex } from "@/lib/rate-limiter";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // Recuperação retroativa: gera ocorrências perdidas de no máximo N dias atrás.
 const MAX_CATCHUP_DAYS = 370;
@@ -126,10 +127,9 @@ function computeOccurrences(r: OccurrenceInput, fromISO: string, toISO: string):
 // períodos perdidos. Idempotente por (sourceRef, date) + mutex por usuário.
 export async function POST() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
     const userId = session.user.id;
 
     const result = await mutexFor(userId).runExclusive(async () => {

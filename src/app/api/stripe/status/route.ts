@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getEffectivePlan, isPlanActive } from "@/lib/plan/effective-plan";
+import { isCourtesyAccess } from "@/lib/plan/courtesy";
 
 export async function GET() {
   const session = await auth();
@@ -13,7 +14,7 @@ export async function GET() {
     where: { id: session.user.id },
     select: {
       plan: true, planStatus: true, planExpiresAt: true,
-      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true,
+      iapPlan: true, iapPlanStatus: true, iapPlanExpiresAt: true, iapGracePeriodExpiresAt: true, iapEnvironment: true,
       pendingPlan: true, stripeSubId: true,
     },
   });
@@ -42,5 +43,9 @@ export async function GET() {
     pendingPlan: user.pendingPlan ?? null,
     renewsAt,
     subscriptionSource: effective.source,
+    // Acesso de cortesia (plan="courtesy", sem Stripe/IAP): a UI mostra copy
+    // própria — "cortesia ativa até X" / "cortesia encerrada" — em vez de tratar
+    // como assinatura paga ou expirada.
+    courtesy: isCourtesyAccess(user),
   });
 }

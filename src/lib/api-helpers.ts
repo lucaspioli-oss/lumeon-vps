@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { requireActivePlan } from "@/lib/require-plan";
 import type { Session } from "next-auth";
 
 export type AuthedHandler<T> = (
@@ -150,6 +151,22 @@ export async function requireAuth(): Promise<
     };
   }
   return { ok: true, session };
+}
+
+/**
+ * Igual a `requireAuth`, mas também exige plano ativo — para handlers de
+ * ESCRITA. Mesma forma de retorno, então dá para trocar `requireAuth()` por
+ * `requireAuthWithPlan()` sem mexer no resto do handler.
+ *
+ * Leitura continua com `requireAuth`: quem perdeu o plano ainda vê os próprios
+ * dados, só não grava mais.
+ */
+export async function requireAuthWithPlan(): Promise<
+  { ok: true; session: Session } | { ok: false; response: NextResponse }
+> {
+  const result = await requireActivePlan();
+  if (result.blocked) return { ok: false, response: result.response };
+  return { ok: true, session: result.session };
 }
 
 /**

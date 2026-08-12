@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    await sendTextMessage(adminPhone, text);
+    await sendTextMessage(adminPhone, text, { kind: "operational" });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[agent-outbound] Falha ao enviar WhatsApp:", error);

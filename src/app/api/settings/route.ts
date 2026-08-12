@@ -117,6 +117,18 @@ export async function PUT(request: NextRequest) {
     // Push (app) master toggle — canal preferido pós-refactor de canais
     if (body.pushEnabled !== undefined) updateData.pushEnabled = body.pushEnabled;
 
+    // Ferramentas — avisos sonoros e metas de tempo dos cronômetros
+    if (body.timerSoundEnabled !== undefined) updateData.timerSoundEnabled = !!body.timerSoundEnabled;
+    if (body.timerSoundVolume !== undefined) {
+      updateData.timerSoundVolume = Math.max(0, Math.min(100, Math.round(Number(body.timerSoundVolume) || 0)));
+    }
+    if (body.dailyWorkGoalMin !== undefined) {
+      updateData.dailyWorkGoalMin = Math.max(0, Math.min(24 * 60, Math.round(Number(body.dailyWorkGoalMin) || 0)));
+    }
+    if (body.dailyRestGoalMin !== undefined) {
+      updateData.dailyRestGoalMin = Math.max(0, Math.min(24 * 60, Math.round(Number(body.dailyRestGoalMin) || 0)));
+    }
+
     // WhatsApp notification settings
     if (body.whatsappOptIn !== undefined) updateData.whatsappOptIn = body.whatsappOptIn;
     if (body.notifCheckIn !== undefined) updateData.notifCheckIn = body.notifCheckIn;

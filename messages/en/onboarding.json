@@ -136,6 +136,11 @@
     "charactersDelivered": "Elizabeth and Mark characters + Teen Room delivered",
     "appStoreTitle": "Got an iPhone? Get the app",
     "appStoreSubtitle": "Take Lumeon with you — download the iOS app on the App Store.",
+    "playStoreTitle": "On Android?",
+    "playStoreSubtitle": "The app is coming soon to the Play Store. For now, add Lumeon to your home screen — it works just like an app:",
+    "androidStep1": "Open the browser menu (⋮ in the top corner)",
+    "androidStep2": "Tap \"Add to Home screen\"",
+    "androidStep3": "Confirm with \"Add\" — the Lumeon icon shows up on your screen",
     "startUsing": "Start using Lumeon"
   },
   "errors": {

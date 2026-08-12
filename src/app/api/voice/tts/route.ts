@@ -3,16 +3,16 @@ import { auth } from "@/lib/auth";
 import { openai } from "@/lib/openai";
 import { logAiUsage } from "@/lib/ai-usage";
 import { checkRateLimit } from "@/lib/rate-limiter";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const VALID_VOICES = ["nova", "onyx", "alloy", "coral", "echo", "fable", "shimmer"] as const;
 type Voice = (typeof VALID_VOICES)[number];
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const text = (body.text || "").trim();

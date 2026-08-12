@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hash } from "bcryptjs";
 import { sendWelcomeEmail } from "@/lib/email";
+import { COURTESY_PLAN, COURTESY_DAYS_DEFAULT } from "@/lib/plan/courtesy";
 
 export async function POST(request: Request) {
   try {
@@ -44,6 +45,12 @@ export async function POST(request: Request) {
 
     const hashedPassword = await hash(password, 12);
 
+    // Convite = cortesia com prazo. Antes nascia com `planStatus="active"` e
+    // sem `planExpiresAt`, o que valia acesso vitalício (e ainda contava como
+    // pagante nas métricas, por não ser isTestUser).
+    const courtesyExpiresAt = new Date();
+    courtesyExpiresAt.setDate(courtesyExpiresAt.getDate() + COURTESY_DAYS_DEFAULT);
+
     await prisma.$transaction([
       prisma.user.create({
         data: {
@@ -51,7 +58,9 @@ export async function POST(request: Request) {
           email: normalizedEmail,
           password: hashedPassword,
           planStatus: "active",
-          plan: "invited",
+          plan: COURTESY_PLAN,
+          planExpiresAt: courtesyExpiresAt,
+          isTestUser: true,
           onboardingCompleted: false,
         },
       }),

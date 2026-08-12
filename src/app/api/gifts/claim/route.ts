@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
 
   const { giftId, selectedRoomId, selectedCharId } = await request.json();
 

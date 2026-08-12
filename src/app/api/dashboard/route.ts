@@ -174,12 +174,15 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    // Buscar completions dos últimos 90 dias para calcular streaks (evita carregar histórico todo)
-    const ninetyDaysAgo = new Date(now);
-    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-    const ninetyDaysAgoStr = ninetyDaysAgo.toISOString().split("T")[0];
+    // Buscar completions p/ calcular streaks — janela mínima de 90 dias, esticada
+    // conforme o streak atual. Sem isso, streaks 90+ travariam no tamanho da
+    // janela: o walk-back de calculateStreaks pararia no fim dos dados carregados.
+    const lookbackDays = Math.max(90, stats.globalStreak + 14);
+    const lookbackStart = new Date(now);
+    lookbackStart.setDate(lookbackStart.getDate() - lookbackDays);
+    const lookbackStartStr = lookbackStart.toISOString().split("T")[0];
     const allCompletions = await prisma.completion.findMany({
-      where: { userId, date: { gte: ninetyDaysAgoStr } },
+      where: { userId, date: { gte: lookbackStartStr } },
       orderBy: { date: "desc" },
     });
 

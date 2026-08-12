@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { estimateFromPhoto } from "@/server/meals/estimateFromPhoto";
 import type { PlateSize } from "@/types/meal-estimate";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const VALID_PLATE_SIZES: PlateSize[] = ["small", "medium", "large"];
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB in base64 chars (rough)
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(

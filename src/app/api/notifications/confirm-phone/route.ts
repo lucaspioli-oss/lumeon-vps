@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { sendTextMessage } from "@/lib/whatsapp";
+import { sendTextMessage, isProactiveOutboundAllowed } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
@@ -44,29 +44,50 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if this is a two-code verification (JSON format)
+    // Determine verification format. Two-code (BR ambiguity) is stored as a
+    // JSON object; single code is stored as a plain numeric string.
+    // IMPORTANT: a plain numeric string like "482913" is ALSO valid JSON
+    // (JSON.parse returns the number, no throw), so we must NOT rely on a
+    // try/catch around JSON.parse to distinguish the two formats — that bug
+    // rejected every non-Brazilian number (e.g. +49) with a 500.
     let verifiedPhone: string | null = null;
 
+    let verifyData: unknown = null;
     try {
-      const verifyData = JSON.parse(settings.whatsappVerifyCode);
-      if (verifyData.com9 && verifyData.sem9) {
-        // Two-code system: check which code matches to determine correct number
-        if (code === verifyData.com9) {
-          verifiedPhone = verifyData.phoneCom9;
-          console.log(`[confirm-phone] Matched COM 9: ${verifiedPhone}`);
-        } else if (code === verifyData.sem9) {
-          verifiedPhone = verifyData.phoneSem9;
-          console.log(`[confirm-phone] Matched SEM 9: ${verifiedPhone}`);
-        } else {
-          return NextResponse.json(
-            { error: "Código incorreto." },
-            { status: 400 }
-          );
-        }
-      }
+      verifyData = JSON.parse(settings.whatsappVerifyCode);
     } catch {
-      // Not JSON — single code (original flow)
-      if (code !== settings.whatsappVerifyCode) {
+      verifyData = null;
+    }
+
+    const isTwoCode =
+      typeof verifyData === "object" &&
+      verifyData !== null &&
+      typeof (verifyData as Record<string, unknown>).com9 === "string" &&
+      typeof (verifyData as Record<string, unknown>).sem9 === "string";
+
+    if (isTwoCode) {
+      // Two-code system: check which code matches to determine correct number
+      const vd = verifyData as {
+        com9: string;
+        sem9: string;
+        phoneCom9: string;
+        phoneSem9: string;
+      };
+      if (code === vd.com9) {
+        verifiedPhone = vd.phoneCom9;
+        console.log(`[confirm-phone] Matched COM 9: ${verifiedPhone}`);
+      } else if (code === vd.sem9) {
+        verifiedPhone = vd.phoneSem9;
+        console.log(`[confirm-phone] Matched SEM 9: ${verifiedPhone}`);
+      } else {
+        return NextResponse.json(
+          { error: "Código incorreto." },
+          { status: 400 }
+        );
+      }
+    } else {
+      // Single code (original flow) — stored as a plain numeric string
+      if (String(code) !== String(settings.whatsappVerifyCode)) {
         return NextResponse.json(
           { error: "Código incorreto." },
           { status: 400 }
@@ -101,10 +122,13 @@ export async function POST(request: NextRequest) {
     });
     const name = user?.name?.split(" ")[0] || "Usuário";
 
-    sendTextMessage(
-      verifiedPhone,
-      `${name}, seu WhatsApp foi conectado ao Lumeon com sucesso! A partir de agora você receberá notificações por aqui. Configure seus lembretes em Configurações > Notificações.`
-    ).catch(() => {});
+    // No modo replies-only o WhatsApp não manda mais lembrete — a mensagem de
+    // boas-vindas não pode prometer o que o canal não vai entregar.
+    const boasVindas = isProactiveOutboundAllowed()
+      ? `${name}, seu WhatsApp foi conectado ao Lumeon com sucesso! A partir de agora você receberá notificações por aqui. Configure seus lembretes em Configurações > Notificações.`
+      : `${name}, seu WhatsApp foi conectado ao Lumeon com sucesso! Agora é só me mandar mensagem por aqui para registrar gastos, hábitos e refeições. Seus lembretes chegam pelo app.`;
+
+    sendTextMessage(verifiedPhone, boasVindas, { kind: "operational" }).catch(() => {});
 
     console.log(`[confirm-phone] Verified: ${verifiedPhone} for user ${session.user.id}`);
 

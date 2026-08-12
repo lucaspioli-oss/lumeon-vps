@@ -16,7 +16,7 @@ import { logAiUsage, calculateNanoCostCents, canUseMoodleDocAnalyze } from "@/li
 import { reprogramPendingScheduleItemAlerts } from "@/server/estudos/reprogram-activity-alerts";
 import { resolveSubjectCover } from "@/server/estudos/cover";
 import { tokenAad } from "./sync-core";
-import { fetchMoodleFile } from "./file-fetch";
+import { fetchMoodleFile, AI_MAX_BYTES, AI_TIMEOUT_MS } from "./file-fetch";
 import { extractText } from "./doc-text";
 import {
   drainProcessable,
@@ -227,7 +227,10 @@ async function chat(messages: ChatMessage[]): Promise<{
 
 const defaultDeps: AiDeps = {
   db: realDb,
-  fetchFile: (siteUrl, token, fileUrl) => fetchMoodleFile(siteUrl, token, fileUrl),
+  // Teto proprio (50MB), menor que o do proxy de download: aqui o arquivo é
+  // parseado para extrair texto, e isso custa CPU/RAM por material.
+  fetchFile: (siteUrl, token, fileUrl) =>
+    fetchMoodleFile(siteUrl, token, fileUrl, { maxBytes: AI_MAX_BYTES, timeoutMs: AI_TIMEOUT_MS }),
   extract: (buffer, mimeType, fileName) => extractText(buffer, mimeType, fileName),
   chat,
   decrypt: decryptToken,

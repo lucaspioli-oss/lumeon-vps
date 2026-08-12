@@ -10,6 +10,7 @@ import {
 } from "@/server/training/generateTrainingPlan";
 import { pickLocale } from "@/lib/locale";
 import type { TrainingOnboardingData, TrainingGoal, TrainingLevel, TrainingEquipment, TrainingType, TrainingSport } from "@/types/training";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const VALID_TYPES: TrainingType[] = ["musculacao", "funcional", "calistenia", "esporte", "casa"];
 const VALID_GOALS: TrainingGoal[] = ["hipertrofia", "forca", "emagrecimento", "resistencia", "definicao", "saude_geral", "condicionamento", "mobilidade", "tonificacao", "manutencao", "progressoes", "prevencao_lesao", "performance"];
@@ -19,10 +20,9 @@ const VALID_SPORTS: TrainingSport[] = ["boxe", "muay_thai", "jiu_jitsu", "mma", 
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     // Rate limit

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { resolveBarcode } from "@/server/meals/barcodeResolve";
+import { recordBarcodeFoodUsage } from "@/server/meals/foodLibrary";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const { barcode } = body;
@@ -42,6 +43,9 @@ export async function POST(request: NextRequest) {
         { status: 404 }
       );
     }
+
+    // Alimenta o filtro "Recentes" da biblioteca (helper nunca lança).
+    await recordBarcodeFoodUsage(session.user.id, resolved.product);
 
     return NextResponse.json({ ok: true, result: resolved.result, product: resolved.product });
   } catch (error) {

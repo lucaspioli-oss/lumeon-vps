@@ -7,14 +7,14 @@ import {
 } from "@/server/mealPlan/generateMealPlan";
 import { pickLocale } from "@/lib/locale";
 import type { MealPlanJson, ShoppingListItem } from "@/types/meal-plan";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // POST /api/meals/plan/swap-option - Troca uma opção individual de refeição
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
 
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(

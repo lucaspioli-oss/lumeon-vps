@@ -198,6 +198,50 @@ export function LpTracker({ page, variant, experimentId }: LpTrackerProps) {
     // ── Batch flush interval ────────────────────────────────────────
     const batchTimer = setInterval(() => flush(), BATCH_INTERVAL_MS);
 
+    // ── Web Vitals (RUM) — velocidade real percebida pelo visitante ──
+    // TTFB/FCP/LCP por sessão; o país é anotado server-side na ingestão.
+    // Envia UMA vez, quando o LCP estabiliza (página oculta ou após 10s).
+    let vitalsSent = false;
+    let lcpMs = 0;
+    let lcpObserver: PerformanceObserver | null = null;
+    try {
+      lcpObserver = new PerformanceObserver((list) => {
+        const entries = list.getEntries();
+        const last = entries[entries.length - 1];
+        if (last) lcpMs = last.startTime;
+      });
+      lcpObserver.observe({ type: "largest-contentful-paint", buffered: true });
+    } catch { /* browser sem suporte (Safari antigo) — segue só com TTFB/FCP */ }
+
+    const sendVitals = () => {
+      if (vitalsSent) return;
+      vitalsSent = true;
+      try { lcpObserver?.disconnect(); } catch { /* noop */ }
+      try {
+        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+        const fcpEntry = performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint");
+        const conn = (navigator as unknown as { connection?: { effectiveType?: string } }).connection?.effectiveType;
+        const vitals: Record<string, unknown> = {};
+        if (nav) {
+          vitals.ttfb = Math.round(nav.responseStart);
+          if (nav.domContentLoadedEventEnd > 0) vitals.dom = Math.round(nav.domContentLoadedEventEnd);
+          if (nav.loadEventEnd > 0) vitals.load = Math.round(nav.loadEventEnd);
+        }
+        if (fcpEntry) vitals.fcp = Math.round(fcpEntry.startTime);
+        if (lcpMs > 0) vitals.lcp = Math.round(lcpMs);
+        if (conn) vitals.conn = conn;
+        if (vitals.ttfb != null || vitals.lcp != null) {
+          enqueue("web_vitals", vitals);
+          flush();
+        }
+      } catch { /* silent */ }
+    };
+    const vitalsTimer = setTimeout(sendVitals, 10_000);
+    const onVitalsHide = () => {
+      if (document.visibilityState === "hidden") sendVitals();
+    };
+    document.addEventListener("visibilitychange", onVitalsHide);
+
     // ── Scroll depth + replay scroll ────────────────────────────────
     const onScroll = () => {
       const pct = scrollPct();
@@ -280,6 +324,9 @@ export function LpTracker({ page, variant, experimentId }: LpTrackerProps) {
 
     return () => {
       clearInterval(batchTimer);
+      clearTimeout(vitalsTimer);
+      document.removeEventListener("visibilitychange", onVitalsHide);
+      try { lcpObserver?.disconnect(); } catch { /* noop */ }
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("click", onClick);
       window.removeEventListener("mousemove", onMouseMove);

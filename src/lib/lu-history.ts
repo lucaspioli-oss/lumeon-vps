@@ -3,9 +3,11 @@ import { prisma } from "@/lib/db";
 const MAX_HISTORY_DAYS = 30;
 const MAX_MESSAGES_PER_USER = 500;
 
+export type LuChannel = "voice" | "whatsapp" | "messages";
+
 export async function saveMessages(params: {
   userId: string;
-  channel: "voice" | "whatsapp";
+  channel: LuChannel;
   userMessage: string;
   assistantMessage: string;
   actions?: Record<string, unknown>[] | null;
@@ -29,9 +31,13 @@ export async function saveMessages(params: {
 export async function getRecentHistory(
   userId: string,
   maxMessages: number = 40,
+  channel?: LuChannel,
 ): Promise<{ role: "user" | "assistant"; content: string }[]> {
+  // O canal `messages` (Hub de Mensagens do app) é uma conversa ISOLADA — não herda
+  // histórico de voz/WhatsApp. Quando `channel` é passado, filtra por ele; quando
+  // ausente (voz/WhatsApp legados), mantém o comportamento atual (todos os canais).
   const messages = await prisma.luMessage.findMany({
-    where: { userId },
+    where: channel ? { userId, channel } : { userId },
     orderBy: { createdAt: "desc" },
     take: maxMessages,
     select: { role: true, content: true, actions: true, createdAt: true },
@@ -72,6 +78,31 @@ export async function getRecentHistory(
   }
 
   return result;
+}
+
+/**
+ * Apaga TODO o histórico server-side de um canal para um usuário. Usado pela flag
+ * `reset:true` do Hub de Mensagens ("nova conversa") — limpa antes de processar o
+ * novo turno. Escopo SEMPRE por canal: nunca afeta voz/WhatsApp.
+ */
+export async function clearChannelHistory(userId: string, channel: LuChannel): Promise<{ deleted: number }> {
+  const { count } = await prisma.luMessage.deleteMany({ where: { userId, channel } });
+  return { deleted: count };
+}
+
+/**
+ * Conta mensagens do usuário (role=user) em um canal desde `since`. Backing durável
+ * do teto diário do chat — sobrevive ao blue/green (ao contrário do rate-limiter
+ * in-memory). Considera apenas as mensagens do usuário (1 por turno).
+ */
+export async function countUserMessagesSince(
+  userId: string,
+  channel: LuChannel,
+  since: Date,
+): Promise<number> {
+  return prisma.luMessage.count({
+    where: { userId, channel, role: "user", createdAt: { gte: since } },
+  });
 }
 
 function formatActionSummary(action: Record<string, unknown>): string {

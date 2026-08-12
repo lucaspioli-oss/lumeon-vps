@@ -3,16 +3,16 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { syncEventToGoogle, deleteGoogleEvent } from "@/lib/google-calendar";
 import { cancelAlertsForSource } from "@/server/estudos/cancel-activity-alerts";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
     const body = await request.json();
@@ -64,10 +64,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
     const url = new URL(request.url);

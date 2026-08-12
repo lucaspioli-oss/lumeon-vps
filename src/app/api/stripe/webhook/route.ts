@@ -7,9 +7,44 @@ import Stripe from "stripe";
 import { sendTrialStartEmail, sendWelcomeEmail, sendTrialConvertedEmail, sendCancellationEmail } from "@/lib/email";
 import { validateTaxId } from "@/lib/validate-tax-id";
 
-import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert } from "@/lib/fb-capi";
+import { sendFbCapiPurchase, sendFbCapiStartTrial, sendFbCapiTrialConvert, sendFbCapiRenewal } from "@/lib/fb-capi";
 
 const PLAN_PRICES: Record<string, number> = { monthly: 29.9, quarterly: 74.9, annual: 238.8 };
+
+/** Folga após o fim do período pago, para a renovação ter tempo de acontecer. */
+const GRACE_DAYS: Record<PlanInterval, number> = { monthly: 3, quarterly: 5, annual: 5 };
+
+/**
+ * Fim do período corrente da assinatura na Stripe.
+ * A API nova moveu `current_period_end` do topo para dentro de `items.data[]`.
+ */
+function subscriptionPeriodEnd(sub: Stripe.Subscription): Date | null {
+  const legacy = (sub as unknown as { current_period_end?: number }).current_period_end;
+  const fromItem = sub.items?.data?.[0]?.current_period_end;
+  const ts = legacy ?? fromItem;
+  return ts ? new Date(ts * 1000) : null;
+}
+
+/**
+ * Até quando o acesso vale, ancorado no período que a Stripe realmente cobriu.
+ *
+ * Antes era `hoje + PLAN_DAYS`, o que descolava do ciclo real: numa fatura
+ * recuperada com atraso (cobrança falha → retry dias depois) o acesso passava
+ * do período pago — um caso real chegou a 13 dias a mais. Sem a assinatura em
+ * mãos, mantém o comportamento antigo como fallback.
+ */
+function accessExpiresAt(sub: Stripe.Subscription | null, plan: PlanInterval): Date {
+  const periodEnd = sub ? subscriptionPeriodEnd(sub) : null;
+  const grace = GRACE_DAYS[plan] ?? 3;
+  if (periodEnd) {
+    const d = new Date(periodEnd);
+    d.setDate(d.getDate() + grace);
+    return d;
+  }
+  const d = new Date();
+  d.setDate(d.getDate() + (PLAN_DAYS[plan] || 33));
+  return d;
+}
 
 /**
  * Extract subscription ID from a Stripe Invoice.
@@ -131,10 +166,12 @@ export async function POST(request: NextRequest) {
         // StartTrial e como fallback de valor do Purchase (cobre BRL, USD e Adaptive Pricing).
         let recurringAmount: number | null = null;
         let recurringCurrency: string | null = null;
+        let sessionSub: Stripe.Subscription | null = null;
         const sessionSubId = getSessionSubId(session);
         if (sessionSubId) {
           try {
             const sub = await stripe.subscriptions.retrieve(sessionSubId);
+            sessionSub = sub;
             if (sub.status === "trialing" && sub.trial_end) {
               isTrialing = true;
               trialEndDate = new Date(sub.trial_end * 1000);
@@ -147,10 +184,9 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const days = PLAN_DAYS[plan] || 33;
         const expiresAt = isTrialing && trialEndDate
           ? trialEndDate  // acesso até fim do trial
-          : (() => { const d = new Date(); d.setDate(d.getDate() + days); return d; })();
+          : accessExpiresAt(sessionSub, plan);
 
         // 1. Try to find user by client_reference_id (logged-in checkout)
         let userId = session.client_reference_id || session.metadata?.userId;
@@ -227,6 +263,12 @@ export async function POST(request: NextRequest) {
             stripeCustomerId: session.customer as string,
             stripeSubId: newSubId,
             canceledRenewal: false,
+            // Pagou de verdade → deixa de ser conta de teste/cortesia e passa a
+            // contar como pagante nas métricas (/admin/stats, meta-intelligence).
+            // Também zera o gate de aprovação da família, senão um convidado que
+            // assinasse continuaria barrado em "pending_approval" apesar de pagar.
+            isTestUser: false,
+            familyApprovalStatus: null,
             // Só grava locale quando veio da LP internacional (en/es); evita
             // sobrescrever preferência existente com o padrão pt-BR.
             ...(checkoutLocale && checkoutLocale !== "pt-BR" ? { locale: checkoutLocale } : {}),
@@ -261,11 +303,11 @@ export async function POST(request: NextRequest) {
         // Envia email conforme o tipo de checkout
         if (purchaseEmail) {
           if (isTrialing) {
-            sendTrialStartEmail(purchaseEmail, plan).catch((err) => {
+            sendTrialStartEmail(purchaseEmail, plan, checkoutLocale).catch((err) => {
               console.error(`[stripe-webhook] sendTrialStartEmail failed for ${purchaseEmail}:`, err);
             });
           } else {
-            sendWelcomeEmail(purchaseEmail).catch((err) => {
+            sendWelcomeEmail(purchaseEmail, checkoutLocale).catch((err) => {
               console.error(`[stripe-webhook] sendWelcomeEmail failed for ${purchaseEmail}:`, err);
             });
           }
@@ -317,16 +359,17 @@ export async function POST(request: NextRequest) {
 
         // Moeda real da sessão (Stripe devolve em minúsculas); valor cobrado em centavos.
         const fbCurrency = session.currency || recurringCurrency || "brl";
+        const fbCountry = billingAddr?.country || null;
         if (isTrialing) {
           sendFbCapiStartTrial({
-            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
+            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa, country: fbCountry,
             plan, sessionId: session.id,
             predictedLtv: recurringAmount ?? undefined,
             currency: fbCurrency,
           }).catch(() => {});
         } else {
           sendFbCapiPurchase({
-            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa,
+            email: fbEmail, name: fbName, phone, fbp, fbc, clientIp, clientUa, country: fbCountry,
             plan, orderId: session.id,
             value: session.amount_total != null ? session.amount_total / 100 : (recurringAmount ?? undefined),
             currency: fbCurrency,
@@ -362,9 +405,15 @@ export async function POST(request: NextRequest) {
         }
 
         const plan = (user.plan || "monthly") as PlanInterval;
-        const days = PLAN_DAYS[plan] || 33;
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + days);
+        // Ancora no período que a Stripe cobriu, não em "hoje": uma fatura
+        // recuperada dias depois da falha não deve esticar o acesso.
+        let invoiceSub: Stripe.Subscription | null = null;
+        try {
+          invoiceSub = await stripe.subscriptions.retrieve(subId);
+        } catch (err) {
+          console.error(`[stripe-webhook] Failed to retrieve subscription ${subId} for expiry:`, err);
+        }
+        const expiresAt = accessExpiresAt(invoiceSub, plan);
 
         const wasTrialing = user.planStatus === "trialing";
 
@@ -375,8 +424,10 @@ export async function POST(request: NextRequest) {
         // Busca email + fbp/fbc + telefone para CAPI
         const invoiceUser = await prisma.user.findUnique({
           where: { id: user.id },
-          select: { email: true, name: true, fbFbp: true, fbFbc: true },
+          select: { email: true, name: true, fbFbp: true, fbFbc: true, locale: true, billingCountry: true },
         });
+        // País real para advanced matching: cobrança da fatura > país salvo no User.
+        const invoiceCountry = (invoice.customer_address?.country || invoiceUser?.billingCountry) ?? null;
         // Tenta buscar telefone do WhatsApp
         const invoicePhone = await prisma.settings.findFirst({
           where: { userId: user.id, whatsappVerified: true },
@@ -396,7 +447,7 @@ export async function POST(request: NextRequest) {
           console.log(`[stripe-webhook] Trial CONVERTED to paid for user ${user.id}, plan=${plan}`);
           // Email de confirmação de conversão (trial → pago)
           if (invoiceUser?.email) {
-            sendTrialConvertedEmail(invoiceUser.email, plan).catch((err) => {
+            sendTrialConvertedEmail(invoiceUser.email, plan, invoiceUser.locale).catch((err) => {
               console.error(`[stripe-webhook] sendTrialConvertedEmail failed for ${invoiceUser.email}:`, err);
             });
           }
@@ -407,6 +458,7 @@ export async function POST(request: NextRequest) {
             phone: invoicePhone,
             fbp: invoiceUser?.fbFbp || null,
             fbc: invoiceUser?.fbFbc || null,
+            country: invoiceCountry,
             plan,
             orderId: invoice.id,
             value: invoiceValue,
@@ -418,22 +470,29 @@ export async function POST(request: NextRequest) {
             phone: invoicePhone,
             fbp: invoiceUser?.fbFbp || null,
             fbc: invoiceUser?.fbFbc || null,
+            country: invoiceCountry,
             plan,
             invoiceId: invoice.id,
             value: invoiceValue,
             currency: invoiceCurrency,
           }).catch(() => {});
+        } else if (invoice.billing_reason === "subscription_create") {
+          // Primeira fatura de compra direta (sem trial): o Purchase de aquisição JÁ foi
+          // enviado no checkout.session.completed. Não redispara aqui (evita duplicação).
+          console.log(`[stripe-webhook] First invoice paid for user ${user.id} (Purchase já enviado no checkout), plan=${plan}`);
         } else {
-          console.log(`[stripe-webhook] Renewal OK for user ${user.id}, plan=${plan}`);
-          // Renovação — dispara Purchase de renovação
-          sendFbCapiPurchase({
+          // Renovação recorrente (subscription_cycle / update): NÃO é Purchase — dispara
+          // evento custom Renewal para não poluir a atribuição/otimização de aquisição.
+          console.log(`[stripe-webhook] Renewal for user ${user.id}, plan=${plan} → evento Renewal (nao Purchase)`);
+          sendFbCapiRenewal({
             email: invoiceUser?.email || null,
             name: invoiceUser?.name || null,
             phone: invoicePhone,
             fbp: invoiceUser?.fbFbp || null,
             fbc: invoiceUser?.fbFbc || null,
+            country: invoiceCountry,
             plan,
-            orderId: invoice.id,
+            invoiceId: invoice.id,
             value: invoiceValue,
             currency: invoiceCurrency,
           }).catch(() => {});
@@ -504,8 +563,10 @@ export async function POST(request: NextRequest) {
                 ...(defaultPayment ? { default_payment_method: defaultPayment } : {}),
               });
 
-              const expiresAt = new Date(newSub.current_period_end * 1000);
-              expiresAt.setDate(expiresAt.getDate() + PLAN_DAYS[newPlan]);
+              // Era `current_period_end + PLAN_DAYS` (fim do período + 33 dias
+              // num mensal = quase dois meses de acesso), e `current_period_end`
+              // saiu do topo da API nova, o que dava Date inválido.
+              const expiresAt = accessExpiresAt(newSub, newPlan);
 
               await prisma.user.update({
                 where: { id: user.id },
@@ -662,10 +723,8 @@ export async function POST(request: NextRequest) {
 
         // Past_due → Active: pagamento retried com sucesso (fallback caso invoice.payment_succeeded falhe)
         if (sub.status === "active" && user.planStatus === "past_due") {
-          const plan = user.plan || "monthly";
-          const days = PLAN_DAYS[plan as PlanInterval] || 33;
-          const expiresAt = new Date();
-          expiresAt.setDate(expiresAt.getDate() + days);
+          const plan = (user.plan || "monthly") as PlanInterval;
+          const expiresAt = accessExpiresAt(sub, plan);
           await prisma.user.update({
             where: { id: user.id },
             data: { planStatus: "active", planExpiresAt: expiresAt },

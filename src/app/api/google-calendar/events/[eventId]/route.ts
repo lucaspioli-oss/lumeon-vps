@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { google } from "googleapis";
 import { auth } from "@/lib/auth";
 import { getAuthedClient } from "@/lib/google-calendar";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // Map hex colors to the closest Google Calendar colorId
 const HEX_TO_GOOGLE_COLOR: Record<string, string> = {
@@ -45,10 +46,9 @@ export async function PUT(
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { eventId } = await params;
     const body = await request.json();
@@ -171,10 +171,9 @@ export async function DELETE(
   { params }: { params: Promise<{ eventId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { eventId } = await params;
     const { searchParams } = new URL(request.url);

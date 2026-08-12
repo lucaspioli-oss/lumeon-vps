@@ -60,6 +60,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       whatsappBody,
       data: { actionUrl: `/profile`, category: "support_reply", ticketId: id },
       mode: "prefer-push",
+      // Resposta a um chamado que o próprio usuário abriu — conversa que ele
+      // iniciou, então continua saindo por WhatsApp no modo replies-only.
+      kind: "operational",
     });
   } catch (err) {
     console.error("[admin/suporte/reply] notify failed:", err);

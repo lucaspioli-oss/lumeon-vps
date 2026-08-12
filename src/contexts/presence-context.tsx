@@ -7,7 +7,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getRealtimeClient, PRESENCE_CHANNEL } from "@/lib/supabase/realtime";
 
 interface PresenceContextValue {
   /** userIds atualmente online (app aberto). */
@@ -40,43 +39,58 @@ export function PresenceProvider({
 
   useEffect(() => {
     if (!userId) return;
-    const sb = getRealtimeClient();
-    if (!sb) return;
 
-    const channel = sb.channel(PRESENCE_CHANNEL, {
-      config: { presence: { key: userId } },
-    });
+    // supabase-js é pesado (~230KB gzip) — import dinâmico tira do bundle
+    // inicial de TODAS as páginas (LPs anônimas nunca baixam) e o app carrega
+    // async após a hidratação. Comportamento idêntico, só alguns ms mais tarde.
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
 
-    channel.on("presence", { event: "sync" }, () => {
-      const state = channel.presenceState();
-      setOnlineIds(new Set(Object.keys(state)));
-    });
+    import("@/lib/supabase/realtime").then(({ getRealtimeClient, PRESENCE_CHANNEL }) => {
+      if (cancelled) return;
+      const sb = getRealtimeClient();
+      if (!sb) return;
 
-    channel.subscribe(async (status) => {
-      if (status === "SUBSCRIBED") {
-        await channel.track({ at: Date.now() });
-      }
-    });
+      const channel = sb.channel(PRESENCE_CHANNEL, {
+        config: { presence: { key: userId } },
+      });
 
-    // Atualiza lastSeenAt (debounced no servidor) enquanto o app está aberto.
-    const ping = () =>
-      fetch("/api/presence/ping", { method: "POST" }).catch(() => {});
-    ping();
-    const interval = setInterval(ping, 90_000);
+      channel.on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState();
+        setOnlineIds(new Set(Object.keys(state)));
+      });
 
-    // Re-track ao voltar o foco (alguns browsers descartam a conexão).
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        channel.track({ at: Date.now() }).catch(() => {});
-        ping();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
+      channel.subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({ at: Date.now() });
+        }
+      });
+
+      // Atualiza lastSeenAt (debounced no servidor) enquanto o app está aberto.
+      const ping = () =>
+        fetch("/api/presence/ping", { method: "POST" }).catch(() => {});
+      ping();
+      const interval = setInterval(ping, 90_000);
+
+      // Re-track ao voltar o foco (alguns browsers descartam a conexão).
+      const onVisible = () => {
+        if (document.visibilityState === "visible") {
+          channel.track({ at: Date.now() }).catch(() => {});
+          ping();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisible);
+
+      cleanup = () => {
+        clearInterval(interval);
+        document.removeEventListener("visibilitychange", onVisible);
+        sb.removeChannel(channel);
+      };
+    }).catch(() => { /* chunk falhou — presença fica off, app segue */ });
 
     return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-      sb.removeChannel(channel);
+      cancelled = true;
+      cleanup?.();
     };
   }, [userId]);
 

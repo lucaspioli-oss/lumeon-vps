@@ -7,6 +7,7 @@ import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { getDefaultBankAccountId } from "@/lib/finance-engine";
 import { getServerDate } from "@/lib/server-date";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_TRANSACTIONS = 500;
 
@@ -19,10 +20,9 @@ interface ImportTransaction {
 }
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const planCheck = await requireActivePlan();
+  if (planCheck.blocked) return planCheck.response;
+  const session = planCheck.session;
 
   const userId = session.user.id;
 

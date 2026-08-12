@@ -5,13 +5,14 @@ import { openai } from "@/lib/openai";
 import { logAiUsage } from "@/lib/ai-usage";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { transcribeAudio } from "@/lib/voice-transcribe";
+import { normalizeLocale, whisperLanguage } from "@/lib/messages-i18n";
+import { requireActivePlan } from "@/lib/require-plan";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const formData = await request.formData();
     const audioFile = formData.get("audio") as File | null;
@@ -33,8 +34,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Idioma do ditado (paridade com /api/messages). Sem `locale` → "pt" (comportamento
+    // anterior). normalizeLocale tolera null/"pt-BR"/"en-US" e reduz a pt/en/es.
+    const locale = normalizeLocale(formData.get("locale"));
+
     const buf = Buffer.from(await audioFile.arrayBuffer());
-    const text = await transcribeAudio(buf, audioFile.type);
+    const text = await transcribeAudio(buf, audioFile.type, whisperLanguage(locale));
 
     // Log usage (non-blocking)
     logAiUsage({
@@ -42,10 +47,13 @@ export async function POST(request: NextRequest) {
       type: "voice_transcribe",
       inputTokens: 0,
       outputTokens: 0,
-      metadata: { audioSizeBytes: audioFile.size },
+      metadata: { audioSizeBytes: audioFile.size, locale },
     }).catch(() => {});
 
-    return NextResponse.json({ ok: true, text });
+    // transcribeAudio retorna "" para áudio inválido/degenerado (defesa em profundidade):
+    // isso vira {ok:true, text:""} com HTTP 200 — o cliente mostra "não captei". O catch
+    // abaixo só pega erros REAIS (OpenAI 5xx/quota), que continuam virando 500.
+    return NextResponse.json({ ok: true, text: text || "" });
   } catch (error) {
     console.error("Voice transcribe error:", error);
     return NextResponse.json({ error: "Failed to transcribe" }, { status: 500 });

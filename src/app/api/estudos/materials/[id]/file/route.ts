@@ -5,6 +5,8 @@ import { decryptToken } from "@/lib/crypto/moodle-token";
 import { tokenAad } from "@/server/moodle/sync-core";
 import {
   fetchMoodleFile,
+  DOWNLOAD_MAX_BYTES,
+  DOWNLOAD_TIMEOUT_MS,
   MoodleFileSsrfError,
   MoodleFileTooLargeError,
   MoodleFileTimeoutError,
@@ -81,7 +83,12 @@ export async function GET(
 
     let file: { buffer: Buffer; mimeType: string | null; fileName: string | null };
     try {
-      file = await fetchMoodleFile(connection.siteUrl, token, material.fileUrl);
+      // Teto do proxy (100MB), maior que o do pipeline de IA: aqui o arquivo só
+      // atravessa para o app, não é parseado.
+      file = await fetchMoodleFile(connection.siteUrl, token, material.fileUrl, {
+        maxBytes: DOWNLOAD_MAX_BYTES,
+        timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      });
     } catch (err) {
       if (err instanceof MoodleFileSsrfError) {
         return NextResponse.json({ error: "Download bloqueado por segurança." }, { status: 400 });

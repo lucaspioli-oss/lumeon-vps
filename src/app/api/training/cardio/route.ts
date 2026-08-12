@@ -6,6 +6,7 @@ import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { getLevelInfo, checkLevelUp } from "@/lib/levels";
 import { processTerritoryCaptureForSession } from "@/lib/strava-sync";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // GET — list cardio sessions with pagination and filters
 export async function GET(request: NextRequest) {
@@ -59,10 +60,9 @@ export async function GET(request: NextRequest) {
 // POST — create manual cardio session
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     const body = await request.json();

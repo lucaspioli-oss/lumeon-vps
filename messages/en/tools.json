@@ -4,6 +4,11 @@
     "pomodoro": "Pomodoro",
     "stopwatch": "Timer"
   },
+  "sound": {
+    "enabled": "Sound alerts",
+    "volume": "Volume",
+    "test": "Test"
+  },
   "pomodoro": {
     "phase": {
       "work": "FOCUS",
@@ -40,6 +45,35 @@
     "deleteSession": "Delete shift",
     "deleteConfirm": "Click again to confirm",
     "dateToday": "Today",
-    "dateYesterday": "Yesterday"
+    "dateYesterday": "Yesterday",
+    "goals": {
+      "title": "Daily goals",
+      "work": "Work goal",
+      "rest": "Rest goal",
+      "hours": "h",
+      "none": "No goal",
+      "todayWork": "Work today",
+      "todayRest": "Rest today",
+      "reached": "Goal reached!"
+    }
+  },
+  "guide": {
+    "toggle": "How to get more done in your day",
+    "title": "Work in blocks, rest for real",
+    "intro": "The secret isn't working more hours — it's protecting focus blocks and resting before you burn out. Pick a rhythm and let Lu keep time for you.",
+    "rhythmsTitle": "Pick a rhythm",
+    "rhythm1Title": "Classic 25/5",
+    "rhythm1Desc": "25 min of focus, 5 of break. Great for short tasks and busy days — use the Pomodoro.",
+    "rhythm2Title": "Balanced 52/17",
+    "rhythm2Desc": "52 min of focus, 17 of break: the rhythm of the most productive people for deep work.",
+    "rhythm3Title": "Deep dive 90/20",
+    "rhythm3Desc": "90 min following your natural energy cycle, 20 of full rest. For creating and studying.",
+    "stepsTitle": "How to make the most of it",
+    "step1": "Set your daily work and rest goals below the timer.",
+    "step2": "Start the shift: the timer counts your focus; when you pause, it logs the break.",
+    "step3": "On a break, stand up, drink water, look far away. A short, real rest recharges more than scrolling.",
+    "step4": "Hit your goal? You'll hear an alert and the bar lights up — stop with a job well done.",
+    "tipTitle": "Lu's tip",
+    "tip": "Don't wait until you're exhausted to pause. Resting before you stall keeps your focus high all day."
   }
 }

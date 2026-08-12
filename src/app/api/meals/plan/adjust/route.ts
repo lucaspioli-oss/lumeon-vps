@@ -4,14 +4,14 @@ import { prisma } from "@/lib/db";
 import { fineTuneMealPlan, updateMealPlanJson } from "@/server/mealPlan/generateMealPlan";
 import { pickLocale } from "@/lib/locale";
 import type { MealPlanJson } from "@/types/meal-plan";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // POST /api/meals/plan/adjust - Ajuste fino do plano alimentar
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json({ error: "Serviço de IA não configurado" }, { status: 500 });

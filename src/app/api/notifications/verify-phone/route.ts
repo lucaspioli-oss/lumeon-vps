@@ -79,8 +79,10 @@ export async function POST(request: NextRequest) {
       const msgCom9 = `Seu código de verificação Lumeon: *${codeCom9}*\n\nEsse código expira em 10 minutos.`;
       const msgSem9 = `Seu código de verificação Lumeon: *${codeSem9}*\n\nEsse código expira em 10 minutos.`;
 
-      await sendTextMessage(phoneCom9, msgCom9);
-      sendTextMessage(phoneSem9, msgSem9).catch(() => {});
+      // 'operational': o usuário acabou de pedir o código na tela — não é disparo
+      // proativo, então continua saindo mesmo no modo replies-only.
+      await sendTextMessage(phoneCom9, msgCom9, { kind: "operational" });
+      sendTextMessage(phoneSem9, msgSem9, { kind: "operational" }).catch(() => {});
 
       console.log(`[verify-phone] Two-code OTP sent: com9=${phoneCom9} sem9=${phoneSem9}`);
       return NextResponse.json({ ok: true, phone: phoneCom9 });
@@ -108,7 +110,8 @@ export async function POST(request: NextRequest) {
 
     await sendTextMessage(
       normalized,
-      `Seu código de verificação Lumeon: *${code}*\n\nEsse código expira em 10 minutos.`
+      `Seu código de verificação Lumeon: *${code}*\n\nEsse código expira em 10 minutos.`,
+      { kind: "operational" }
     );
 
     return NextResponse.json({ ok: true, phone: normalized });

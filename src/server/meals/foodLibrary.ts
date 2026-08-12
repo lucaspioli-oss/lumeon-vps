@@ -170,6 +170,108 @@ export function toFoodDTO(food: Food, meta: UserMeta, locale: Locale = defaultLo
 }
 
 /**
+ * Materializa o produto de um scan de código de barras como Food pesquisável e
+ * registra FoodUsage — é isso que faz o alimento escaneado aparecer no filtro
+ * "Recentes" da biblioteca (o fluxo de barcode salva a refeição com itens sem
+ * foodId, então sem este registro o produto nunca entraria nos recentes).
+ *
+ * - Override pessoal → Food PESSOAL do usuário (valores corrigidos por ele não
+ *   vazam para o catálogo global).
+ * - Catálogo/OFF → Food GLOBAL com id determinístico `off:<barcode>` (mesma
+ *   convenção do materializeOffFoods/off-bulk: corrida não duplica e curadoria
+ *   existente é preservada pelo update vazio).
+ *
+ * Nunca lança: falha aqui não pode derrubar o scan.
+ */
+export async function recordBarcodeFoodUsage(
+  userId: string,
+  product: {
+    barcode: string;
+    name: string;
+    brand?: string | null;
+    servingSize?: string | null;
+    per100g: boolean;
+    caloriesKcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    source?: string;
+    personalOverride?: boolean;
+  }
+): Promise<void> {
+  try {
+    // Porção base do Food: per100g → 100 g; senão tenta extrair "30 g"/"200 ml"
+    // do servingSize; senão registra como 1 porção (macros já são por porção).
+    let unit = "g";
+    let portionQty = 100;
+    if (!product.per100g) {
+      const m = /(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i.exec(product.servingSize ?? "");
+      const qty = m ? parseFloat(m[1].replace(",", ".")) : 0;
+      if (qty > 0) {
+        portionQty = qty;
+        unit = m![2].toLowerCase();
+      } else {
+        unit = "porção";
+        portionQty = 1;
+      }
+    }
+
+    const values = {
+      name: product.name,
+      namePt: product.name,
+      brand: product.brand ?? null,
+      unit,
+      portionQty,
+      caloriesKcal: Math.round(product.caloriesKcal),
+      proteinG: product.proteinG,
+      carbsG: product.carbsG,
+      fatG: product.fatG,
+      source: product.source === "openfoodfacts" ? "openfoodfacts" : "barcode",
+      barcode: product.barcode,
+      verified: false,
+    };
+
+    let foodId: string;
+    if (product.personalOverride) {
+      const mine = await prisma.food.findFirst({
+        where: { userId, barcode: product.barcode },
+        select: { id: true },
+      });
+      if (mine) {
+        await prisma.food.update({ where: { id: mine.id }, data: values });
+        foodId = mine.id;
+      } else {
+        const created = await prisma.food.create({ data: { ...values, userId } });
+        foodId = created.id;
+      }
+    } else {
+      const existing = await prisma.food.findFirst({
+        where: { userId: null, barcode: product.barcode },
+        select: { id: true },
+      });
+      if (existing) {
+        foodId = existing.id;
+      } else {
+        const up = await prisma.food.upsert({
+          where: { id: `off:${product.barcode}` },
+          update: {},
+          create: { ...values, id: `off:${product.barcode}`, userId: null },
+        });
+        foodId = up.id;
+      }
+    }
+
+    await prisma.foodUsage.upsert({
+      where: { userId_foodId: { userId, foodId } },
+      create: { userId, foodId },
+      update: { useCount: { increment: 1 }, lastUsedAt: new Date() },
+    });
+  } catch (error) {
+    console.error("[FoodLibrary] recordBarcodeFoodUsage failed:", error);
+  }
+}
+
+/**
  * Anexa metadados do usuário (favorito / uso) a uma lista de alimentos,
  * preservando a ordem recebida. Faz 2 queries agregadas, não N+1.
  */

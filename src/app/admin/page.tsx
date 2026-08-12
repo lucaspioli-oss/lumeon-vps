@@ -33,6 +33,7 @@ import {
   WifiOff,
   Headphones,
   HandCoins,
+  LayoutDashboard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -757,6 +758,13 @@ export default function AdminPage() {
             Receita
           </Link>
           <Link
+            href="/admin/meta-intelligence"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500/10 text-primary-400 hover:bg-primary-500/20 transition-colors text-xs font-medium"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Ads
+          </Link>
+          <Link
             href="/admin/costs"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-colors text-xs font-medium"
           >
@@ -769,6 +777,13 @@ export default function AdminPage() {
           >
             <HandCoins className="w-3.5 h-3.5" />
             Sociedade
+          </Link>
+          <Link
+            href="/admin/lucas"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors text-xs font-medium"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            Lucas
           </Link>
           <Link
             href="/admin/renders"

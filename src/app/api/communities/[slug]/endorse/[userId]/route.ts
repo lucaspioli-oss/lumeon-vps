@@ -7,6 +7,7 @@ import {
   REP_POINTS,
 } from "@/lib/community";
 import { notifyEndorsementReceived } from "@/lib/community-notifications";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_MESSAGE_LENGTH = 280;
 
@@ -22,10 +23,9 @@ export async function POST(
   { params }: { params: Promise<{ slug: string; userId: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const fromUserId = session.user.id;
     const { slug, userId: toUserId } = await params;
 

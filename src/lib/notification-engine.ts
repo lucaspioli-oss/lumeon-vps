@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/db";
-import { sendTextMessage } from "@/lib/whatsapp";
+import {
+  sendTextMessage,
+  getWarmupAgeHours,
+  isProactiveOutboundAllowed,
+} from "@/lib/whatsapp";
+import { isServiceBroadcastRunning } from "@/lib/wa-service-broadcast";
 import { sendUserChannels } from "@/lib/user-channels";
 import { cleanupOldMessages } from "@/lib/lu-history";
 import { AsyncMutex } from "@/lib/rate-limiter";
@@ -498,6 +503,18 @@ export async function processScheduledNotifications() {
   return processMutex.runExclusive(() => _processScheduledNotifications());
 }
 
+// Warm-up do dia 1: categorias de ROTINA de baixo valor que mais formam rajada
+// nos horários fixos (agenda das 8h, ponto de trabalho). Durante as primeiras
+// WARMUP_QUIET_HOURS de um número recém-reconectado elas NÃO saem pelo WhatsApp
+// — o push continua normal (quem tem push recebe igual); só o usuário só-WhatsApp
+// pula essas rotinas hoje. Ajuste a lista livremente.
+const WARMUP_QUIET_HOURS = 24;
+const WARMUP_SUPPRESSED_CATEGORIES = new Set([
+  "agenda_morning",
+  "check_in_reminder",
+  "check_out_reminder",
+]);
+
 async function _processScheduledNotifications() {
   // Push continua funcionando mesmo se WhatsApp estiver down. sendUserChannels
   // resolve o canal por usuário (prefer-push). Quando WA está fora, forçamos
@@ -510,7 +527,26 @@ async function _processScheduledNotifications() {
     whatsappAvailable = false;
   }
 
+  // Política anti-ban (whatsapp.ts): no modo replies-only o WhatsApp não é canal
+  // de lembrete. Isso é diferente de "WhatsApp caiu" — ver o uso logo abaixo.
+  const proactiveBlockedByPolicy = !isProactiveOutboundAllowed();
+  if (proactiveBlockedByPolicy) whatsappAvailable = false;
+
   const now = new Date();
+
+  // Guard de validade: agendamento atrasado demais é EXPIRADO sem enviar.
+  // Um lembrete de hábito/remédio com >2h de atraso perdeu o propósito — e,
+  // pior, se o WhatsApp ficar dias fora, o backlog adiado viraria uma rajada
+  // de milhares de mensagens velhas na reconexão (causa do ban de jul/2026).
+  const staleCutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+  const expired = await prisma.notificationSchedule.updateMany({
+    where: { processed: false, scheduledFor: { lt: staleCutoff } },
+    data: { processed: true },
+  });
+  if (expired.count > 0) {
+    console.log(`[notif] Expired ${expired.count} stale schedule(s) (>2h de atraso, não enviados)`);
+  }
+
   const schedules = await prisma.notificationSchedule.findMany({
     where: {
       processed: false,
@@ -541,13 +577,26 @@ async function _processScheduledNotifications() {
     deviceCounts.map((d) => [d.userId, d._count.token > 0]),
   );
 
-  // Com o WhatsApp offline, ADIAMOS (não consumimos) os agendamentos cujo único
+  // WhatsApp fica RETIDO quando está offline OU quando o broadcast do aviso de
+  // serviço está em curso — nesse segundo caso, o aviso PRECISA ser a 1ª msg que
+  // cada usuário recebe, então nenhum lembrete pode sair pelo WhatsApp antes.
+  const broadcastActive = isServiceBroadcastRunning();
+  const whatsappHeld = !whatsappAvailable || broadcastActive;
+
+  // Adiar só faz sentido para indisponibilidade TRANSITÓRIA (sessão caiu,
+  // broadcast em curso): o agendamento volta a ser elegível quando passar.
+  // Bloqueio por política é permanente — adiar aqui só criaria um backlog que
+  // recicla a cada ciclo até morrer no guard de 2h. Então consumimos e seguimos:
+  // quem tem push recebe push, quem só teria WhatsApp perde aquele lembrete.
+  const shouldDeferWhatsAppOnly = whatsappHeld && !proactiveBlockedByPolicy;
+
+  // Com o WhatsApp retido, ADIAMOS (não consumimos) os agendamentos cujo único
   // canal possível seria o WhatsApp — eles continuam com processed=false e voltam
-  // a ser elegíveis quando a sessão reconectar. Isso espelha o comportamento
-  // antigo (o processor nem rodava com o WhatsApp fora) e evita perder lembretes
-  // de usuários só-WhatsApp. Quem tem push é entregue agora; quem não tem canal
-  // nenhum cai no `continue` do loop e é consumido (pra não reciclar pra sempre).
-  const toProcess = whatsappAvailable
+  // a ser elegíveis quando a sessão reconectar / o broadcast terminar. Evita
+  // perder lembretes de usuários só-WhatsApp. Quem tem push é entregue agora
+  // (forçado push-only abaixo); quem não tem canal nenhum cai no `continue` do
+  // loop e é consumido (pra não reciclar pra sempre).
+  const toProcess = !shouldDeferWhatsAppOnly
     ? schedules
     : schedules.filter((s) => {
         const settings = settingsMap.get(s.userId);
@@ -562,6 +611,11 @@ async function _processScheduledNotifications() {
       });
 
   if (toProcess.length === 0) return;
+
+  // Janela de warm-up: nas primeiras horas de um número recém-reconectado, as
+  // categorias de rotina são silenciadas SÓ no WhatsApp (push segue normal).
+  const warmupAge = getWarmupAgeHours();
+  const inWarmupQuiet = warmupAge !== null && warmupAge < WARMUP_QUIET_HOURS;
 
   // Batch claim: marca como processados só os agendamentos que vamos tratar agora.
   const ids = toProcess.map((s) => s.id);
@@ -597,6 +651,15 @@ async function _processScheduledNotifications() {
       const canPush = hasDevice && pushEnabled;
       const canWhatsApp = whatsappReady && whatsappAvailable;
       if (!canPush && !canWhatsApp) continue;
+
+      // WhatsApp suprimido para este envio quando: (a) broadcast do aviso em
+      // curso (aviso tem que vir primeiro), ou (b) warm-up dia 1 e categoria de
+      // rotina de baixo valor (mata a rajada dos horários fixos). Push segue
+      // normal; usuário só-WhatsApp que sobrou aqui não tem canal → é consumido.
+      const warmupSuppressWa =
+        inWarmupQuiet && WARMUP_SUPPRESSED_CATEGORIES.has(schedule.category);
+      const suppressWa = broadcastActive || warmupSuppressWa;
+      if (suppressWa && !canPush) continue;
 
       // Não enviar para usuários sem plano ativo
       const userPlan = (settings as any)?.user?.planStatus;
@@ -638,7 +701,7 @@ async function _processScheduledNotifications() {
             actionUrl: CATEGORY_ACTION_URL[schedule.category as NotifCategory] ?? "/dash",
             category: schedule.category,
           },
-          mode: whatsappAvailable ? "prefer-push" : "push-only",
+          mode: whatsappAvailable && !suppressWa ? "prefer-push" : "push-only",
         });
         waMessageId = result.whatsappMessageId;
         if (result.pushSent || result.whatsappSent) {

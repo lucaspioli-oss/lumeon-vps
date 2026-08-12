@@ -88,6 +88,7 @@ async function handle(request: NextRequest) {
       iapPlanStatus: true,
       iapPlanExpiresAt: true,
       iapGracePeriodExpiresAt: true,
+      iapEnvironment: true,
     },
   });
 
@@ -134,6 +135,7 @@ async function handle(request: NextRequest) {
         iapPlanStatus: user.iapPlanStatus,
         iapPlanExpiresAt: user.iapPlanExpiresAt,
         iapGracePeriodExpiresAt: user.iapGracePeriodExpiresAt,
+        iapEnvironment: user.iapEnvironment,
       };
       const effective = getEffectivePlan(input);
 

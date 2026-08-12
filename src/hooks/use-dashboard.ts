@@ -112,6 +112,11 @@ export function useDashboard() {
     setToasts((prev) => [...prev, { id, message, type: "success", xp, coins, duration }]);
   }, []);
 
+  const addErrorToast = useCallback((message: string) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    setToasts((prev) => [...prev, { id, message, type: "error" }]);
+  }, []);
+
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
@@ -425,51 +430,66 @@ export function useDashboard() {
     await handleCheckIn();
   };
 
+  // Ajusta o contador de um hábito em ±1 no estado local. Usado tanto pro update
+  // otimista quanto pro rollback (delta inverso) — cirúrgico por hábito, não
+  // clobbera updates otimistas de outros hábitos em voo.
+  const shiftHabitCount = (
+    prev: HabitWithProgress[],
+    habitId: string,
+    delta: 1 | -1,
+  ): HabitWithProgress[] =>
+    prev.map((h) => {
+      if (h.id !== habitId) return h;
+      const f = h.dailyFrequency ?? 1;
+      const cc = h.completionCountToday ?? 0;
+      const newCount = Math.max(0, cc + delta);
+      const contribution = Math.min(newCount / f, 1) - Math.min(cc / f, 1);
+      return {
+        ...h,
+        completionCountToday: newCount,
+        completedToday: newCount >= f,
+        completedThisMonth: Math.max(0, h.completedThisMonth + contribution),
+      };
+    });
+
   const handleToggleHabit = async (habitId: string, action: "increment" | "undo") => {
     const habit = habits.find((h) => h.id === habitId);
     if (!habit) return;
 
     const freq = habit.dailyFrequency ?? 1;
+    const countBefore = habit.completionCountToday ?? 0;
+    const delta: 1 | -1 = action === "undo" ? -1 : 1;
+    // Undo com contador já em 0 não muda nada na tela — não reverter nesse caso
+    const optimisticChanged = !(action === "undo" && countBefore <= 0);
 
-    setHabits((prev) =>
-      prev.map((h) => {
-        if (h.id !== habitId) return h;
-        const f = h.dailyFrequency ?? 1;
-        const cc = h.completionCountToday ?? 0;
+    setHabits((prev) => shiftHabitCount(prev, habitId, delta));
 
-        if (action === "undo") {
-          const newCount = Math.max(0, cc - 1);
-          const oldContribution = Math.min(cc / f, 1);
-          const newContribution = Math.min(newCount / f, 1);
-          const delta = newContribution - oldContribution;
-          return {
-            ...h,
-            completionCountToday: newCount,
-            completedToday: newCount >= f,
-            completedThisMonth: Math.max(0, h.completedThisMonth + delta),
-          };
-        } else {
-          const newCount = cc + 1;
-          const oldContribution = Math.min(cc / f, 1);
-          const newContribution = Math.min(newCount / f, 1);
-          const delta = newContribution - oldContribution;
-          return {
-            ...h,
-            completionCountToday: newCount,
-            completedToday: newCount >= f,
-            completedThisMonth: h.completedThisMonth + delta,
-          };
-        }
-      })
-    );
+    // Reverte o update otimista — a tela NUNCA pode ficar verde sem o servidor
+    // ter confirmado (usuários perdiam streak achando que tinham preenchido).
+    const rollback = () => {
+      if (optimisticChanged) {
+        setHabits((prev) => shiftHabitCount(prev, habitId, delta === 1 ? -1 : 1));
+      }
+    };
 
     try {
       const res = await fetch("/api/completions/toggle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ habitId, action }),
+        keepalive: true, // completa o envio mesmo se o usuário fechar a aba logo após marcar
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data) {
+        rollback();
+        if (data?.error === "CHECK_IN_REQUIRED") {
+          setShowCheckInPrompt(true);
+        } else {
+          addErrorToast("Não foi salvo — verifique sua conexão e marque de novo.");
+        }
+        return;
+      }
 
       if (data.completed) {
         const xpGained = data.xp || REWARDS.HABIT_COMPLETE.xp;
@@ -501,8 +521,11 @@ export function useDashboard() {
 
       fetch("/api/stats").then((r) => r.json()).then(setStats).catch(() => {});
     } catch (error) {
+      // Rede caiu no meio — reverter direto (loadData falharia offline e o SWR
+      // manteria o estado otimista na tela, enganando o usuário).
       console.error("Error toggling habit:", error);
-      loadData();
+      rollback();
+      addErrorToast("Sem conexão — o hábito não foi salvo. Marque de novo.");
     }
   };
 

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { recordStudySession } from "@/server/estudos/record-session";
 import type { SessionKind } from "@/types/estudos";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const KINDS: SessionKind[] = ["theory", "exercises", "review", "simulation"];
 
@@ -55,10 +56,9 @@ export async function GET(request: NextRequest) {
 // POST — registra uma sessão de estudo concluída e concede XP/coins
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
     const userId = session.user.id;
 
     const body = await request.json();

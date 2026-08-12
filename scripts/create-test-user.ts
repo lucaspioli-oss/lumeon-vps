@@ -13,6 +13,8 @@
 
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { LIFETIME_EXPIRES_AT } from "../src/lib/plan/effective-plan";
+import { COURTESY_PLAN } from "../src/lib/plan/courtesy";
 
 const prisma = new PrismaClient();
 
@@ -24,12 +26,16 @@ async function main() {
 
   const hashed = await hash(password, 12);
 
+  // planExpiresAt é obrigatório para o gate liberar (ver getEffectivePlan).
+  // LIFETIME_EXPIRES_AT deixa o acesso sem prazo, mas explícito e auditável.
   const user = await prisma.user.upsert({
     where: { email },
     update: {
       password: hashed,
       planStatus: "active",
-      plan: "invited",
+      plan: COURTESY_PLAN,
+      planExpiresAt: LIFETIME_EXPIRES_AT,
+      isTestUser: true,
       onboardingCompleted: false,
       selectedFeatures: null,
     },
@@ -38,7 +44,9 @@ async function main() {
       name: "Usuário Teste",
       password: hashed,
       planStatus: "active",
-      plan: "invited",
+      plan: COURTESY_PLAN,
+      planExpiresAt: LIFETIME_EXPIRES_AT,
+      isTestUser: true,
       onboardingCompleted: false,
     },
   });

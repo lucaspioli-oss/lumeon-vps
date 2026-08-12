@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { serializeStudyPlan } from "@/server/estudos/serialize";
 import type { PlanStatus, WeekDay } from "@/types/estudos";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const STATUSES: PlanStatus[] = ["active", "archived", "completed"];
 const WEEK_DAYS: WeekDay[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -13,10 +14,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
 
     const existing = await prisma.studyPlan.findFirst({
@@ -64,10 +64,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
 
     const existing = await prisma.studyPlan.findFirst({

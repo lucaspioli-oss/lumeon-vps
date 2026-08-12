@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { X, Sparkles, Coins, Trophy } from "lucide-react";
+import { X, Sparkles, Coins, Trophy, WifiOff } from "lucide-react";
 import type { Toast as ToastType } from "@/types";
 import { ConfettiExplosion } from "./confetti";
 
@@ -12,27 +12,36 @@ interface ToastProps {
 }
 
 export function Toast({ toast, onClose }: ToastProps) {
+  const isError = toast.type === "error";
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose(toast.id);
-    }, toast.duration || 3000);
+    }, toast.duration || (isError ? 6000 : 3000)); // erro fica mais tempo — o usuário precisa ver
     return () => clearTimeout(timer);
-  }, [toast.id, onClose]);
+  }, [toast.id, onClose, isError]);
 
-  const isBonus = (toast.xp && toast.xp >= 10) || (toast.coins && toast.coins >= 2);
+  const isBonus = !isError && ((toast.xp && toast.xp >= 10) || (toast.coins && toast.coins >= 2));
 
   return (
     <div
       className={cn(
         "relative flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg backdrop-blur-sm",
         "animate-in slide-in-from-top-2 fade-in duration-300",
-        isBonus
+        isError
+          ? "bg-red-50 dark:bg-red-950/90 text-red-800 dark:text-red-100 border-2 border-red-300 dark:border-red-800 shadow-xl shadow-red-500/20"
+          : isBonus
           ? "bg-gradient-to-r from-primary-600 to-neon-magenta text-white border-2 border-primary-300 shadow-xl shadow-primary-500/50"
           : "bg-white dark:bg-surface-card/95 text-zinc-800 dark:text-white border border-zinc-200 dark:border-slate-700"
       )}
     >
       {/* Confetti quando ganhar XP */}
       {toast.xp && <ConfettiExplosion />}
+      {isError && (
+        <div className="flex-shrink-0">
+          <WifiOff className="w-5 h-5 text-red-500 dark:text-red-400" />
+        </div>
+      )}
       {isBonus && (
         <div className="flex-shrink-0">
           <Trophy className="w-5 h-5 text-yellow-300 animate-pulse" />

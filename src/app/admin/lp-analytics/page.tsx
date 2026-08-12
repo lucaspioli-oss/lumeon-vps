@@ -33,12 +33,15 @@ interface VariantRow { key: string; experiment: string; variant: string; session
 interface CampaignRow { campaign: string; source: string; medium: string; content: string; term: string; sessions: number; checkoutOpens: number; conversions: number; convRate: number; }
 interface AbRow { page: string; label: string; sessions: number; ctaClicks: number; checkoutOpens: number; conversions: number; ctaRate: number; checkoutOpenRate: number; conversionRate: number; }
 
+interface WebVitalsRow { country: string; samples: number; lcpP50: number | null; lcpP75: number | null; ttfbP50: number | null; ttfbP75: number | null; }
+
 interface DashData {
   overview: Overview; funnel: FunnelStep[]; scrollDepth: ScrollRow[];
   sections: SectionRow[]; sources: SourceRow[]; plans: PlanRow[];
   devices: DeviceRow[]; ctas: CtaRow[]; clickHeatmap: HeatmapPoint[];
   daily: DailyRow[]; timeToPurchase: TimeToPurchase; leads: LeadsInfo;
   variants: VariantRow[]; campaigns: CampaignRow[]; abComparison: AbRow[];
+  webVitals?: WebVitalsRow[];
   filters: { days: number; page: string | null; source: string | null; device: string | null; variant: string | null; experimentId: string | null; };
 }
 
@@ -464,6 +467,40 @@ export default function LpAnalyticsPage() {
                     <Bar pct={row.pct} color="bg-cyan-500/70" />
                   </div>
                 ))}
+              </div>
+            </SectionCard>
+
+            {/* Web Vitals por país (RUM) */}
+            <SectionCard title="Velocidade por país (visitantes reais)">
+              <div className="space-y-1">
+                {(data.webVitals || []).length > 0 && (
+                  <div className="grid grid-cols-[2.5rem_1fr_1fr_2.5rem] gap-2 text-[10px] text-[#8A8F98] pb-1 border-b border-white/5">
+                    <span>País</span>
+                    <span className="text-right">LCP p50 / p75</span>
+                    <span className="text-right">TTFB p50 / p75</span>
+                    <span className="text-right">n</span>
+                  </div>
+                )}
+                {(data.webVitals || []).map((row) => {
+                  const lcpColor = (v: number | null) =>
+                    v == null ? "text-[#8A8F98]" : v <= 2500 ? "text-emerald-400" : v <= 4000 ? "text-amber-400" : "text-red-400";
+                  const fmt = (v: number | null) => (v == null ? "—" : v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${v}ms`);
+                  return (
+                    <div key={row.country} className="grid grid-cols-[2.5rem_1fr_1fr_2.5rem] gap-2 text-xs py-1">
+                      <span className="font-semibold">{row.country}</span>
+                      <span className={`text-right ${lcpColor(row.lcpP75)}`}>
+                        {fmt(row.lcpP50)} / {fmt(row.lcpP75)}
+                      </span>
+                      <span className="text-right text-[#8A8F98]">
+                        {fmt(row.ttfbP50)} / {fmt(row.ttfbP75)}
+                      </span>
+                      <span className="text-right text-[#8A8F98]">{row.samples}</span>
+                    </div>
+                  );
+                })}
+                {!(data.webVitals || []).length && (
+                  <p className="text-xs text-[#8A8F98]">Sem dados ainda — coleta começa após o próximo deploy</p>
+                )}
               </div>
             </SectionCard>
 

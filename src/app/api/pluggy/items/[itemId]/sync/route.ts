@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { pluggyClient } from "@/lib/pluggy";
 import { fullSync } from "@/lib/pluggy-sync";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * POST /api/pluggy/items/[itemId]/sync
@@ -13,9 +15,17 @@ export async function POST(
   { params }: { params: Promise<{ itemId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
+
+    // Open Finance inativo por custo — "Atualizar agora" é o disparo mais caro
+    // (sync completo contra a API da Pluggy).
+    if (!OPEN_FINANCE_ENABLED) {
+      return NextResponse.json(
+        { error: "Open Finance temporariamente indisponível" },
+        { status: 503 }
+      );
     }
 
     // Verificar feature flag

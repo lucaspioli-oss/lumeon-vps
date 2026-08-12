@@ -136,6 +136,11 @@
     "charactersDelivered": "Personagens Elizabeth e Mark + Quarto Adolescente entregues",
     "appStoreTitle": "Tem iPhone? Baixe o app",
     "appStoreSubtitle": "Leve o Lumeon no bolso — baixe o app para iOS na App Store.",
+    "playStoreTitle": "Usa Android?",
+    "playStoreSubtitle": "O app chega em breve à Play Store. Por enquanto, adicione o Lumeon à tela inicial — fica igual a um app:",
+    "androidStep1": "Abra o menu do navegador (⋮ no canto superior)",
+    "androidStep2": "Toque em \"Adicionar à tela inicial\"",
+    "androidStep3": "Confirme em \"Adicionar\" — o ícone do Lumeon aparece na sua tela",
     "startUsing": "Começar a usar o Lumeon"
   },
   "errors": {

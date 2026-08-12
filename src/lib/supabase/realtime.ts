@@ -22,14 +22,12 @@ export function getRealtimeClient(): SupabaseClient | null {
   return client;
 }
 
-/** Canal global de presença — todo usuário logado entra ao abrir o app. */
-export const PRESENCE_CHANNEL = "presence:online";
-
-/** Canal do chat de uma comunidade (sala única). */
-export const communityChannel = (communityId: string) => `community:${communityId}`;
-
-/** Eventos de broadcast do chat de comunidade. */
-export const CHAT_EVENTS = {
-  newMessage: "new_message",
-  typing: "typing",
-} as const;
+// Constantes de canais/eventos moradas em realtime-constants.ts (arquivo leve,
+// sem supabase-js) e re-exportadas aqui p/ retrocompatibilidade dos importadores.
+export {
+  PRESENCE_CHANNEL,
+  communityChannel,
+  CHAT_EVENTS,
+  workTimerChannel,
+  WORK_TIMER_EVENTS,
+} from "@/lib/supabase/realtime-constants";

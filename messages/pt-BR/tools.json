@@ -4,6 +4,11 @@
     "pomodoro": "Pomodoro",
     "stopwatch": "Cronômetro"
   },
+  "sound": {
+    "enabled": "Avisos sonoros",
+    "volume": "Volume",
+    "test": "Testar"
+  },
   "pomodoro": {
     "phase": {
       "work": "FOCO",
@@ -40,6 +45,35 @@
     "deleteSession": "Excluir turno",
     "deleteConfirm": "Clique de novo para confirmar",
     "dateToday": "Hoje",
-    "dateYesterday": "Ontem"
+    "dateYesterday": "Ontem",
+    "goals": {
+      "title": "Metas do dia",
+      "work": "Meta de trabalho",
+      "rest": "Meta de descanso",
+      "hours": "h",
+      "none": "Sem meta",
+      "todayWork": "Trabalho hoje",
+      "todayRest": "Descanso hoje",
+      "reached": "Meta batida!"
+    }
+  },
+  "guide": {
+    "toggle": "Como render mais no seu dia",
+    "title": "Trabalhe em blocos, descanse de verdade",
+    "intro": "O segredo não é trabalhar mais horas — é proteger blocos de foco e descansar antes de cansar. Escolha um ritmo e deixe a Lu cronometrar por você.",
+    "rhythmsTitle": "Escolha um ritmo",
+    "rhythm1Title": "Clássico 25/5",
+    "rhythm1Desc": "25 min de foco, 5 de pausa. Ótimo para tarefas curtas e dias agitados — use o Pomodoro.",
+    "rhythm2Title": "Equilibrado 52/17",
+    "rhythm2Desc": "52 min de foco, 17 de pausa: o ritmo dos mais produtivos para trabalho profundo.",
+    "rhythm3Title": "Imersão 90/20",
+    "rhythm3Desc": "90 min no seu ciclo natural de energia, 20 de descanso completo. Para criar e estudar.",
+    "stepsTitle": "Como aproveitar",
+    "step1": "Defina sua meta de trabalho e de descanso do dia abaixo do cronômetro.",
+    "step2": "Inicie o turno: o cronômetro conta o foco; ao pausar, ele já registra o descanso.",
+    "step3": "Na pausa, levante, beba água e olhe para longe. Descanso curto e real recarrega mais do que rolar o feed.",
+    "step4": "Bateu a meta? Você ouve um aviso e a barra acende — pare com a sensação de dever cumprido.",
+    "tipTitle": "Dica da Lu",
+    "tip": "Não espere o cansaço para pausar. Descansar antes de travar mantém o foco alto o dia inteiro."
   }
 }

@@ -5,12 +5,26 @@
  * (ver `EffectivePlanInput`) e devolve qual fonte de plano é "vencedora" agora.
  *
  * Regras (resumo):
- *  - Stripe ativo  = planStatus ∈ {active, trialing} ∧ (planExpiresAt nulo ou futuro)
+ *  - Stripe ativo  = planStatus ∈ {active, trialing} ∧ planExpiresAt futuro (data OBRIGATÓRIA)
  *  - IAP ativo     = iapPlanStatus ∈ {active, in_grace, in_billing_retry} com a janela de tempo correspondente válida
+ *                    ∧ iapEnvironment compatível com o ambiente do servidor
  *  - Ambos ativos  → escolhe o que vence mais tarde
  *  - Algum expirou → mapeia para status terminal (expired/refunded/canceled)
  *  - Tudo nulo     → source: "none"
+ *
+ * ⚠️ `planExpiresAt` nulo NÃO concede acesso (mudança de 07/08/2026). Antes,
+ * `planStatus="active"` sem data valia como acesso vitalício — qualquer UPDATE
+ * que esquecesse a data criava um acesso eterno invisível (auditoria encontrou 6).
+ * Cortesias e contas internas passaram a carregar data explícita; para acesso
+ * sem prazo definido use `LIFETIME_EXPIRES_AT`, que é auditável numa query.
  */
+
+/**
+ * Data convencionada para acesso concedido manualmente sem prazo (contas
+ * internas, review da Apple, cortesias vitalícias). Explícita de propósito:
+ * `WHERE planExpiresAt = '2099-12-31'` lista todos num só lugar.
+ */
+export const LIFETIME_EXPIRES_AT = new Date("2099-12-31T00:00:00.000Z");
 
 export type EffectivePlanInput = {
   // Stripe
@@ -22,6 +36,11 @@ export type EffectivePlanInput = {
   iapPlanStatus: string | null;
   iapPlanExpiresAt: Date | null;
   iapGracePeriodExpiresAt: Date | null;
+  /**
+   * "Sandbox" | "Production". Opcional para compatibilidade com chamadores
+   * antigos; quando ausente, assume Production (mesmo comportamento de antes).
+   */
+  iapEnvironment?: string | null;
 };
 
 export type EffectivePlanStatus =
@@ -63,8 +82,21 @@ function iapPlanToEffective(iapPlan: string | null): EffectivePlanName {
 function isStripeActive(input: EffectivePlanInput, now: Date): boolean {
   const status = input.planStatus;
   if (!status || !STRIPE_ACTIVE_STATUSES.has(status)) return false;
-  if (input.planExpiresAt && input.planExpiresAt <= now) return false;
+  // Data obrigatória: sem ela não há como saber até quando o acesso vale, e
+  // "para sempre" nunca é a resposta certa para uma assinatura.
+  if (!input.planExpiresAt) return false;
+  if (input.planExpiresAt <= now) return false;
   return true;
+}
+
+/**
+ * Um recibo de Sandbox nunca representa dinheiro real. O servidor de produção
+ * ignora esses recibos; só um servidor explicitamente configurado como sandbox
+ * (APPLE_IAP_ENVIRONMENT=sandbox) os aceita, para dev/QA continuarem testando.
+ */
+function isIapEnvironmentAccepted(iapEnvironment: string | null | undefined): boolean {
+  if (iapEnvironment !== "Sandbox") return true;
+  return (process.env.APPLE_IAP_ENVIRONMENT || "production").toLowerCase() === "sandbox";
 }
 
 /**
@@ -76,6 +108,7 @@ function isStripeActive(input: EffectivePlanInput, now: Date): boolean {
 function isIapActive(input: EffectivePlanInput, now: Date): boolean {
   const status = input.iapPlanStatus;
   if (!status || !IAP_ACTIVE_STATUSES.has(status)) return false;
+  if (!isIapEnvironmentAccepted(input.iapEnvironment)) return false;
 
   if (status === "active") {
     return !!(input.iapPlanExpiresAt && input.iapPlanExpiresAt > now);
@@ -171,10 +204,14 @@ export function getEffectivePlan(input: EffectivePlanInput, nowOverride?: Date):
 
   // Se Stripe é o único histórico, devolve sua expiração.
   if (stripeHasState && !iapHasState) {
+    // Chegar aqui com planStatus active/trialing significa que isStripeActive()
+    // reprovou — data vencida ou ausente. Em ambos os casos o status externo é
+    // "expired": propagar "active" aqui reabriria o acesso que acabou de ser negado.
+    const rawStatus = input.planStatus;
     const status: EffectivePlanStatus =
-      input.planExpiresAt && input.planExpiresAt <= now
+      !rawStatus || STRIPE_ACTIVE_STATUSES.has(rawStatus)
         ? "expired"
-        : ((input.planStatus as EffectivePlanStatus) ?? "expired");
+        : (rawStatus as EffectivePlanStatus);
     return {
       status,
       plan: normalizePlan(input.plan),

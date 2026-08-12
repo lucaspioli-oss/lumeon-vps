@@ -10,6 +10,7 @@ import {
   requireAuth,
   serverError,
   withValidation,
+  requireAuthWithPlan,
 } from "@/lib/api-helpers";
 import { z } from "zod";
 
@@ -142,7 +143,7 @@ export const PUT = withValidation(recurringPutSchema, async (data, session) => {
 
 // DELETE /api/recurring-transactions?id=... — Remove
 export async function DELETE(request: NextRequest) {
-  const authed = await requireAuth();
+  const authed = await requireAuthWithPlan();
   if (!authed.ok) return authed.response;
 
   const query = parseQuery(

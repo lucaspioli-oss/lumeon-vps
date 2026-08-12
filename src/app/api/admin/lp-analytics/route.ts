@@ -283,8 +283,40 @@ export async function GET(request: NextRequest) {
     };
   });
 
+  // ── Web Vitals (RUM) por país — p50/p75 de LCP e TTFB ────────────
+  const vitalsByCountry = new Map<string, { lcp: number[]; ttfb: number[] }>();
+  for (const e of allEvents) {
+    if (e.event !== "web_vitals" || !e.value) continue;
+    try {
+      const v = JSON.parse(e.value) as { country?: string; lcp?: number; ttfb?: number };
+      const key = v.country || "??";
+      const bucket = vitalsByCountry.get(key) || { lcp: [], ttfb: [] };
+      if (typeof v.lcp === "number" && v.lcp > 0 && v.lcp < 60_000) bucket.lcp.push(v.lcp);
+      if (typeof v.ttfb === "number" && v.ttfb > 0 && v.ttfb < 60_000) bucket.ttfb.push(v.ttfb);
+      vitalsByCountry.set(key, bucket);
+    } catch { /* value inválido — ignora */ }
+  }
+  const percentile = (arr: number[], p: number): number | null => {
+    if (!arr.length) return null;
+    const sorted = [...arr].sort((a, b) => a - b);
+    return Math.round(sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))]);
+  };
+  const webVitals = [...vitalsByCountry.entries()]
+    .map(([country, v]) => ({
+      country,
+      samples: Math.max(v.lcp.length, v.ttfb.length),
+      lcpP50: percentile(v.lcp, 50),
+      lcpP75: percentile(v.lcp, 75),
+      ttfbP50: percentile(v.ttfb, 50),
+      ttfbP75: percentile(v.ttfb, 75),
+    }))
+    .filter((r) => r.samples >= 1)
+    .sort((a, b) => b.samples - a.samples)
+    .slice(0, 30);
+
   return NextResponse.json({
     overview: { totalSessions, conversionRate, checkoutAbandonRate: abandonRate, avgTimeOnPage, topPlan, purchased },
+    webVitals,
     funnel,
     scrollDepth,
     sections,

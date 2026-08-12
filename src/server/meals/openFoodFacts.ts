@@ -100,6 +100,9 @@ export async function fetchOffProductByBarcode(barcode: string): Promise<Nutriti
     signal: AbortSignal.timeout(10000),
     headers: { "User-Agent": OFF_USER_AGENT },
   });
+  // OFF responde 404 para barcode desconhecido — é "não encontrado", não falha
+  // de sistema (senão o scan devolve 500 em vez do 404 notFound p/ o cliente).
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error("Erro ao consultar base de dados de alimentos");
 
   const data = await res.json();

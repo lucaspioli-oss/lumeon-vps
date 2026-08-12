@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { pluggyClient } from "@/lib/pluggy";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * DELETE /api/pluggy/items/[itemId]
@@ -12,9 +14,18 @@ export async function DELETE(
   { params }: { params: Promise<{ itemId: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
+
+    // Open Finance inativo por custo. Remover conexão chama a API da Pluggy e
+    // apaga o item local em cascata — com a integração desligada, o certo é
+    // não fazer nem uma coisa nem outra. Os 11 itens ficam preservados.
+    if (!OPEN_FINANCE_ENABLED) {
+      return NextResponse.json(
+        { error: "Open Finance temporariamente indisponível" },
+        { status: 503 }
+      );
     }
 
     const { itemId } = await params;

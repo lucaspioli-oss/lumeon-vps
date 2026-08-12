@@ -120,7 +120,10 @@
     "today": "Today",
     "sessions": "sessions",
     "pomos": "pomos",
-    "total7Days": "7-day total"
+    "total7Days": "7-day total",
+    "focus": "Focus",
+    "rest": "Rest",
+    "noActivity": "No activity"
   },
   "habitsInsight": {
     "title": "Habits Today",
@@ -231,27 +234,90 @@
     "explore": "Explore"
   },
   "widgets": {
-    "ai-insights": { "title": "AI Insights", "description": "Smart analysis of your day" },
-    "stats-insight": { "title": "Stats", "description": "Overview of XP, level and coins" },
-    "habits-insight": { "title": "Habit Insights", "description": "Summary of habit progress" },
-    "mission": { "title": "Daily Mission", "description": "Check-in/out and daily progress" },
-    "habits-list": { "title": "Habit List", "description": "Toggle and track habits" },
-    "finance-dashboard": { "title": "Finances", "description": "Financial summary and transactions" },
-    "quick-actions": { "title": "Quick Actions", "description": "Shortcuts to common actions" },
-    "tasks-quick": { "title": "Tasks", "description": "Summary of today's tasks" },
-    "meals-quick": { "title": "Nutrition", "description": "Meal summary" },
-    "macros": { "title": "Macros & Calories", "description": "Track macronutrients and calories" },
-    "water": { "title": "Hydration", "description": "Daily water intake goal" },
-    "reminders": { "title": "Reminders", "description": "Pending and financial reminders" },
-    "work-timer": { "title": "Timer", "description": "Work and rest timer" },
-    "voice-command": { "title": "Voice Command", "description": "Create tasks, meals and more with your voice" },
-    "daily-score": { "title": "Day Score", "description": "Aggregate score of your daily progress" },
-    "upcoming-events": { "title": "Upcoming Events", "description": "Agenda for the coming days" },
-    "streak-heatmap": { "title": "Streak Map", "description": "60-day consistency view" },
-    "activity-feed": { "title": "Recent Activity", "description": "Timeline of the day's actions" },
-    "focus-score": { "title": "Focus & Productivity", "description": "Work time and pomodoros" },
-    "room-preview": { "title": "My Room", "description": "View and customize your room" },
-    "training": { "title": "Workout", "description": "Weekly progress and start workout" }
+    "ai-insights": {
+      "title": "AI Insights",
+      "description": "Smart analysis of your day"
+    },
+    "stats-insight": {
+      "title": "Stats",
+      "description": "Overview of XP, level and coins"
+    },
+    "habits-insight": {
+      "title": "Habit Insights",
+      "description": "Summary of habit progress"
+    },
+    "mission": {
+      "title": "Daily Mission",
+      "description": "Check-in/out and daily progress"
+    },
+    "habits-list": {
+      "title": "Habit List",
+      "description": "Toggle and track habits"
+    },
+    "finance-dashboard": {
+      "title": "Finances",
+      "description": "Financial summary and transactions"
+    },
+    "quick-actions": {
+      "title": "Quick Actions",
+      "description": "Shortcuts to common actions"
+    },
+    "tasks-quick": {
+      "title": "Tasks",
+      "description": "Summary of today's tasks"
+    },
+    "meals-quick": {
+      "title": "Nutrition",
+      "description": "Meal summary"
+    },
+    "macros": {
+      "title": "Macros & Calories",
+      "description": "Track macronutrients and calories"
+    },
+    "water": {
+      "title": "Hydration",
+      "description": "Daily water intake goal"
+    },
+    "reminders": {
+      "title": "Reminders",
+      "description": "Pending and financial reminders"
+    },
+    "work-timer": {
+      "title": "Timer",
+      "description": "Work and rest timer"
+    },
+    "voice-command": {
+      "title": "Voice Command",
+      "description": "Create tasks, meals and more with your voice"
+    },
+    "daily-score": {
+      "title": "Day Score",
+      "description": "Aggregate score of your daily progress"
+    },
+    "upcoming-events": {
+      "title": "Upcoming Events",
+      "description": "Agenda for the coming days"
+    },
+    "streak-heatmap": {
+      "title": "Streak Map",
+      "description": "60-day consistency view"
+    },
+    "activity-feed": {
+      "title": "Recent Activity",
+      "description": "Timeline of the day's actions"
+    },
+    "focus-score": {
+      "title": "Focus & Productivity",
+      "description": "Work time and pomodoros"
+    },
+    "room-preview": {
+      "title": "My Room",
+      "description": "View and customize your room"
+    },
+    "training": {
+      "title": "Workout",
+      "description": "Weekly progress and start workout"
+    }
   },
   "month": {
     "aiInsightsTitle": "Month Insights",
@@ -290,6 +356,7 @@
     "dowWed": "W",
     "dowThu": "T",
     "dowFri": "F",
-    "dowSat": "S"
+    "dowSat": "S",
+    "toggleFailedToast": "No connection — not saved. Tap it again."
   }
 }

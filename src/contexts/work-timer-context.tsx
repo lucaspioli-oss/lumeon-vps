@@ -9,6 +9,14 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+// Constantes leves (sem supabase-js); o cliente realtime em si entra por
+// import() dinâmico no effect — tira ~230KB gzip do bundle inicial de todas
+// as páginas (LPs anônimas nunca baixam).
+import {
+  workTimerChannel,
+  WORK_TIMER_EVENTS,
+} from "@/lib/supabase/realtime-constants";
 
 export type TimerMode = "idle" | "work" | "rest";
 
@@ -45,6 +53,16 @@ interface TimerState {
   sessionId: string | null;
 }
 
+interface ServerTimerState {
+  mode?: TimerMode;
+  elapsed?: number;
+  startedAt?: number | null;
+  restElapsed?: number;
+  restStartedAt?: number | null;
+  sessionId?: string | null;
+  updatedAt?: number | null;
+}
+
 const INITIAL_STATE: TimerState = {
   mode: "idle",
   workElapsed: 0,
@@ -69,8 +87,8 @@ function saveLocal(s: TimerState) {
   } catch {}
 }
 
-function syncServer(s: TimerState) {
-  fetch("/api/timer/work", {
+function syncServer(s: TimerState): Promise<number | null> {
+  return fetch("/api/timer/work", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -82,10 +100,21 @@ function syncServer(s: TimerState) {
       restStartedAt: s.restStartedAt,
       sessionId: s.sessionId,
     }),
-  }).catch(() => {});
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) =>
+      data && typeof data.updatedAt === "number" ? data.updatedAt : null
+    )
+    .catch(() => null);
 }
 
-export function WorkTimerProvider({ children }: { children: ReactNode }) {
+export function WorkTimerProvider({
+  children,
+  userId,
+}: {
+  children: ReactNode;
+  userId?: string | null;
+}) {
   const [mode, setMode] = useState<TimerMode>("idle");
   const [workElapsed, setWorkElapsed] = useState(0);
   const [restElapsed, setRestElapsed] = useState(0);
@@ -97,56 +126,160 @@ export function WorkTimerProvider({ children }: { children: ReactNode }) {
   const restStartRef = useRef<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const initialized = useRef(false);
+  // Last server updatedAt we know about — lets revalidation tell a remote
+  // change apart from our own writes (so we don't reset the local tick).
+  const serverUpdatedAt = useRef<number | null>(null);
+  // Realtime channel used to instantly notify this user's other devices.
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
-  // ── Restore state ────────────────────────────────────────
+  // ── State application (shared by mount, sync and revalidation) ──
+  const applyTimerState = useCallback((saved: TimerState) => {
+    const now = Date.now();
+
+    // Recalculate elapsed if timer was running
+    if (saved.mode === "work" && saved.workStartedAt) {
+      const extra = Math.floor((now - saved.workStartedAt) / 1000);
+      saved.workElapsed += extra;
+      saved.workStartedAt = now;
+    }
+    if (saved.mode === "rest" && saved.restStartedAt) {
+      const extra = Math.floor((now - saved.restStartedAt) / 1000);
+      saved.restElapsed += extra;
+      saved.restStartedAt = now;
+    }
+
+    workBaseRef.current = saved.workElapsed;
+    workStartRef.current = saved.workStartedAt;
+    restBaseRef.current = saved.restElapsed;
+    restStartRef.current = saved.restStartedAt;
+
+    setWorkElapsed(saved.workElapsed);
+    setRestElapsed(saved.restElapsed);
+    setMode(saved.mode);
+    setSessionId(saved.sessionId);
+    saveLocal(saved);
+  }, []);
+
+  const applyServerState = useCallback(
+    (server: ServerTimerState) => {
+      applyTimerState({
+        mode: server.mode || "idle",
+        workElapsed: server.elapsed || 0,
+        workStartedAt: server.startedAt || null,
+        restElapsed: server.restElapsed || 0,
+        restStartedAt: server.restStartedAt || null,
+        sessionId: server.sessionId || null,
+      });
+      serverUpdatedAt.current =
+        typeof server.updatedAt === "number" ? server.updatedAt : null;
+    },
+    [applyTimerState]
+  );
+
+  // Push local state to the server, remembering its updatedAt so our own write
+  // is not mistaken for a remote change on the next revalidation. After the
+  // write lands, ping this user's other devices so they refresh instantly.
+  const pushServer = useCallback((s: TimerState) => {
+    syncServer(s).then((u) => {
+      if (u != null) serverUpdatedAt.current = u;
+      channelRef.current?.send({
+        type: "broadcast",
+        event: WORK_TIMER_EVENTS.changed,
+        payload: {},
+      });
+    });
+  }, []);
+
+  // ── Restore state on mount ───────────────────────────────
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
-
-    const apply = (saved: TimerState) => {
-      const now = Date.now();
-
-      // Recalculate elapsed if timer was running
-      if (saved.mode === "work" && saved.workStartedAt) {
-        const extra = Math.floor((now - saved.workStartedAt) / 1000);
-        saved.workElapsed += extra;
-        saved.workStartedAt = now;
-      }
-      if (saved.mode === "rest" && saved.restStartedAt) {
-        const extra = Math.floor((now - saved.restStartedAt) / 1000);
-        saved.restElapsed += extra;
-        saved.restStartedAt = now;
-      }
-
-      workBaseRef.current = saved.workElapsed;
-      workStartRef.current = saved.workStartedAt;
-      restBaseRef.current = saved.restElapsed;
-      restStartRef.current = saved.restStartedAt;
-
-      setWorkElapsed(saved.workElapsed);
-      setRestElapsed(saved.restElapsed);
-      setMode(saved.mode);
-      setSessionId(saved.sessionId);
-      saveLocal(saved);
-    };
 
     fetch("/api/timer/work")
       .then((res) => {
         if (!res.ok) throw new Error();
         return res.json();
       })
-      .then((server) => {
-        apply({
-          mode: server.mode || "idle",
-          workElapsed: server.elapsed || 0,
-          workStartedAt: server.startedAt || null,
-          restElapsed: server.restElapsed || 0,
-          restStartedAt: server.restStartedAt || null,
-          sessionId: server.sessionId || null,
-        });
+      .then((server) => applyServerState(server))
+      .catch(() => applyTimerState(loadLocal()));
+  }, [applyServerState, applyTimerState]);
+
+  // ── Cross-device revalidation ────────────────────────────
+  // Re-fetch the authoritative state and re-apply it only when the server's
+  // updatedAt differs from our last sync (so a running tick is never reset
+  // needlessly). Used by the realtime channel and the focus/visibility safety
+  // net below.
+  const revalidate = useCallback(() => {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState !== "visible"
+    ) {
+      return;
+    }
+    fetch("/api/timer/work")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((server: ServerTimerState | null) => {
+        if (!server) return;
+        const su =
+          typeof server.updatedAt === "number" ? server.updatedAt : null;
+        // Nothing changed remotely → leave the running tick untouched.
+        if (
+          serverUpdatedAt.current !== null &&
+          su !== null &&
+          su === serverUpdatedAt.current
+        ) {
+          return;
+        }
+        applyServerState(server);
       })
-      .catch(() => apply(loadLocal()));
-  }, []);
+      .catch(() => {});
+  }, [applyServerState]);
+
+  // Instant sync: subscribe to this user's work-timer channel. When another
+  // device changes the timer it broadcasts `changed`, and we refresh on the
+  // spot. Degrades gracefully (no-op) when Realtime env isn't configured.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+
+    import("@/lib/supabase/realtime").then(({ getRealtimeClient }) => {
+      if (cancelled) return;
+      const sb = getRealtimeClient();
+      if (!sb) return;
+
+      const channel = sb.channel(workTimerChannel(userId));
+      channel.on("broadcast", { event: WORK_TIMER_EVENTS.changed }, () => {
+        revalidate();
+      });
+      channel.subscribe();
+      channelRef.current = channel;
+
+      cleanup = () => {
+        channelRef.current = null;
+        sb.removeChannel(channel);
+      };
+    }).catch(() => { /* chunk falhou — fallback de foco/visibility cobre */ });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [userId, revalidate]);
+
+  // Safety net: if the realtime message is missed (connection dropped, device
+  // was asleep), reconcile when the tab regains focus/visibility.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") revalidate();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", revalidate);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", revalidate);
+    };
+  }, [revalidate]);
 
   // ── Tick ─────────────────────────────────────────────────
   useEffect(() => {
@@ -218,7 +351,7 @@ export function WorkTimerProvider({ children }: { children: ReactNode }) {
       sessionId: sid,
     };
     saveLocal(state);
-    syncServer(state);
+    pushServer(state);
   }, [mode, sessionId]);
 
   const pauseWork = useCallback(() => {
@@ -243,7 +376,7 @@ export function WorkTimerProvider({ children }: { children: ReactNode }) {
       sessionId,
     };
     saveLocal(state);
-    syncServer(state);
+    pushServer(state);
   }, [sessionId]);
 
   const resumeWork = useCallback(() => {
@@ -268,7 +401,7 @@ export function WorkTimerProvider({ children }: { children: ReactNode }) {
       sessionId,
     };
     saveLocal(state);
-    syncServer(state);
+    pushServer(state);
   }, [sessionId]);
 
   const endShift = useCallback(async () => {
@@ -314,7 +447,7 @@ export function WorkTimerProvider({ children }: { children: ReactNode }) {
 
     const state = INITIAL_STATE;
     saveLocal(state);
-    syncServer(state);
+    pushServer(state);
   }, [mode, sessionId]);
 
   // ── Backward-compat (used by floating widget) ────────────

@@ -8,6 +8,7 @@ const ALLOWED_EVENTS = new Set([
   "cta_click", "plan_select", "checkout_open", "checkout_complete",
   "checkout_abandon", "checkout_start", "checkout_submit", "checkout_error",
   "video_play", "click", "lead_captured", "time_to_purchase",
+  "web_vitals",
 ]);
 
 const MAX_EVENTS_PER_BATCH = 100;
@@ -43,6 +44,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // RUM: anota o país do visitante nos eventos web_vitals (o client não sabe
+    // o próprio país; aqui o IP resolve com cache). Falha → segue sem país.
+    let vitalsCountry: string | null = null;
+    if (slice.some((e: any) => e.event === "web_vitals")) {
+      try {
+        const { detectCountry } = await import("@/lib/geo");
+        vitalsCountry = await detectCountry(request.headers);
+      } catch { /* segue sem país */ }
+    }
+
     await prisma.lpEvent.createMany({
       data: slice
         .filter((e: any) => e.event && ALLOWED_EVENTS.has(e.event))
@@ -61,7 +72,10 @@ export async function POST(request: NextRequest) {
           landingPage: e.landingPage ? String(e.landingPage).slice(0, 128) : null,
           device: e.device ? String(e.device).slice(0, 16) : null,
           trafficType: e.trafficType ? String(e.trafficType).slice(0, 16) : null,
-          value: e.value ? JSON.stringify(e.value).slice(0, 1024) : null,
+          value:
+            e.event === "web_vitals" && vitalsCountry
+              ? JSON.stringify({ ...(e.value || {}), country: vitalsCountry }).slice(0, 1024)
+              : e.value ? JSON.stringify(e.value).slice(0, 1024) : null,
         })),
     });
 

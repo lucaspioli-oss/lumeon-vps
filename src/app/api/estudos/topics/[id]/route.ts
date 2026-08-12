@@ -8,6 +8,7 @@ import { getLevelInfo, checkLevelUp } from "@/lib/levels";
 import { scheduleReviewsForTopic } from "@/server/estudos/reviews";
 import { serializeTopic } from "@/server/estudos/serialize";
 import type { TopicStatus } from "@/types/estudos";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const TOPIC_STATUSES: TopicStatus[] = ["todo", "studying", "done", "mastered"];
 
@@ -27,10 +28,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { id } = await params;
 
@@ -118,10 +118,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
 
     if (!(await findOwnedTopic(id, session.user.id))) {

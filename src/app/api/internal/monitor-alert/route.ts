@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await sendTextMessage(ADMIN_PHONE, message);
+    await sendTextMessage(ADMIN_PHONE, message, { kind: "operational" });
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[monitor-alert] Failed to send WhatsApp:", err);

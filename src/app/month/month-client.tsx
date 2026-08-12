@@ -374,6 +374,11 @@ export default function MonthPage() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const addErrorToast = useCallback((message: string) => {
+    const id = Math.random().toString(36).substr(2, 9);
+    setToasts((prev) => [...prev, { id, message, type: "error" }]);
+  }, []);
+
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -508,44 +513,55 @@ export default function MonthPage() {
       }
     }
 
-    // Optimistic update imediato — reverte se API rejeitar
-    const applyOptimistic = () => {
-      if (action === "undo") {
-        if (newCount <= 0) {
-          setCompletions(prev => prev.filter(c => !(c.habitId === habitId && c.date === date)));
-        } else {
-          setCompletions(prev => prev.map(c =>
-            c.habitId === habitId && c.date === date ? { ...c, count: newCount } : c
-          ));
-        }
+    // Seta o count ABSOLUTO de um hábito/dia no estado local. Usado no update
+    // otimista (newCount) e no rollback (currentCount) — restaura exatamente o
+    // que havia antes, sem depender de refetch (que falharia offline).
+    const setLocalCount = (count: number) => {
+      if (count <= 0) {
+        setCompletions(prev => prev.filter(c => !(c.habitId === habitId && c.date === date)));
+      } else if (completionsMapRef.current.has(key)) {
+        setCompletions(prev => prev.map(c =>
+          c.habitId === habitId && c.date === date ? { ...c, count } : c
+        ));
       } else {
-        const existing = completionsMapRef.current.has(key);
-        if (existing) {
-          setCompletions(prev => prev.map(c =>
-            c.habitId === habitId && c.date === date ? { ...c, count: newCount } : c
-          ));
-        } else {
-          setCompletions(prev => [...prev, { id: `t-${Date.now()}`, habitId, date, count: 1, createdAt: new Date() }]);
-        }
+        setCompletions(prev => [...prev, { id: `t-${Date.now()}`, habitId, date, count, createdAt: new Date() }]);
       }
     };
 
-    applyOptimistic();
+    // Reverte otimista + direção do ping-pong — a tela NUNCA pode ficar marcada
+    // sem confirmação do servidor (usuários perdiam streak achando que salvaram).
+    const rollback = () => {
+      setLocalCount(currentCount);
+      if (freq > 1) {
+        if (isDescending) descendingRef.current.add(key);
+        else descendingRef.current.delete(key);
+      }
+    };
+
+    setLocalCount(newCount);
 
     try {
       const res = await fetch("/api/completions/toggle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ habitId, date, action }),
+        keepalive: true, // completa o envio mesmo se o usuário fechar a aba logo após marcar
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
       // Se a API retornou erro de check-in, reverter update otimista e mostrar modal
-      if (data.error === "CHECK_IN_REQUIRED") {
+      if (data?.error === "CHECK_IN_REQUIRED") {
+        rollback();
         setShowCheckInPrompt(true);
         dayStatusRef.current = "pending";
         setDayStatus("pending");
         loadData();
+        return;
+      }
+
+      if (!res.ok || !data) {
+        rollback();
+        addErrorToast(t("month.toggleFailedToast"));
         return;
       }
 
@@ -574,9 +590,12 @@ export default function MonthPage() {
       // Notifica o dashboard só quando é hoje (evita reload desnecessário para datas passadas)
       if (isToggleToday) window.dispatchEvent(new CustomEvent("habit-toggled"));
     } catch {
-      loadData();
+      // Rede caiu — reverter direto (loadData falharia offline e deixaria o
+      // estado otimista na tela, enganando o usuário).
+      rollback();
+      addErrorToast(t("month.toggleFailedToast"));
     }
-  }, [datePrefix, loadData, playRewardSound, addToast, habits, t]);
+  }, [datePrefix, loadData, playRewardSound, addToast, addErrorToast, habits, t]);
 
   const isDone = useCallback((hid: string, day: number) => {
     const count = completionsMap.get(`${hid}-${datePrefix}-${String(day).padStart(2, "0")}`) ?? 0;

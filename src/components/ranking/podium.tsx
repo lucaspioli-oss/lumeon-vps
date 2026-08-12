@@ -7,6 +7,7 @@ import { formatXp, getLevelInfo } from "@/lib/levels";
 import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RankingEntry } from "@/types";
+import { SpecialTitleBadge, isLegendTitle } from "./special-title-badge";
 
 interface PodiumProps {
   first: RankingEntry | null;
@@ -51,6 +52,7 @@ function PodiumPosition({
 
   const isCurrentUser = entry.userId === currentUserId;
   const levelInfo = getLevelInfo(entry.totalXp);
+  const legend = isLegendTitle(entry.specialTitle);
 
   const medal = position === 1 ? "🥇" : position === 2 ? "🥈" : "🥉";
   const avatarSize = position === 1 ? "lg" as const : "md" as const;
@@ -68,7 +70,8 @@ function PodiumPosition({
       {/* Avatar */}
       <div className={cn(
         "relative",
-        isCurrentUser && "ring-2 ring-primary-500/60 rounded-full"
+        legend && "rank-legend-frame",
+        isCurrentUser && !legend && "ring-2 ring-primary-500/60 rounded-full"
       )}>
         <UserAvatar
           name={entry.name || "?"}
@@ -76,7 +79,7 @@ function PodiumPosition({
           level={entry.level}
           xpProgress={levelInfo.progressPercentage}
           size={avatarSize}
-          showRing={position === 1}
+          showRing={position === 1 && !legend}
         />
       </div>
 
@@ -84,10 +87,19 @@ function PodiumPosition({
       <p className={cn(
         "font-bold truncate max-w-[100px] text-center mt-2",
         position === 1 ? "text-sm" : "text-xs",
-        isCurrentUser ? "text-primary-400" : "text-zinc-800 dark:text-zinc-100"
+        legend
+          ? "rank-legend-name"
+          : isCurrentUser ? "text-primary-400" : "text-zinc-800 dark:text-zinc-100"
       )}>
         {entry.name || t("fallbackUser")}
       </p>
+
+      {/* Special title */}
+      {entry.specialTitle && (
+        <div className="mt-1">
+          <SpecialTitleBadge title={entry.specialTitle} />
+        </div>
+      )}
 
       {/* Username */}
       {entry.username && (

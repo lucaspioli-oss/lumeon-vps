@@ -7,6 +7,7 @@ import {
 } from "@/server/mealPlan/generateMealPlan";
 import { pickLocale } from "@/lib/locale";
 import type { MealPlanOnboarding } from "@/types/meal-plan";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const VALID_OBJECTIVES = ["emagrecer", "manter", "ganhar_massa", "energia", "equilibrar"];
 const VALID_MEALS_PER_DAY = [3, 4, 5];
@@ -117,10 +118,9 @@ function validateOnboarding(body: unknown): { valid: true; data: MealPlanOnboard
 // POST /api/meals/plan/generate - Gera um plano alimentar via OpenAI
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(

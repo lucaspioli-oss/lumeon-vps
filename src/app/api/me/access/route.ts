@@ -15,6 +15,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { getEffectivePlan, type EffectivePlanStatus } from "@/lib/plan/effective-plan";
+import { isCourtesyAccess } from "@/lib/plan/courtesy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,6 +29,7 @@ type AccessReason =
   | "disputed"
   | "trialing"
   | "in_grace"
+  | "pending_approval"
   | null;
 
 interface AppUpdateInfo {
@@ -40,6 +42,13 @@ interface AccessResponse {
   canAccessApp: boolean;
   paywallRequired: boolean;
   reason: AccessReason;
+  /**
+   * Acesso liberado manualmente (cortesia), sem cartão. Campo aditivo: `reason`
+   * segue no vocabulário existente ("trialing" durante, "expired" depois) para
+   * não quebrar clientes antigos; quem conhece o flag pode ajustar a copy do
+   * paywall ("sua cortesia terminou" em vez de "sua assinatura expirou").
+   */
+  courtesy?: boolean;
   plan: {
     source: "stripe" | "iap" | null;
     name: "monthly" | "quarterly" | "annual" | null;
@@ -118,6 +127,9 @@ export async function GET(request: Request) {
       iapPlanStatus: true,
       iapPlanExpiresAt: true,
       iapGracePeriodExpiresAt: true,
+      iapEnvironment: true,
+      familyApprovalStatus: true,
+      stripeSubId: true,
     },
   });
 
@@ -127,6 +139,25 @@ export async function GET(request: Request) {
 
   const admin = isAdmin(user.email);
   const effective = getEffectivePlan(user);
+
+  // Teste da família ainda aguardando liberação: sem acesso, mas NÃO é paywall
+  // de compra (não deve oferecer assinatura). App exibe "aguardando aprovação".
+  if (!admin && user.familyApprovalStatus === "pending") {
+    const body: AccessResponse = {
+      canAccessApp: false,
+      paywallRequired: false,
+      reason: "pending_approval",
+      plan: null,
+      user: {
+        id: userId,
+        email: user.email,
+        isAdmin: false,
+        onboardingCompleted: user.onboardingCompleted,
+      },
+      update: updateFor(platform),
+    };
+    return noStoreJson(body);
+  }
 
   // Admin bypass: acesso liberado independente de plano.
   // `plan` ainda reflete o estado real (pode ser null) — útil pra debug e UI.
@@ -155,11 +186,13 @@ export async function GET(request: Request) {
 
   const canAccess = effective.status === "active" || effective.status === "trialing";
   const reason = reasonFromEffective(effective.status, user.iapPlanStatus);
+  const courtesy = isCourtesyAccess(user);
 
   const body: AccessResponse = {
     canAccessApp: canAccess,
     paywallRequired: !canAccess,
     reason,
+    ...(courtesy ? { courtesy: true } : {}),
     plan: effective.plan
       ? {
           source: effective.source === "none" ? null : effective.source,

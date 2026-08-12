@@ -21,6 +21,8 @@ export async function POST(_request: NextRequest) {
       title: "Lumeon",
       body: message,
       mode: "both",
+      // O usuário acabou de apertar "testar" — é ele pedindo a mensagem.
+      kind: "operational",
     });
 
     if (!result.pushSent && !result.whatsappSent) {

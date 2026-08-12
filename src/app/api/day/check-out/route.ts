@@ -8,13 +8,14 @@ import { getCheckOutMessage } from "@/lib/time-messages";
 import { checkBadges } from "@/lib/badges";
 import { createNotification } from "@/lib/in-app-notifications";
 import { logAudit } from "@/lib/audit";
+import { requireActivePlan } from "@/lib/require-plan";
+import { refreshAppBadge } from "@/lib/push";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     // Usa dia lógico (active day) ao invés de data do calendário
     const date = await getActiveDate(session.user.id);
@@ -143,6 +144,8 @@ export async function POST(request: NextRequest) {
         actionUrl: "/",
       }).catch(() => {});
     }
+
+    refreshAppBadge(uid);
 
     return NextResponse.json({
       day,

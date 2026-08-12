@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePomodoroSound } from "@/lib/hooks/use-pomodoro-sound";
+import { getTimerPrefs } from "@/lib/hooks/use-timer-prefs";
 
 type Phase = "work" | "shortBreak" | "longBreak";
 type Status = "idle" | "running" | "paused";
@@ -175,6 +176,12 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { playBeeps } = usePomodoroSound();
 
+  // Toca o aviso sonoro respeitando a preferência do usuário (liga/desliga + volume).
+  const playAlert = useCallback(() => {
+    const prefs = getTimerPrefs();
+    if (prefs.soundEnabled) playBeeps(prefs.soundVolume / 100);
+  }, [playBeeps]);
+
   // Refs for accessing current values in callbacks without stale closures
   const phaseRef = useRef(phase);
   const cycleRef = useRef(currentCycle);
@@ -196,7 +203,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
 
   const handlePhaseEnd = useCallback(() => {
     clearTimer();
-    playBeeps();
+    playAlert();
 
     const curPhase = phaseRef.current;
     const curCycle = cycleRef.current;
@@ -268,7 +275,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
         completedRef.current,
       );
     }
-  }, [clearTimer, playBeeps]);
+  }, [clearTimer, playAlert]);
 
   const startTimer = useCallback(
     (seconds: number) => {
@@ -439,7 +446,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
                   clearInterval(intervalRef.current!);
                   intervalRef.current = null;
                   endTimestampRef.current = null;
-                  playBeeps();
+                  playAlert();
                   const curPhase = serverPhase;
                   const curCycle = server.currentCycle;
                   let nextPhase: Phase;
@@ -518,7 +525,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
                 endTimestamp: null,
                 pausedRemaining: null,
               });
-              playBeeps();
+              playAlert();
             }
           } else if (serverStatus === "paused" && server.pausedRemaining != null) {
             setTimeRemaining(server.pausedRemaining);
@@ -562,7 +569,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
                   clearInterval(intervalRef.current!);
                   intervalRef.current = null;
                   endTimestampRef.current = null;
-                  playBeeps();
+                  playAlert();
                   const curPhase = savedState.phase;
                   const curCycle = savedState.currentCycle;
                   let nextPhase: Phase;
@@ -640,7 +647,7 @@ export function PomodoroProvider({ children }: { children: ReactNode }) {
                 endTimestamp: null,
                 pausedRemaining: null,
               });
-              playBeeps();
+              playAlert();
             }
           } else if (savedState.status === "paused" && savedState.pausedRemaining != null) {
             setTimeRemaining(savedState.pausedRemaining);

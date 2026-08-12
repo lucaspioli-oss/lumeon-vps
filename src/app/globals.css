@@ -1154,3 +1154,155 @@ input[type="radio"]:active {
     animation: community-sparkle-pulse 1.8s ease-in-out infinite;
   }
 }
+
+/* ============================================================
+   Ranking global — título especial LEGENDARY ("Lenda")
+   Mescla dourado + holográfico: borda arco-íris girando,
+   nome dourado com shimmer e brilho passando pelo card.
+   ============================================================ */
+@property --rank-legend-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rank-legend-spin {
+  to { --rank-legend-angle: 360deg; }
+}
+
+@keyframes rank-legend-sheen {
+  from { background-position: 200% 0; }
+  to   { background-position: -60% 0; }
+}
+
+/* Fallback universal: cicla as cores do anel via hue-rotate (funciona mesmo
+   sem suporte a @property, onde o giro do conic-gradient não anima). */
+@keyframes rank-legend-hue {
+  to { filter: hue-rotate(360deg); }
+}
+
+/* Partículas cintilando ao redor do hero lendário */
+@keyframes rank-legend-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.3) translateY(2px); }
+  50%      { opacity: 1; transform: scale(1) translateY(-6px); }
+}
+
+/* Aura dourada "respirando" atrás do avatar */
+@keyframes rank-legend-breathe {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
+}
+
+@layer utilities {
+  /* Card (linha do ranking) com borda arco-íris girando + brilho diagonal */
+  .rank-legend-card {
+    position: relative;
+    border-color: transparent !important;
+    isolation: isolate;
+  }
+  .rank-legend-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: conic-gradient(
+      from var(--rank-legend-angle),
+      #fbbf24, #ff2e9f, #00e5ff, #8b5cf6, #fbbf24
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    animation: rank-legend-spin 6s linear infinite, rank-legend-hue 9s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .rank-legend-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.08) 42%,
+      rgba(255, 255, 255, 0.22) 50%,
+      rgba(255, 255, 255, 0.08) 58%,
+      transparent 80%
+    );
+    background-size: 250% 100%;
+    animation: rank-legend-sheen 3.8s linear infinite;
+  }
+
+  /* Moldura do avatar (circular) com o mesmo anel girando */
+  .rank-legend-frame {
+    position: relative;
+    border-radius: 9999px;
+  }
+  .rank-legend-frame::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 9999px;
+    padding: 3px;
+    background: conic-gradient(
+      from var(--rank-legend-angle),
+      #fbbf24, #ff2e9f, #00e5ff, #8b5cf6, #fbbf24
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    animation: rank-legend-spin 6s linear infinite, rank-legend-hue 9s linear infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Partícula cintilante (posição/delay via inline style) */
+  .rank-legend-sparkle {
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    animation: rank-legend-twinkle var(--twinkle-dur, 2.8s) ease-in-out var(--twinkle-delay, 0s) infinite;
+    text-shadow: 0 0 10px currentColor;
+  }
+
+  /* Aura radial que respira atrás do avatar lendário */
+  .rank-legend-aura {
+    animation: rank-legend-breathe 4.5s ease-in-out infinite;
+  }
+
+  /* Nome dourado holográfico */
+  .rank-legend-name {
+    background: linear-gradient(
+      90deg,
+      #fbbf24 0%, #ffffff 25%, #fbbf24 50%, #ffffff 75%, #fbbf24 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+            background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: community-name-shimmer 3s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-legend-card::before,
+  .rank-legend-card::after,
+  .rank-legend-frame::before,
+  .rank-legend-name,
+  .rank-legend-sparkle,
+  .rank-legend-aura {
+    animation: none;
+  }
+  .rank-legend-sparkle {
+    opacity: 0.7;
+  }
+}

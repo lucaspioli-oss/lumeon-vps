@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { reanalyzeMoodleSubject, drainMoodleSubject } from "@/server/moodle/ai";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * POST /api/estudos/subjects/[id]/reanalyze
@@ -21,10 +22,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const planCheck = await requireActivePlan();
+    if (planCheck.blocked) return planCheck.response;
+    const session = planCheck.session;
     const userId = session.user.id;
     const { id: subjectId } = await params;
 

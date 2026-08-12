@@ -120,7 +120,10 @@
     "today": "Hoje",
     "sessions": "sessões",
     "pomos": "pomos",
-    "total7Days": "Total 7 dias"
+    "total7Days": "Total 7 dias",
+    "focus": "Foco",
+    "rest": "Descanso",
+    "noActivity": "Sem atividade"
   },
   "habitsInsight": {
     "title": "Hábitos Hoje",
@@ -231,27 +234,90 @@
     "explore": "Explorar"
   },
   "widgets": {
-    "ai-insights": { "title": "Insights IA", "description": "Análise inteligente do seu dia" },
-    "stats-insight": { "title": "Estatísticas", "description": "Visão geral de XP, nível e moedas" },
-    "habits-insight": { "title": "Insights de Hábitos", "description": "Resumo de progresso dos hábitos" },
-    "mission": { "title": "Missão do Dia", "description": "Check-in/out e progresso diário" },
-    "habits-list": { "title": "Lista de Hábitos", "description": "Toggle e acompanhamento de hábitos" },
-    "finance-dashboard": { "title": "Finanças", "description": "Resumo financeiro e transações" },
-    "quick-actions": { "title": "Ações Rápidas", "description": "Atalhos para ações comuns" },
-    "tasks-quick": { "title": "Tarefas", "description": "Resumo de tarefas do dia" },
-    "meals-quick": { "title": "Alimentação", "description": "Resumo de refeições" },
-    "macros": { "title": "Macros & Calorias", "description": "Acompanhamento de macronutrientes e calorias" },
-    "water": { "title": "Hidratação", "description": "Meta de consumo de água diário" },
-    "reminders": { "title": "Lembretes", "description": "Lembretes pendentes e financeiros" },
-    "work-timer": { "title": "Cronômetro", "description": "Timer de trabalho e descanso" },
-    "voice-command": { "title": "Comando por Voz", "description": "Crie tarefas, refeições e mais com a voz" },
-    "daily-score": { "title": "Score do Dia", "description": "Pontuação agregada do seu progresso diário" },
-    "upcoming-events": { "title": "Próximos Eventos", "description": "Agenda dos próximos dias" },
-    "streak-heatmap": { "title": "Mapa de Streak", "description": "Visualização de 60 dias de consistência" },
-    "activity-feed": { "title": "Atividade Recente", "description": "Timeline de ações do dia" },
-    "focus-score": { "title": "Foco & Produtividade", "description": "Tempo de trabalho e pomodoros" },
-    "room-preview": { "title": "Meu Quarto", "description": "Visualize e personalize seu quarto" },
-    "training": { "title": "Treino", "description": "Progresso semanal e iniciar treino" }
+    "ai-insights": {
+      "title": "Insights IA",
+      "description": "Análise inteligente do seu dia"
+    },
+    "stats-insight": {
+      "title": "Estatísticas",
+      "description": "Visão geral de XP, nível e moedas"
+    },
+    "habits-insight": {
+      "title": "Insights de Hábitos",
+      "description": "Resumo de progresso dos hábitos"
+    },
+    "mission": {
+      "title": "Missão do Dia",
+      "description": "Check-in/out e progresso diário"
+    },
+    "habits-list": {
+      "title": "Lista de Hábitos",
+      "description": "Toggle e acompanhamento de hábitos"
+    },
+    "finance-dashboard": {
+      "title": "Finanças",
+      "description": "Resumo financeiro e transações"
+    },
+    "quick-actions": {
+      "title": "Ações Rápidas",
+      "description": "Atalhos para ações comuns"
+    },
+    "tasks-quick": {
+      "title": "Tarefas",
+      "description": "Resumo de tarefas do dia"
+    },
+    "meals-quick": {
+      "title": "Alimentação",
+      "description": "Resumo de refeições"
+    },
+    "macros": {
+      "title": "Macros & Calorias",
+      "description": "Acompanhamento de macronutrientes e calorias"
+    },
+    "water": {
+      "title": "Hidratação",
+      "description": "Meta de consumo de água diário"
+    },
+    "reminders": {
+      "title": "Lembretes",
+      "description": "Lembretes pendentes e financeiros"
+    },
+    "work-timer": {
+      "title": "Cronômetro",
+      "description": "Timer de trabalho e descanso"
+    },
+    "voice-command": {
+      "title": "Comando por Voz",
+      "description": "Crie tarefas, refeições e mais com a voz"
+    },
+    "daily-score": {
+      "title": "Score do Dia",
+      "description": "Pontuação agregada do seu progresso diário"
+    },
+    "upcoming-events": {
+      "title": "Próximos Eventos",
+      "description": "Agenda dos próximos dias"
+    },
+    "streak-heatmap": {
+      "title": "Mapa de Streak",
+      "description": "Visualização de 60 dias de consistência"
+    },
+    "activity-feed": {
+      "title": "Atividade Recente",
+      "description": "Timeline de ações do dia"
+    },
+    "focus-score": {
+      "title": "Foco & Produtividade",
+      "description": "Tempo de trabalho e pomodoros"
+    },
+    "room-preview": {
+      "title": "Meu Quarto",
+      "description": "Visualize e personalize seu quarto"
+    },
+    "training": {
+      "title": "Treino",
+      "description": "Progresso semanal e iniciar treino"
+    }
   },
   "month": {
     "aiInsightsTitle": "Insights do Mês",
@@ -290,6 +356,7 @@
     "dowWed": "Q",
     "dowThu": "Q",
     "dowFri": "S",
-    "dowSat": "S"
+    "dowSat": "S",
+    "toggleFailedToast": "Sem conexão — não foi salvo. Marque de novo."
   }
 }

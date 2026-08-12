@@ -5,6 +5,7 @@ import { MoodleError, MoodleTokenInvalidError } from "@/server/moodle/client";
 import { importCourseToPlan, type ImportConnCtx } from "@/server/moodle/import-course";
 import { bootstrapSchema } from "@/server/moodle/schemas";
 import { serializeStudyPlan } from "@/server/estudos/serialize";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * POST /api/moodle/connections/[id]/bootstrap — setup de um clique.
@@ -21,10 +22,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { id } = await params;
 

@@ -33,6 +33,20 @@
     "quarterly": "Trimestral",
     "annual": "Anual"
   },
+  "courtesy": {
+    "activeTitle": "Tu acceso de cortesía está activo",
+    "daysLeft": "{days, plural, one {# día restante} other {# días restantes}}",
+    "lastDay": "¡Último día de cortesía!",
+    "activeHint": "Disfruta de todo sin pagar nada. Cuando termine el período, suscríbete para continuar donde lo dejaste.",
+    "endedTitle": "Tu acceso de cortesía terminó",
+    "endedText": "Para seguir usando Lumeon con todos tus datos guardados, elige un plan abajo.",
+    "endedOn": "Cortesía finalizada el {date}",
+    "chooseTitle": "Elige tu plan para continuar"
+  },
+  "gate": {
+    "seeAllPlans": "Ver todos los planes",
+    "signOut": "Cerrar sesión"
+  },
   "status": {
     "canceledTitle": "Tu suscripción fue cancelada",
     "expiredTitle": "Tu suscripción expiró",

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAuth, serverError } from "@/lib/api-helpers";
+import { requireAuth, serverError, requireAuthWithPlan } from "@/lib/api-helpers";
 
 /**
  * DELETE /api/finance/goals/[id]/contributions/[contribId]
@@ -13,7 +13,7 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string; contribId: string }> },
 ) {
-  const authed = await requireAuth();
+  const authed = await requireAuthWithPlan();
   if (!authed.ok) return authed.response;
   try {
     const { id, contribId } = await context.params;

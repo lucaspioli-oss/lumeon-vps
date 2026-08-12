@@ -93,7 +93,9 @@ export async function sendAdminAlert(
 
     // 4. Send to all admin phones
     const results = await Promise.allSettled(
-      phones.map((phone) => sendTextMessage(phone, formatted))
+      // Alerta interno para o admin (poucos números, que conversam com o bot):
+      // 'operational' para o monitoramento não morrer junto com os disparos.
+      phones.map((phone) => sendTextMessage(phone, formatted, { kind: "operational" }))
     );
 
     const sent = results.filter((r) => r.status === "fulfilled").length;

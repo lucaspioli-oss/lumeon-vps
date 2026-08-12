@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import type { MealPlanOnboarding, MealPlanJson } from "@/types/meal-plan";
+import { requireActivePlan } from "@/lib/require-plan";
 
 // GET /api/meals/plan - Retorna o plano do user
 export async function GET() {
@@ -78,10 +79,9 @@ export async function GET() {
 // ?keepGoals=true → mantém metas de calorias/macros
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const existing = await prisma.mealPlan.findUnique({
       where: { userId: session.user.id },

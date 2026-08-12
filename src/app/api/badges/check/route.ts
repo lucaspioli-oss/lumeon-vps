@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { checkBadges } from "@/lib/badges";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const ALLOWED_TRIGGERS = ["page_visit", "profile", "night_usage"];
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const body = await request.json();
     const { trigger, context } = body;

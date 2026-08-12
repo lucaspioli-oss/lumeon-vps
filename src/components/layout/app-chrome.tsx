@@ -1,10 +1,16 @@
 "use client"
 
 import { usePathname } from "next/navigation"
-import { Sidebar } from "@/components/layout/sidebar"
-import { BottomNav } from "@/components/layout/bottom-nav"
+import dynamic from "next/dynamic"
 
-const PUBLIC_PATHS = ["/", "/welcome", "/welcome-c", "/login", "/cadastro", "/privacidade", "/termos", "/suporte", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/assinatura", "/homepage"]
+// next/dynamic (SSR mantido): a navegação continua server-renderizada pro app
+// (sem flash), mas vira chunk separado — páginas públicas/LPs, que retornam
+// cedo sem Sidebar/BottomNav, não baixam esse código.
+const Sidebar = dynamic(() => import("@/components/layout/sidebar").then((m) => m.Sidebar))
+const BottomNav = dynamic(() => import("@/components/layout/bottom-nav").then((m) => m.BottomNav))
+const PaywallGate = dynamic(() => import("@/components/layout/paywall-gate").then((m) => m.PaywallGate))
+
+const PUBLIC_PATHS = ["/", "/2", "/en", "/en3", "/es", "/es3", "/welcome", "/welcome-c", "/login", "/cadastro", "/privacidade", "/termos", "/suporte", "/institucional", "/quiz", "/reset-password", "/checkout-sucesso", "/bem-vindo", "/assinatura", "/homepage"]
 
 interface AppChromeProps {
   isAdmin: boolean
@@ -26,6 +32,7 @@ export function AppChrome({ isAdmin, children }: AppChromeProps) {
         {children}
       </div>
       <BottomNav isAdmin={isAdmin} />
+      <PaywallGate isAdmin={isAdmin} pathname={pathname} />
     </>
   )
 }

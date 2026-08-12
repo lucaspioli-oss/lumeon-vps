@@ -6,6 +6,7 @@ import { calculateLevel } from "@/lib/levels";
 import { getActiveDate } from "@/lib/server-date";
 import { touchLastSeen } from "@/lib/last-seen";
 import { requireActivePlan } from "@/lib/require-plan";
+import { refreshAppBadge } from "@/lib/push";
 
 export async function GET(request: NextRequest) {
   try {
@@ -124,6 +125,8 @@ export async function POST(request: NextRequest) {
       },
       include: { subtasks: { orderBy: { position: "asc" } } },
     });
+
+    refreshAppBadge(session.user.id);
 
     return NextResponse.json({
       ...task,

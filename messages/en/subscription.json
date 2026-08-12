@@ -33,6 +33,20 @@
     "quarterly": "Quarterly",
     "annual": "Annual"
   },
+  "courtesy": {
+    "activeTitle": "Your complimentary access is active",
+    "daysLeft": "{days, plural, one {# day left} other {# days left}}",
+    "lastDay": "Last complimentary day!",
+    "activeHint": "Enjoy everything at no cost. When the period ends, subscribe to pick up right where you left off.",
+    "endedTitle": "Your complimentary access has ended",
+    "endedText": "To keep using Lumeon with all your data intact, choose a plan below.",
+    "endedOn": "Complimentary access ended on {date}",
+    "chooseTitle": "Choose a plan to continue"
+  },
+  "gate": {
+    "seeAllPlans": "See all plans",
+    "signOut": "Sign out"
+  },
   "status": {
     "canceledTitle": "Your subscription was canceled",
     "expiredTitle": "Your subscription expired",

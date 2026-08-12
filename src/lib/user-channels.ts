@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
-import { sendTextMessage } from "@/lib/whatsapp";
+import { sendTextMessage, isOutboundAllowed, type OutboundKind } from "@/lib/whatsapp";
 
 /**
  * Canal unificado de notificação user-facing.
@@ -29,6 +29,14 @@ interface SendUserChannelsOpts {
   mode?: DeliveryMode;
   /** Se true, exige whatsappOptIn=true (além de Verified+Phone). Default false. */
   requireWhatsAppOptIn?: boolean;
+  /**
+   * Natureza do disparo, para a política anti-ban do WhatsApp (ver whatsapp.ts).
+   * Default 'proactive' — lembrete/aviso que o usuário não pediu agora, que é o
+   * que fica bloqueado no modo replies-only. Use 'operational' apenas quando o
+   * próprio usuário acabou de provocar a mensagem (resposta de ticket, código).
+   * Não afeta o push, que continua saindo normalmente em qualquer modo.
+   */
+  kind?: OutboundKind;
 }
 
 export interface SendUserChannelsResult {
@@ -50,7 +58,12 @@ export async function sendUserChannels(
     data,
     mode = "prefer-push",
     requireWhatsAppOptIn = false,
+    kind = "proactive",
   } = opts;
+
+  // Política anti-ban: no modo replies-only o WhatsApp deixa de ser candidato
+  // para disparos proativos. Push segue intacto — é o canal primário.
+  const whatsappAllowedByPolicy = isOutboundAllowed(kind);
 
   const settings = await prisma.settings.findUnique({
     where: { userId },
@@ -64,6 +77,7 @@ export async function sendUserChannels(
 
   const pushEnabled = !settings || settings.pushEnabled !== false;
   const whatsappReady =
+    whatsappAllowedByPolicy &&
     !!settings?.whatsappPhone &&
     settings.whatsappVerified &&
     (!requireWhatsAppOptIn || settings.whatsappOptIn);
@@ -124,6 +138,7 @@ export async function sendUserChannels(
       const result = await sendTextMessage(
         settings!.whatsappPhone!,
         whatsappBody ?? body,
+        { kind },
       );
       whatsappSent = true;
       whatsappMessageId = result?.key?.id;
@@ -134,7 +149,11 @@ export async function sendUserChannels(
 
   let skipReason: string | undefined;
   if (!pushSent && !whatsappSent) {
-    if (!pushEnabled && !whatsappReady) skipReason = "no_channels_available";
+    // Checado antes dos demais: no modo replies-only "não tem WhatsApp" é
+    // decisão nossa, não falta de canal do usuário — o log precisa distinguir.
+    if (!whatsappAllowedByPolicy && !shouldPush)
+      skipReason = "whatsapp_blocked_by_policy";
+    else if (!pushEnabled && !whatsappReady) skipReason = "no_channels_available";
     else if (mode === "prefer-push" && !hasDevice && !whatsappReady)
       skipReason = "no_device_and_no_whatsapp";
     else if (mode === "push-only" && !hasDevice) skipReason = "no_device";

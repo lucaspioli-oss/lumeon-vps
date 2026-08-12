@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const ALLOWED_EMOJIS = ["❤️", "😂", "👍", "🔥", "😮", "😢"];
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
 
   const userId = session.user.id;
 

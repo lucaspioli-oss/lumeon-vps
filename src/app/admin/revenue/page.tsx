@@ -624,6 +624,143 @@ function presetLabel(preset: Preset): string {
   return PRESETS.find(p => p.key === preset)?.label ?? preset;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Segmentos por idioma (/api/admin/revenue/segments)
+// ─────────────────────────────────────────────────────────────────────────────
+type SLocale = "pt" | "en" | "es";
+
+interface LocaleRev {
+  locale: SLocale;
+  totalActive: number; totalTrialing: number; planCounts: Record<string, number>;
+  mrr: number; arr: number; arpu: number;
+  grossRevenue: number; stripeFees: number; refundAmount: number; netRevenue: number;
+  newPayersInPeriod: number; adSpendBrl: number; adSpendWithTax: number; metaConversionValueBrl: number;
+  cac: number | null; payback: number | null; roas: number | null; roasMeta: number | null;
+  trialStarted: number; trialConverted: number; trialConversionRate: number | null;
+  daily: Array<{ date: string; gross: number; adSpend: number; newPayers: number }>;
+}
+
+interface SegData {
+  period: { since: string; until: string | null; days: number; isMax: boolean };
+  accountsSelected: string[];
+  accounts: Array<{ id: string; label: string }>;
+  byLocale: Record<SLocale, LocaleRev>;
+  unclassified: { spendBrl: number };
+  spendByAccount: Array<{ accountId: string; label: string; spendBrl: number }>;
+  segmentedSpendTotal: number;
+}
+
+const LOCALE_META: Record<SLocale, { flag: string; label: string }> = {
+  pt: { flag: "🇧🇷", label: "Português" },
+  en: { flag: "🇺🇸", label: "English" },
+  es: { flag: "🇪🇸", label: "Español" },
+};
+
+function LocalePanel({ rev, unclassifiedSpend, spendByAccount }: {
+  rev: LocaleRev;
+  unclassifiedSpend: number;
+  spendByAccount: Array<{ accountId: string; label: string; spendBrl: number }>;
+}) {
+  const empty = rev.totalActive === 0 && rev.grossRevenue === 0 && rev.adSpendBrl === 0;
+  return (
+    <div className="space-y-6">
+      {empty && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 flex items-start gap-3">
+          <Info size={18} className="text-amber-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-[#8A8F98] leading-relaxed">
+            Sem dados neste idioma no período. As campanhas internacionais são recentes — este painel
+            se preenche conforme gasto e conversões acontecem.
+          </p>
+        </div>
+      )}
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <KpiCard label="Assinantes ativos" value={String(rev.totalActive)} icon={<Users size={18} />} color="text-cyan-400"
+          tooltip="Usuários pagantes ativos cujo idioma de origem (LP) é este." />
+        <KpiCard label="MRR" value={R(rev.mrr)} sub="receita mensal recorrente" icon={<TrendingUp size={18} />} color="text-green-400" />
+        <KpiCard label="Receita bruta" value={R(rev.grossRevenue)} sub="no período" icon={<DollarSign size={18} />} color="text-green-400" />
+        <KpiCard label="Receita líquida" value={R(rev.netRevenue)} sub="− taxas − reembolsos" icon={<DollarSign size={18} />} color="text-emerald-400" />
+        <KpiCard label="Gasto em ads" value={R(rev.adSpendWithTax)} sub="c/ imposto Meta 13%" icon={<ShoppingBag size={18} />} color="text-blue-400"
+          tooltip="Gasto das campanhas atribuídas a este idioma (por prefixo/conta), no período e contas selecionadas." />
+        <KpiCard label="Novos pagantes" value={String(rev.newPayersInPeriod)} sub="1ª compra no período" icon={<Plus size={18} />} color="text-violet-400" />
+        <KpiCard label="CAC" value={rev.cac != null ? R(rev.cac) : "—"} sub="custo por aquisição" icon={<Target size={18} />} color="text-orange-400"
+          tooltip="Gasto (c/ imposto) ÷ novos pagantes deste idioma no período." />
+        <KpiCard label="ROAS" value={rev.roas != null ? `${rev.roas}x` : "—"} sub="receita líq. ÷ gasto" icon={<Percent size={18} />} color="text-green-400"
+          positive={rev.roas != null && rev.roas >= 1} />
+        <KpiCard label="ROAS Meta" value={rev.roasMeta != null ? `${rev.roasMeta}x` : "—"} sub="conversão Meta ÷ gasto" icon={<BarChart3 size={18} />} color="text-sky-400"
+          tooltip="ROAS pela atribuição da própria Meta (valor de conversão do pixel ÷ gasto)." />
+        <KpiCard label="Payback" value={rev.payback != null ? `${rev.payback}m` : "—"} sub="meses p/ recuperar CAC" icon={<Clock size={18} />} color="text-yellow-400" />
+        <KpiCard label="Trials ativos" value={String(rev.totalTrialing)} icon={<FlaskConical size={18} />} color="text-fuchsia-400" />
+        <KpiCard label="Conversão trial" value={rev.trialConversionRate != null ? `${rev.trialConversionRate}%` : "—"}
+          sub={`${rev.trialConverted}/${rev.trialStarted} no período`} icon={<Percent size={18} />} color="text-pink-400" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Planos */}
+        <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
+          <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide mb-3">Assinantes por plano</p>
+          {Object.keys(rev.planCounts).length === 0 ? (
+            <p className="text-xs text-[#8A8F98]">Nenhum ativo.</p>
+          ) : (
+            <div className="space-y-2">
+              {Object.entries(rev.planCounts).sort((a, b) => b[1] - a[1]).map(([plan, count]) => (
+                <div key={plan} className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2">
+                    <span className={cn("w-2 h-2 rounded-full", PLAN_COLOR[plan] || "bg-slate-500")} />
+                    {PLAN_LABEL[plan] || plan}
+                  </span>
+                  <span className="font-semibold">{count}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Gasto por conta */}
+        <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
+          <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide mb-3">Gasto por conta <span className="normal-case text-[10px] text-slate-500">(todos os idiomas, período)</span></p>
+          {spendByAccount.length === 0 ? (
+            <p className="text-xs text-[#8A8F98]">Sem gasto no período.</p>
+          ) : (
+            <div className="space-y-2">
+              {spendByAccount.sort((a, b) => b.spendBrl - a.spendBrl).map((a) => (
+                <div key={a.accountId} className="flex items-center justify-between text-sm">
+                  <span className="text-[#8A8F98] truncate mr-2">{a.label}</span>
+                  <span className="font-semibold">{R(a.spendBrl)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Financeiro detalhe */}
+        <div className="bg-[#0F172A] border border-slate-700/60 rounded-2xl p-5">
+          <p className="text-[11px] text-[#8A8F98] font-medium uppercase tracking-wide mb-3">Detalhe do período</p>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-[#8A8F98]">Taxas Stripe</span><span>{R(rev.stripeFees)}</span></div>
+            <div className="flex justify-between"><span className="text-[#8A8F98]">Reembolsos</span><span className="text-red-400">−{R(rev.refundAmount)}</span></div>
+            <div className="flex justify-between"><span className="text-[#8A8F98]">ARR</span><span>{R(rev.arr)}</span></div>
+            <div className="flex justify-between"><span className="text-[#8A8F98]">ARPU</span><span>{R(rev.arpu)}</span></div>
+            <div className="flex justify-between"><span className="text-[#8A8F98]">Conversão Meta (valor)</span><span>{R(rev.metaConversionValueBrl)}</span></div>
+          </div>
+        </div>
+      </div>
+
+      {unclassifiedSpend > 0 && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 flex items-start gap-3">
+          <AlertCircle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-[#8A8F98] leading-relaxed">
+            <strong className="text-amber-300">{R(unclassifiedSpend)}</strong> de gasto em campanhas <strong>não classificadas</strong> por
+            idioma no período (não entram em nenhuma aba de idioma). Renomeie a campanha com um prefixo
+            <code className="mx-1 px-1 rounded bg-slate-800">EN/ES/PT</code> ou classifique manualmente para incluí-la.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RevenuePage() {
   const router = useRouter();
   const [preset, setPreset] = useState<Preset>("start");
@@ -632,6 +769,17 @@ export default function RevenuePage() {
   const [customSince, setCustomSince] = useState("");
   const [customUntil, setCustomUntil] = useState("");
   const [appliedParams, setAppliedParams] = useState<string>(() => presetToParams("start"));
+
+  // Abas por idioma + filtro por conta de anúncio.
+  const [view, setView] = useState<"geral" | SLocale>("geral");
+  const [accountFilter, setAccountFilter] = useState<string[]>([]); // ids; [] = todas
+
+  // Segmentos: busca só quando precisa (aba de idioma OU filtro de conta ativo),
+  // para não onerar o Stripe no Geral padrão. Endpoint tem cache próprio.
+  const needSeg = view !== "geral" || accountFilter.length > 0;
+  const segParams = accountFilter.length > 0 ? `${appliedParams}&accounts=${accountFilter.join(",")}` : appliedParams;
+  const segUrl = needSeg ? `/api/admin/revenue/segments?${segParams}` : null;
+  const { data: segData, isLoading: segLoading } = useCachedFetch<SegData>(segUrl, { keepPreviousData: true });
 
   // SWR: cache compartilhado entre navegações; mostra dados anteriores instantaneamente
   // enquanto revalida em background. Combinado com SWR backend → quase instantâneo.
@@ -997,15 +1145,61 @@ export default function RevenuePage() {
             </button>
           </div>
         </div>
+        {/* Abas por idioma + filtro por conta de anúncio */}
+        <div className="max-w-7xl mx-auto mt-3 flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1 bg-[#0F172A] border border-slate-700/60 rounded-lg p-0.5">
+            {([["geral", "Geral", ""], ["pt", "PT", "🇧🇷"], ["en", "EN", "🇺🇸"], ["es", "ES", "🇪🇸"]] as const).map(([key, label, flag]) => (
+              <button
+                key={key}
+                onClick={() => setView(key)}
+                className={cn(
+                  "text-xs font-medium px-3 py-1 rounded-md transition-colors",
+                  view === key ? "bg-primary-600 text-white" : "text-[#8A8F98] hover:text-white",
+                )}
+              >
+                {flag ? `${flag} ` : ""}{label}
+              </button>
+            ))}
+          </div>
+          {view !== "geral" && segData?.accounts && segData.accounts.length > 1 && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] uppercase tracking-wide text-[#8A8F98]">Contas (gasto):</span>
+              <button
+                onClick={() => setAccountFilter([])}
+                className={cn(
+                  "text-xs px-2.5 py-1 rounded-md border transition-colors",
+                  accountFilter.length === 0 ? "bg-primary-600/20 border-primary-500 text-white" : "border-slate-700/60 text-[#8A8F98] hover:text-white",
+                )}
+              >
+                Todas
+              </button>
+              {segData.accounts.map((a) => {
+                const on = accountFilter.includes(a.id);
+                return (
+                  <button
+                    key={a.id}
+                    onClick={() => setAccountFilter((cur) => (on ? cur.filter((x) => x !== a.id) : [...cur, a.id]))}
+                    className={cn(
+                      "text-xs px-2.5 py-1 rounded-md border transition-colors",
+                      on ? "bg-primary-600/20 border-primary-500 text-white" : "border-slate-700/60 text-[#8A8F98] hover:text-white",
+                    )}
+                  >
+                    {a.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
-      {loading && !data && (
+      {view === "geral" && loading && !data && (
         <div className="flex items-center justify-center h-64">
           <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 
-      {data && (
+      {view === "geral" && data && (
         <div className="max-w-7xl mx-auto px-6 py-8 space-y-8">
 
           {/* ── KPIs principais ── */}
@@ -2387,6 +2581,33 @@ export default function RevenuePage() {
             </div>
           </div>
 
+        </div>
+      )}
+
+      {view !== "geral" && (
+        <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
+          {segLoading && !segData && (
+            <div className="flex items-center justify-center h-64">
+              <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+          {segData && (
+            <>
+              <div className="flex items-center gap-2 text-sm text-[#8A8F98] flex-wrap">
+                <span className="text-lg">{LOCALE_META[view as SLocale].flag}</span>
+                <span className="font-semibold text-white">{LOCALE_META[view as SLocale].label}</span>
+                <span>· receita por idioma de origem (LP) · gasto por campanha</span>
+                {segData.segmentedSpendTotal > 0 && (
+                  <span className="ml-auto text-[11px]">gasto segmentado no período: <strong className="text-white">{R(segData.segmentedSpendTotal)}</strong></span>
+                )}
+              </div>
+              <LocalePanel
+                rev={segData.byLocale[view as SLocale]}
+                unclassifiedSpend={segData.unclassified.spendBrl}
+                spendByAccount={segData.spendByAccount}
+              />
+            </>
+          )}
         </div>
       )}
     </div>

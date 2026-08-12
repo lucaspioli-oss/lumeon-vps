@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * DELETE /api/moodle/connections/[id] — remove a connection do usuário.
@@ -12,10 +13,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const { id } = await params;
 
     // deleteMany com ownership embutida: count 0 = não é do user (não vaza existência).

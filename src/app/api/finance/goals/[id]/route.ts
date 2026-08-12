@@ -5,6 +5,7 @@ import {
   requireAuth,
   serverError,
   withValidationAndParams,
+  requireAuthWithPlan,
 } from "@/lib/api-helpers";
 
 export const PUT = withValidationAndParams<
@@ -53,7 +54,7 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const authed = await requireAuth();
+  const authed = await requireAuthWithPlan();
   if (!authed.ok) return authed.response;
   try {
     const { id } = await context.params;

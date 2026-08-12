@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { z } from "zod";
 import { recomputeAccountBalance } from "@/lib/finance-engine";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * GET /api/finance/bank-accounts/[id]
@@ -33,8 +34,9 @@ const updateSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
   const { id } = await ctx.params;
   const body = await req.json().catch(() => ({}));
   const parsed = updateSchema.safeParse(body);
@@ -85,8 +87,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
  * Não permite arquivar se for a única conta do usuário.
  */
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const result = await requireActivePlan();
+  if (result.blocked) return result.response;
+  const session = result.session;
   const { id } = await ctx.params;
   const url = new URL(req.url);
   const hard = url.searchParams.get("hard") === "1";

@@ -168,6 +168,7 @@
     "productName": "Product name",
     "brand": "Brand",
     "optional": "Optional",
+    "required": "Required",
     "servingSize": "Serving",
     "servingPlaceholder": "e.g.: 30g",
     "calories": "Calories",

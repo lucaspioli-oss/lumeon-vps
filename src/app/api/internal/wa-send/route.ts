@@ -32,7 +32,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "phone and message required" }, { status: 400 });
   }
   try {
-    const result = await sendTextMessage(phone, message);
+    // Rota interna do Agent Gateway (uso do próprio admin), não disparo em massa.
+    const result = await sendTextMessage(phone, message, { kind: "operational" });
     return NextResponse.json({ ok: true, result });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });

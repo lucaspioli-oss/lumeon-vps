@@ -11,7 +11,7 @@
 import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 
-const BemVindoPage = dynamic(() => import("@/app/bem-vindo/page"), {
+const BemVindoPage = dynamic(() => import("@/app/bem-vindo/bem-vindo-client"), {
   ssr: false,
 });
 

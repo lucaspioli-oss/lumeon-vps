@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Play, Pause, Square, ChevronDown, ChevronUp, ChevronRight, Briefcase, Coffee, Trash2 } from "lucide-react";
+import { Play, Pause, Square, ChevronDown, ChevronUp, ChevronRight, Briefcase, Coffee, Trash2, Target, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWorkTimer } from "@/contexts/work-timer-context";
 import { useIntlLocale } from "@/lib/hooks/use-date-locale";
+import { useTimerPrefs, getTimerPrefs } from "@/lib/hooks/use-timer-prefs";
+import { usePomodoroSound } from "@/lib/hooks/use-pomodoro-sound";
+import { TimerSoundControl } from "@/components/tools/timer-sound-control";
 
 function formatStopwatch(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -72,13 +75,35 @@ export function WorkTimer() {
 
   const t = useTranslations("tools");
   const intlLocale = useIntlLocale();
+  const [prefs, setPrefs] = useTimerPrefs();
+  const { playBeeps } = usePomodoroSound();
   const [showHistory, setShowHistory] = useState(false);
+  const [showGoals, setShowGoals] = useState(false);
   const [history, setHistory] = useState<DailySummary[]>([]);
   const [allSessions, setAllSessions] = useState<WorkSessionData[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Totais de trabalho/descanso JÁ registrados hoje (turnos encerrados). O turno
+  // ativo conta ao vivo via workElapsed/restElapsed e tem 0 no servidor até encerrar.
+  const [todayBase, setTodayBase] = useState<{ work: number; rest: number } | null>(null);
+
+  const loadToday = () => {
+    fetch("/api/timer/work/sessions?days=1")
+      .then((res) => res.json())
+      .then((data) => {
+        const today = data.today;
+        const summary = (data.dailySummary || []).find((d: DailySummary) => d.date === today);
+        setTodayBase({ work: summary?.totalWork || 0, rest: summary?.totalRest || 0 });
+      })
+      .catch(() => {});
+  };
+
+  // Carrega os totais de hoje ao montar (para a barra de meta funcionar de cara).
+  useEffect(() => {
+    loadToday();
+  }, []);
 
   const loadHistory = () => {
     setLoadingHistory(true);
@@ -96,6 +121,47 @@ export function WorkTimer() {
   useEffect(() => {
     if (showHistory) loadHistory();
   }, [showHistory]);
+
+  // ── Metas do dia ──────────────────────────────────────────
+  const baseLoaded = todayBase !== null;
+  const todayWork = (todayBase?.work || 0) + workElapsed;
+  const todayRest = (todayBase?.rest || 0) + restElapsed;
+  const workGoalSec = prefs.dailyWorkGoalMin * 60;
+  const restGoalSec = prefs.dailyRestGoalMin * 60;
+  const workReached = workGoalSec > 0 && todayWork >= workGoalSec;
+  const restReached = restGoalSec > 0 && todayRest >= restGoalSec;
+  const hasGoals = workGoalSec > 0 || restGoalSec > 0;
+
+  // Toca o aviso UMA vez quando a meta é cruzada ao vivo (não no carregamento da
+  // página, nem se a meta já estava batida). A baseline é fixada silenciosamente.
+  const prevWorkReached = useRef<boolean | null>(null);
+  const prevRestReached = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (!baseLoaded) return;
+    if (prevWorkReached.current === null) {
+      prevWorkReached.current = workReached;
+      return;
+    }
+    if (workReached && !prevWorkReached.current) {
+      const p = getTimerPrefs();
+      if (p.soundEnabled) playBeeps(p.soundVolume / 100);
+    }
+    prevWorkReached.current = workReached;
+  }, [workReached, baseLoaded, playBeeps]);
+
+  useEffect(() => {
+    if (!baseLoaded) return;
+    if (prevRestReached.current === null) {
+      prevRestReached.current = restReached;
+      return;
+    }
+    if (restReached && !prevRestReached.current) {
+      const p = getTimerPrefs();
+      if (p.soundEnabled) playBeeps(p.soundVolume / 100);
+    }
+    prevRestReached.current = restReached;
+  }, [restReached, baseLoaded, playBeeps]);
 
   // Active display values
   const isWork = mode === "work";
@@ -131,6 +197,7 @@ export function WorkTimer() {
     }
     await endShift();
     setConfirmEnd(false);
+    loadToday();
     if (showHistory) loadHistory();
   };
 
@@ -290,14 +357,82 @@ export function WorkTimer() {
         </p>
       )}
 
-      {/* History toggle */}
-      <button
-        onClick={() => setShowHistory(!showHistory)}
-        className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
-      >
-        {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        {t("work.history")}
-      </button>
+      {/* Daily goal progress (shown whenever a goal is set) */}
+      {hasGoals && (
+        <div className="w-full max-w-sm space-y-3 pt-1">
+          {workGoalSec > 0 && (
+            <GoalProgress
+              icon={<Briefcase className="w-3 h-3" />}
+              label={t("work.goals.todayWork")}
+              current={todayWork}
+              goal={workGoalSec}
+              reached={workReached}
+              accent="green"
+              reachedLabel={t("work.goals.reached")}
+              goalText={formatDuration(workGoalSec)}
+            />
+          )}
+          {restGoalSec > 0 && (
+            <GoalProgress
+              icon={<Coffee className="w-3 h-3" />}
+              label={t("work.goals.todayRest")}
+              current={todayRest}
+              goal={restGoalSec}
+              reached={restReached}
+              accent="blue"
+              reachedLabel={t("work.goals.reached")}
+              goalText={formatDuration(restGoalSec)}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Toggles row: goals + history */}
+      <div className="flex items-center gap-5">
+        <button
+          onClick={() => setShowGoals(!showGoals)}
+          className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+        >
+          <Target className="w-3.5 h-3.5" />
+          {t("work.goals.title")}
+          {showGoals ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        <button
+          onClick={() => setShowHistory(!showHistory)}
+          className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+        >
+          {showHistory ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          {t("work.history")}
+        </button>
+      </div>
+
+      {/* Goals + sound config panel */}
+      {showGoals && (
+        <div className="w-full max-w-xs space-y-5 p-4 rounded-2xl bg-white/80 dark:bg-surface-card/80 border border-zinc-200 dark:border-zinc-800">
+          <GoalRow
+            label={t("work.goals.work")}
+            minutes={prefs.dailyWorkGoalMin}
+            onChange={(min) => setPrefs({ dailyWorkGoalMin: min })}
+            presetsHours={[4, 6, 8]}
+            hourSuffix={t("work.goals.hours")}
+            noneLabel={t("work.goals.none")}
+          />
+          <GoalRow
+            label={t("work.goals.rest")}
+            minutes={prefs.dailyRestGoalMin}
+            onChange={(min) => setPrefs({ dailyRestGoalMin: min })}
+            presetsHours={[1, 1.5, 2]}
+            hourSuffix={t("work.goals.hours")}
+            noneLabel={t("work.goals.none")}
+          />
+
+          {/* Avisos sonoros (preferência compartilhada com o Pomodoro) */}
+          <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
+            <TimerSoundControl />
+          </div>
+        </div>
+      )}
 
       {/* History list */}
       {showHistory && (
@@ -403,6 +538,161 @@ export function WorkTimer() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Barra de progresso de uma meta diária (trabalho ou descanso).
+function GoalProgress({
+  icon,
+  label,
+  current,
+  goal,
+  reached,
+  accent,
+  reachedLabel,
+  goalText,
+}: {
+  icon: ReactNode;
+  label: string;
+  current: number;
+  goal: number;
+  reached: boolean;
+  accent: "green" | "blue";
+  reachedLabel: string;
+  goalText: string;
+}) {
+  const pct = goal > 0 ? Math.min(100, (current / goal) * 100) : 0;
+  const barColor = reached
+    ? "bg-emerald-400"
+    : accent === "green"
+      ? "bg-green-500"
+      : "bg-blue-500";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[11px] mb-1.5">
+        <span className="flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
+          {icon}
+          {label}
+        </span>
+        {reached ? (
+          <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+            <Check className="w-3 h-3" /> {reachedLabel}
+          </span>
+        ) : (
+          <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+            {formatDuration(current)}
+            <span className="text-zinc-400 dark:text-zinc-600"> / {goalText}</span>
+          </span>
+        )}
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+        <div
+          className={cn("h-full rounded-full transition-all duration-500", barColor)}
+          style={{
+            width: `${pct}%`,
+            boxShadow: reached ? "0 0 8px rgba(16, 185, 129, 0.5)" : undefined,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Linha de configuração de meta — edita em HORAS (com presets), grava em minutos.
+function GoalRow({
+  label,
+  minutes,
+  onChange,
+  presetsHours,
+  hourSuffix,
+  noneLabel,
+}: {
+  label: string;
+  minutes: number;
+  onChange: (min: number) => void;
+  presetsHours: number[];
+  hourSuffix: string;
+  noneLabel: string;
+}) {
+  const [draft, setDraft] = useState(minutes > 0 ? String(minutes / 60) : "");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) {
+      setDraft(minutes > 0 ? String(minutes / 60) : "");
+    }
+  }, [minutes]);
+
+  const commit = () => {
+    const h = parseFloat(draft.replace(",", "."));
+    if (!isNaN(h) && h > 0) {
+      const min = Math.round(h * 60);
+      onChange(min);
+      setDraft(String(min / 60));
+    } else {
+      onChange(0);
+      setDraft("");
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-zinc-700 dark:text-zinc-300">{label}</span>
+        <div className="flex items-center gap-1.5">
+          <input
+            ref={inputRef}
+            type="number"
+            value={draft}
+            min={0}
+            step={0.5}
+            placeholder="0"
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                commit();
+                inputRef.current?.blur();
+              }
+            }}
+            onFocus={(e) => e.target.select()}
+            className="w-16 h-8 text-sm text-zinc-800 dark:text-zinc-100 font-mono text-center tabular-nums bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg outline-none focus:border-primary-500/60 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          />
+          <span className="text-xs text-zinc-500">{hourSuffix}</span>
+        </div>
+      </div>
+      <div className="flex gap-1.5 justify-end flex-wrap">
+        <button
+          onClick={() => onChange(0)}
+          className={cn(
+            "px-2.5 py-0.5 text-xs rounded-md transition-colors",
+            minutes === 0
+              ? "bg-primary-500/20 text-primary-400 border border-primary-500/40"
+              : "bg-zinc-100 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700/60 hover:text-zinc-700 dark:hover:text-zinc-300",
+          )}
+        >
+          {noneLabel}
+        </button>
+        {presetsHours.map((h) => {
+          const min = Math.round(h * 60);
+          return (
+            <button
+              key={h}
+              onClick={() => onChange(min)}
+              className={cn(
+                "px-2.5 py-0.5 text-xs rounded-md transition-colors",
+                minutes === min
+                  ? "bg-primary-500/20 text-primary-400 border border-primary-500/40"
+                  : "bg-zinc-100 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700/60 hover:text-zinc-700 dark:hover:text-zinc-300",
+              )}
+            >
+              {h}{hourSuffix}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

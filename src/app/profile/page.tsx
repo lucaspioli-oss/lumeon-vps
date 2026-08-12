@@ -57,6 +57,40 @@ export default async function ProfilePage() {
 
   const levelInfo = getLevelInfo(user.stats.totalXp);
 
+  // Título especial GLOBAL ativo (cosmético de reconhecimento — ex.: "Lenda")
+  let specialTitle: {
+    name: string;
+    description: string | null;
+    iconEmoji: string | null;
+    color: string;
+    glowColor: string;
+    rarity: string;
+  } | null = null;
+  try {
+    const ut = await prisma.userSpecialTitle.findFirst({
+      where: {
+        userId: session.user.id,
+        revokedAt: null,
+        communityId: null,
+        title: { communityId: null },
+      },
+      orderBy: { assignedAt: "desc" },
+      include: {
+        title: {
+          select: {
+            name: true,
+            description: true,
+            iconEmoji: true,
+            color: true,
+            glowColor: true,
+            rarity: true,
+          },
+        },
+      },
+    });
+    specialTitle = ut?.title ?? null;
+  } catch { /* não-crítico */ }
+
   const unlockedMap = new Map((userBadges ?? []).map(ub => [ub.badgeId, ub.unlockedAt]));
 
   const badges: BadgeWithStatus[] = BADGES.map(badge => ({
@@ -106,6 +140,37 @@ export default async function ProfilePage() {
       <div className="relative bg-gradient-to-br from-neon-blue/15 via-primary-500/10 to-transparent border-b border-slate-700/60">
         <div className="max-w-4xl mx-auto px-6 py-12">
           <div className="space-y-6">
+            {/* Título especial de reconhecimento (ex.: Nº 1 — "Lenda") */}
+            {specialTitle && (
+              <div
+                className="rank-legend-card bg-surface-card/60 rounded-2xl p-4 flex items-center gap-4"
+                style={{ boxShadow: `0 0 24px ${specialTitle.glowColor}33` }}
+              >
+                <div className="rank-legend-frame shrink-0">
+                  <div
+                    className="w-14 h-14 rounded-full flex items-center justify-center"
+                    style={{ background: `radial-gradient(circle at 50% 35%, ${specialTitle.color}33, ${specialTitle.color}0d)` }}
+                  >
+                    <span className="text-3xl block">{specialTitle.iconEmoji || "💎"}</span>
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className="text-[10px] font-extrabold uppercase tracking-[0.16em]"
+                    style={{ color: specialTitle.color }}
+                  >
+                    Título exclusivo
+                  </p>
+                  <p className="rank-legend-name text-2xl font-extrabold leading-tight">
+                    {specialTitle.name}
+                  </p>
+                  {specialTitle.description && (
+                    <p className="text-xs text-zinc-400 mt-0.5 truncate">{specialTitle.description}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
             <ProfileEditor
               initialName={user.name || t("fallbackUser")}
               initialImage={user.image || null}

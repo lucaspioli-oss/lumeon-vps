@@ -8,6 +8,7 @@ import { validateLaunchHash } from "@/server/moodle/client";
 import { tokenAad } from "@/server/moodle/sync-core";
 import { mapLaunchError } from "@/server/moodle/launch-errors";
 import { createConnectionSchema } from "@/server/moodle/schemas";
+import { requireActivePlan } from "@/lib/require-plan";
 
 /**
  * GET /api/moodle/connections — lista as connections do usuário (nunca token).
@@ -47,10 +48,9 @@ export async function GET() {
  */
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
 
     const rl = rateLimit(`moodle-connect:${userId}`, 5, 60_000);

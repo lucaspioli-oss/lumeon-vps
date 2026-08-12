@@ -9,6 +9,7 @@ import {
   fullSync,
 } from "@/lib/pluggy-sync";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { OPEN_FINANCE_ENABLED } from "@/lib/feature-flags";
 
 /**
  * Pluggy Webhook Endpoint
@@ -187,6 +188,14 @@ async function processEvent(payload: PluggyWebhookPayload, logId: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    // Open Finance inativo (custo) — ver OPEN_FINANCE_ENABLED. Responde 200 de
+    // propósito, e não 401/503: com erro a Pluggy re-tenta e mantém a entrega
+    // na fila dela. 200 encerra o ciclo. Nada é processado, nada é gravado, e
+    // não logamos — era esse log que produzia 1.698 linhas de ruído.
+    if (!OPEN_FINANCE_ENABLED) {
+      return NextResponse.json({ received: true, ignored: "open_finance_disabled" });
+    }
+
     // Webhook authentication via secret token in URL
     const webhookSecret = process.env.PLUGGY_WEBHOOK_SECRET;
     if (webhookSecret) {

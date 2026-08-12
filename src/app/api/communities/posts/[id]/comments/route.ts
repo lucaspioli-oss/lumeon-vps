@@ -8,6 +8,7 @@ import {
   notifyMention,
 } from "@/lib/community-notifications";
 import { extractMentions } from "@/lib/mentions";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_COMMENT_LENGTH = 1000;
 
@@ -164,10 +165,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { id: postId } = await params;
 

@@ -49,7 +49,11 @@ import {
   Droplets,
   Smartphone,
   MonitorSmartphone,
+  GraduationCap,
+  RotateCcw,
+  Coins,
 } from "lucide-react";
+import { StudyMockup, FocusBlockerMockup } from "@/components/lp/lp-feature-mockups";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   EmbeddedCheckoutProvider,
@@ -1377,7 +1381,30 @@ export function LandingClientK() {
               </div>
             </FadeIn>
 
-            {/* 5. Dashboard */}
+            {/* 5. Estudos (revisão espaçada) */}
+            <FadeIn>
+              <div className="flex flex-col lg:flex-row items-center gap-10">
+                <div className="w-full lg:w-[45%]">
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-indigo-500/10">
+                    <GraduationCap size={24} className="text-indigo-400" />
+                  </div>
+                  <h3 className="text-2xl font-bold mb-3">Estudos com revisão espaçada</h3>
+                  <p className="text-[#8A8F98] leading-relaxed">
+                    Monte seu plano por matérias e o Lumeon decide o que você estuda agora, montando seu ciclo sozinho. A cada sessão, as revisões (1 · 7 · 30 · 90 dias) são agendadas automaticamente — é isso que fixa o conteúdo de verdade.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-indigo-300/90">
+                    <span className="flex items-center gap-1.5"><RotateCcw size={14} /> Revisão espaçada automática</span>
+                    <span className="flex items-center gap-1.5"><Target size={14} /> Meta semanal + streak</span>
+                    <span className="flex items-center gap-1.5"><GraduationCap size={14} /> Integra com o Moodle da faculdade</span>
+                  </div>
+                </div>
+                <div className="w-full lg:w-[55%] shrink-0">
+                  <StudyMockup lang="pt" />
+                </div>
+              </div>
+            </FadeIn>
+
+            {/* 6. Dashboard */}
             <FadeIn>
               <div className="flex flex-col lg:flex-row-reverse items-start gap-10">
                 {/* Feature: Quarto 3D */}
@@ -1524,6 +1551,53 @@ export function LandingClientK() {
       {/* Rewards section removida — gamificação agora está na feature do Quarto 3D */}
 
       {/* ============================================================ */}
+      {/*  APP NATIVO iOS + MODO FOCO (bloqueador de apps)             */}
+      {/* ============================================================ */}
+      <section id="app-ios" className="py-12 sm:py-20 px-6">
+        <div className="max-w-6xl mx-auto">
+          <FadeIn>
+            <div className="text-center mb-10 sm:mb-14">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary-500/10 border border-primary-500/30 rounded-full text-primary-300 text-sm mb-6">
+                <ShieldCheck size={16} /> Novo • App nativo para iPhone
+              </div>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4">
+                Baixe o app e ative o <AnimatedGradientText>Modo Foco</AnimatedGradientText>.
+              </h2>
+              <p className="text-lg text-[#8A8F98] max-w-2xl mx-auto">
+                No app para iPhone, o Lumeon bloqueia os apps que te distraem pelo tempo que você escolher. Você troca as moedas conquistadas sendo consistente por minutos de foco de verdade.
+              </p>
+            </div>
+          </FadeIn>
+
+          <FadeIn>
+            <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
+              <div className="shrink-0">
+                <FocusBlockerMockup lang="pt" className="w-[230px] sm:w-[260px]" />
+              </div>
+              <div className="space-y-5 flex-1">
+                {[
+                  { icon: Lock, color: "text-[#FF2E9F]", bg: "bg-[#FF2E9F]/10", title: "Bloqueia o que te distrai", desc: "Instagram, TikTok, YouTube e mais ficam inacessíveis durante a sessão de foco." },
+                  { icon: Coins, color: "text-amber-400", bg: "bg-amber-500/10", title: "Foco que se conquista", desc: "Ganhe moedas completando hábitos e treinos. Troque por 15, 30 ou 60 minutos de bloqueio." },
+                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Nativo na App Store", desc: "App iOS dedicado, com notificações push e o Modo Foco — além de tudo que o Lumeon já faz." },
+                  { icon: Zap, color: "text-primary-400", bg: "bg-primary-500/10", title: "Integrado ao seu sistema", desc: "O tempo focado entra no seu dashboard e na sua gamificação. Tudo conversa entre si." },
+                ].map(({ icon: Icon, color, bg, title, desc }) => (
+                  <div key={title} className="flex items-start gap-4">
+                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", bg)}>
+                      <Icon size={20} className={color} />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm mb-1">{title}</p>
+                      <p className="text-sm text-[#8A8F98]">{desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* ============================================================ */}
       {/*  WORKS ON MOBILE — iPhone carousel                            */}
       {/* ============================================================ */}
       <section id="mobile" className="py-12 sm:py-20 px-6">
@@ -1586,7 +1660,7 @@ export function LandingClientK() {
 
               <div className="space-y-5">
                 {[
-                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "Adicione à tela inicial", desc: "Funciona como app nativo. Abra direto do celular, sem precisar da App Store." },
+                  { icon: Smartphone, color: "text-cyan-400", bg: "bg-cyan-500/10", title: "No navegador ou no app", desc: "Use direto pelo navegador e adicione à tela inicial — ou baixe o app nativo na App Store com o Modo Foco." },
                   { icon: MonitorSmartphone, color: "text-primary-400", bg: "bg-primary-500/10", title: "Sincroniza em tempo real", desc: "Comece no desktop, continue no celular. Tudo sincronizado automaticamente." },
                   { icon: Zap, color: "text-yellow-400", bg: "bg-yellow-500/10", title: "Leve e rápido", desc: "Sem downloads pesados. Carrega em segundos, funciona offline para ações rápidas." },
                   { icon: MessageCircle, color: "text-green-400", bg: "bg-green-500/10", title: "Notificações via WhatsApp", desc: "Não depende de push notification. Lembretes chegam direto no seu WhatsApp." },
@@ -1747,12 +1821,14 @@ export function LandingClientK() {
                   { item: "Finanças + Open Finance com IA categorizando gastos", price: "~R$25/mês", icon: DollarSign, color: "text-green-400" },
                   { item: "Nutrição facilitada — Registre por foto, Plano Personalizado, Lista de compras", price: "~R$35/mês", icon: Utensils, color: "text-orange-400" },
                   { item: "Tarefas com prioridade, subtarefas e recorrência", price: "~R$15/mês", icon: CheckSquare, color: "text-blue-400" },
+                  { item: "Estudos com revisão espaçada + revisões agendadas sozinhas", price: "~R$25/mês", icon: GraduationCap, color: "text-indigo-400" },
                   { item: "Plano de treino personalizado, vídeos demonstração dos exercícios", price: "~R$20/mês", icon: Dumbbell, color: "text-red-400" },
                   { item: "WhatsApp bidirecional — comandos + notificações inteligentes", price: "~R$24,90/mês", icon: MessageCircle, color: "text-green-400" },
                   { item: "Assistente de voz \"Lu\" com IA em tempo real", price: "~R$19,90/mês", icon: Mic, color: "text-[#FF2E9F]" },
+                  { item: "App nativo iOS + Modo Foco que bloqueia apps que distraem", price: "~R$20/mês", icon: Lock, color: "text-[#FF2E9F]" },
                   { item: "Dashboard intuitivo e personalizável", price: "~R$14,90/mês", icon: LayoutDashboard, color: "text-primary-400" },
                   { item: "Agenda integrada com Google Calendar", price: "~R$14,90/mês", icon: Calendar, color: "text-purple-400" },
-                  { item: "Pomodoro & Foco + Quarto 3D + Social", price: "~R$14,90/mês", icon: Timer, color: "text-cyan-400" },
+                  { item: "Pomodoro + Quarto 3D + Social", price: "~R$14,90/mês", icon: Timer, color: "text-cyan-400" },
                 ].map(({ item, price, icon: Icon, color }) => (
                   <div key={item} className="flex items-center gap-3 px-5 py-3">
                     <Icon size={16} className={cn("shrink-0", color)} />
@@ -1764,7 +1840,7 @@ export function LandingClientK() {
               <div className="px-5 py-4 bg-red-500/5 border-t border-red-500/20">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-red-400">Total se comprasse separado:</span>
-                  <span className="text-lg font-bold text-red-400 line-through">+R$209/mês</span>
+                  <span className="text-lg font-bold text-red-400 line-through">+R$254/mês</span>
                 </div>
               </div>
               <div className="px-5 py-4 bg-primary-500/5 border-t border-primary-500/20">
@@ -1776,110 +1852,148 @@ export function LandingClientK() {
             </div>
           </FadeIn>
 
-          {/* 3 pricing cards */}
-          <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            {/* Monthly */}
-            <FadeIn>
-              <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
-                <h3 className="text-lg font-bold mb-3">Mensal</h3>
-                <div className="flex items-center gap-2 mb-2">
-                  <Gift size={18} className="text-primary-400" />
-                  <span className="text-2xl font-bold text-primary-400">7 dias grátis</span>
-                </div>
-                <p className="text-sm text-[#8A8F98] mb-4">Depois do 7º dia R$29,90/mês</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 dias de garantia incondicional — não gostou, devolvemos sem perguntas.</p>
+          {/* Pricing — card único com seletor de plano */}
+          <FadeIn>
+            <h3 className="text-xl sm:text-2xl font-bold text-center mb-8 mt-2">
+              Invista em você.{" "}
+              <AnimatedGradientText>Menos que um café por dia.</AnimatedGradientText>
+            </h3>
+          </FadeIn>
+
+          {/* Billing cycle selector */}
+          <FadeIn>
+            <div className="flex items-center justify-center gap-2 mb-10">
+              {([
+                { key: "monthly" as const, label: "Mensal", badge: "Mais acessível", badgeStyle: "bg-slate-500/80 text-white" },
+                { key: "quarterly" as const, label: "Trimestral", badge: "Mais popular", badgeStyle: "bg-green-500 text-white" },
+                { key: "annual" as const, label: "Anual", badge: "Melhor valor", badgeStyle: "bg-yellow-500 text-black" },
+              ]).map(({ key, label, badge, badgeStyle }) => (
+                <button
+                  key={key}
+                  onClick={() => { setBillingCycle(key); lpTrack("plan_select", { plan: key }); }}
+                  className={cn(
+                    "relative px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
+                    billingCycle === key
+                      ? "bg-primary-600 text-white shadow-lg shadow-primary-500/25"
+                      : "bg-surface-card text-[#8A8F98] hover:text-white border border-slate-700/60 hover:border-primary-500/40",
+                  )}
+                >
+                  {label}
+                  {billingCycle === key && (
+                    <span className={cn("absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[10px] font-bold rounded-full whitespace-nowrap", badgeStyle)}>{badge}</span>
+                  )}
+                  {key === "quarterly" && billingCycle !== "quarterly" && (
+                    <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-green-500/80 text-white text-[10px] font-bold rounded-full whitespace-nowrap">Mais popular</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </FadeIn>
+
+          {/* Pricing card único */}
+          <FadeIn delay={100}>
+            <div className="max-w-lg mx-auto">
+              <div className="rounded-2xl border-2 border-primary-500/50 bg-surface-card p-8 relative shadow-lg shadow-primary-500/10 animate-[pricingGlow_3s_ease-in-out_infinite]">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-primary-600 text-white text-xs font-semibold rounded-full flex items-center gap-1.5">
+                  <Sparkles size={12} />
+                  Preço de lançamento
                 </div>
 
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_monthly", "monthly")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <Gift size={16} className="mr-2" />
-                    Começar agora — grátis por 7 dias
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
+                <h3 className="text-xl font-bold mb-4">Lumeon Pro</h3>
+
+                <div className="mb-8">
+                  {billingCycle === "monthly" && (
+                    <>
+                      <div className="flex items-center gap-3 mb-3">
+                        <Gift size={28} className="text-green-400 shrink-0" />
+                        <div>
+                          <p className="text-2xl font-bold text-green-400 leading-tight">7 dias grátis</p>
+                          <p className="text-xs text-green-400/70">sem cobrança agora</p>
+                        </div>
+                      </div>
+                      <div className="flex items-baseline gap-1.5 mt-1">
+                        <span className="text-lg font-semibold text-[#8A8F98]">depois R$29,90</span>
+                        <span className="text-[#8A8F98] text-sm">/mês</span>
+                      </div>
+                      <p className="text-xs text-[#8A8F98]/60 mt-1">R$0,99/dia após o trial</p>
+                    </>
+                  )}
+                  {billingCycle === "quarterly" && (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-bold">R$24,90</span>
+                        <span className="text-[#8A8F98]">/mês</span>
+                        <span className="text-sm text-[#8A8F98] line-through">R$29,90</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-sm text-[#8A8F98]">R$74,90 cobrado a cada 3 meses</span>
+                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Economize R$14,80</span>
+                      </div>
+                      <p className="text-xs text-orange-400 mt-2">R$0,83/dia</p>
+                    </>
+                  )}
+                  {billingCycle === "annual" && (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl font-bold">R$19,90</span>
+                        <span className="text-[#8A8F98]">/mês</span>
+                        <span className="text-sm text-[#8A8F98] line-through">R$79,90</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-sm text-[#8A8F98]">R$238,80/ano</span>
+                        <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">75% de desconto</span>
+                      </div>
+                      <p className="text-xs text-orange-400 mt-2">R$0,66/dia</p>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => handleCheckout("pricing_cta")}
+                  className={cn(
+                    "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
+                    "focus:outline-none focus:ring-2 focus:ring-offset-2",
+                    "active:scale-[0.98]",
+                    "px-6 py-3.5 text-base",
+                    billingCycle === "monthly"
+                      ? "bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25 focus:ring-green-500"
+                      : "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500",
+                  )}
+                >
+                  {billingCycle === "monthly" ? (
+                    <><Gift size={17} className="mr-2" />Começar 7 dias grátis</>
+                  ) : (
+                    "Assinar agora"
+                  )}
+                </button>
+                <p className="text-center text-xs text-[#8A8F98] mt-3">
+                  {billingCycle === "monthly" ? "Sem cobrança agora. Depois R$29,90/mês. Cancele quando quiser." : "Cancele quando quiser. Garantia de 7 dias."}
+                </p>
+
+                {/* Benefícios */}
+                <div className="mt-6 pt-5 border-t border-slate-700/40 space-y-2.5">
+                  {[
+                    { icon: "🔥", benefit: "Sequência de hábitos diários", problem: "você vê '27 dias sem falhar' — aí não quer mais parar" },
+                    { icon: "📸", benefit: "Foto do prato → macro na hora", problem: "IA estima calorias em segundos, sem pesagem nem tabela" },
+                    { icon: "🏦", benefit: "Banco conectado via Open Finance", problem: "descobre onde o dinheiro some sem lançar nada manualmente" },
+                    { icon: "✅", benefit: "Tarefas com prioridade real", problem: "você sabe o que fazer agora — não fica com 40 abas abertas" },
+                    { icon: "📱", benefit: "Check-in e alertas no WhatsApp", problem: "o app te encontra, você não precisa lembrar de abrir" },
+                    { icon: "🏆", benefit: "XP por hábito, refeição e água", problem: "cada escolha certa vira ponto — você sente o progresso todo dia" },
+                    { icon: "🗓️", benefit: "Calendário + Google Calendar", problem: "sua agenda e seus hábitos no mesmo lugar, sem duplicar nada" },
+                    { icon: "🍅", benefit: "Pomodoro e cronômetro de trabalho", problem: "você vê quanto tempo trabalhou de verdade hoje" },
+                  ].map(({ icon, benefit, problem }) => (
+                    <div key={benefit} className="flex items-start gap-2.5 text-xs">
+                      <span className="text-base shrink-0 mt-0.5">{icon}</span>
+                      <div>
+                        <span className="text-white font-medium">{benefit}</span>
+                        <span className="text-[#8A8F98]"> → {problem}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </FadeIn>
-
-            {/* Quarterly — highlighted */}
-            <FadeIn delay={80}>
-              <div className="rounded-2xl border-2 border-primary-500/50 bg-surface-card p-6 relative flex flex-col h-full shadow-lg shadow-primary-500/10 animate-[pricingGlow_3s_ease-in-out_infinite]">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-green-500 text-white text-[10px] font-bold rounded-full whitespace-nowrap">Mais escolhido</div>
-                <h3 className="text-lg font-bold mb-3">Trimestral</h3>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-3xl font-bold">R$24,90</span>
-                  <span className="text-[#8A8F98] text-sm">/mês</span>
-                  <span className="text-sm text-[#8A8F98] line-through">R$29,90</span>
-                </div>
-                <div className="flex items-center gap-2 mt-1 mb-1">
-                  <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">Economize R$14,80</span>
-                </div>
-                <p className="text-xs text-[#8A8F98] mb-4">R$74,90 a cada 3 meses · R$0,83/dia</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 dias de garantia incondicional — não gostou, devolvemos sem perguntas.</p>
-                </div>
-
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_quarterly", "quarterly")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <ArrowRight size={16} className="mr-2" />
-                    Começar agora
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* Annual */}
-            <FadeIn delay={160}>
-              <div className="rounded-2xl border border-slate-700/60 bg-surface-card p-6 relative flex flex-col h-full">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-yellow-500 text-black text-[10px] font-bold rounded-full whitespace-nowrap">Melhor valor</div>
-                <h3 className="text-lg font-bold mb-3">Anual</h3>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-3xl font-bold">R$19,90</span>
-                  <span className="text-[#8A8F98] text-sm">/mês</span>
-                </div>
-                <div className="flex items-center gap-2 mt-1 mb-1">
-                  <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full font-semibold">4 meses grátis vs mensal</span>
-                </div>
-                <p className="text-xs text-[#8A8F98] mb-4">R$238,80/ano · R$0,66/dia</p>
-                <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20 mb-6">
-                  <p className="text-xs text-green-400 text-center font-medium">14 dias de garantia incondicional — não gostou, devolvemos sem perguntas.</p>
-                </div>
-
-                <div className="mt-auto">
-                  <button
-                    onClick={() => handleCheckout("pricing_cta_annual", "annual")}
-                    className={cn(
-                      "w-full inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-200",
-                      "focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98]",
-                      "px-6 py-3 text-sm",
-                      "bg-primary-600 text-white hover:bg-primary-700 shadow-lg shadow-primary-500/25 focus:ring-primary-500"
-                    )}
-                  >
-                    <ArrowRight size={16} className="mr-2" />
-                    Começar agora
-                  </button>
-                  <p className="text-center text-[10px] text-[#8A8F98] mt-2">Cancelamento e reembolso em 2 cliques caso não goste!</p>
-                </div>
-              </div>
-            </FadeIn>
-          </div>
+            </div>
+          </FadeIn>
 
           {/* Urgency — Founder Pricing */}
           <FadeIn delay={200}>
@@ -2202,15 +2316,21 @@ export function LandingClientK() {
           <Image src="/logo-lumeon.png" alt="Lumeon" width={160} height={48} className="h-7 w-auto opacity-60" />
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[#8A8F98]">
             <a href="#features" className="hover:text-white transition-colors">Como funciona</a>
-            <a href="#pricing" className="hover:text-white transition-colors">Precos</a>
+            <a href="#pricing" className="hover:text-white transition-colors">Preços</a>
             <a href="#faq" className="hover:text-white transition-colors">FAQ</a>
             <a href="/login" className="hover:text-white transition-colors">Entrar</a>
             <Link href="/privacidade" className="hover:text-white transition-colors">Privacidade</Link>
             <Link href="/termos" className="hover:text-white transition-colors">Termos</Link>
+            <Link href="/institucional" className="hover:text-white transition-colors">A empresa</Link>
           </div>
-          <p className="text-xs sm:text-sm text-[#8A8F98] flex items-center gap-1">
-            2026 Lumeon · Feito com <Heart size={12} className="text-primary-400" /> no Brasil
-          </p>
+          <div className="text-xs sm:text-sm text-[#8A8F98] text-center md:text-right">
+            <p className="flex items-center justify-center gap-1 md:justify-end">
+              © 2026 Lumeon · Feito com <Heart size={12} className="text-primary-400" /> no Brasil
+            </p>
+            <p className="mt-1 text-xs">
+              Lumeon é um produto da Vivid Digital Ltda · CNPJ 50.313.798/0001-08
+            </p>
+          </div>
         </div>
       </footer>
     </div>

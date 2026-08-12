@@ -1,4 +1,4 @@
-import { LandingClient12 } from "./welcome/landing-client"
+import { LandingClientK } from "./welcome-k/landing-client-k"
 
 export const metadata = {
   title: "Lumeon — O Sistema Operacional da Sua Vida",
@@ -7,5 +7,5 @@ export const metadata = {
 }
 
 export default function RootPage() {
-  return <LandingClient12 />
+  return <LandingClientK />
 }

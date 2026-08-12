@@ -7,16 +7,17 @@ import { getActiveDate } from "@/lib/server-date";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { cancelAlertsForSource } from "@/server/estudos/cancel-activity-alerts";
+import { requireActivePlan } from "@/lib/require-plan";
+import { refreshAppBadge } from "@/lib/push";
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
     const body = await request.json();
@@ -152,6 +153,8 @@ export async function PUT(
 
     const newBadges = (isNowCompleted && !wasCompleted) ? await checkBadges(session.user.id, "task", { date: existing.date }) : [];
 
+    refreshAppBadge(session.user.id);
+
     return NextResponse.json({
       task: { ...task, recurrence: task.recurrence ? JSON.parse(task.recurrence) : null },
       xp,
@@ -169,10 +172,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
 
     const { id } = await params;
     const existing = await prisma.task.findFirst({
@@ -189,6 +191,8 @@ export async function DELETE(
 
     // Cancela alertas push de uma entrega/prova Moodle materializada (no-op p/ tarefas comuns).
     await cancelAlertsForSource(session.user.id, existing.sourceType, existing.sourceId);
+
+    refreshAppBadge(session.user.id);
 
     return NextResponse.json({ success: true });
   } catch (error) {

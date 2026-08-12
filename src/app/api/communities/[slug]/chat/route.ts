@@ -6,6 +6,7 @@ import { broadcast } from "@/lib/supabase/broadcast";
 import { communityChannel, CHAT_EVENTS } from "@/lib/supabase/realtime";
 import { extractMentions } from "@/lib/mentions";
 import { notifyMention } from "@/lib/community-notifications";
+import { requireActivePlan } from "@/lib/require-plan";
 
 const MAX_CHAT_LENGTH = 2000;
 
@@ -134,10 +135,9 @@ export async function POST(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const result = await requireActivePlan();
+    if (result.blocked) return result.response;
+    const session = result.session;
     const userId = session.user.id;
     const { slug } = await params;
     const ctx = await loadCommunityAndMembership(slug, userId);

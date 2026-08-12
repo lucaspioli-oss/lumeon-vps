@@ -76,7 +76,9 @@ export async function POST(request: NextRequest) {
             `📝 *Descricao:*\n${report.description}\n\n` +
             `_${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}_\n` +
             `Ver em: lumeonapp.com/admin/bug-reports`;
-        await Promise.allSettled(phones.map((phone) => sendTextMessage(phone, msg)));
+        await Promise.allSettled(
+          phones.map((phone) => sendTextMessage(phone, msg, { kind: "operational" }))
+        );
       }
     } catch (alertErr) {
       console.error("[bug-reports] Failed to send WhatsApp alert:", alertErr);
