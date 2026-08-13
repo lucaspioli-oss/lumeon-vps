@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appendFile, mkdir } from "fs/promises";
 import {
   getWebhookVerifyToken,
   verifyWebhookSignature,
@@ -7,6 +8,28 @@ import {
 } from "@/lib/whatsapp-cloud";
 import { handleIncomingMessage } from "@/lib/whatsapp-bot";
 import { incrementCounter } from "@/lib/metrics";
+
+// Reactions do usuário a mensagens da Lu = feedback de qualidade a custo zero
+// (👎 marca resposta ruim para revisão). Log em caminho ABSOLUTO fora do
+// working tree — sobrevive aos deploys blue/green.
+const FEEDBACK_LOG_DIR = "/home/ubuntu/logs";
+const FEEDBACK_LOG_FILE = `${FEEDBACK_LOG_DIR}/wpp-feedback.jsonl`;
+
+async function logReactionFeedback(m: CloudInboundMessage): Promise<void> {
+  try {
+    await mkdir(FEEDBACK_LOG_DIR, { recursive: true });
+    const record = {
+      ts: new Date().toISOString(),
+      from: m.from,
+      emoji: m.reaction?.emoji || null, // null = reaction removida
+      targetMessageId: m.reaction?.message_id || null,
+    };
+    await appendFile(FEEDBACK_LOG_FILE, JSON.stringify(record) + "\n", "utf8");
+    incrementCounter("whatsapp_reactions_received_total");
+  } catch (err) {
+    console.error("[wa-webhook] Falha ao registrar reaction:", err);
+  }
+}
 
 // Webhook da Meta Cloud API (WhatsApp Business Platform).
 //
@@ -80,6 +103,11 @@ export async function POST(request: NextRequest) {
         const value = change.value;
 
         for (const m of value?.messages ?? []) {
+          // Reaction não vai para o bot (não é comando) — vira feedback logado.
+          if (m.type === "reaction") {
+            logReactionFeedback(m).catch(() => {});
+            continue;
+          }
           const mapped = mapCloudMessageToBaileys(m);
           if (!mapped) continue;
           incrementCounter("whatsapp_messages_received_total");

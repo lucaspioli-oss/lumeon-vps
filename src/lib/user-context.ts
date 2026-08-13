@@ -495,6 +495,7 @@ TIPOS DE AÇÃO:
   "era 50, não 30 no mercado" → transactionAmount: 30, newAmount: 50, transactionNote: "mercado"
   "corrige o valor pra 150" → newAmount: 150
   "atualiza aquela despesa de 30 para 35" → transactionAmount: 30, newAmount: 35
+  "atualiza a compra do mercado de R$ 10,00 para R$ 20,00" → transactionNote: "compra do mercado", transactionAmount: 10, newAmount: 20 (⚠️ valores em formato moeda "R$ X,00" seguem a MESMA regra: o número após PARA/PRA é SEMPRE newAmount — NUNCA deixe newAmount vazio quando houver dois valores na frase)
   "altera o valor da última pra 80" → newAmount: 80, transactionNote: "última" (transactionAmount = null porque é referência por posição, não por valor)
 - ⚠️ NUNCA confunda transactionAmount (valor ATUAL pra identificar a transação) com newAmount (NOVO valor desejado).
   REGRA: O número que vem após "PRA"/"PARA" é SEMPRE newAmount.

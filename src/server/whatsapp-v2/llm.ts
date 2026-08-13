@@ -11,10 +11,12 @@ import { openai } from "@/lib/openai";
 import type { ChatTurn, PlanResult, ToolCall } from "./types";
 
 /**
- * Modelo default. Forte em tool-calling (≫ gpt-4.1-nano do legado).
- * Override por env WHATSAPP_V2_MODEL (ex: "gpt-4.1", "gpt-4.1-mini", "gpt-4o-mini").
+ * Modelo default. Forte em tool-calling (≫ gpt-4.1-nano do legado) e custo-viável
+ * em escala: gpt-4.1-mini ($0,40/$1,60 por MTok) vs gpt-4o ($2,50/$10) — ~6× mais
+ * barato com qualidade equivalente em extração estruturada via schemas.
+ * Override por env WHATSAPP_V2_MODEL (ex: "gpt-4.1", "gpt-4o", modelos mais novos).
  */
-export const DEFAULT_MODEL = process.env.WHATSAPP_V2_MODEL || "gpt-4o";
+export const DEFAULT_MODEL = process.env.WHATSAPP_V2_MODEL || "gpt-4.1-mini";
 
 /** Definição de ferramenta no formato OpenAI (function calling). */
 export interface ToolDef {

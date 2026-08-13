@@ -20,6 +20,7 @@ import {
   shouldAutoCreateCategory,
 } from "@/lib/finance-engine";
 import { estimateFromText } from "@/server/meals/estimateFromText";
+import { runShadowComparison } from "@/server/whatsapp-v2/shadow";
 import { recordStudySession } from "@/server/estudos/record-session";
 import { computeStudyQueue, startOfWeekBrt, computeStreakDays } from "@/server/estudos/cycle-core";
 import type { SessionKind } from "@/types/estudos";
@@ -38,12 +39,15 @@ const DEBOUNCE_MS = 3000; // Wait 3s of silence before processing batch
 
 // Pending delete confirmations — keyed by userId
 interface PendingDeletion {
-  type: "delete_habit" | "delete_event";
+  type: "delete_habit" | "delete_event" | "delete_transaction";
   resolvedId: string;
   resolvedName: string;
   expiresAt: number;
 }
 const pendingDeletions = new Map<string, PendingDeletion>();
+
+// Deep link discreto para a tela de finanças — fecha o loop bot → app.
+const FINANCE_LINK = "\n👉 lumeonapp.com/finance";
 
 // Pending photo confirmations — keyed by userId (meal or receipt from photo)
 interface PendingMealPhoto {
@@ -822,6 +826,11 @@ async function processQueue(phone: string) {
       assistantMessage: responseText,
       actions: actions.length > 0 ? actions : null,
     }).catch((err) => console.error("[whatsapp-bot] Failed to save history:", err));
+
+    // Lu Brain v2 em shadow mode (WHATSAPP_V2_SHADOW=1): processa a MESMA mensagem
+    // em dry-run e loga a comparação v1×v2 — nunca responde nem bloqueia o fluxo.
+    runShadowComparison({ userId, message: mergedText, v1Actions: actions, v1Reply: responseText })
+      .catch((err) => console.error("[whatsapp-bot] Shadow v2 error:", err));
   } catch (err) {
     console.error("[whatsapp-bot] Error handling message:", err);
     try {
@@ -2259,67 +2268,111 @@ async function execUndoHabit(userId: string, action: Record<string, unknown>): P
   return `Hábito "${matched.name}" desmarcado${isToday ? "" : ` (${dateLabel})`}! ↩️`;
 }
 
+/** Data (YYYY-MM-DD) de N dias atrás relativa ao dia do servidor (fuso BRT-safe). */
+function dateDaysAgo(days: number): string {
+  const d = new Date(`${getServerDate()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatTransactionLabel(t: { type: string; amount: number; note: string | null; date: string }): string {
+  const valor = `R$ ${t.amount.toFixed(2).replace(".", ",")}`;
+  const [, month, day] = t.date.split("-");
+  return `${t.type === "expense" ? "📤" : "📥"} ${valor}${t.note ? ` — ${t.note}` : ""} (${day}/${month})`;
+}
+
+/** Busca transações dos últimos 7 dias e filtra candidatas por nota e/ou valor. */
+async function findTransactionCandidates(userId: string, note: string | null, amount: number | null) {
+  const transactions = await prisma.transaction.findMany({
+    where: { userId, date: { gte: dateDaysAgo(6) } },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+  });
+
+  let candidates: typeof transactions = [];
+  let matchedByNote = false;
+  if (note) {
+    const q = note.toLowerCase();
+    candidates = transactions.filter((t) => {
+      const n = (t.note || "").toLowerCase();
+      return n.includes(q) || q.includes(n);
+    });
+    matchedByNote = candidates.length > 0;
+  }
+  if (!matchedByNote && amount) {
+    candidates = transactions.filter((t) => t.amount === amount);
+  }
+  // 2+ candidatas e um valor citado → tenta afunilar pelo valor
+  if (candidates.length > 1 && amount) {
+    const byAmount = candidates.filter((t) => t.amount === amount);
+    if (byAmount.length >= 1) candidates = byAmount;
+  }
+  return { candidates, matchedByNote };
+}
+
+function formatCandidateList(candidates: Array<{ type: string; amount: number; note: string | null; date: string }>): string {
+  const list = candidates.slice(0, 3).map((t) => `• ${formatTransactionLabel(t)}`).join("\n");
+  return `Encontrei ${candidates.length} transações parecidas:\n${list}\n\nQual delas? Me diga o valor exato ou o dia.`;
+}
+
 async function execDeleteTransaction(userId: string, action: Record<string, unknown>): Promise<string> {
-  const note = action.transactionNote as string;
+  const note = (action.transactionNote as string) || null;
   const amount = action.transactionAmount ? Number(action.transactionAmount) : null;
   if (!note && !amount) return "Para excluir uma transação, preciso da descrição ou do valor. Qual transação?";
 
-  const date = getServerDate();
-  const transactions = await prisma.transaction.findMany({
-    where: { userId, date },
-    orderBy: { createdAt: "desc" },
+  const { candidates } = await findTransactionCandidates(userId, note, amount);
+  if (candidates.length === 0) {
+    return "Não encontrei essa transação nos últimos 7 dias. Me diga a descrição ou o valor exato — ex.: \"exclui a compra do mercado de ontem\".";
+  }
+  if (candidates.length > 1) return formatCandidateList(candidates);
+
+  const matched = candidates[0];
+  const label = formatTransactionLabel(matched);
+  // Ação destrutiva → confirmação (mesmo gate de hábitos/eventos)
+  pendingDeletions.set(userId, {
+    type: "delete_transaction",
+    resolvedId: matched.id,
+    resolvedName: label,
+    expiresAt: Date.now() + 60_000,
   });
-
-  let matched: typeof transactions[0] | undefined;
-  if (note) {
-    matched = transactions.find((t) => {
-      const n = (t.note || "").toLowerCase();
-      const q = note.toLowerCase();
-      return n.includes(q) || q.includes(n);
-    });
-  }
-  if (!matched && amount) {
-    matched = transactions.find((t) => t.amount === amount);
-  }
-  if (!matched) return "Não encontrei essa transação de hoje.";
-
-  await prisma.transaction.delete({ where: { id: matched.id } });
-  const label = matched.type === "expense" ? "Despesa" : "Receita";
-  return `${label} de R$ ${matched.amount.toFixed(2).replace(".", ",")}${matched.note ? ` (${matched.note})` : ""} excluída! 🗑️`;
+  return `Confirma excluir ${label}? Responda *sim* ou *não*.`;
 }
 
 async function execEditTransaction(userId: string, action: Record<string, unknown>): Promise<string> {
-  const note = action.transactionNote as string;
+  const note = (action.transactionNote as string) || null;
   const amount = action.transactionAmount ? Number(action.transactionAmount) : null;
-  if (!note && !amount) return "Para editar uma transação, preciso da descrição ou do valor. Qual transação?";
+  if (!note && !amount) return "Para editar uma transação, preciso da descrição ou do valor. Qual transação? Ex.: \"muda a compra do mercado para 20\".";
 
-  const date = getServerDate();
-  const transactions = await prisma.transaction.findMany({
-    where: { userId, date },
-    orderBy: { createdAt: "desc" },
-  });
+  const { candidates, matchedByNote } = await findTransactionCandidates(userId, note, amount);
+  if (candidates.length === 0) {
+    return "Não encontrei essa transação nos últimos 7 dias. Me diga a descrição ou o valor exato — ex.: \"muda a compra do mercado de ontem para 20\".";
+  }
+  if (candidates.length > 1) return formatCandidateList(candidates);
 
-  let matched: typeof transactions[0] | undefined;
-  if (note) {
-    matched = transactions.find((t) => {
-      const n = (t.note || "").toLowerCase();
-      const q = note.toLowerCase();
-      return n.includes(q) || q.includes(n);
-    });
-  }
-  if (!matched && amount) {
-    matched = transactions.find((t) => t.amount === amount);
-  }
-  if (!matched) return "Não encontrei essa transação de hoje.";
+  const matched = candidates[0];
 
   const data: Record<string, unknown> = {};
-  if (action.newAmount) data.amount = Number(action.newAmount);
+  let newAmount = action.newAmount ? Number(action.newAmount) : null;
+  // Salvaguarda: o classificador às vezes põe o valor NOVO em transactionAmount e
+  // deixa newAmount vazio ("atualiza de R$ 10,00 para R$ 20,00"). Se a transação
+  // foi encontrada pela DESCRIÇÃO e o valor citado difere do atual, é o valor novo.
+  if (!newAmount && !action.newNote && matchedByNote && amount && amount !== matched.amount) {
+    newAmount = amount;
+  }
+  if (newAmount && newAmount > 0) data.amount = newAmount;
   if (action.newNote) data.note = action.newNote;
 
-  if (Object.keys(data).length === 0) return "Nenhuma alteração informada para a transação.";
+  if (Object.keys(data).length === 0) {
+    return `Encontrei ${formatTransactionLabel(matched)}. O que mudar — valor ou descrição? Ex.: "muda pra 20 reais".`;
+  }
 
   await prisma.transaction.update({ where: { id: matched.id }, data });
-  return `Transação atualizada! ✏️`;
+
+  const parts: string[] = [];
+  if (typeof data.amount === "number") {
+    parts.push(`R$ ${matched.amount.toFixed(2).replace(".", ",")} → R$ ${data.amount.toFixed(2).replace(".", ",")}`);
+  }
+  if (data.note) parts.push(`"${matched.note || "sem descrição"}" → "${data.note}"`);
+  return `Transação atualizada! ✏️ ${parts.join(" · ")}${FINANCE_LINK}`;
 }
 
 // ─────────── execRecurringTransaction ───────────
@@ -2433,7 +2486,7 @@ async function execAdjustBalance(userId: string, action: Record<string, unknown>
   });
 
   const sign = isPositive ? "+" : "-";
-  return `⚖️ Saldo ajustado: R$ ${currentBalance.toFixed(2).replace(".", ",")} → R$ ${target.toFixed(2).replace(".", ",")} (${sign}R$ ${Math.abs(delta).toFixed(2).replace(".", ",")})`;
+  return `⚖️ Saldo ajustado: R$ ${currentBalance.toFixed(2).replace(".", ",")} → R$ ${target.toFixed(2).replace(".", ",")} (${sign}R$ ${Math.abs(delta).toFixed(2).replace(".", ",")})${FINANCE_LINK}`;
 }
 
 // ─────────── execQueryFinance ───────────
@@ -2511,7 +2564,7 @@ async function execQueryFinance(userId: string, action: Record<string, unknown>)
     const inc = txs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
     const exp = txs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
     const bal = inc - exp;
-    return `📊 Saldo ${periodLabel}: R$ ${bal.toFixed(2).replace(".", ",")}\n📥 Receitas: R$ ${inc.toFixed(2).replace(".", ",")}\n📤 Despesas: R$ ${exp.toFixed(2).replace(".", ",")}`;
+    return `📊 Saldo ${periodLabel}: R$ ${bal.toFixed(2).replace(".", ",")}\n📥 Receitas: R$ ${inc.toFixed(2).replace(".", ",")}\n📤 Despesas: R$ ${exp.toFixed(2).replace(".", ",")}${FINANCE_LINK}`;
   }
 
   // expense_total or income_total
@@ -3387,6 +3440,9 @@ async function executePendingDeletion(pending: PendingDeletion, userId: string):
       }),
     ]);
     return `Evento "${pending.resolvedName}" excluído! 🗑️`;
+  } else if (pending.type === "delete_transaction") {
+    await prisma.transaction.delete({ where: { id: pending.resolvedId } });
+    return `Transação ${pending.resolvedName} excluída! 🗑️${FINANCE_LINK}`;
   }
   return "Ação não reconhecida.";
 }

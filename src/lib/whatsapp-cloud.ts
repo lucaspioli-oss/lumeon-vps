@@ -482,6 +482,8 @@ export interface CloudInboundMessage {
   };
   audio?: { id?: string; mime_type?: string; voice?: boolean };
   image?: { id?: string; mime_type?: string; caption?: string };
+  /** Reaction a uma mensagem (emoji vazio = reaction removida). */
+  reaction?: { message_id?: string; emoji?: string };
 }
 
 /**
