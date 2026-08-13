@@ -7,6 +7,7 @@ import {
   type CloudInboundMessage,
 } from "@/lib/whatsapp-cloud";
 import { handleIncomingMessage } from "@/lib/whatsapp-bot";
+import { tryConsumeLinkCode } from "@/lib/whatsapp-link";
 import { incrementCounter } from "@/lib/metrics";
 
 // Reactions do usuário a mensagens da Lu = feedback de qualidade a custo zero
@@ -108,6 +109,15 @@ export async function POST(request: NextRequest) {
             logReactionFeedback(m).catch(() => {});
             continue;
           }
+          // Vínculo de número ("Vincular Lumeon LUM-XXXX") é consumido antes do
+          // bot: não é comando, é a prova de posse do número. Uma query
+          // indexada por código — só roda se o texto casar o padrão.
+          const linked = await tryConsumeLinkCode(m).catch((err) => {
+            console.error("[wa-webhook] Erro no vínculo por código:", err);
+            return false;
+          });
+          if (linked) continue;
+
           const mapped = mapCloudMessageToBaileys(m);
           if (!mapped) continue;
           incrementCounter("whatsapp_messages_received_total");

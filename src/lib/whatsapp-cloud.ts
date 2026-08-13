@@ -424,6 +424,34 @@ export function normalizePhone(phone: string): string {
 }
 
 /**
+ * Número do NEGÓCIO (o nosso) em E.164 só-dígitos, para montar links wa.me.
+ *
+ * Ordem: env `WHATSAPP_BUSINESS_NUMBER` → cache do connectWhatsApp() → Graph
+ * API (uma vez, cacheada em memória junto com o resto do estado do módulo).
+ * Nunca lança: quem chama quer um link de vínculo, não um 500 por env ausente.
+ */
+export async function getBusinessNumber(): Promise<string | null> {
+  const fromEnv = toDigits(process.env.WHATSAPP_BUSINESS_NUMBER || "");
+  if (fromEnv) return fromEnv;
+
+  if (wa.connectedNumber) return toDigits(wa.connectedNumber);
+  if (!isCloudConfigured()) return null;
+
+  try {
+    const info = (await graphRequest(
+      `/${phoneNumberId()}?fields=display_phone_number`
+    )) as { display_phone_number?: string };
+    const digits = toDigits(info.display_phone_number || "");
+    if (!digits) return null;
+    wa.connectedNumber = `+${digits}`;
+    return digits;
+  } catch (err) {
+    console.error("[whatsapp] Falha ao descobrir o número do negócio:", err);
+    return null;
+  }
+}
+
+/**
  * Compat: no Baileys era preciso consultar onWhatsApp() para o "9º dígito" BR.
  * A Cloud API resolve sozinha — o wa_id canônico volta na resposta de envio
  * (SendResult.waId). Mantido como passthrough para não quebrar call sites.
