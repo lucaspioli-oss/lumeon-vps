@@ -5,21 +5,42 @@
  * explícitos do usuário), para nunca PERDER a info nutricional (bug do whey).
  */
 
-import { estimateFromText } from "@/server/meals/estimateFromText";
+import {
+  expandCompositeInputs,
+  mentionsNutrientQuantity,
+  parseQuantity,
+  resolveMealItems,
+  type MealItemInput,
+  type ResolvedMealItem,
+} from "@/server/meals/resolveMealItems";
 import { WATER_GOAL_ML } from "@/lib/constants";
-import type { Executor, ExecResult } from "../types";
+import type { Locale } from "@/i18n/config";
+import type { Executor, ExecResult, Lang } from "../types";
 import { mealTypeLabel } from "../labels";
 import { prisma, REWARDS, awardXp, xpSuffix, toNum, asStr, isYmd, entity, dryId, findBestMatch } from "./shared";
 
 const MEAL_CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+function localeOf(lang: Lang): Locale {
+  return lang === "en" ? "en" : lang === "es" ? "es" : "pt-BR";
+}
+
+/** 📇 = veio da tabela do usuário; 🤖 = estimado por IA. */
+function originIcon(origin: ResolvedMealItem["origin"]): string {
+  return origin === "ai" ? "🤖" : "📇";
+}
+
+/**
+ * Descrição sem alimento identificável ("registra meu almoço", "jantei").
+ * Nesses casos não há o que resolver nem estimar — grava a refeição sem macros
+ * em vez de inventar uma porção.
+ */
+const GENERIC_MEAL =
+  /^(caf[eé]( da manh[aã])?|almo[cç]o|jantar|lanche|refei[cç][aã]o|comida|almocei|jantei|breakfast|lunch|dinner|snack|meal|desayuno|almuerzo|cena|merienda)$/i;
+
 function intOrNull(v: unknown): number | null {
   const n = toNum(v);
   return n !== null && n > 0 ? Math.round(n) : null;
-}
-function floatOrNull(v: unknown): number | null {
-  const n = toNum(v);
-  return n !== null && n > 0 ? Math.round(n * 10) / 10 : null;
 }
 
 export const log_meal: Executor = async (args, ctx, { dryRun }) => {
@@ -28,40 +49,62 @@ export const log_meal: Executor = async (args, ctx, { dryRun }) => {
   const description = asStr(args.description) || "";
   let quality = (asStr(args.quality) as string) || "ok";
 
-  // Macros explícitos do usuário (autoritativos).
-  let caloriesKcal = intOrNull(args.caloriesKcal);
-  let proteinG = floatOrNull(args.proteinG);
-  let carbsG = floatOrNull(args.carbsG);
-  let fatG = floatOrNull(args.fatG);
-  let items: Array<{ name: string; portion: string | null; caloriesKcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }> = [];
+  // Um item por alimento citado. Sem itens estruturados, a descrição inteira
+  // vira um item — a não ser que seja genérica ("registra meu almoço").
+  const rawItems = Array.isArray(args.items) ? (args.items as Array<Record<string, unknown>>) : [];
+  const inputs: MealItemInput[] = rawItems
+    .map((it) => ({ name: asStr(it.name) ?? "", quantity: toNum(it.quantity), unit: asStr(it.unit) ?? null }))
+    .filter((it) => it.name.length > 0);
+  if (inputs.length === 0 && description.length > 2 && !GENERIC_MEAL.test(description.trim())) {
+    inputs.push({ name: description });
+  }
+  // O planejador às vezes devolve o item sem quantity ("torrada Bauducco") mesmo
+  // com o peso dito na frase. Com um único item, a quantidade da descrição é
+  // dele — recupera aqui em vez de cair na porção padrão.
+  // Ressalva: descrição que é LISTA ("5 medalhões…, 30g de creme…") tem uma
+  // quantidade por alimento; herdar a primeira grudaria "5" no item errado e
+  // ainda bloquearia o desmembramento, que só age em item sem quantidade.
+  const listedDescription = expandCompositeInputs([{ name: description }]).length > 1;
+  if (inputs.length === 1 && description && !listedDescription) {
+    if (mentionsNutrientQuantity(description) && !mentionsNutrientQuantity(inputs[0].name)) {
+      // "hydro protein de 20g de proteína": o planejador manda só "hydro protein"
+      // e a âncora nutricional fica na descrição. Sem ela, o item casaria com um
+      // whey qualquer da base e viria escalado na porção do rótulo (100g).
+      inputs[0] = { name: description, quantity: null, unit: null };
+    } else if (inputs[0].quantity == null) {
+      const fromDescription = parseQuantity(description);
+      if (fromDescription.qty !== null) {
+        inputs[0] = { ...inputs[0], quantity: fromDescription.qty, unit: inputs[0].unit ?? fromDescription.unit };
+      }
+    }
+  }
+
+  // Resolve cada item na biblioteca do usuário (tabela própria, código de barras,
+  // catálogo) e só estima por IA o que não for encontrado.
+  let items: ResolvedMealItem[] = [];
+  let caloriesKcal: number | null = null;
+  let proteinG: number | null = null;
+  let carbsG: number | null = null;
+  let fatG: number | null = null;
   // "text" é o vocabulário que app e web entendem ("photo" | "text" | "barcode"
   // | "manual" | "meal_plan" | "label"). Um valor fora dessa lista quebra a
   // desserialização no cliente e derruba a aba de refeições inteira.
-  let estimateSource: string | null = caloriesKcal !== null ? "text" : null;
+  let estimateSource: string | null = null;
 
-  // Reestima sempre que há descrição com substância — preenchendo o que falta,
-  // sem sobrescrever os valores que o usuário deu explicitamente.
-  if (description.length > 3) {
+  if (inputs.length > 0) {
     try {
-      const { result } = await estimateFromText(description);
-      if (caloriesKcal === null && result.totals.caloriesKcal > 0) caloriesKcal = result.totals.caloriesKcal;
-      if (proteinG === null && result.totals.macros.proteinG > 0) proteinG = result.totals.macros.proteinG;
-      if (carbsG === null && result.totals.macros.carbsG > 0) carbsG = result.totals.macros.carbsG;
-      if (fatG === null && result.totals.macros.fatG > 0) fatG = result.totals.macros.fatG;
-      if (result.items.length > 0) {
-        items = result.items.map((it) => ({
-          name: it.name,
-          portion: it.estimatedPortion || null,
-          caloriesKcal: intOrNull(it.caloriesKcal),
-          proteinG: floatOrNull(it.macros?.proteinG),
-          carbsG: floatOrNull(it.macros?.carbsG),
-          fatG: floatOrNull(it.macros?.fatG),
-        }));
+      const resolved = await resolveMealItems(ctx.userId, inputs, { dryRun, locale: localeOf(ctx.lang) });
+      items = resolved.items;
+      if (items.length > 0) {
+        caloriesKcal = resolved.totals.caloriesKcal > 0 ? resolved.totals.caloriesKcal : null;
+        proteinG = resolved.totals.proteinG > 0 ? resolved.totals.proteinG : null;
+        carbsG = resolved.totals.carbsG > 0 ? resolved.totals.carbsG : null;
+        fatG = resolved.totals.fatG > 0 ? resolved.totals.fatG : null;
+        estimateSource = "text";
+        if (!args.quality && resolved.suggestedQuality) quality = resolved.suggestedQuality;
       }
-      if (!args.quality) quality = result.suggestedQuality;
-      estimateSource = "text";
     } catch (err) {
-      console.error("[wa-v2] estimateFromText falhou, mantendo macros do classificador:", err instanceof Error ? err.message : err);
+      console.error("[wa-v2] resolveMealItems falhou, registrando refeição sem macros:", err instanceof Error ? err.message : err);
     }
   }
 
@@ -72,7 +115,19 @@ export const log_meal: Executor = async (args, ctx, { dryRun }) => {
         data: {
           date, type: mealType, quality, note: description || null, userId: ctx.userId,
           caloriesKcal, proteinG, carbsG, fatG, estimateSource,
-          items: items.length ? { create: items } : undefined,
+          items: items.length
+            ? {
+                create: items.map((it) => ({
+                  name: it.name,
+                  portion: it.portion,
+                  caloriesKcal: it.caloriesKcal,
+                  proteinG: it.proteinG,
+                  carbsG: it.carbsG,
+                  fatG: it.fatG,
+                  foodId: it.foodId, // vincula à biblioteca → alimenta os "Recentes"
+                })),
+              }
+            : undefined,
         },
         select: { id: true },
       });
@@ -89,6 +144,20 @@ export const log_meal: Executor = async (args, ctx, { dryRun }) => {
   const { xp } = await awardXp(ctx.userId, { baseXp: REWARDS.MEAL_REGISTER.xp, baseCoins: REWARDS.MEAL_REGISTER.coins, detail: `Refeição: ${mealType}`, dryRun });
 
   let reply = `${MEAL_CAP(mealTypeLabel(ctx.lang, mealType))} registrado! 🍽️`;
+  // Procedência item a item: o usuário vê se saiu da tabela dele ou de estimativa
+  // e corrige na hora ("não era a integral") em vez de descobrir errado no app.
+  if (items.length > 0 && items.length <= 6) {
+    reply +=
+      "\n" +
+      items
+        .map((it) => {
+          const parts = [it.name];
+          if (it.portion) parts.push(it.portion);
+          if (it.caloriesKcal !== null) parts.push(`${it.caloriesKcal} kcal`);
+          return `${originIcon(it.origin)} ${parts.join(" · ")}`;
+        })
+        .join("\n");
+  }
   if (caloriesKcal !== null) {
     const parts = [`${caloriesKcal} kcal`];
     if (proteinG !== null) parts.push(`${proteinG}g prot`);
