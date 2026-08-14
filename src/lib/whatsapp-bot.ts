@@ -8,7 +8,7 @@ import { getActiveDate, getServerDate, getServerYesterday } from "@/lib/server-d
 import { calculateLevel } from "@/lib/levels";
 import { REWARDS, getStreakMultiplier } from "@/lib/constants";
 import { getRecentHistory, saveMessages } from "@/lib/lu-history";
-import { logAiUsage, calculateNanoCostCents, calculateWhisperCostCents } from "@/lib/ai-usage";
+import { logAiUsage, calculateNanoCostCents, calculateWhisperCostCents, calculateChatCostCents } from "@/lib/ai-usage";
 import { isAdmin } from "@/lib/admin";
 import { logAudit } from "@/lib/audit";
 import { toFile } from "openai";
@@ -21,6 +21,8 @@ import {
 } from "@/lib/finance-engine";
 import { estimateFromText } from "@/server/meals/estimateFromText";
 import { runShadowComparison } from "@/server/whatsapp-v2/shadow";
+import { isV2EnabledFor } from "@/server/whatsapp-v2/router";
+import { processMessageV2 } from "@/server/whatsapp-v2/orchestrator";
 import { recordStudySession } from "@/server/estudos/record-session";
 import { computeStudyQueue, startOfWeekBrt, computeStreakDays } from "@/server/estudos/cycle-core";
 import type { SessionKind } from "@/types/estudos";
@@ -715,6 +717,34 @@ async function processQueue(phone: string) {
       } catch (err) {
         console.error("[whatsapp-bot] finance command error:", err);
       }
+    }
+
+    // Cutover Lu Brain v2 (allowlist por env — sem env, ninguém entra aqui).
+    // O v1 segue como porta de entrada (fila, transcrição, mídia) e como cérebro
+    // de quem está fora da lista; o v2 assume a mensagem inteira dos que entram.
+    if (isV2EnabledFor(userId)) {
+      const v2 = await processMessageV2({ userId, message: mergedText });
+      await sendMessageToJid(jid, v2.reply);
+      if (v2.mutated) {
+        prisma.settings.updateMany({ where: { userId }, data: { activityVersion: { increment: 1 } } }).catch(() => {});
+      }
+      saveMessages({
+        userId,
+        channel: "whatsapp",
+        userMessage: mergedText,
+        assistantMessage: v2.reply,
+        actions: v2.toolCalls.length ? (v2.toolCalls as unknown as Record<string, unknown>[]) : null,
+      }).catch((err) => console.error("[whatsapp-bot] Failed to save history (v2):", err));
+      logAiUsage({
+        userId,
+        type: "whatsapp_process",
+        inputTokens: v2.usage.inputTokens,
+        outputTokens: v2.usage.outputTokens,
+        costCentsOverride: calculateChatCostCents(v2.model, v2.usage.inputTokens, v2.usage.outputTokens),
+        metadata: { brain: "v2", tools: v2.toolCalls.map((t) => t.name), batchSize },
+      }).catch(() => {});
+      console.log(`[whatsapp-bot] v2 handled: ${v2.toolCalls.map((t) => t.name).join(", ") || "(nenhuma)"}`);
+      return;
     }
 
     // Classify merged text with history context

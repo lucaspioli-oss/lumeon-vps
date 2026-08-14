@@ -37,6 +37,41 @@ function requiresConfirmation(tc: ToolCall): boolean {
   return deletors.has(tc.name) && op === "delete";
 }
 
+/**
+ * Rede de segurança determinística: BEBIDA NOMEADA nunca é água.
+ *
+ * Exceção consciente ao princípio de "zero regex de idioma" do v2 — é o único
+ * erro do bot que CORROMPE dado silenciosamente (13/ago/2026: "500 ml leite
+ * semidesnatado italac" virou 500ml de água e a refeição sumiu). A instrução na
+ * descrição da tool é a defesa principal; isto é o cinto de segurança.
+ */
+const NAMED_DRINK =
+  /\b(leite|milk|leche|suco|juice|zumo|refrigerante|refri|soda|coca|pepsi|guarana|cafe|coffee|cha|tea|cerveja|beer|vinho|wine|whey|shake|smoothie|iogurte|yogurt|yoghurt|yogur|vitamina|isotonico|gatorade|energetico|achocolatado|nescau|toddy|kombucha|kefir|agua de coco|coconut water|caldo|sopa|soup)\b/;
+
+function normalizeForGuard(s: string): string {
+  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+/** Converte log_water indevido em log_meal, preservando volume e texto. */
+function applyDrinkGuard(toolCalls: ToolCall[], message: string, notes: string[]): ToolCall[] {
+  const text = normalizeForGuard(message);
+  if (!NAMED_DRINK.test(text)) return toolCalls;
+  return toolCalls.map((tc) => {
+    if (tc.name !== "log_water" || tc.args?.op === "remove") return tc;
+    const ml = typeof tc.args?.milliliters === "number" ? tc.args.milliliters : null;
+    notes.push("guard: log_water → log_meal (bebida nomeada, não é água)");
+    return {
+      ...tc,
+      name: "log_meal",
+      args: {
+        mealType: "snack",
+        description: message,
+        items: [{ name: message, ...(ml ? { quantity: ml, unit: "ml" } : {}) }],
+      },
+    };
+  });
+}
+
 function describe(tc: ToolCall): string {
   const a = tc.args || {};
   const name = a.habitName || a.eventTitle || a.taskTitle || a.reminderTitle || a.note || a.mealType || "";
@@ -85,7 +120,7 @@ export async function processMessageV2(opts: ProcessOptions): Promise<ProcessRes
   // ── 2) Planejar ──────────────────────────────────────────
   const system = buildSystemPrompt(ctx);
   const plan = await planWithTools({ system, history: ctx.history, userMessage: opts.message, tools: TOOLS });
-  const toolCalls = plan.toolCalls;
+  const toolCalls = applyDrinkGuard(plan.toolCalls, opts.message, notes);
   notes.push(`plan: ${toolCalls.map(describe).join(", ") || "(vazio)"}`);
 
   if (!toolCalls.length) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { requireActivePlan } from "@/lib/require-plan";
-import { attachUserMeta, normalizeFoodInput, toFoodDTO } from "@/server/meals/foodLibrary";
+import { attachUserMeta, groupVariants, normalizeFoodInput, rankFoods, scoreFoods, toFoodDTO } from "@/server/meals/foodLibrary";
 import { searchOffProducts, type FoodCore } from "@/server/meals/openFoodFacts";
 import { getServerLocale } from "@/lib/server-locale";
 
@@ -10,73 +10,9 @@ import { getServerLocale } from "@/lib/server-locale";
 const OFF_ONDEMAND_MIN_Q = 2; // ignora queries muito curtas (ruído + rate limit)
 const OFF_ONDEMAND_THRESHOLD = 8; // local trouxe menos que isto → complementa com OFF ao vivo
 
-// Normaliza para comparação: minúsculas + sem acentos ("maçã" → "maca").
-function normalizeText(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "") // remove diacríticos combinantes
-    .toLowerCase()
-    .trim();
-}
-
-const WORD_SEP = /[\s,;/()\-]+/;
-
-// Score de UM token da query contra um texto normalizado. Início do texto >
-// palavra inteira > palavra-prefixo > substring solta no meio.
-function tokenScore(t: string, words: string[], qt: string): number {
-  if (t.startsWith(qt)) return 70; // "leite, de vaca..." começa com "leite"
-  if (words.includes(qt)) return 60; // "vitamina de banana" tem a palavra "banana"
-  if (words.some((w) => w.startsWith(qt))) return 40; // "bananada" começa com "banana"
-  if (t.includes(qt)) return 20; // substring no meio de uma palavra
-  return 0;
-}
-
-// Relevância de um alimento contra a query tokenizada. Frase inteira exata/prefixo
-// num campo de nome ganha; senão TODOS os tokens precisam casar em algum campo
-// (nomes valem cheio, marca vale menos) e o score é a média por token. Assim
-// "leite desnatado" ranqueia "Leite, de vaca, desnatado, UHT" (começa com "leite")
-// acima de "Iogurte, natural, leite desnatado" (tokens só no meio do nome).
-function relevanceScore(food: any, nq: string, nqTokens: string[]): number {
-  const names: string[] = [food.name, food.namePt, food.nameEn, food.nameEs]
-    .filter(Boolean)
-    .map(normalizeText);
-  if (names.some((t) => t === nq)) return 100; // "banana" === "banana"
-  if (names.some((t) => t.startsWith(nq))) return 80; // "banana-prata" começa com "banana"
-  const nameWords = names.map((t) => t.split(WORD_SEP).filter(Boolean));
-  const brand = food.brand ? normalizeText(food.brand) : null;
-  const brandWords = brand ? brand.split(WORD_SEP).filter(Boolean) : [];
-  const perToken = nqTokens.map((qt) => {
-    let best = 0;
-    for (let i = 0; i < names.length; i++) best = Math.max(best, tokenScore(names[i], nameWords[i], qt));
-    if (brand) best = Math.max(best, Math.min(tokenScore(brand, brandWords, qt), 50));
-    return best;
-  });
-  if (perToken.some((s) => s === 0)) return 0; // algum token não casou em campo nenhum
-  return perToken.reduce((a, b) => a + b, 0) / perToken.length;
-}
-
-// Reordena o pool por relevância (desc) → verificados → nome mais curto → alfabético.
-// Resolve o problema da ordenação alfabética pura, que jogava "Alimento para
-// bebês... banana" acima de "Banana" só porque "A" < "B".
-function rankFoods(foods: any[], q: string, locale: string): any[] {
-  const nq = normalizeText(q);
-  const nqTokens = nq.split(WORD_SEP).filter(Boolean);
-  const displayName = (f: any): string =>
-    (locale === "en" ? f.nameEn : locale === "es" ? f.nameEs : f.namePt) || f.namePt || f.name || "";
-  const scored = foods.map((f) => ({
-    f,
-    score: relevanceScore(f, nq, nqTokens),
-    dn: displayName(f),
-  }));
-  scored.sort((a, b) => {
-    if (a.score !== b.score) return b.score - a.score;
-    const byVerified = (b.f.verified ? 1 : 0) - (a.f.verified ? 1 : 0);
-    if (byVerified !== 0) return byVerified;
-    if (a.dn.length !== b.dn.length) return a.dn.length - b.dn.length;
-    return a.dn.localeCompare(b.dn);
-  });
-  return scored.map((s) => s.f);
-}
+// Busca textual/relevância (normalizeText, relevanceScore, rankFoods) vive em
+// @/server/meals/foodLibrary — o resolvedor de refeições do bot usa o mesmo
+// ranking, então a busca da UI e a do WhatsApp não divergem.
 
 /**
  * Materializa resultados do OpenFoodFacts como alimentos GLOBAIS pesquisáveis.
@@ -215,7 +151,36 @@ export async function GET(request: NextRequest) {
       }
 
       // Reordena o pool por relevância e corta no limite final (só com busca textual).
-      if (qWhere) foods = rankFoods(foods, q, locale).slice(0, limit);
+      // Antes disso, os RECENTES que casam com a busca sobem em bloco para o topo:
+      // quem já registrou "Arroz, cozido" três vezes esta semana quer achá-lo na
+      // hora, não caçá-lo no meio de 8 mil itens genéricos da TACO/USDA. Os recentes
+      // vêm direto do FoodUsage (não dependem de estar no pool paginado do catálogo).
+      if (qWhere) {
+        const usages = await prisma.foodUsage.findMany({
+          where: { userId: me, food: qWhere },
+          orderBy: { lastUsedAt: "desc" },
+          take: limit,
+          include: { food: true },
+        });
+        // Dentro do bloco: relevância desc; empate mantém a ordem do findMany
+        // (lastUsedAt desc) porque Array.sort é estável — logo, desempate por recência.
+        const recentFirst = scoreFoods(
+          usages.map((u) => u.food),
+          q
+        )
+          .filter((s) => s.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .map((s) => s.food);
+
+        const recentIds = new Set(recentFirst.map((f) => f.id));
+        // groupVariants só no catálogo: o bloco de recentes é a resposta direta
+        // à busca e não deve ser reordenado por agrupamento.
+        const rest = groupVariants(
+          rankFoods(foods, q, locale).filter((f) => !recentIds.has(f.id)),
+          locale
+        );
+        foods = [...recentFirst, ...rest].slice(0, limit);
+      }
     }
 
     const dto = await attachUserMeta(foods, me, locale);

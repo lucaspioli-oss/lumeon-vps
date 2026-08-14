@@ -9,7 +9,8 @@ import { manage_habit, manage_day } from "./habits";
 import { manage_task } from "./tasks";
 import { manage_event, manage_reminder } from "./planner";
 import { record_transaction } from "./finance";
-import { query, navigate, chat } from "./misc";
+import { query, navigate, chat, admin_todo, equip_cosmetic } from "./misc";
+import { log_workout, log_study } from "./fitness";
 
 export const BASE_EXECUTORS: Record<string, Executor> = {
   log_meal,
@@ -21,6 +22,10 @@ export const BASE_EXECUTORS: Record<string, Executor> = {
   manage_event,
   manage_reminder,
   record_transaction,
+  log_workout,
+  log_study,
+  admin_todo,
+  equip_cosmetic,
   query,
   navigate,
   chat,

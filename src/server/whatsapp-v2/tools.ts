@@ -25,17 +25,29 @@ export const TOOLS: ToolDef[] = [
       "Registrar algo que o usuário COMEU ou BEBEU (passado ou agora). Inclui refeições, lanches, bebidas E SUPLEMENTOS consumidos como nutrição (whey, hydro protein, shake, barra de proteína, vitamina líquida, creatina em água). " +
       "SINAL FORTE: se há uma QUANTIDADE de nutriente medida ('20g de proteína', '300 kcal', '500ml'), é nutrição — NÃO é criação de hábito nem remédio. " +
       "Exemplos: 'tomei um hydro protein de 20g de proteína', 'comi 100g de frango', 'I had eggs for breakfast', 'jantar: leite e whey 30g'. " +
-      "Estime mealType pela hora/contexto se não dito. Deixe macros nulos se não der pra estimar — o sistema reestima a partir da descrição.",
+      "⚠️ quantity/unit são o quanto foi consumido DO ALIMENTO (peso, volume, porções). Quantidade de NUTRIENTE ('20g de proteína', '300 kcal') NUNCA entra em quantity — deixe no name para o sistema interpretar. " +
+      "Estime mealType pela hora/contexto se não dito. NÃO estime calorias nem macros: o sistema resolve cada item na tabela nutricional do usuário (biblioteca/código de barras) e só estima o que não encontrar.",
     parameters: {
       type: "object",
       properties: {
         mealType: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"], description: "Tipo da refeição. Suplemento/lanche avulso → snack." },
         description: str("Descrição do que foi consumido, fiel ao texto (ex: 'hydro protein 20g de proteína')."),
+        items: {
+          type: "array",
+          description:
+            "UM objeto por alimento/bebida citado. Separe o que foi dito junto ('arroz, feijão e frango' → 3 itens). " +
+            "Deixe VAZIO quando o usuário não disser o que comeu ('registra meu almoço').",
+          items: {
+            type: "object",
+            properties: {
+              name: str("Nome do alimento como o usuário disse, COM marca e detalhes ('torrada Bauducco', 'leite semidesnatado Italac', 'hydro protein 20g de proteína')."),
+              quantity: num("Quanto foi consumido DO ALIMENTO, em número. Omita se não dito. Ex.: 'hydro protein de 20g de proteína' → OMITA (os 20g são do nutriente, não do produto)."),
+              unit: str("Unidade da quantidade: g, ml, unidade, fatia, colher, copo, pote, lata, porção…"),
+            },
+            required: ["name"],
+          },
+        },
         date: dateField("Data do consumo. Omita para hoje."),
-        caloriesKcal: num("Total de kcal, se claramente informado. Senão omita."),
-        proteinG: num("Proteína total (g), se informado (ex: '20g de proteína' → 20)."),
-        carbsG: num("Carboidrato total (g), se informado."),
-        fatG: num("Gordura total (g), se informado."),
       },
       required: ["mealType", "description"],
     },
@@ -58,7 +70,10 @@ export const TOOLS: ToolDef[] = [
   {
     name: "log_water",
     description:
-      "Registrar consumo de água. op=add adiciona; op=remove subtrai (só com verbo explícito de remoção: 'tira', 'errei'). 'mais/outro copo/+500' é SEMPRE add. 1 copo≈250ml, 1 garrafa≈500ml, 1 litro=1000ml.",
+      "Registrar consumo de ÁGUA PURA (inclui água com gás e água mineral). " +
+      "⚠️ NUNCA use para outra bebida: leite, suco, refrigerante, café, chá, cerveja, shake, whey, iogurte líquido, isotônico e afins são ALIMENTO → log_meal, mesmo quando o usuário disser o volume ('500ml de leite Italac' é log_meal, não água). " +
+      "Volume sozinho não significa água: o que decide é a bebida citada. " +
+      "op=add adiciona; op=remove subtrai (só com verbo explícito de remoção: 'tira', 'errei'). 'mais/outro copo/+500' é SEMPRE add. 1 copo≈250ml, 1 garrafa≈500ml, 1 litro=1000ml.",
     parameters: {
       type: "object",
       properties: {
@@ -221,6 +236,75 @@ export const TOOLS: ToolDef[] = [
         period: str("Período (today, this_week, last_7_days, month, year)."),
       },
       required: ["domain"],
+    },
+  },
+
+  // ────────────────────────────── TREINO / ESTUDOS ──────────────────────────────
+  {
+    name: "log_workout",
+    description:
+      "Registrar SÉRIES de um exercício de musculação/treino que a pessoa JÁ fez. " +
+      "Formatos típicos: 'fiz supino 4x10 com 40kg' (setCount=4, reps=10, weightKg=40), 'terminei 3 séries de agachamento com 60kg'. " +
+      "Não use para intenção futura ('vou treinar') nem para criar rotina (isso é manage_habit).",
+    parameters: {
+      type: "object",
+      properties: {
+        exercise: str("Nome do exercício ('supino reto', 'agachamento livre')."),
+        setCount: num("Número de séries (o '4' de 4x10)."),
+        reps: num("Repetições por série (o '10' de 4x10)."),
+        weightKg: num("Carga em kg por série. Omita se peso corporal."),
+        sets: {
+          type: "array",
+          description: "Séries diferentes entre si (ex: 40kg×10, 45kg×8). Use no lugar de setCount/reps quando variarem.",
+          items: { type: "object", properties: { reps: num("Repetições."), weightKg: num("Carga em kg.") } },
+        },
+      },
+      required: ["exercise"],
+    },
+  },
+  {
+    name: "log_study",
+    description:
+      "Registrar uma SESSÃO DE ESTUDO concluída ('estudei 50 minutos de matemática', 'fiz 1h de revisão de direito constitucional'). " +
+      "Converta horas em minutos (1h30 → 90). Não use para criar hábito de estudar.",
+    parameters: {
+      type: "object",
+      properties: {
+        minutes: num("Duração em MINUTOS."),
+        subject: str("Matéria do plano de estudos ('matemática', 'direito constitucional')."),
+        topic: str("Tópico específico dentro da matéria, se citado (liga à revisão espaçada)."),
+        kind: { type: "string", enum: ["theory", "exercises", "review", "simulation"], description: "Tipo: teoria (padrão), exercícios, revisão ou simulado." },
+      },
+      required: ["minutes"],
+    },
+  },
+
+  // ────────────────────────────── PROJETO / COSMÉTICOS ──────────────────────────────
+  {
+    name: "admin_todo",
+    description:
+      "Adicionar item na lista de tarefas DO PROJETO Lumeon (só para o usuário admin). Sinais: 'adiciona na lista do projeto', 'bota no todo', 'cria um todo'. " +
+      "Tarefa pessoal comum é manage_task, não isto.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: str("Título do item."),
+        category: { type: "string", enum: ["feature", "testing", "infra", "marketing", "design", "optimization"] },
+        priority: { type: "string", enum: ["low", "medium", "high", "critical"] },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "equip_cosmetic",
+    description: "Equipar um item cosmético JÁ COMPRADO: op=room troca o quarto, op=character troca o personagem. Ex: 'usa o quarto gamer', 'troca pro personagem ninja'.",
+    parameters: {
+      type: "object",
+      properties: {
+        op: { type: "string", enum: ["room", "character"] },
+        name: str("Nome do quarto/personagem como o usuário disse."),
+      },
+      required: ["op", "name"],
     },
   },
 
