@@ -611,10 +611,14 @@ async function evaluateBadge(
         return !!bestDistance;
       }
       case "strava_connected": {
-        const stravaIntegration = await prisma.stravaIntegration.findFirst({
-          where: { userId },
-        });
-        return !!stravaIntegration;
+        // Vale qualquer dispositivo conectado (Strava, Whoop, Polar). O critério
+        // nasceu no Strava, mas a integração nativa dele foi retirada — manter só
+        // o Strava aqui deixaria a badge impossível de conquistar.
+        const [stravaIntegration, wearableIntegration] = await Promise.all([
+          prisma.stravaIntegration.findFirst({ where: { userId } }),
+          prisma.wearableIntegration.findFirst({ where: { userId, status: "active" } }),
+        ]);
+        return !!stravaIntegration || !!wearableIntegration;
       }
       case "cardio_streak_weeks": {
         const weeksNeeded = badge.criteriaValue ?? 4;

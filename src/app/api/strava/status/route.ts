@@ -13,17 +13,22 @@ export async function GET() {
       where: { userId: session.user.id },
     });
 
+    // A integração nativa do Strava saiu do ar (cobrança para criar o app); sem as
+    // credenciais no ambiente, o card de conectar não deve nem aparecer.
+    const configured = Boolean(process.env.STRAVA_CLIENT_ID);
+
     if (!integration) {
-      return NextResponse.json({ connected: false });
+      return NextResponse.json({ connected: false, configured });
     }
 
     return NextResponse.json({
       connected: true,
+      configured,
       athleteName: [integration.firstName, integration.lastName].filter(Boolean).join(" "),
       profileImageUrl: integration.profileImageUrl,
       lastSyncAt: integration.lastSyncAt?.toISOString(),
     });
-  } catch (error) {
-    return NextResponse.json({ connected: false });
+  } catch {
+    return NextResponse.json({ connected: false, configured: false });
   }
 }

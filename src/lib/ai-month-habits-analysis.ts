@@ -1,6 +1,7 @@
 import { openai } from "@/lib/openai";
 import { prisma } from "@/lib/db";
 import { createHash } from "crypto";
+import type { CorrelationBrief } from "@/lib/signals/analyze";
 
 
 
@@ -40,6 +41,16 @@ export interface MonthHabitsAnalysisResult {
   padraoSemanal: { titulo: string; descricao: string };
   riscoDeStreak: { titulo: string; descricao: string };
   dicaPersonalizada: { titulo: string; descricao: string };
+  /**
+   * Campo NOVO, opcional e nulável: a correlação em destaque entre um sinal de
+   * wearable e um dado do Lumeon.
+   *
+   * Opcional de propósito — usuário sem wearable, ou com menos de 21 dias pareados,
+   * simplesmente não recebe, e o app segue funcionando como hoje, sem release
+   * nenhuma. Os sete campos acima são contrato com o Flutter em produção e não
+   * podem mudar.
+   */
+  correlacaoDestaque?: { titulo: string; descricao: string } | null;
 }
 
 // --- Data Aggregation ---
@@ -213,13 +224,21 @@ export async function aggregateMonthHabitsData(
 
 // --- Data Hash ---
 
-export function computeMonthHabitsDataHash(snapshot: MonthHabitsSnapshot): string {
+export function computeMonthHabitsDataHash(
+  snapshot: MonthHabitsSnapshot,
+  correlation?: CorrelationBrief | null
+): string {
   const raw = [
     snapshot.month,
     snapshot.daysElapsed.toString(),
     snapshot.overallCompletionRate.toString(),
     snapshot.perfectDays.toString(),
     snapshot.habits.map(h => `${h.name}:${h.completed}`).join(","),
+    // A correlação entra no hash: sem isso, o cache de 24h devolveria a análise
+    // anterior — sem o campo novo — justamente no dia em que a correlação apareceu.
+    correlation
+      ? `${correlation.a}~${correlation.b}~${correlation.direction}~${correlation.strength}`
+      : "sem-correlacao",
   ].join("|");
   return createHash("md5").update(raw).digest("hex").substring(0, 16);
 }
@@ -251,6 +270,32 @@ REGRAS DO JSON:
 - pontosFortesDoMes: 2-3 items
 - pontosDeAtencao: 1-3 items
 - Responda SOMENTE o JSON, sem texto antes ou depois`;
+
+/**
+ * Bloco acrescentado ao system prompt SÓ quando existe uma correlação aprovada
+ * pelos filtros estatísticos. Sem correlação, o prompt é byte a byte o de sempre —
+ * é isso que garante que usuário sem wearable receba exatamente a análise de hoje.
+ *
+ * O modelo aqui é REDATOR, não estatístico: ele recebe a conclusão pronta e escreve
+ * a frase. Nenhum número chega até ele, então nenhum número pode vazar para o texto.
+ */
+function correlationRules(correlation: CorrelationBrief): string {
+  return `
+
+SINAL CRUZADO (já calculado por código estatístico — apenas NARRE, nunca recalcule):
+  "${correlation.a}" e "${correlation.b}" variam em ${correlation.direction}, com associação ${correlation.strength}.
+
+REGRAS DO SINAL CRUZADO (obrigatórias):
+- Narre APENAS a associação acima. Não inferir, não combinar com outros dados, não extrapolar.
+- NUNCA cite números, coeficientes, percentuais ou quantidade de dias — o usuário quer a frase, não a estatística.
+- Correlação NÃO é causa. Escreva no formato "nos seus dias de X, Y costuma ..." — nunca "X faz você ...".
+- Uma correlação por análise, só a que está acima. Não invente outras.
+- Linguagem de PERFORMANCE, nunca clínica. É PROIBIDO sugerir diagnóstico, doença, arritmia, infecção,
+  inflamação, distúrbio do sono, ou qualquer interpretação médica — e proibido recomendar procurar um médico
+  por causa dos números. "Seu recovery caiu" é permitido; "isso pode ser sinal de infecção" não é.
+- Acrescente ao JSON o campo:
+  "correlacaoDestaque": { "titulo": "string curto", "descricao": "string (1-2 frases)" }`;
+}
 
 function buildUserPrompt(snapshot: MonthHabitsSnapshot): string {
   const lines: string[] = [];
@@ -294,9 +339,11 @@ function buildUserPrompt(snapshot: MonthHabitsSnapshot): string {
 }
 
 export async function generateMonthHabitsAnalysis(
-  snapshot: MonthHabitsSnapshot
+  snapshot: MonthHabitsSnapshot,
+  correlation?: CorrelationBrief | null
 ): Promise<{ result: MonthHabitsAnalysisResult; usage: { inputTokens: number; outputTokens: number } }> {
   const userPrompt = buildUserPrompt(snapshot);
+  const systemPrompt = correlation ? SYSTEM_PROMPT + correlationRules(correlation) : SYSTEM_PROMPT;
 
   const response = await openai.chat.completions.create({
     model: "gpt-4.1-nano",
@@ -304,7 +351,7 @@ export async function generateMonthHabitsAnalysis(
     max_tokens: 2000,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
   });
@@ -317,6 +364,10 @@ export async function generateMonthHabitsAnalysis(
   if (!result.resumoEmUmaFrase || !result.pontosFortesDoMes || !result.dicaPersonalizada) {
     throw new Error("AI response missing required sections");
   }
+
+  // Sem correlação aprovada, o campo é nulo por CÓDIGO — se o modelo inventar um,
+  // ele não passa. O que o usuário lê como padrão descoberto sempre saiu do cálculo.
+  if (!correlation) result.correlacaoDestaque = null;
 
   return {
     result,

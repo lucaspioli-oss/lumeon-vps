@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { X, Brain, Zap, Calendar, AlertTriangle, Lightbulb, Target, Sparkles } from "lucide-react";
+import { X, Brain, Zap, Calendar, AlertTriangle, HeartPulse, Lightbulb, Target, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MonthHabitsAnalysisResult {
@@ -12,6 +12,8 @@ interface MonthHabitsAnalysisResult {
   padraoSemanal: { titulo: string; descricao: string };
   riscoDeStreak: { titulo: string; descricao: string };
   dicaPersonalizada: { titulo: string; descricao: string };
+  /** Só existe para quem tem wearable conectado e 21+ dias de dados pareados. */
+  correlacaoDestaque?: { titulo: string; descricao: string } | null;
 }
 
 interface MonthAiModalProps {
@@ -45,6 +47,23 @@ export function MonthAiModal({ analysis, onClose }: MonthAiModalProps) {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* Sinal cruzado — o único insight aqui que vem de fora do app */}
+          {analysis.correlacaoDestaque && (
+            <Section
+              icon={<HeartPulse className="w-4 h-4 text-teal-400" />}
+              title={t("sectionCorrelation")}
+            >
+              <div className="p-3 rounded-lg bg-teal-500/5 border border-teal-500/20">
+                <p className="text-xs font-medium text-teal-300 mb-1">
+                  {analysis.correlacaoDestaque.titulo}
+                </p>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  {analysis.correlacaoDestaque.descricao}
+                </p>
+              </div>
+            </Section>
+          )}
+
           {/* Pontos Fortes */}
           {analysis.pontosFortesDoMes.length > 0 && (
             <Section icon={<Sparkles className="w-4 h-4 text-green-400" />} title={t("sectionStrengths")}>

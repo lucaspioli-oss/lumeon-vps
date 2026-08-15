@@ -477,6 +477,17 @@
       "disconnectConfirm": "Disconnect Strava?",
       "disconnect": "Disconnect"
     },
+    "wearable": {
+      "connect": "Connect {brand}",
+      "subtitleWhoop": "Sleep, recovery and HRV feed your insights",
+      "subtitlePolar": "Sleep, nightly recharge and workouts feed your insights",
+      "syncedAt": "Synced {date}",
+      "connected": "Connected",
+      "syncTitle": "Sync",
+      "disconnectTitle": "Disconnect",
+      "disconnectConfirm": "Disconnect {brand}?",
+      "disconnect": "Disconnect"
+    },
     "form": {
       "title": "New Run",
       "typeLabel": "Type",

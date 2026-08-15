@@ -86,7 +86,7 @@
     "corredor_5k": { "name": "Corredor 5K", "description": "Completa una carrera de 5km" },
     "corredor_10k": { "name": "Corredor 10K", "description": "Completa una carrera de 10km" },
     "meia_maratona": { "name": "Media Maratón", "description": "Completa una carrera de 21km" },
-    "strava_sync": { "name": "Sincronización Activada", "description": "Conecta Strava" },
+    "strava_sync": { "name": "Sincronización Activada", "description": "Conecta un dispositivo" },
     "cardio_streak_4": { "name": "Ritmo Constante", "description": "4 semanas seguidas con 2+ carreras" },
     "total_50km": { "name": "Superando Límites", "description": "Acumula 50km de carrera" },
     "total_500km": { "name": "Explorador Urbano", "description": "Acumula 500km de carrera" },

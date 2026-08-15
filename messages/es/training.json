@@ -477,6 +477,17 @@
       "disconnectConfirm": "¿Desconectar Strava?",
       "disconnect": "Desconectar"
     },
+    "wearable": {
+      "connect": "Conectar {brand}",
+      "subtitleWhoop": "Sueño, recovery y VFC alimentan tus insights",
+      "subtitlePolar": "Sueño, recuperación nocturna y entrenos en tus insights",
+      "syncedAt": "Sincronizado {date}",
+      "connected": "Conectado",
+      "syncTitle": "Sincronizar",
+      "disconnectTitle": "Desconectar",
+      "disconnectConfirm": "¿Desconectar {brand}?",
+      "disconnect": "Desconectar"
+    },
     "form": {
       "title": "Nueva Carrera",
       "typeLabel": "Tipo",

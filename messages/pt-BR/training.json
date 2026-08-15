@@ -477,6 +477,17 @@
       "disconnectConfirm": "Desconectar o Strava?",
       "disconnect": "Desconectar"
     },
+    "wearable": {
+      "connect": "Conectar {brand}",
+      "subtitleWhoop": "Sono, recovery e HRV entram nos seus insights",
+      "subtitlePolar": "Sono, recuperação noturna e treinos nos seus insights",
+      "syncedAt": "Sincronizado {date}",
+      "connected": "Conectado",
+      "syncTitle": "Sincronizar",
+      "disconnectTitle": "Desconectar",
+      "disconnectConfirm": "Desconectar o {brand}?",
+      "disconnect": "Desconectar"
+    },
     "form": {
       "title": "Nova Corrida",
       "typeLabel": "Tipo",

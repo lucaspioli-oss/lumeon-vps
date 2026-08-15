@@ -7,7 +7,7 @@ import {
 import type { StravaActivity } from "@/lib/strava";
 import { polylineToH3Cells, captureHexes } from "@/lib/territory";
 import { REWARDS } from "@/lib/constants";
-import { calculateLevel } from "@/lib/levels";
+import { awardCardioRewards } from "@/lib/cardio-rewards";
 import { checkBadges } from "@/lib/badges";
 import { logAudit } from "@/lib/audit";
 import { createNotification } from "@/lib/in-app-notifications";
@@ -273,7 +273,10 @@ async function upsertCardioSession(
     create: {
       userId,
       source: "strava",
+      // Campo antigo mantido em paralelo ao `externalId` genérico durante a
+      // transição — o Flutter em produção ainda lê `stravaActivityId`.
       stravaActivityId: String(activity.id),
+      externalId: String(activity.id),
       activityType,
       date: dateStr,
       startedAt: startDate,
@@ -295,6 +298,7 @@ async function upsertCardioSession(
       status: "completed",
     },
     update: {
+      externalId: String(activity.id),
       activityType,
       durationSec: activity.moving_time,
       distanceMeters: activity.distance,
@@ -312,73 +316,6 @@ async function upsertCardioSession(
       title: activity.name || null,
     },
   });
-}
-
-// ─── awardCardioRewards (internal) ───────────────────────────
-
-async function awardCardioRewards(
-  userId: string,
-  distanceMeters: number,
-  sessionTitle: string
-): Promise<{ xp: number; coins: number }> {
-  let xp = REWARDS.CARDIO_COMPLETE.xp;
-  let coins = REWARDS.CARDIO_COMPLETE.coins;
-
-  const distanceKm = distanceMeters / 1000;
-
-  // Distance bonuses (cumulative)
-  if (distanceKm >= 10) {
-    xp += REWARDS.CARDIO_10K.xp;
-    coins += REWARDS.CARDIO_10K.coins;
-  } else if (distanceKm >= 5) {
-    xp += REWARDS.CARDIO_5K.xp;
-    coins += REWARDS.CARDIO_5K.coins;
-  }
-
-  // Apply rewards to UserStats
-  const stats = await prisma.userStats.findUnique({ where: { userId } });
-  if (!stats) return { xp: 0, coins: 0 };
-
-  const previousXp = stats.totalXp;
-  const newXp = previousXp + xp;
-  const newCoins = stats.totalCoins + coins;
-
-  // Check for level up
-  const { level: newLevel, title: newTitle } = calculateLevel(newXp);
-  const leveledUp = newLevel > stats.level;
-
-  await prisma.userStats.update({
-    where: { userId },
-    data: {
-      totalXp: newXp,
-      totalCoins: newCoins,
-      ...(leveledUp && { level: newLevel, title: newTitle }),
-    },
-  });
-
-  // If leveled up, create notification
-  if (leveledUp) {
-    createNotification({
-      userId,
-      type: "level_up",
-      title: "Novo nível!",
-      body: `Você alcançou o nível ${newLevel} — ${newTitle}! Continue assim!`,
-      metadata: { level: newLevel, title: newTitle, source: "cardio" },
-    }).catch(() => {});
-
-    logAudit({
-      userId,
-      action: "level_up",
-      field: "level",
-      before: stats.level,
-      after: newLevel,
-      source: "strava",
-      detail: `Level up: ${stats.level} → ${newLevel} (${newTitle}) via cardio "${sessionTitle}"`,
-      snapshot: true,
-    }).catch(() => {});
-  }
-
-  return { xp, coins };
 }
 
 // ─── processTerritoryCaptureForSession ───────────────────────

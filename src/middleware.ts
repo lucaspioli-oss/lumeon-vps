@@ -66,6 +66,13 @@ export default auth(async (req) => {
     || pathname.startsWith("/api/webhooks/")
     || pathname.startsWith("/api/google-calendar/callback")
     || pathname.startsWith("/api/strava/callback")
+    // Wearables (Whoop/Polar): o webhook chega da marca, sem cookie nenhum, e o
+    // callback volta do provedor — os dois seguem o mesmo trilho do Strava. A
+    // autorização real do webhook é a assinatura HMAC, validada no handler.
+    || pathname.startsWith("/api/whoop/webhook")
+    || pathname.startsWith("/api/polar/webhook")
+    || pathname.startsWith("/api/whoop/callback")
+    || pathname.startsWith("/api/polar/callback")
     || pathname.startsWith("/api/cron/")
   // Se esta logado e tenta acessar login/cadastro, redireciona para o destino correto
   if (isLoggedIn && pathname === "/login") {

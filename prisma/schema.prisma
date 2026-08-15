@@ -65,6 +65,8 @@ model User {
   cardioSessions            CardioSession[]
   bugReports                BugReport[]
   stravaIntegration         StravaIntegration?
+  wearableIntegrations      WearableIntegration[]
+  dailySignals              DailySignal[]
   hexTerritories            HexTerritory[]
   territoryStats            TerritoryStats?
   gifts                     UserGift[]
@@ -76,6 +78,10 @@ model User {
   financialAlerts           FinancialAlert[]
   alertRules                AlertRule[]
   financeTags               FinanceTag[]
+
+  // Carteira de investimentos — cache de leitura do fin-core (:3140), não fonte de verdade.
+  investmentPositions InvestmentPosition[]
+  investmentPortfolio InvestmentPortfolioSync?
 
   // Stripe billing
   plan              String? // "monthly" | "quarterly" | "annual"
@@ -176,7 +182,7 @@ model User {
 
   // Idioma preferido do usuário (null = pt-BR padrão). Definido pela LP de
   // origem (/en, /es) no checkout e respeitado pelo onboarding e pelo app.
-  locale        String?
+  locale String?
 
   // LP A/B Origin (set on checkout.session.completed)
   lpOrigin      String? // "lp_a" | "lp_b" | null
@@ -892,8 +898,8 @@ model Reminder {
   userId     String
   deletedAt  DateTime?
   dueDate    String?
-  dueTime    String?   // "HH:mm" 24h. Só faz sentido com dueDate setado.
-  recurrence String?   // "daily" | "weekly" | "monthly" | "yearly" | null (nunca)
+  dueTime    String? // "HH:mm" 24h. Só faz sentido com dueDate setado.
+  recurrence String? // "daily" | "weekly" | "monthly" | "yearly" | null (nunca)
   urgent     Boolean   @default(false) // marca pra alarme (cliente decide o efeito)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1190,15 +1196,15 @@ model UserBarcodeOverride {
 // Macros sempre por PORÇÃO BASE (portionQty + unit). O cliente escala por
 // quantidade / portionQty. kcal validado no servidor via 4/4/9 quando ausente.
 model Food {
-  id           String        @id @default(cuid())
+  id           String         @id @default(cuid())
   userId       String? // dono; null = global/verificado (pesquisável por todos)
   name         String // legado — mantido por compat; preferir namePt para pt-BR
   namePt       String? // nome em pt-BR (i18n; backfill inicial = name)
   nameEn       String? // nome em inglês (i18n)
   nameEs       String? // nome em espanhol (i18n)
   brand        String?
-  unit         String        @default("g") // "g" | "ml" | "unidade" | ...
-  portionQty   Float         @default(100) // tamanho da porção base
+  unit         String         @default("g") // "g" | "ml" | "unidade" | ...
+  portionQty   Float          @default(100) // tamanho da porção base
   caloriesKcal Int // por porção base
   proteinG     Float
   carbsG       Float
@@ -1208,13 +1214,13 @@ model Food {
   sodiumMg     Float?
   calciumMg    Float?
   ironMg       Float?
-  source       String        @default("user") // "user" | "barcode" | "openfoodfacts" | "seed"
+  source       String         @default("user") // "user" | "barcode" | "openfoodfacts" | "seed"
   barcode      String?
-  verified     Boolean       @default(false)
-  popularity   Int           @default(0) // 0-100: o quanto o alimento é consumido no dia a dia (curadoria). Desempata a busca: "batata" → inglesa antes de baroa.
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified     Boolean        @default(false)
+  popularity   Int            @default(0) // 0-100: o quanto o alimento é consumido no dia a dia (curadoria). Desempata a busca: "batata" → inglesa antes de baroa.
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   favorites    FoodFavorite[]
   usages       FoodUsage[]
 
@@ -1885,7 +1891,11 @@ model TrainingPlan {
 model CardioSession {
   id               String    @id @default(cuid())
   userId           String
-  source           String    @default("manual") // "manual" | "strava"
+  source           String    @default("manual") // "manual" | "strava" | "whoop" | "polar"
+  // Id da atividade na fonte externa, genérico. Substitui `stravaActivityId`, que
+  // continua sendo populado em paralelo durante a transição para não quebrar o app
+  // em campo (o Flutter em produção ainda lê o campo antigo).
+  externalId       String?
   stravaActivityId String?   @unique
   activityType     String    @default("run") // "run" | "walk" | "bike" | "swim" | "hike"
   date             String // YYYY-MM-DD
@@ -1907,9 +1917,11 @@ model CardioSession {
   updatedAt        DateTime  @updatedAt
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([source, externalId])
   @@index([userId])
   @@index([userId, date])
   @@index([stravaActivityId])
+  @@index([userId, startedAt])
 }
 
 model StravaIntegration {
@@ -1927,6 +1939,64 @@ model StravaIntegration {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== WEARABLES (WHOOP / POLAR) ====================
+
+/// Credenciais OAuth de wearable. UMA tabela para todas as marcas (a marca é a
+/// coluna `provider`) — é o que permite ter um único ponto de renovação de token.
+/// O veto a "tabela por marca" do briefing é sobre a camada de sinais (DailySignal),
+/// que é onde a métrica de fato aterrissa.
+model WearableIntegration {
+  id              String    @id @default(cuid())
+  userId          String
+  provider        String // "whoop" | "polar"
+  externalUserId  String // whoop user_id | polar member id
+  accessToken     String
+  // Whoop ROTACIONA o refresh token a cada renovação (persistir só o access quebra
+  // a conexão em silêncio na renovação seguinte). Polar não expira nem rotaciona.
+  refreshToken    String?
+  tokenExpiry     DateTime?
+  scope           String
+  // "active" | "needs_reauth" — refresh que falha com invalid_grant NÃO apaga a
+  // integração (o usuário perderia o vínculo sem saber); marca para reconectar.
+  status          String    @default("active")
+  firstName       String?
+  lastName        String?
+  // Sempre null no Whoop (a fonte não expõe foto). O campo existe no contrato;
+  // é o VALOR que é nulo — nunca some do JSON.
+  profileImageUrl String?
+  // Polar: `signature_secret_key` devolvido UMA ÚNICA VEZ na criação do webhook.
+  webhookSecret   String?
+  lastSyncAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@unique([provider, externalUserId])
+  @@index([userId])
+}
+
+/// Camada de sinais: UM vetor por usuário/dia, de qualquer fonte.
+/// Cada integração nova é só um writer — o motor de correlação não muda.
+///
+/// `date` é SEMPRE o dia no fuso do USUÁRIO, nunca UTC. Convenção: sono e recovery
+/// pertencem ao dia em que o usuário ACORDOU (é o dia que ele vai viver com aquilo).
+/// Ver src/lib/signals/vocabulary.ts.
+model DailySignal {
+  id        String   @id @default(cuid())
+  userId    String
+  date      String // "YYYY-MM-DD" no fuso do usuário
+  signal    String // vocabulário fechado — src/lib/signals/vocabulary.ts
+  value     Float
+  source    String // "whoop" | "polar" | "lumeon"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, signal]) // ingestão idempotente
+  @@index([userId, signal, date]) // serve a leitura da correlação
 }
 
 // ==================== TERRITORY (H3 HEXAGONS) ====================
@@ -2813,12 +2883,12 @@ model UserSpecialTitle {
   communityId String?
   community   Community?   @relation(fields: [communityId], references: [id], onDelete: SetNull)
 
-  assignedById String
-  assignedBy   User      @relation("AssignedSpecialTitles", fields: [assignedById], references: [id])
-  assignedAt   DateTime  @default(now())
-  revokedAt    DateTime?
-  revokedById  String?
-  revokedBy    User?     @relation("RevokedSpecialTitles", fields: [revokedById], references: [id], onDelete: SetNull)
+  assignedById   String
+  assignedBy     User      @relation("AssignedSpecialTitles", fields: [assignedById], references: [id])
+  assignedAt     DateTime  @default(now())
+  revokedAt      DateTime?
+  revokedById    String?
+  revokedBy      User?     @relation("RevokedSpecialTitles", fields: [revokedById], references: [id], onDelete: SetNull)
   // null = usuário ainda não viu o popup de premiação; setado quando ele reconhece
   acknowledgedAt DateTime?
 
@@ -2932,8 +3002,8 @@ model StudySubject {
 
   // Conteúdo estruturado Moodle (B1): materiais e atividades substituem o checklist
   // de StudyTopic. StudyTopic deixa de receber conteúdo Moodle (só manual + revisão).
-  materials  CourseMaterial[]
-  activities CourseActivity[]
+  materials     CourseMaterial[]
+  activities    CourseActivity[]
   // Cronograma extraído por IA do plano de ensino/slides (B2).
   scheduleItems CourseScheduleItem[]
 
@@ -3238,7 +3308,7 @@ model CourseScheduleItem {
   title       String
   date        DateTime // ISO 8601 (UTC) — data do item
   endDate     DateTime?
-  description String? @db.Text
+  description String?   @db.Text
 
   source ScheduleItemSource @default(syllabus_ai) // syllabus_ai | moodle
 
@@ -3364,4 +3434,108 @@ model SubjectCoverAlias {
   createdAt DateTime     @default(now())
 
   @@index([coverId])
+}
+
+// ---------------------------------------------------------------------------
+// Carteira de investimentos — CACHE de leitura do fin-core (127.0.0.1:3140).
+//
+// Estas duas tabelas NÃO são fonte de verdade. A verdade mora no schema `vault`
+// do banco `fincore`, onde a posição é derivada de um fold puro sobre as
+// operações da nota de corretagem + eventos corporativos. Aqui é só o retrato
+// do último sync, para a tela não morrer quando o serviço estiver fora do ar.
+//
+// Por serem derivadas, o sync APAGA e reinsere tudo do usuário numa transação —
+// não há upsert nem chave natural. Um `@@unique` com `broker` seria inútil de
+// qualquer forma: no Postgres `NULL != NULL`, e `broker` é nulo com frequência.
+// ---------------------------------------------------------------------------
+
+model InvestmentPosition {
+  id     String @id @default(cuid())
+  userId String
+
+  // Identificação do papel. `rawTicker` é a especificação normalizada impressa
+  // na nota ("BOA SAFRA ON") e é a única chave garantida: a nota não traz ticker
+  // nem ISIN. `ticker`/`isin` só existem quando o papel casou com o cadastro do
+  // COTAHIST — papel não casado é posição legítima, só não tem preço.
+  rawTicker  String
+  ticker     String?
+  isin       String?
+  assetClass String // acao | fii | fundo | bdr | outro
+  product    String? // especificação original impressa na nota
+  broker     String?
+  currency   String  @default("BRL")
+
+  // Números do fold. `avgPrice` tem casas decimais que o dinheiro não tem
+  // (R$ 27,425714 no caso real conferido à mão na Fase 1a).
+  quantity       Float
+  avgPrice       Float
+  investedAmount Float
+  realizedPnl    Float @default(0)
+  incomeReceived Float @default(0)
+
+  // ⚠️ `lastPrice` e `marketValue` são anuláveis DE PROPÓSITO. Papel sem cotação
+  // sai como null, NUNCA como 0: zero na tela é indistinguível de "não vale
+  // nada", e é assim que uma carteira mente sem ninguém perceber.
+  lastPrice     Float?
+  lastPriceDate String? // "YYYY-MM-DD" — dia-calendário, não instante
+  priceStale    Boolean @default(false)
+  priceSource   String?
+  marketValue   Float?
+
+  // Posição zerada continua na tabela: lucro realizado e proventos são
+  // acumulados históricos, e sumiriam da tela no dia da venda.
+  closedAt String? // "YYYY-MM-DD"
+
+  asOf     String // pregão de referência do preço, "YYYY-MM-DD"
+  syncedAt DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Uma linha por usuário. Existe por dois motivos que a tabela de posições não
+// resolve: (1) sem ela não há como distinguir "nunca sincronizou" de
+// "sincronizou e a carteira está vazia" — as duas dariam zero linhas; e (2)
+// guarda os agregados que NÃO são deriváveis das posições (quantas notas
+// aguardam revisão, se o valor de mercado cobre a carteira inteira).
+model InvestmentPortfolioSync {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  // Id do titular no fin-core. Guardado para não recriar o subject a cada
+  // request — a rota de criação é idempotente, mas é ida e volta de rede à toa.
+  subjectId String
+
+  asOf     String? // último pregão conhecido no momento do sync
+  syncedAt DateTime
+
+  // ⚠️ `marketValueComplete: false` significa que o total NÃO cobre a carteira
+  // inteira. Um total parcial apresentado como total é a forma silenciosa de a
+  // tela mentir — quem lê precisa poder decidir entre o número e o aviso.
+  marketValueComplete Boolean @default(true)
+  pricedPositions     Int     @default(0)
+  unpricedPositions   Int     @default(0)
+  stalePositions      Int     @default(0)
+  openPositions       Int     @default(0)
+
+  importedNotes      Int @default(0)
+  notesNeedingReview Int @default(0)
+
+  // Avisos do fold, como JSON (`[{key,date,code,message}]`). O que importa é
+  // `SELL_EXCEEDS_POSITION`: venda cuja nota de compra não foi importada. O fold
+  // trata o excedente com custo ZERO, e o lucro realizado sai inflado — sem
+  // mostrar isso, a tela exibe um ganho que não existe. Reavaliado a cada sync:
+  // quando a nota que faltava chegar, o aviso some sozinho.
+  foldWarnings String?
+
+  // Por que o último sync falhou. Mantém o retrato anterior servível e ainda
+  // permite a tela dizer que o número está velho e por quê.
+  lastError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

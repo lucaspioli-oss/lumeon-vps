@@ -8,6 +8,7 @@ import {
   generateMonthHabitsAnalysis,
   computeMonthHabitsDataHash,
 } from "@/lib/ai-month-habits-analysis";
+import { briefTopCorrelation, computeCorrelations } from "@/lib/signals/analyze";
 
 /**
  * GET /api/month/ai-insights?year=2026&month=2
@@ -70,7 +71,16 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    const dataHash = computeMonthHabitsDataHash(snapshot);
+    // Correlação entre sinais de wearable e dados do Lumeon. Quem não tem wearable
+    // (ou não tem 21 dias pareados) recebe `null` aqui e a análise segue idêntica à
+    // de hoje — a falha do cálculo NUNCA pode derrubar o insight que já funciona.
+    const correlationReport = await computeCorrelations(userId, 90).catch((error) => {
+      console.error("[Month AI Insights] correlação falhou, seguindo sem ela:", error);
+      return null;
+    });
+    const correlation = correlationReport ? briefTopCorrelation(correlationReport) : null;
+
+    const dataHash = computeMonthHabitsDataHash(snapshot, correlation);
 
     // 2. Check cache
     const cached = await prisma.aiInsightCache.findUnique({
@@ -97,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Generate analysis
-    const { result, usage } = await generateMonthHabitsAnalysis(snapshot);
+    const { result, usage } = await generateMonthHabitsAnalysis(snapshot, correlation);
 
     // 5. Cache result (24h)
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -128,6 +138,7 @@ export async function POST(request: NextRequest) {
         month: snapshot.month,
         habitsCount: snapshot.habits.length,
         daysElapsed: snapshot.daysElapsed,
+        withCorrelation: correlation != null,
       },
     });
 

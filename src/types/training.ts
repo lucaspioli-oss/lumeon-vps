@@ -294,6 +294,22 @@ export interface StravaStatus {
   athleteName?: string;
   profileImageUrl?: string;
   lastSyncAt?: string;
+  /**
+   * A integração nativa do Strava foi retirada (eles passaram a cobrar pela criação
+   * do app) e as credenciais não existem mais no ambiente. Sem isso, o card viraria
+   * um botão que leva a uma URL de autorização sem client_id.
+   */
+  configured?: boolean;
+}
+
+/** Contrato das marcas de wearable — mesmo shape do Strava, campo ausente vem null. */
+export interface WearableStatus {
+  connected: boolean;
+  athleteName: string | null;
+  profileImageUrl: string | null;
+  lastSyncAt: string | null;
+  /** Credencial da marca presente no ambiente; sem ela o card não é exibido. */
+  configured?: boolean;
 }
 
 // ==================== TERRITORY ====================
