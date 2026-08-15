@@ -16,6 +16,8 @@ import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { getEffectivePlan, type EffectivePlanStatus } from "@/lib/plan/effective-plan";
 import { isCourtesyAccess } from "@/lib/plan/courtesy";
+import { investmentsEnabledFor } from "@/lib/feature-flags";
+import { finCoreConfigured } from "@/lib/fin-core-client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,6 +51,14 @@ interface AccessResponse {
    * paywall ("sua cortesia terminou" em vez de "sua assinatura expirou").
    */
   courtesy?: boolean;
+  /**
+   * A carteira de investimentos tem dado servível. Campo aditivo: enquanto for
+   * ausente/false o app mantém o slot "Investido" no travessão com selo "em
+   * breve" e NÃO soma no patrimônio — regra deliberada, o número grande do topo
+   * nunca pode mentir. Só liga quando a rota existe, o usuário passa no gate e
+   * já houve pelo menos uma sincronização.
+   */
+  investmentsApiReady?: boolean;
   plan: {
     source: "stripe" | "iap" | null;
     name: "monthly" | "quarterly" | "annual" | null;
@@ -97,6 +107,22 @@ function updateFor(platform: string | null): AppUpdateInfo | null {
     (ios ? process.env.APP_STORE_URL_IOS : process.env.APP_STORE_URL_ANDROID) || null;
   if (!min && !latest) return null; // nada configurado → fail-open
   return { minBuild: min, latestBuild: latest, storeUrl };
+}
+
+/**
+ * A carteira só está "pronta" quando há dado de verdade para mostrar.
+ *
+ * A ordem dos testes é a barata primeiro: fora do gate (a esmagadora maioria)
+ * responde sem tocar no banco. Esta rota é o gate canônico do app e roda a cada
+ * abertura — não pode ganhar uma query por chamada.
+ */
+async function investmentsReady(userId: string, email: string | null): Promise<boolean> {
+  if (!investmentsEnabledFor(email) || !finCoreConfigured()) return false;
+  const state = await prisma.investmentPortfolioSync.findUnique({
+    where: { userId },
+    select: { syncedAt: true },
+  });
+  return Boolean(state?.syncedAt);
 }
 
 function noStoreJson<T>(body: T, status = 200): NextResponse {
@@ -166,6 +192,7 @@ export async function GET(request: Request) {
       canAccessApp: true,
       paywallRequired: false,
       reason: null,
+      ...((await investmentsReady(userId, user.email)) ? { investmentsApiReady: true } : {}),
       plan: effective.plan
         ? {
             source: effective.source === "none" ? null : effective.source,
@@ -193,6 +220,7 @@ export async function GET(request: Request) {
     paywallRequired: !canAccess,
     reason,
     ...(courtesy ? { courtesy: true } : {}),
+    ...((await investmentsReady(userId, user.email)) ? { investmentsApiReady: true } : {}),
     plan: effective.plan
       ? {
           source: effective.source === "none" ? null : effective.source,

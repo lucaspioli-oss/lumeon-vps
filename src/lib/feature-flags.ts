@@ -5,6 +5,8 @@
  * Para flags que precisam variar por ambiente, exponha via env var (NEXT_PUBLIC_*).
  */
 
+import { isAdmin } from "@/lib/admin";
+
 /**
  * Open Finance via Pluggy — INATIVO por custo.
  *
@@ -46,4 +48,27 @@ export const OPEN_FINANCE_ENABLED = false as const;
  */
 export function iapEnabled(): boolean {
   return process.env.IAP_ENABLED === "true";
+}
+
+/**
+ * Carteira de investimentos (backend `fin-core` em 127.0.0.1:3140) — restrita a
+ * admin.
+ *
+ * Não é cautela genérica: são duas dívidas concretas do serviço, e abrir para a
+ * base antes de quitá-las cria problema real.
+ *
+ *  1. **O parser de nota só foi validado com RICO/SINACOR.** Nota de outra
+ *     corretora cai em `NOTE_PARSE_FAILED` (422) — o usuário veria a feature
+ *     recusar o arquivo dele sem ter o que fazer a respeito.
+ *  2. **O fin-core ainda não expõe `DELETE /subjects/:id`.** A primeira nota
+ *     vincula o CPF do titular por TOFU (guardado como HMAC, nunca em claro),
+ *     e hoje não existe caminho de exclusão — ou seja, não há como atender a
+ *     um pedido de esquecimento de terceiro (LGPD art. 18).
+ *
+ * Para abrir à base: implementar a rota de exclusão no fin-core, validar ao
+ * menos uma segunda corretora no parser, e só então trocar esta função por uma
+ * checagem de plano. Nenhuma das duas é opcional.
+ */
+export function investmentsEnabledFor(email: string | null | undefined): boolean {
+  return isAdmin(email);
 }

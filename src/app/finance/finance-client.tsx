@@ -58,6 +58,7 @@ import {
   Plus,
   LayoutGrid,
   Check,
+  LineChart,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/hooks/use-date-locale";
@@ -220,7 +221,13 @@ interface PluggyFinanceSummaryData {
 
 export default function FinancePage() {
   const t = useTranslations("finance");
+  const tInv = useTranslations("investments");
   const dfLocale = useDateLocale();
+  // Atalho da carteira: restrito a admin (ver `investmentsEnabledFor`). A fonte
+  // é `/api/me/access`, o gate canônico do app — não há SessionProvider nesta
+  // árvore, então `useSession` não serve aqui. Enquanto não responde, o atalho
+  // fica oculto: aparecer e sumir seria pior que aparecer um instante depois.
+  const [showCarteira, setShowCarteira] = useState(false);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
@@ -293,6 +300,22 @@ export default function FinancePage() {
   const { data: cachedProfile } = useCachedFetch<{name: string; image: string | null} | null>("/api/profile");
 
   useEffect(() => { if (cachedStats) setStats(cachedStats); }, [cachedStats]);
+
+  // Atalho da carteira de investimentos. Falha silenciosa de propósito: se o
+  // gate não responder, a aba de finanças inteira não pode quebrar por causa de
+  // um atalho.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/me/access")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (alive && j?.user?.isAdmin === true) setShowCarteira(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     if (cachedProfile) {
       setUserName(cachedProfile.name || null);
@@ -536,7 +559,7 @@ export default function FinancePage() {
 
   // Quick-actions bar — atalhos visíveis pra ações financeiras frequentes
   const quickActions = (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className={`grid grid-cols-2 gap-2 ${showCarteira ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
       <button
         type="button"
         onClick={() => setIsTransferOpen(true)}
@@ -590,6 +613,24 @@ export default function FinancePage() {
           <div className="truncate text-[10px] text-zinc-500">{t("quickActions.adjustBalanceHint")}</div>
         </div>
       </button>
+
+      {/* Carteira de investimentos: restrita a admin enquanto o parser cobrir
+          uma corretora só e o serviço não tiver exclusão de titular (LGPD).
+          Ver `investmentsEnabledFor` em lib/feature-flags. */}
+      {showCarteira && (
+        <Link
+          href="/finance/carteira"
+          className="group flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-left transition hover:border-emerald-500/60 hover:bg-emerald-500/10"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300 transition group-hover:bg-emerald-500/25">
+            <LineChart className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-zinc-100">{tInv("page.title")}</div>
+            <div className="truncate text-[10px] text-zinc-500">{tInv("totals.patrimony")}</div>
+          </div>
+        </Link>
+      )}
     </div>
   );
 

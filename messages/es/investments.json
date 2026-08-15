@@ -1,0 +1,77 @@
+{
+  "page": {
+    "title": "Cartera",
+    "subtitle": "Tus posiciones en renta variable, calculadas a partir de tus notas de corretaje.",
+    "back": "Volver",
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando...",
+    "loading": "Cargando tu cartera...",
+    "asOf": "Precios de la sesión del {date}",
+    "syncedAt": "Actualizado el {date}",
+    "neverSynced": "Aún sin sincronizar"
+  },
+  "empty": {
+    "title": "Todavía no hay posiciones",
+    "desc": "Envía tus notas de corretaje en PDF y armo la cartera: cantidad, precio medio y resultado salen de lo que está impreso en la nota.",
+    "cta": "Enviar notas"
+  },
+  "totals": {
+    "patrimony": "Patrimonio",
+    "invested": "Invertido",
+    "result": "Resultado",
+    "realized": "Realizado",
+    "income": "Dividendos",
+    "openPositions": "{count, plural, =1 {# papel en cartera} other {# papeles en cartera}}",
+    "notes": "{count, plural, =1 {# nota importada} other {# notas importadas}}"
+  },
+  "warnings": {
+    "title": "Antes de confiar en estos números",
+    "partialTotal": "El patrimonio no cubre toda la cartera: {count, plural, =1 {# papel no tiene cotización} other {# papeles no tienen cotización}} y {count, plural, =1 {entra} other {entran}} por lo que costaron.",
+    "stale": "{count, plural, =1 {# papel muestra} other {# papeles muestran}} la última cotización conocida y no la de hoy — suele ser un papel que dejó de negociarse.",
+    "needsReview": "{count, plural, =1 {# nota no cuadró} other {# notas no cuadraron}} en la verificación y {count, plural, =1 {quedó} other {quedaron}} fuera del cálculo.",
+    "missingCostBasis": "Hay una venta sin la nota de compra correspondiente. Mientras tanto, el resultado realizado es mayor que el real: el cálculo asumió costo cero para lo que entró sin registro.",
+    "syncFailed": "No pude hablar con el servicio de finanzas en el último intento. Los números de abajo son de la última sincronización que funcionó.",
+    "onlyEquities": "Esta cartera cubre solo lo que viene de notas de corretaje. Renta fija y Tesoro todavía no entran."
+  },
+  "table": {
+    "asset": "Papel",
+    "quantity": "Cant.",
+    "avgPrice": "Precio medio",
+    "price": "Cotización",
+    "value": "Valor",
+    "result": "Resultado",
+    "noPrice": "sin cotización",
+    "stale": "del {date}",
+    "closed": "Cerrada",
+    "closedOn": "Cerrada el {date}",
+    "atCost": "a costo",
+    "showClosed": "Mostrar posiciones cerradas",
+    "hideClosed": "Ocultar posiciones cerradas"
+  },
+  "upload": {
+    "title": "Enviar notas de corretaje",
+    "desc": "Archivos PDF, tal como los entrega tu corredora. Puedes mandar varias a la vez.",
+    "dragHere": "Arrastra las notas aquí",
+    "clickToSelect": "o haz clic para seleccionar — PDF, hasta 10 MB cada una",
+    "selected": "{count, plural, =1 {# nota seleccionada} other {# notas seleccionadas}}",
+    "send": "Enviar",
+    "sending": "Enviando {current} de {total}...",
+    "close": "Cerrar",
+    "done": "Listo",
+    "addMore": "Elegir otras",
+    "summary": "{imported} importadas · {duplicate} ya existían · {failed} con problemas",
+    "onlyPdf": "Aquí solo acepto PDF.",
+    "tooLarge": "Archivo mayor que 10 MB.",
+    "privacy": "La nota se lee y se descarta: Lumeon no guarda el PDF.",
+    "status": {
+      "pending": "En cola",
+      "sending": "Enviando",
+      "imported": "Importada",
+      "duplicate": "Ya importada",
+      "needsReview": "No cuadró la verificación",
+      "failed": "No se pudo"
+    },
+    "importedDetail": "{broker} · nota {number} · {count, plural, =1 {# operación} other {# operaciones}}",
+    "reviewDetail": "La verificación de la propia nota no cuadró, así que nada de ella entró en la cartera. Diferencia en {check}: impreso {printed}, calculado {computed}."
+  }
+}

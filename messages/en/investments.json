@@ -1,0 +1,77 @@
+{
+  "page": {
+    "title": "Portfolio",
+    "subtitle": "Your equity positions, calculated from your brokerage notes.",
+    "back": "Back",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "loading": "Loading your portfolio...",
+    "asOf": "Prices from the {date} session",
+    "syncedAt": "Updated on {date}",
+    "neverSynced": "Not synced yet"
+  },
+  "empty": {
+    "title": "No positions yet",
+    "desc": "Upload your brokerage notes as PDF and I'll build the portfolio: quantity, average price and result all come from what's printed on the note.",
+    "cta": "Upload notes"
+  },
+  "totals": {
+    "patrimony": "Total value",
+    "invested": "Invested",
+    "result": "Result",
+    "realized": "Realized",
+    "income": "Dividends",
+    "openPositions": "{count, plural, =1 {# holding} other {# holdings}}",
+    "notes": "{count, plural, =1 {# note imported} other {# notes imported}}"
+  },
+  "warnings": {
+    "title": "Before trusting these numbers",
+    "partialTotal": "The total doesn't cover the whole portfolio: {count, plural, =1 {# holding has} other {# holdings have}} no quote and {count, plural, =1 {is} other {are}} counted at cost.",
+    "stale": "{count, plural, =1 {# holding is} other {# holdings are}} showing the last known quote rather than today's — usually a delisted ticker.",
+    "needsReview": "{count, plural, =1 {# note didn't} other {# notes didn't}} pass its own checksum and was left out of the calculation.",
+    "missingCostBasis": "There's a sale without the matching purchase note. Until that's fixed, the realized result is higher than reality — the calculation assumed zero cost for what came in unrecorded.",
+    "syncFailed": "I couldn't reach the finance service on the last attempt. The numbers below come from the last successful sync.",
+    "onlyEquities": "This portfolio only covers what comes from brokerage notes. Fixed income and Treasury aren't included yet."
+  },
+  "table": {
+    "asset": "Asset",
+    "quantity": "Qty",
+    "avgPrice": "Avg. price",
+    "price": "Quote",
+    "value": "Value",
+    "result": "Result",
+    "noPrice": "no quote",
+    "stale": "from {date}",
+    "closed": "Closed",
+    "closedOn": "Closed on {date}",
+    "atCost": "at cost",
+    "showClosed": "Show closed positions",
+    "hideClosed": "Hide closed positions"
+  },
+  "upload": {
+    "title": "Upload brokerage notes",
+    "desc": "PDF files, exactly as your broker provides them. You can send several at once.",
+    "dragHere": "Drag your notes here",
+    "clickToSelect": "or click to select — PDF, up to 10 MB each",
+    "selected": "{count, plural, =1 {# note selected} other {# notes selected}}",
+    "send": "Upload",
+    "sending": "Uploading {current} of {total}...",
+    "close": "Close",
+    "done": "Done",
+    "addMore": "Pick others",
+    "summary": "{imported} imported · {duplicate} already there · {failed} with issues",
+    "onlyPdf": "PDF only here.",
+    "tooLarge": "File larger than 10 MB.",
+    "privacy": "The note is read and discarded: Lumeon never stores the PDF.",
+    "status": {
+      "pending": "Queued",
+      "sending": "Uploading",
+      "imported": "Imported",
+      "duplicate": "Already imported",
+      "needsReview": "Checksum didn't match",
+      "failed": "Failed"
+    },
+    "importedDetail": "{broker} · note {number} · {count, plural, =1 {# trade} other {# trades}}",
+    "reviewDetail": "The note's own checksum didn't match, so nothing from it entered the portfolio. Mismatch in {check}: printed {printed}, computed {computed}."
+  }
+}
