@@ -31,7 +31,12 @@
     "needsReview": "{count, plural, =1 {# nota no cuadró} other {# notas no cuadraron}} en la verificación y {count, plural, =1 {quedó} other {quedaron}} fuera del cálculo.",
     "missingCostBasis": "Hay una venta sin la nota de compra correspondiente. Mientras tanto, el resultado realizado es mayor que el real: el cálculo asumió costo cero para lo que entró sin registro.",
     "syncFailed": "No pude hablar con el servicio de finanzas en el último intento. Los números de abajo son de la última sincronización que funcionó.",
-    "onlyEquities": "Esta cartera cubre solo lo que viene de notas de corretaje. Renta fija y Tesoro todavía no entran."
+    "onlyEquities": "Esta cartera cubre solo lo que viene de notas de corretaje. Renta fija y Tesoro todavía no entran.",
+    "divergence": "{count, plural, =1 {# nota entró} other {# notas entraron}} con una diferencia de centavos que la propia nota trae en el pie — las operaciones cuadran al centavo, el redondeo es de la corredora.",
+    "gapsTitle": "Dónde falta la compra correspondiente",
+    "gapItem": "faltan {quantity} el {date}",
+    "gapsMore": "y {count, plural, =1 {# papel más} other {# papeles más}}.",
+    "gapsHint": "Suele ser una nota antigua que aún no se importó, una transferencia de custodia, una suscripción o un evento corporativo (split, bonificación) que el cálculo todavía no conoce. Mientras tanto, el resultado realizado de esos papeles es mayor que el real."
   },
   "table": {
     "asset": "Papel",
@@ -69,9 +74,27 @@
       "imported": "Importada",
       "duplicate": "Ya importada",
       "needsReview": "No cuadró la verificación",
-      "failed": "No se pudo"
+      "failed": "No se pudo",
+      "importedWithDivergence": "Importada con divergencia",
+      "partial": "Importada en parte"
     },
     "importedDetail": "{broker} · nota {number} · {count, plural, =1 {# operación} other {# operaciones}}",
-    "reviewDetail": "La verificación de la propia nota no cuadró, así que nada de ella entró en la cartera. Diferencia en {check}: impreso {printed}, calculado {computed}."
+    "reviewDetail": "La verificación de la propia nota no cuadró, así que nada de ella entró en la cartera. Diferencia en {check}: impreso {printed, number}, calculado {computed, number}.",
+    "noteLine": "nota {number} · {count, plural, =1 {# operación} other {# operaciones}}",
+    "noteLabel": "Nota {number}:",
+    "fileSummary": "{count, plural, =1 {# nota en este archivo} other {# notas en este archivo}}: {imported, plural, =1 {# entró} other {# entraron}} · {duplicate, plural, =1 {# ya existía} other {# ya existían}} · {review, plural, =1 {# quedó fuera} other {# quedaron fuera}}.",
+    "divergenceDetail": "Entró en la cartera. La propia nota cierra con una diferencia de centavos en {check} (impreso {printed, number}, calculado {computed, number}): las operaciones cuadran, el redondeo es de la corredora.",
+    "summaryDivergent": "{count, plural, =1 {# entró} other {# entraron}} con divergencia de centavos registrada.",
+    "checks": {
+      "operacoesVsValorLiquido": "suma de las operaciones × valor neto",
+      "linha": "línea {line}: cantidad × precio",
+      "totalCblc": "total CBLC",
+      "totalBovespa": "total bolsa",
+      "totalCustos": "total de costos y gastos",
+      "liquidoPara": "neto para liquidación",
+      "comprasAVista": "compras al contado",
+      "vendasAVista": "ventas al contado",
+      "valorDasOperacoes": "valor de las operaciones"
+    }
   }
 }

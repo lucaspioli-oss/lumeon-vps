@@ -199,6 +199,7 @@ export async function syncPortfolio(userId: string): Promise<SyncOutcome> {
       openPositions: totals.openPositions,
       importedNotes: totals.importedNotes,
       notesNeedingReview: totals.notesNeedingReview,
+      notesWithDivergence: totals.notesWithDivergence ?? 0,
       // Sempre reescrito: quando a nota que faltava chegar, o aviso precisa
       // sumir sozinho. Guardar só quando há aviso deixaria lixo permanente.
       foldWarnings: warnings.length > 0 ? JSON.stringify(warnings) : null,
@@ -290,6 +291,52 @@ export function parseFoldWarnings(state: InvestmentPortfolioSync | null): FoldWa
  */
 export function hasMissingCostBasis(state: InvestmentPortfolioSync | null): boolean {
   return parseFoldWarnings(state).some((w) => w.code === "SELL_EXCEEDS_POSITION");
+}
+
+/** Uma linha da lista de descasamentos: um papel, um dia, o que faltou. */
+export interface CostBasisGap {
+  /** Papel como se lê. */
+  label: string;
+  /** Dia da venda descoberta (YYYY-MM-DD). */
+  date: string;
+  /** Total que faltava em carteira, somando as vendas daquele dia. */
+  missingQuantity: number;
+}
+
+/**
+ * Os descasamentos, agrupados por papel e dia.
+ *
+ * O fold emite um aviso por OPERAÇÃO — vender 100 em cinco ordens no mesmo dia
+ * gera cinco avisos idênticos, e uma lista assim é ruído, não informação. Quem
+ * lê quer saber de qual papel e de qual dia falta lastro, e quanto.
+ *
+ * ⚠️ O que a lista NÃO faz é adivinhar a causa. Falta de nota antiga,
+ * transferência de custódia, subscrição, bonificação e grupamento produzem
+ * exatamente o mesmo sintoma aqui; dizer "houve um desdobramento" seria inventar
+ * um fato a partir de um sintoma ambíguo. A tela expõe o descasamento e as
+ * hipóteses; quem decide é o dono da carteira.
+ */
+export function costBasisGaps(state: InvestmentPortfolioSync | null): CostBasisGap[] {
+  const porChave = new Map<string, CostBasisGap>();
+
+  for (const w of parseFoldWarnings(state)) {
+    if (w.code !== "SELL_EXCEEDS_POSITION") continue;
+
+    // `label` só existe nos avisos gravados a partir da correção de agosto/2026;
+    // antes disso sobra a chave técnica, que ao menos identifica a linha.
+    const label = w.label || w.key;
+    const chave = `${label}|${w.date}`;
+    const atual = porChave.get(chave);
+
+    if (atual) {
+      atual.missingQuantity += w.missingQuantity ?? 0;
+      continue;
+    }
+    porChave.set(chave, { label, date: w.date, missingQuantity: w.missingQuantity ?? 0 });
+  }
+
+  // Mais recente primeiro: é onde está a venda que o usuário lembra de ter feito.
+  return [...porChave.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
 /** Posição em carteira hoje: não foi zerada e ainda tem quantidade. */

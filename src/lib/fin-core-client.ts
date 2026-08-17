@@ -64,7 +64,10 @@ export interface FinCoreTotals {
   realizedPnl: number;
   incomeReceived: number;
   openPositions: number;
+  /** Inclui as importadas com divergência: elas ESTÃO na carteira. */
   importedNotes: number;
+  /** Subconjunto de `importedNotes` com diferença de centavos no rodapé. */
+  notesWithDivergence?: number;
   notesNeedingReview: number;
   marketValue: number | null;
   /** `false` = o valor de mercado não cobre a carteira inteira. */
@@ -107,10 +110,65 @@ export interface FinCoreChecksumIssue {
   delta: number | null;
 }
 
-export type NoteImportOutcome =
-  | { status: "imported"; note: FinCoreNote; identityLinked: boolean }
-  | { status: "duplicate"; note: FinCoreNote }
-  | { status: "needs_review"; note: FinCoreNote; issues: FinCoreChecksumIssue[] };
+/**
+ * O que aconteceu com UMA nota.
+ *
+ * `imported_with_divergence`: a nota ENTROU na carteira e carrega uma diferença
+ * de centavos que a própria nota tem no rodapé (taxas, "Líquido para"). As
+ * operações fecharam — o que não fecha é a aritmética de custo do documento, e
+ * recusar a nota inteira por isso perderia o fato para preservar a régua.
+ */
+export type NoteResultStatus =
+  | "imported"
+  | "imported_with_divergence"
+  | "duplicate"
+  | "needs_review";
+
+export interface NoteResult {
+  status: NoteResultStatus;
+  note: FinCoreNote;
+  identityLinked?: boolean;
+  quarantined?: boolean;
+  issues?: FinCoreChecksumIssue[];
+}
+
+/**
+ * O resultado do ARQUIVO enviado.
+ *
+ * ⚠️ Um PDF de corretora quase nunca é uma nota só: o histórico vem em lote, 2 a
+ * 7 notas por arquivo. Por isso `notes` é a resposta de verdade — os campos de
+ * topo (`status`, `note`) são o formato antigo, preservado para o caso de uma
+ * nota só.
+ */
+export interface NoteImportOutcome {
+  status: NoteResultStatus;
+  note: FinCoreNote;
+  identityLinked?: boolean;
+  quarantined?: boolean;
+  issues?: FinCoreChecksumIssue[];
+  /** Quantas notas o arquivo continha. */
+  noteCount?: number;
+  notes?: NoteResult[];
+}
+
+/** As notas do arquivo, com o formato antigo como fallback de uma nota só. */
+export function notesOf(outcome: NoteImportOutcome): NoteResult[] {
+  if (outcome.notes?.length) return outcome.notes;
+  return [
+    {
+      status: outcome.status,
+      note: outcome.note,
+      identityLinked: outcome.identityLinked,
+      quarantined: outcome.quarantined,
+      issues: outcome.issues,
+    },
+  ];
+}
+
+/** A nota entrou na carteira — com ou sem divergência de rodapé. */
+export function entered(status: NoteResultStatus): boolean {
+  return status === "imported" || status === "imported_with_divergence";
+}
 
 /**
  * Erro do fin-core preservando o `code` estável. A UI traduz pelo código, não
@@ -240,9 +298,17 @@ export async function getPositions(
  */
 export interface FoldWarning {
   key: string;
+  /**
+   * O papel como se lê ("FERBASA PN"). `key` é chave técnica e vira
+   * `ID:cmss1p...` quando o instrumento foi resolvido — ilegível na tela.
+   * Ausente nos avisos gravados antes desta mudança.
+   */
+  label?: string;
   date: string;
   code: string;
   message: string;
+  /** Quantidade vendida a mais do que havia, em `SELL_EXCEEDS_POSITION`. */
+  missingQuantity?: number;
 }
 
 /**

@@ -18,6 +18,7 @@ import {
   assetClassColor,
   assetClassLabel,
   computeTotals,
+  costBasisGaps,
   hasMissingCostBasis,
   isOpen,
   parseFoldWarnings,
@@ -51,6 +52,10 @@ export async function GET(request: NextRequest) {
       // houve venda sem a nota de compra correspondente, e o fold assumiu custo
       // zero para o excedente. A tela é obrigada a dizer isso.
       missingCostBasis: hasMissingCostBasis(state),
+      // Os descasamentos agrupados por papel e dia — o aviso genérico dizia que
+      // ALGO faltava sem dizer o quê, e um aviso que não aponta para uma ação é
+      // um aviso que o usuário aprende a ignorar.
+      costBasisGaps: costBasisGaps(state),
       warnings: parseFoldWarnings(state),
       currency: positions[0]?.currency ?? "BRL",
       totals: {
@@ -61,6 +66,7 @@ export async function GET(request: NextRequest) {
         stalePositions: state?.stalePositions ?? 0,
         openPositions: positions.filter(isOpen).length,
         importedNotes: state?.importedNotes ?? 0,
+        notesWithDivergence: state?.notesWithDivergence ?? 0,
         notesNeedingReview: state?.notesNeedingReview ?? 0,
       },
       positions: positions.map((p) => ({

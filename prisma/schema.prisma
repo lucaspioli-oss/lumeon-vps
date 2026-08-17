@@ -3523,6 +3523,11 @@ model InvestmentPortfolioSync {
 
   importedNotes      Int @default(0)
   notesNeedingReview Int @default(0)
+  /// Notas que ENTRARAM carregando uma diferença de centavos do próprio rodapé
+  /// (taxas, "Líquido para"). Contadas dentro de `importedNotes` — este número
+  /// existe para a tela poder dizer "entrou, e há uma divergência registrada",
+  /// que é diferente de "ficou de fora".
+  notesWithDivergence Int @default(0)
 
   // Avisos do fold, como JSON (`[{key,date,code,message}]`). O que importa é
   // `SELL_EXCEEDS_POSITION`: venda cuja nota de compra não foi importada. O fold

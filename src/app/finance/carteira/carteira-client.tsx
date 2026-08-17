@@ -53,11 +53,19 @@ interface Position {
   open: boolean;
 }
 
+/** Um papel cuja venda não tem lastro de compra entre as notas importadas. */
+interface CostBasisGap {
+  label: string;
+  date: string;
+  missingQuantity: number;
+}
+
 interface PortfolioResponse {
   syncedAt: string | null;
   asOf: string | null;
   lastError: string | null;
   missingCostBasis: boolean;
+  costBasisGaps?: CostBasisGap[];
   currency: string;
   totals: {
     total: number;
@@ -71,6 +79,7 @@ interface PortfolioResponse {
     stalePositions: number;
     openPositions: number;
     importedNotes: number;
+    notesWithDivergence?: number;
     notesNeedingReview: number;
   };
   positions: Position[];
@@ -139,7 +148,15 @@ export function CarteiraClient() {
   if (totals && totals.notesNeedingReview > 0) {
     warnings.push(t("warnings.needsReview", { count: totals.notesNeedingReview }));
   }
+  // Divergência é ressalva sobre número que ESTÁ na carteira — não é o mesmo
+  // que nota de fora, e por isso é uma frase própria e não um sinônimo.
+  if (totals?.notesWithDivergence) {
+    warnings.push(t("warnings.divergence", { count: totals.notesWithDivergence }));
+  }
   if (data?.missingCostBasis) warnings.push(t("warnings.missingCostBasis"));
+
+  const gaps = data?.costBasisGaps ?? [];
+  const GAPS_VISIBLE = 6;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
@@ -193,6 +210,41 @@ export function CarteiraClient() {
               </li>
             ))}
           </ul>
+
+          {/* Onde falta lastro, por papel e por dia. O aviso genérico dizia que
+              algo faltava sem dizer o quê — e aviso que não aponta para uma ação
+              é aviso que se aprende a ignorar. */}
+          {gaps.length > 0 && (
+            <div className="mt-3 border-t border-amber-500/20 pt-3">
+              <p className="mb-2 text-[11px] font-medium text-amber-200/80">
+                {t("warnings.gapsTitle")}
+              </p>
+              <ul className="space-y-1">
+                {gaps.slice(0, GAPS_VISIBLE).map((g, i) => (
+                  <li
+                    key={`${g.label}-${g.date}-${i}`}
+                    className="flex items-baseline justify-between gap-3 text-[11px] text-amber-100/60"
+                  >
+                    <span className="min-w-0 truncate">{g.label}</span>
+                    <span className="shrink-0 tabular-nums text-amber-100/45">
+                      {t("warnings.gapItem", {
+                        quantity: formatQuantity(g.missingQuantity),
+                        date: formatDate(g.date),
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {gaps.length > GAPS_VISIBLE && (
+                <p className="mt-1.5 text-[11px] text-amber-100/40">
+                  {t("warnings.gapsMore", { count: gaps.length - GAPS_VISIBLE })}
+                </p>
+              )}
+              <p className="mt-2 text-[11px] leading-relaxed text-amber-100/50">
+                {t("warnings.gapsHint")}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

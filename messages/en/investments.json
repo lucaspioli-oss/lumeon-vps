@@ -31,7 +31,12 @@
     "needsReview": "{count, plural, =1 {# note didn't} other {# notes didn't}} pass its own checksum and was left out of the calculation.",
     "missingCostBasis": "There's a sale without the matching purchase note. Until that's fixed, the realized result is higher than reality — the calculation assumed zero cost for what came in unrecorded.",
     "syncFailed": "I couldn't reach the finance service on the last attempt. The numbers below come from the last successful sync.",
-    "onlyEquities": "This portfolio only covers what comes from brokerage notes. Fixed income and Treasury aren't included yet."
+    "onlyEquities": "This portfolio only covers what comes from brokerage notes. Fixed income and Treasury aren't included yet.",
+    "divergence": "{count, plural, =1 {# note went in} other {# notes went in}} with a cents difference the note itself carries in its footer — the trades check out to the cent; the rounding is the broker's.",
+    "gapsTitle": "Where the matching purchase is missing",
+    "gapItem": "{quantity} short on {date}",
+    "gapsMore": "and {count, plural, =1 {# more holding} other {# more holdings}}.",
+    "gapsHint": "Usually an older note not imported yet, a custody transfer, a rights subscription, or a corporate action (split, bonus shares) the calculation doesn't know about. Until then, the realized result for these holdings is higher than reality."
   },
   "table": {
     "asset": "Asset",
@@ -69,9 +74,27 @@
       "imported": "Imported",
       "duplicate": "Already imported",
       "needsReview": "Checksum didn't match",
-      "failed": "Failed"
+      "failed": "Failed",
+      "importedWithDivergence": "Imported with a discrepancy",
+      "partial": "Partly imported"
     },
     "importedDetail": "{broker} · note {number} · {count, plural, =1 {# trade} other {# trades}}",
-    "reviewDetail": "The note's own checksum didn't match, so nothing from it entered the portfolio. Mismatch in {check}: printed {printed}, computed {computed}."
+    "reviewDetail": "The note's own checksum didn't match, so nothing from it entered the portfolio. Mismatch in {check}: printed {printed, number}, computed {computed, number}.",
+    "noteLine": "note {number} · {count, plural, =1 {# trade} other {# trades}}",
+    "noteLabel": "Note {number}:",
+    "fileSummary": "{count, plural, =1 {# note in this file} other {# notes in this file}}: {imported, plural, =1 {# went in} other {# went in}} · {duplicate, plural, =1 {# already there} other {# already there}} · {review, plural, =1 {# left out} other {# left out}}.",
+    "divergenceDetail": "It went into the portfolio. The note itself is off by cents on {check} (printed {printed, number}, computed {computed, number}) — the trades check out; the rounding is the broker's.",
+    "summaryDivergent": "{count, plural, =1 {# went in} other {# went in}} with a cents discrepancy on record.",
+    "checks": {
+      "operacoesVsValorLiquido": "sum of trades × net amount",
+      "linha": "row {line}: quantity × price",
+      "totalCblc": "CBLC total",
+      "totalBovespa": "exchange total",
+      "totalCustos": "total costs and fees",
+      "liquidoPara": "net settlement amount",
+      "comprasAVista": "spot purchases",
+      "vendasAVista": "spot sales",
+      "valorDasOperacoes": "total traded"
+    }
   }
 }

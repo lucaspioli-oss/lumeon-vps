@@ -15,7 +15,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthWithPlan, serverError } from "@/lib/api-helpers";
 import { investmentsEnabledFor } from "@/lib/feature-flags";
-import { ensureSubject, finCoreConfigured, uploadNote } from "@/lib/fin-core-client";
+import {
+  ensureSubject,
+  entered,
+  finCoreConfigured,
+  notesOf,
+  uploadNote,
+} from "@/lib/fin-core-client";
 import { syncPortfolio } from "@/lib/investments";
 
 /** Mesmo teto do fin-core. Nota tem dezenas de KB; o limite é folga, não expectativa. */
@@ -104,7 +110,12 @@ export async function POST(request: NextRequest) {
 
     // Só o caminho que muda posição justifica ressincronizar. `duplicate` é
     // no-op por definição, e `needs_review` não grava operação nenhuma.
-    if (result.data.status === "imported") {
+    //
+    // ⚠️ Um arquivo traz VÁRIAS notas: basta uma delas ter entrado. Testar
+    // apenas o status do topo ressincronizaria de menos — o arquivo cuja
+    // primeira nota é duplicata e as outras seis são novas deixaria a carteira
+    // desatualizada na tela até o próximo sync.
+    if (notesOf(result.data).some((n) => entered(n.status))) {
       await syncPortfolio(userId);
     }
 

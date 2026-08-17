@@ -11,30 +11,69 @@
  * os glifos do PDF, roda em processo único e ainda refaz o fold das posições a
  * cada nota importada — disparar tudo de uma vez só faria as requisições
  * competirem pela mesma CPU e ainda arriscaria o rate limit.
+ *
+ * ⚠️ **Cada arquivo contém N notas.** O PDF que a corretora entrega traz o
+ * período inteiro — 2, 5, 7 notas. Por isso a linha da fila é um ARQUIVO com um
+ * resultado por nota dentro, e não um par arquivo↔nota. Tratar arquivo como nota
+ * foi o que fez a tela dizer "não fechou a conferência" para um documento que
+ * estava perfeitamente correto.
  */
 
 import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { X, Upload, FileText, Check, AlertTriangle, CircleSlash } from "lucide-react";
+import { X, Upload, FileText, Check, AlertTriangle, CircleSlash, ShieldAlert } from "lucide-react";
 import { DotSpinner } from "@/components/ui/dot-spinner";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-type ItemStatus = "pending" | "sending" | "imported" | "duplicate" | "needs_review" | "failed";
+/** Status do ARQUIVO — agregado do que aconteceu com as notas dele. */
+type ItemStatus =
+  | "pending"
+  | "sending"
+  | "imported"
+  | "divergent"
+  | "partial"
+  | "duplicate"
+  | "needs_review"
+  | "failed";
+
+type NoteStatus = "imported" | "imported_with_divergence" | "duplicate" | "needs_review";
+
+interface NoteLine {
+  status: NoteStatus;
+  number: string;
+  tradeCount: number;
+  detail?: string;
+}
 
 interface QueueItem {
   file: File;
   status: ItemStatus;
   detail?: string;
+  /** Uma entrada por nota do arquivo. */
+  notes?: NoteLine[];
+}
+
+interface ApiNote {
+  brokerName?: string | null;
+  broker?: string | null;
+  noteNumber?: string | null;
+  tradeCount?: number;
+  checksumDelta?: number | null;
+}
+
+interface ApiNoteResult {
+  status: NoteStatus;
+  note?: ApiNote;
+  issues?: Array<{ check: string; printed: number | null; computed: number | null; delta: number | null }>;
 }
 
 interface NoteImportResponse {
-  result?: {
-    status: "imported" | "duplicate" | "needs_review";
-    note?: { brokerName?: string | null; broker?: string | null; noteNumber?: string | null; tradeCount?: number };
-    issues?: Array<{ check: string; printed: number | null; computed: number | null }>;
+  result?: ApiNoteResult & {
+    noteCount?: number;
+    notes?: ApiNoteResult[];
   };
   error?: string;
 }
@@ -94,6 +133,7 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
 
       let status: ItemStatus = "failed";
       let detail: string | undefined;
+      let notes: NoteLine[] | undefined;
 
       try {
         const res = await fetch("/api/finance/investments/notes", {
@@ -103,28 +143,38 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
         const json: NoteImportResponse = await res.json();
 
         if (res.ok && json.result) {
-          const r = json.result;
-          if (r.status === "imported") {
-            status = "imported";
-            anyImported = true;
-            detail = t("upload.importedDetail", {
-              broker: r.note?.brokerName || r.note?.broker || "—",
-              number: r.note?.noteNumber || "—",
-              count: r.note?.tradeCount ?? 0,
-            });
-          } else if (r.status === "duplicate") {
-            status = "duplicate";
-          } else {
-            status = "needs_review";
-            const issue = r.issues?.[0];
-            detail = issue
-              ? t("upload.reviewDetail", {
-                  check: issue.check,
-                  printed: issue.printed ?? 0,
-                  computed: issue.computed ?? 0,
-                })
-              : undefined;
-          }
+          // `notes` é a resposta do arquivo; o objeto de topo é o formato de uma
+          // nota só, mantido por compatibilidade.
+          const results: ApiNoteResult[] = json.result.notes?.length
+            ? json.result.notes
+            : [json.result];
+
+          notes = results.map((r) => describeNote(r, t));
+
+          const entered = notes.filter(
+            (n) => n.status === "imported" || n.status === "imported_with_divergence",
+          ).length;
+          const review = notes.filter((n) => n.status === "needs_review").length;
+          const divergent = notes.filter((n) => n.status === "imported_with_divergence").length;
+
+          if (entered > 0) anyImported = true;
+
+          if (entered > 0 && review > 0) status = "partial";
+          else if (review > 0) status = "needs_review";
+          else if (entered > 0) status = divergent > 0 ? "divergent" : "imported";
+          else status = "duplicate";
+
+          // Com uma nota só, o detalhe dela É o detalhe do arquivo — repetir a
+          // mesma frase duas vezes seria ruído.
+          detail =
+            notes.length === 1
+              ? notes[0].detail
+              : t("upload.fileSummary", {
+                  count: notes.length,
+                  imported: entered,
+                  duplicate: notes.filter((n) => n.status === "duplicate").length,
+                  review,
+                });
         } else {
           detail = json.error;
         }
@@ -134,7 +184,7 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
         detail = undefined;
       }
 
-      setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, status, detail } : it)));
+      setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, status, detail, notes } : it)));
     }
 
     setSending(false);
@@ -143,9 +193,18 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
   };
 
   const pending = items.filter((i) => i.status === "pending").length;
-  const imported = items.filter((i) => i.status === "imported").length;
-  const duplicate = items.filter((i) => i.status === "duplicate").length;
-  const failed = items.filter((i) => i.status === "failed" || i.status === "needs_review").length;
+
+  // O resumo conta NOTAS, não arquivos: é a unidade que existe na carteira, e um
+  // arquivo com sete notas dentro contado como "1 importado" esconderia seis.
+  const allNotes = items.flatMap((i) => i.notes ?? []);
+  const imported = allNotes.filter(
+    (n) => n.status === "imported" || n.status === "imported_with_divergence",
+  ).length;
+  const divergent = allNotes.filter((n) => n.status === "imported_with_divergence").length;
+  const duplicate = allNotes.filter((n) => n.status === "duplicate").length;
+  const failed =
+    allNotes.filter((n) => n.status === "needs_review").length +
+    items.filter((i) => i.status === "failed").length;
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
@@ -228,6 +287,38 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
                       {item.detail}
                     </p>
                   )}
+
+                  {/* Uma linha por nota — só quando o arquivo traz mais de uma.
+                      É o que torna visível que o PDF do histórico é um lote. */}
+                  {item.notes && item.notes.length > 1 && (
+                    <ul className="mt-2 space-y-1 border-l border-zinc-800 pl-3 ml-[7px]">
+                      {item.notes.map((n, i) => (
+                        <li key={`${n.number}-${i}`} className="flex items-baseline gap-2">
+                          <span className={`shrink-0 text-[10px] ${noteTone(n.status)}`}>
+                            {t(`upload.status.${noteStatusKey(n.status)}`)}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[11px] text-zinc-400">
+                            {t("upload.noteLine", { number: n.number, count: n.tradeCount })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {/* A divergência aparece por extenso mesmo dentro do lote: é a
+                      única informação aqui que o usuário talvez precise conferir
+                      contra o papel. */}
+                  {item.notes && item.notes.length > 1 &&
+                    item.notes
+                      .filter((n) => n.status !== "imported" && n.status !== "duplicate" && n.detail)
+                      .map((n, i) => (
+                        <p
+                          key={`d-${n.number}-${i}`}
+                          className="mt-1.5 pl-[26px] text-[11px] leading-relaxed text-zinc-500"
+                        >
+                          {t("upload.noteLabel", { number: n.number })} {n.detail}
+                        </p>
+                      ))}
                 </li>
               ))}
             </ul>
@@ -239,9 +330,14 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
         <div className="relative border-t border-zinc-800/70 p-4">
           {finished ? (
             <>
-              <p className="mb-3 text-center text-xs text-zinc-400">
+              <p className="mb-1 text-center text-xs text-zinc-400">
                 {t("upload.summary", { imported, duplicate, failed })}
               </p>
+              {divergent > 0 && (
+                <p className="mb-3 text-center text-[11px] text-amber-300/80">
+                  {t("upload.summaryDivergent", { count: divergent })}
+                </p>
+              )}
               <div className="flex gap-2">
                 <button
                   onClick={() => {
@@ -283,22 +379,132 @@ export function NoteUploadModal({ onClose, onImported }: Props) {
   );
 }
 
+/**
+ * Nome da conferência em linguagem de gente.
+ *
+ * `liquido_para` é o identificador estável do checksum — bom para log, péssimo
+ * na tela. Conferência desconhecida cai no próprio identificador em vez de sumir:
+ * um nome feio informa mais que um espaço em branco.
+ */
+const CHECK_LABELS: Record<string, string> = {
+  operacoes_vs_valor_liquido: "operacoesVsValorLiquido",
+  total_cblc: "totalCblc",
+  total_bovespa: "totalBovespa",
+  total_custos: "totalCustos",
+  liquido_para: "liquidoPara",
+  compras_a_vista: "comprasAVista",
+  vendas_a_vista: "vendasAVista",
+  valor_das_operacoes: "valorDasOperacoes",
+};
+
+function checkLabel(check: string, t: ReturnType<typeof useTranslations>): string {
+  const row = /^linha_quantidade_x_preco\[(\d+)\]$/.exec(check);
+  if (row) return t("upload.checks.linha", { line: Number(row[1]) });
+
+  const key = CHECK_LABELS[check];
+  return key ? t(`upload.checks.${key}`) : check;
+}
+
+/**
+ * O texto de uma nota do arquivo.
+ *
+ * ⚠️ `imported_with_divergence` ENTROU na carteira. O texto tem que dizer isso
+ * primeiro e a ressalva depois — invertido, o usuário lê "não entrou", que é
+ * justamente o mal-entendido que esta tela precisa parar de produzir.
+ */
+function describeNote(
+  r: ApiNoteResult,
+  t: ReturnType<typeof useTranslations>,
+): NoteLine {
+  const number = r.note?.noteNumber || "—";
+  const tradeCount = r.note?.tradeCount ?? 0;
+  const issue = r.issues?.[0];
+
+  if (r.status === "imported") {
+    return {
+      status: r.status,
+      number,
+      tradeCount,
+      detail: t("upload.importedDetail", {
+        broker: r.note?.brokerName || r.note?.broker || "—",
+        number,
+        count: tradeCount,
+      }),
+    };
+  }
+
+  if (r.status === "imported_with_divergence") {
+    return {
+      status: r.status,
+      number,
+      tradeCount,
+      detail: issue
+        ? t("upload.divergenceDetail", {
+            check: checkLabel(issue.check, t),
+            printed: issue.printed ?? 0,
+            computed: issue.computed ?? 0,
+          })
+        : undefined,
+    };
+  }
+
+  if (r.status === "needs_review") {
+    return {
+      status: r.status,
+      number,
+      tradeCount,
+      detail: issue
+        ? t("upload.reviewDetail", {
+            check: checkLabel(issue.check, t),
+            printed: issue.printed ?? 0,
+            computed: issue.computed ?? 0,
+          })
+        : undefined,
+    };
+  }
+
+  return { status: r.status, number, tradeCount };
+}
+
 /** `needs_review` vira `needsReview` para casar com a chave do i18n. */
 function statusKey(status: ItemStatus): string {
-  return status === "needs_review" ? "needsReview" : status;
+  if (status === "needs_review") return "needsReview";
+  if (status === "divergent") return "importedWithDivergence";
+  return status;
+}
+
+function noteStatusKey(status: NoteStatus): string {
+  if (status === "needs_review") return "needsReview";
+  if (status === "imported_with_divergence") return "importedWithDivergence";
+  return status;
 }
 
 function statusTone(status: ItemStatus): string {
   if (status === "imported") return "text-emerald-400";
+  // Divergência entrou: verde-amarelado, não vermelho. A cor comunica antes do
+  // texto, e vermelho aqui diria "ficou de fora".
+  if (status === "divergent") return "text-amber-300";
+  if (status === "partial") return "text-amber-300";
   if (status === "duplicate") return "text-zinc-500";
   if (status === "needs_review") return "text-amber-400";
   if (status === "failed") return "text-red-400";
   return "text-zinc-500";
 }
 
+function noteTone(status: NoteStatus): string {
+  if (status === "imported") return "text-emerald-400";
+  if (status === "imported_with_divergence") return "text-amber-300";
+  if (status === "needs_review") return "text-amber-400";
+  return "text-zinc-600";
+}
+
 function StatusIcon({ status }: { status: ItemStatus }) {
   if (status === "sending") return <DotSpinner size="sm" />;
   if (status === "imported") return <Check size={15} className="shrink-0 text-emerald-400" />;
+  // Entrou com ressalva: escudo, não triângulo. O triângulo é o símbolo do que
+  // ficou de fora, e a distinção entre os dois é a informação principal da tela.
+  if (status === "divergent" || status === "partial")
+    return <ShieldAlert size={15} className="shrink-0 text-amber-300" />;
   // Duplicata não é erro: é o caso comum de reenviar a mesma pasta de notas.
   if (status === "duplicate") return <CircleSlash size={15} className="shrink-0 text-zinc-600" />;
   if (status === "needs_review")
