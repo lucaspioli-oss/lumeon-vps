@@ -18,9 +18,18 @@
  * `@/`-free e com `fetch` injetável → testável sem rede.
  */
 
+import { TOKEN_INVALID_CODES } from "./client";
+
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_MAX_BYTES = 20 * 1024 * 1024; // ~20MB
 const DEFAULT_MAX_REDIRECTS = 3;
+
+/**
+ * Teto para tentar desserializar um corpo JSON à procura de erro do Moodle.
+ * As respostas de erro têm ~150 bytes; acima disto é um .json legítimo grande e
+ * não vale o custo de virar string.
+ */
+const ERROR_PROBE_MAX_BYTES = 64 * 1024;
 
 /**
  * Teto do proxy de download (abrir o material no app). Slide de faculdade com
@@ -74,6 +83,24 @@ export class MoodleFileTimeoutError extends MoodleFileError {
     this.name = "MoodleFileTimeoutError";
   }
 }
+/**
+ * O Moodle recusou o arquivo por token revogado/sem acesso (`invalidtoken`,
+ * `accessexception`…). Sinal de que a connection precisa ser reconectada — o
+ * arquivo não volta a abrir sozinho.
+ */
+export class MoodleFileTokenInvalidError extends MoodleFileError {
+  constructor(public errorcode: string, message: string) {
+    super(message);
+    this.name = "MoodleFileTokenInvalidError";
+  }
+}
+/** Outra exceção de aplicação do Moodle devolvida no lugar do arquivo. */
+export class MoodleFileRemoteError extends MoodleFileError {
+  constructor(public errorcode: string, message: string) {
+    super(message);
+    this.name = "MoodleFileRemoteError";
+  }
+}
 
 export interface FetchedFile {
   buffer: Buffer;
@@ -110,6 +137,37 @@ export function sameHost(a: string, b: string): boolean {
 export function withToken(url: string, token: string): string {
   if (/[?&]token=/.test(url)) return url;
   return url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
+}
+
+/**
+ * Detecta o shape de erro do Moodle num corpo que veio no lugar do arquivo.
+ *
+ * O `webservice/pluginfile.php` sinaliza falha com **HTTP 200 + JSON**
+ * `{"error": "...", "errorcode": "invalidtoken", ...}` — mesmo espírito do REST
+ * (ver `throwIfMoodleException` em client.ts), que inspeciona o CORPO e não o
+ * status. Sem isto, um token revogado fazia o proxy entregar 145 bytes de JSON
+ * ao app COMO SE FOSSE o PDF, e o visualizador falhava sem dizer o motivo.
+ *
+ * Devolve `null` quando o corpo é um JSON legítimo (um material `.json` de
+ * verdade continua sendo baixado normalmente) — a detecção exige `errorcode`
+ * ou `exception`, não basta ser JSON.
+ */
+export function moodleFileErrorFromBody(body: string): MoodleFileError | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const b = parsed as { error?: string; errorcode?: string; exception?: string; message?: string };
+  if (typeof b.errorcode !== "string" && typeof b.exception !== "string") return null;
+
+  const code = b.errorcode ?? "unknown";
+  const msg = b.error ?? b.message ?? "O Moodle recusou o download do arquivo.";
+  return TOKEN_INVALID_CODES.has(code)
+    ? new MoodleFileTokenInvalidError(code, msg)
+    : new MoodleFileRemoteError(code, msg);
 }
 
 /** Remove qualquer `token=...` de uma string antes de logar/erro. */
@@ -231,9 +289,19 @@ export async function fetchMoodleFile(
     }
 
     const buffer = await readBodyCapped(res, maxBytes);
+
+    // 200 não significa "arquivo": o Moodle devolve erro como JSON com status 200.
+    // Exigimos as DUAS condições (content-type JSON *e* `errorcode` no corpo) para
+    // não recusar um material `.json` legítimo.
+    const contentType = res.headers.get("content-type");
+    if (/^\s*application\/json\b/i.test(contentType ?? "") && buffer.byteLength <= ERROR_PROBE_MAX_BYTES) {
+      const failure = moodleFileErrorFromBody(buffer.toString("utf8"));
+      if (failure) throw failure;
+    }
+
     return {
       buffer,
-      mimeType: res.headers.get("content-type"),
+      mimeType: contentType,
       fileName: filenameFromDisposition(res.headers.get("content-disposition")),
       bytes: buffer.byteLength,
     };

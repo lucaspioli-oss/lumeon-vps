@@ -22,7 +22,13 @@ const REST_PATH = "/webservice/rest/server.php";
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MS = [250, 500, 1000];
-const TOKEN_INVALID_CODES = new Set(["invalidtoken", "accessexception", "invalidtokenforuser"]);
+/** Exportado porque o download de arquivo (file-fetch.ts) precisa reconhecer os
+ *  MESMOS códigos — o pluginfile devolve o mesmo shape de erro que o REST. */
+export const TOKEN_INVALID_CODES = new Set([
+  "invalidtoken",
+  "accessexception",
+  "invalidtokenforuser",
+]);
 
 // ── Erros tipados ──────────────────────────────────────────────────────────
 export class MoodleError extends Error {

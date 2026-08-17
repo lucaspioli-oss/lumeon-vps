@@ -10,6 +10,7 @@ import {
   MoodleFileSsrfError,
   MoodleFileTooLargeError,
   MoodleFileTimeoutError,
+  MoodleFileTokenInvalidError,
   MoodleFileError,
 } from "@/server/moodle/file-fetch";
 
@@ -26,7 +27,8 @@ import {
  *   Cache-Control: private, no-store (conteúdo protegido por token).
  * Erros: 401 (sem sessão), 404 (material inexistente/alheio ou sem vínculo),
  *   400 (material sem arquivo baixável / link externo / SSRF), 413 (excede limite),
- *   502 (falha ao falar com o Moodle).
+ *   502 (falha ao falar com o Moodle — com `code: "MOODLE_TOKEN_INVALID"` quando o
+ *   token foi revogado e o usuário precisa reconectar a conta).
  */
 export async function GET(
   _request: NextRequest,
@@ -95,6 +97,19 @@ export async function GET(
       }
       if (err instanceof MoodleFileTooLargeError) {
         return NextResponse.json({ error: "Arquivo muito grande para download." }, { status: 413 });
+      }
+      // Token revogado no Moodle: o arquivo NÃO volta sozinho — só reconectando.
+      // Mantemos 502 (mesmo status de antes) para não mudar o contrato com o app;
+      // o que muda é a mensagem, que agora diz o que fazer, e o `code` que o
+      // Flutter pode usar para abrir o fluxo de reconexão.
+      if (err instanceof MoodleFileTokenInvalidError) {
+        return NextResponse.json(
+          {
+            error: "Seu acesso ao Moodle expirou. Reconecte sua conta para abrir os materiais.",
+            code: "MOODLE_TOKEN_INVALID",
+          },
+          { status: 502 },
+        );
       }
       if (err instanceof MoodleFileTimeoutError || err instanceof MoodleFileError) {
         return NextResponse.json({ error: "Não conseguimos baixar o arquivo do Moodle." }, { status: 502 });

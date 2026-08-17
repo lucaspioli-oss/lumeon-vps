@@ -10,7 +10,10 @@ import {
   MoodleFileTooLargeError,
   MoodleFileHttpError,
   MoodleFileTimeoutError,
+  MoodleFileTokenInvalidError,
+  MoodleFileRemoteError,
   MoodleFileError,
+  moodleFileErrorFromBody,
 } from "./file-fetch";
 
 const SITE = "https://moodle.edu";
@@ -172,4 +175,58 @@ test("fetchMoodleFile: erro de rede genérico → MoodleFileError", async () => 
     }),
     MoodleFileError,
   );
+});
+
+// ── Erro do Moodle disfarçado de arquivo (HTTP 200 + JSON) ──────────────────────
+
+test("moodleFileErrorFromBody: distingue erro de token, outro errorcode e JSON legítimo", () => {
+  const invalido = moodleFileErrorFromBody(
+    '{"error":"Token inválido - token não encontrado","errorcode":"invalidtoken"}',
+  );
+  assert.ok(invalido instanceof MoodleFileTokenInvalidError);
+  assert.equal((invalido as MoodleFileTokenInvalidError).errorcode, "invalidtoken");
+
+  const outro = moodleFileErrorFromBody('{"errorcode":"filenotfound","error":"sumiu"}');
+  assert.ok(outro instanceof MoodleFileRemoteError);
+  assert.ok(!(outro instanceof MoodleFileTokenInvalidError));
+
+  // Um material .json de verdade NÃO pode virar erro.
+  assert.equal(moodleFileErrorFromBody('{"notas":[1,2,3]}'), null);
+  assert.equal(moodleFileErrorFromBody("[1,2,3]"), null);
+  assert.equal(moodleFileErrorFromBody("%PDF-1.7 binário"), null);
+});
+
+test("fetchMoodleFile: 200 + JSON de token revogado → MoodleFileTokenInvalidError", async () => {
+  // Reproduz a resposta real do webservice/pluginfile.php da USP (13/ago/2026):
+  // status 200, content-type JSON, 145 bytes — antes era entregue como se fosse o PDF.
+  await assert.rejects(
+    fetchMoodleFile(SITE, "T", "https://moodle.edu/webservice/pluginfile.php/1/x.pdf", {
+      fetchImpl: async () =>
+        new Response(
+          '{"error":"Token inv\\u00e1lido - token n\\u00e3o encontrado","errorcode":"invalidtoken","stacktrace":null}',
+          { status: 200, headers: { "content-type": "application/json; charset=utf-8" } },
+        ),
+    }),
+    MoodleFileTokenInvalidError,
+  );
+});
+
+test("fetchMoodleFile: material .json legítimo continua sendo baixado", async () => {
+  const res = await fetchMoodleFile(SITE, "T", "https://moodle.edu/dados.json", {
+    fetchImpl: async () =>
+      new Response('{"questoes":[{"id":1}]}', {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(res.mimeType, "application/json");
+  assert.equal(res.buffer.toString("utf8"), '{"questoes":[{"id":1}]}');
+});
+
+test("fetchMoodleFile: PDF de verdade não é inspecionado como erro", async () => {
+  const res = await fetchMoodleFile(SITE, "T", "https://moodle.edu/x.pdf", {
+    fetchImpl: async () =>
+      new Response("%PDF-1.7\n...", { status: 200, headers: { "content-type": "application/pdf" } }),
+  });
+  assert.match(res.buffer.toString("utf8"), /^%PDF/);
 });

@@ -35,6 +35,7 @@ import {
   ChevronRight,
   StickyNote,
   Lightbulb,
+  AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,15 @@ interface QueueItem {
   reason: string;
 }
 
+/** Recorte de MoodleConnection que a web precisa (GET /api/moodle/connections). */
+interface MoodleConnectionInfo {
+  id: string;
+  siteUrl: string;
+  siteName: string | null;
+  lastSyncStatus: string;
+  lastSyncAt: string | null;
+}
+
 interface EstudosStats {
   totalSeconds: number;
   totalSessions: number;
@@ -130,6 +140,7 @@ export default function EstudosClient() {
   const [subTab, setSubTab] = useState<SubTab>("hoje");
   const [stats, setStats] = useState<EstudosStats | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
+  const [staleConnections, setStaleConnections] = useState<MoodleConnectionInfo[]>([]);
 
   const showSnackbar = useCallback((text: string) => {
     setSnackbar(text);
@@ -163,6 +174,30 @@ export default function EstudosClient() {
 
   useEffect(() => { loadPlans(); }, [loadPlans]);
   useEffect(() => { loadStats(selectedId); }, [loadStats, selectedId]);
+
+  /**
+   * Conexão com token revogado morre em silêncio: o cron de sync pula quem está
+   * `invalid_token` (sync.ts), então as disciplinas param de atualizar e os
+   * materiais deixam de abrir no app sem nenhum sinal. Este é o único lugar da
+   * web que mostra esse estado.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/moodle/connections");
+        if (!res.ok) return;
+        const data = await res.json();
+        const list: MoodleConnectionInfo[] = data.connections ?? [];
+        if (!cancelled) {
+          setStaleConnections(list.filter((c) => c.lastSyncStatus === "invalid_token"));
+        }
+      } catch {
+        /* aviso é acessório — nunca pode derrubar a aba */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const plan = useMemo(
     () => plans.find((p) => p.id === selectedId) ?? null,
@@ -307,6 +342,10 @@ export default function EstudosClient() {
           </div>
         )}
 
+        {staleConnections.map((conn) => (
+          <MoodleReconnectNotice key={conn.id} connection={conn} />
+        ))}
+
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
@@ -432,6 +471,49 @@ export default function EstudosClient() {
 /* ------------------------------------------------------------------ */
 /*  Barra de sub-tabs                                                  */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Aviso de conexão Moodle expirada.
+ *
+ * Sem botão de ação de propósito: o vínculo é feito pelo SSO launch do Moodle
+ * Mobile (custom URL scheme), que só existe no app — um "Reconectar" aqui não
+ * teria para onde levar. O texto diz onde resolver.
+ */
+function MoodleReconnectNotice({ connection }: { connection: MoodleConnectionInfo }) {
+  const site =
+    connection.siteName ||
+    (() => {
+      try {
+        return new URL(connection.siteUrl).hostname;
+      } catch {
+        return "Moodle";
+      }
+    })();
+
+  const desde = connection.lastSyncAt
+    ? new Date(connection.lastSyncAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
+    : null;
+
+  return (
+    <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 shadow-[0_0_25px_-8px_rgba(245,158,11,0.4)]">
+      <div className="flex items-start gap-3">
+        <span className="grid place-items-center w-9 h-9 flex-shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/30">
+          <AlertTriangle className="w-5 h-5 text-amber-400" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-amber-200">
+            Sua conexão com o {site} expirou
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+            As disciplinas pararam de sincronizar
+            {desde ? ` em ${desde}` : ""} e os materiais não abrem até você reconectar.
+            Isso se resolve pelo app, refazendo a conexão com o Moodle.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const SUB_TABS: { id: SubTab; label: string; icon: typeof ListTodo }[] = [
   { id: "hoje", label: "Hoje", icon: Sun },
