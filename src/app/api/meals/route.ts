@@ -102,6 +102,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Uso da composição registrada (alimenta o filtro "Recentes" das abas Receitas e
+    // Refeições salvas). Mesmo contrato do foodUsage acima: id inválido é engolido,
+    // porque perder o registro da refeição por causa de uma métrica seria muito pior.
+    // Sem isto, "Recentes" fica sempre vazio e degrada para o comportamento de "all".
+    if (body.recipeId) {
+      const recipeId = String(body.recipeId);
+      await prisma.recipeUsage
+        .upsert({
+          where: { userId_recipeId: { userId: session.user.id, recipeId } },
+          create: { userId: session.user.id, recipeId },
+          update: { useCount: { increment: 1 }, lastUsedAt: new Date() },
+        })
+        .catch(() => {});
+    }
+
     const currentStats = await prisma.userStats.findUnique({
       where: { userId: session.user.id },
     });

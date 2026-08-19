@@ -131,6 +131,9 @@ model User {
   foods            Food[]
   foodFavorites    FoodFavorite[]
   foodUsages       FoodUsage[]
+  recipes          Recipe[]
+  recipeFavorites  RecipeFavorite[]
+  recipeUsages     RecipeUsage[]
   nutritionReports NutritionReport[]
   barcodeOverrides UserBarcodeOverride[]
 
@@ -1223,6 +1226,7 @@ model Food {
   user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   favorites    FoodFavorite[]
   usages       FoodUsage[]
+  recipeItems  RecipeItem[]
 
   @@index([userId])
   @@index([name])
@@ -1249,6 +1253,75 @@ model FoodUsage {
   food       Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
 
   @@id([userId, foodId])
+  @@index([userId, lastUsedAt])
+}
+
+// Composições da biblioteca: o usuário junta vários Food num item reutilizável.
+// Mesmo CRUD para os dois casos, separados por `kind` — quem decide como isso vira
+// diário é o cliente (recipe = 1 item com o nome da receita; meal = N itens).
+model Recipe {
+  id           String           @id @default(cuid())
+  userId       String
+  kind         String           @default("recipe") // "recipe" | "meal"
+  name         String
+  note         String?
+  servings     Int              @default(1) // sempre 1 quando kind = "meal"
+  // Agregados denormalizados (soma dos itens) — só para listar/ordenar sem N+1.
+  // A UI recalcula a partir dos itens, então divergência não quebra o cliente.
+  caloriesKcal Int              @default(0)
+  proteinG     Float            @default(0)
+  carbsG       Float            @default(0)
+  fatG         Float            @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items        RecipeItem[]
+  favorites    RecipeFavorite[]
+  usages       RecipeUsage[]
+
+  @@index([userId, kind])
+}
+
+model RecipeItem {
+  id           String  @id @default(cuid())
+  recipeId     String
+  foodId       String? // opcional: some se o alimento for apagado, a receita sobrevive
+  name         String
+  brand        String?
+  unit         String  @default("g")
+  quantity     Float   @default(0)
+  // TOTAL da quantidade acima (não por 100 g) — congelado na hora de montar
+  caloriesKcal Int     @default(0)
+  proteinG     Float   @default(0)
+  carbsG       Float   @default(0)
+  fatG         Float   @default(0)
+  position     Int     @default(0)
+  recipe       Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  food         Food?   @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  @@index([recipeId])
+}
+
+model RecipeFavorite {
+  userId    String
+  recipeId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([userId])
+}
+
+model RecipeUsage {
+  userId     String
+  recipeId   String
+  lastUsedAt DateTime @default(now())
+  useCount   Int      @default(1)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe     Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
   @@index([userId, lastUsedAt])
 }
 
@@ -3521,8 +3594,8 @@ model InvestmentPortfolioSync {
   stalePositions      Int     @default(0)
   openPositions       Int     @default(0)
 
-  importedNotes      Int @default(0)
-  notesNeedingReview Int @default(0)
+  importedNotes       Int @default(0)
+  notesNeedingReview  Int @default(0)
   /// Notas que ENTRARAM carregando uma diferença de centavos do próprio rodapé
   /// (taxas, "Líquido para"). Contadas dentro de `importedNotes` — este número
   /// existe para a tela poder dizer "entrou, e há uma divergência registrada",
