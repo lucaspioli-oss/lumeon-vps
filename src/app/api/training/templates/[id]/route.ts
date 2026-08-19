@@ -74,10 +74,30 @@ export async function PUT(
           orderBy: { position: "asc" },
         },
         _count: { select: { sessions: true } },
+        sessions: {
+          where: { status: "completed" },
+          orderBy: { finishedAt: "desc" },
+          take: 1,
+          select: { date: true, finishedAt: true },
+        },
       },
     });
 
-    return NextResponse.json(updated);
+    // Esta rota devolvia o template cru, enquanto GET (lista e individual) e POST
+    // devolvem `{ template }` e a lista ainda acrescenta lastSessionDate/lastSessionAt.
+    // A web nunca sentiu porque só olha `res.ok` e descarta o corpo, mas o app Flutter
+    // parseia a resposta: o campo ausente virava null no cast e a edição aparecia como
+    // "Falha ao salvar" mesmo já tendo gravado (e o app abortava antes de enviar os
+    // exercícios). Devolvemos os três formatos de uma vez para consertar pelo servidor,
+    // sem depender de build novo na loja.
+    const { sessions, ...rest } = updated;
+    const template = {
+      ...rest,
+      lastSessionDate: sessions[0]?.date ?? null,
+      lastSessionAt: sessions[0]?.finishedAt ?? null,
+    };
+
+    return NextResponse.json({ ...template, template });
   } catch (error) {
     console.error("[Training] Error updating template:", error);
     return NextResponse.json({ error: "Failed to update template" }, { status: 500 });
